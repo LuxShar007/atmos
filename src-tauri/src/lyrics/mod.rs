@@ -136,6 +136,107 @@ pub fn parse_lrclib_payload(body: &str) -> Option<(String, &'static str)> {
     None
 }
 
+/// Parses an LRCLIB `/api/search` array response, preferring synced lyrics
+/// whose duration is closest to `target_duration_secs`.
+pub fn parse_lrclib_search_payload(
+    body: &str,
+    target_duration_secs: Option<f64>,
+) -> Option<(String, &'static str)> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct LrcLibSearchItem {
+        synced_lyrics: Option<String>,
+        plain_lyrics: Option<String>,
+        duration: Option<f64>,
+    }
+
+    let items: Vec<LrcLibSearchItem> = serde_json::from_str(body).ok()?;
+    let duration_penalty = |dur: Option<f64>| -> f64 {
+        match (dur, target_duration_secs) {
+            (Some(d), Some(t)) if t > 1.0 => (d - t).abs(),
+            _ => 0.0,
+        }
+    };
+
+    let best_synced = items
+        .iter()
+        .filter_map(|item| {
+            let s = item.synced_lyrics.as_deref()?.trim();
+            if s.is_empty() {
+                return None;
+            }
+            Some((duration_penalty(item.duration), s.to_string()))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+
+    if let Some((_, text)) = best_synced {
+        return Some((text, "lrclib-synced"));
+    }
+
+    let best_plain = items
+        .iter()
+        .filter_map(|item| {
+            let p = item.plain_lyrics.as_deref()?.trim();
+            if p.is_empty() {
+                return None;
+            }
+            Some((duration_penalty(item.duration), p.to_string()))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+
+    best_plain.map(|(_, text)| (text, "lrclib-plain"))
+}
+
+fn strip_bracket_noise(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut paren_depth: usize = 0;
+    let mut bracket_depth: usize = 0;
+    for ch in input.chars() {
+        match ch {
+            '(' => paren_depth += 1,
+            ')' => paren_depth = paren_depth.saturating_sub(1),
+            '[' => bracket_depth += 1,
+            ']' => bracket_depth = bracket_depth.saturating_sub(1),
+            _ if paren_depth == 0 && bracket_depth == 0 => out.push(ch),
+            _ => {}
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Cleans noisy browser/streaming metadata (e.g. `(Official Video)`, `[Explicit]`,
+/// `(feat. ...)`, `- Topic`) so LRCLIB search matches songs across all players.
+pub fn clean_track_metadata(title: &str, artist: &str) -> (String, String) {
+    let mut clean_artist = strip_bracket_noise(artist);
+    if let Some(stripped) = clean_artist.strip_suffix("- Topic") {
+        clean_artist = stripped.trim().to_string();
+    }
+
+    let mut clean_title = strip_bracket_noise(title);
+    for feat_marker in [" feat. ", " ft. ", " Feat. ", " Ft. "] {
+        if let Some((head, _)) = clean_title.split_once(feat_marker) {
+            clean_title = head.trim().to_string();
+        }
+    }
+
+    // If artist is empty or generic (e.g. YouTube), split "Artist - Title"
+    let artist_generic = clean_artist.is_empty()
+        || clean_artist.eq_ignore_ascii_case("youtube")
+        || clean_artist.eq_ignore_ascii_case("unknown artist");
+    if artist_generic {
+        if let Some((lhs, rhs)) = clean_title.split_once(" - ") {
+            let l = lhs.trim();
+            let r = rhs.trim();
+            if !l.is_empty() && !r.is_empty() {
+                clean_artist = l.to_string();
+                clean_title = r.to_string();
+            }
+        }
+    }
+
+    (clean_title, clean_artist)
+}
+
 pub fn percent_encode_query(input: &str) -> String {
     let mut out = String::with_capacity(input.len() * 2);
     for byte in input.bytes() {
@@ -190,120 +291,171 @@ pub fn fetch_lrclib_opt_in(
         return Ok(None);
     }
 
-    let mut path = format!("/api/get?track_name={}", percent_encode_query(clean_title));
+    let send_get = |path: &str| -> Result<Option<String>, String> {
+        let agent_w = to_wide("AtmosDesktop/0.1.0");
+        let host_w = to_wide("lrclib.net");
+        let verb_w = to_wide("GET");
+        let path_w = to_wide(path);
+
+        let session_raw = unsafe {
+            WinHttpOpen(
+                PCWSTR(agent_w.as_ptr()),
+                WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                PCWSTR::null(),
+                PCWSTR::null(),
+                0,
+            )
+        };
+        if session_raw.is_null() {
+            return Err("Unable to initialize Windows HTTP session for lyrics lookup.".into());
+        }
+        let _session = HandleGuard(session_raw);
+
+        let connect_raw = unsafe { WinHttpConnect(session_raw, PCWSTR(host_w.as_ptr()), 443, 0) };
+        if connect_raw.is_null() {
+            return Err("Unable to connect to lrclib.net.".into());
+        }
+        let _connect = HandleGuard(connect_raw);
+
+        let request_raw = unsafe {
+            WinHttpOpenRequest(
+                connect_raw,
+                PCWSTR(verb_w.as_ptr()),
+                PCWSTR(path_w.as_ptr()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                null_mut(),
+                WINHTTP_FLAG_SECURE,
+            )
+        };
+        if request_raw.is_null() {
+            return Err("Unable to prepare HTTPS lyrics lookup request.".into());
+        }
+        let _request = HandleGuard(request_raw);
+
+        if unsafe { WinHttpSendRequest(request_raw, None, None, 0, 0, 0) }.is_err() {
+            return Err("Network request to lrclib.net failed.".into());
+        }
+        if unsafe { WinHttpReceiveResponse(request_raw, null_mut()) }.is_err() {
+            return Err("No response received from lrclib.net.".into());
+        }
+
+        let mut status_code: u32 = 0;
+        let mut status_len: u32 = std::mem::size_of::<u32>() as u32;
+        let _ = unsafe {
+            WinHttpQueryHeaders(
+                request_raw,
+                WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                PCWSTR::null(),
+                Some((&mut status_code as *mut u32).cast()),
+                &mut status_len,
+                null_mut(),
+            )
+        };
+
+        if status_code == 404 {
+            return Ok(None);
+        }
+        if status_code >= 400 {
+            return Err(format!("LRCLIB lookup returned HTTP {status_code}."));
+        }
+
+        let mut body = Vec::<u8>::with_capacity(8192);
+        loop {
+            let mut avail: u32 = 0;
+            if unsafe { WinHttpQueryDataAvailable(request_raw, &mut avail) }.is_err() || avail == 0
+            {
+                break;
+            }
+            let chunk_size = avail.min(16384) as usize;
+            let mut buf = vec![0u8; chunk_size];
+            let mut read: u32 = 0;
+            if unsafe {
+                WinHttpReadData(
+                    request_raw,
+                    buf.as_mut_ptr().cast(),
+                    avail.min(16384),
+                    &mut read,
+                )
+            }
+            .is_err()
+                || read == 0
+            {
+                break;
+            }
+            body.extend_from_slice(&buf[..read as usize]);
+            if body.len() > 512 * 1024 {
+                break;
+            }
+        }
+        Ok(Some(String::from_utf8_lossy(&body).to_string()))
+    };
+
+    // Stage 1: Exact /api/get
+    let mut exact_path = format!("/api/get?track_name={}", percent_encode_query(clean_title));
     if !artist.trim().is_empty() {
-        path.push_str("&artist_name=");
-        path.push_str(&percent_encode_query(artist.trim()));
+        exact_path.push_str("&artist_name=");
+        exact_path.push_str(&percent_encode_query(artist.trim()));
     }
     if let Some(alb) = album.filter(|a| !a.trim().is_empty()) {
-        path.push_str("&album_name=");
-        path.push_str(&percent_encode_query(alb.trim()));
+        exact_path.push_str("&album_name=");
+        exact_path.push_str(&percent_encode_query(alb.trim()));
     }
     if let Some(dur) = duration_secs.filter(|d| *d > 1.0) {
-        path.push_str(&format!("&duration={}", dur.round() as u64));
+        exact_path.push_str(&format!("&duration={}", dur.round() as u64));
     }
-
-    let agent_w = to_wide("AtmosDesktop/0.1.0");
-    let host_w = to_wide("lrclib.net");
-    let verb_w = to_wide("GET");
-    let path_w = to_wide(&path);
-
-    let session_raw = unsafe {
-        WinHttpOpen(
-            PCWSTR(agent_w.as_ptr()),
-            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-            PCWSTR::null(),
-            PCWSTR::null(),
-            0,
-        )
-    };
-    if session_raw.is_null() {
-        return Err("Unable to initialize Windows HTTP session for lyrics lookup.".into());
-    }
-    let _session = HandleGuard(session_raw);
-
-    let connect_raw = unsafe { WinHttpConnect(session_raw, PCWSTR(host_w.as_ptr()), 443, 0) };
-    if connect_raw.is_null() {
-        return Err("Unable to connect to lrclib.net.".into());
-    }
-    let _connect = HandleGuard(connect_raw);
-
-    let request_raw = unsafe {
-        WinHttpOpenRequest(
-            connect_raw,
-            PCWSTR(verb_w.as_ptr()),
-            PCWSTR(path_w.as_ptr()),
-            PCWSTR::null(),
-            PCWSTR::null(),
-            null_mut(),
-            WINHTTP_FLAG_SECURE,
-        )
-    };
-    if request_raw.is_null() {
-        return Err("Unable to prepare HTTPS lyrics lookup request.".into());
-    }
-    let _request = HandleGuard(request_raw);
-
-    let sent = unsafe { WinHttpSendRequest(request_raw, None, None, 0, 0, 0) };
-    if sent.is_err() {
-        return Err("Network request to lrclib.net failed.".into());
-    }
-
-    let recv = unsafe { WinHttpReceiveResponse(request_raw, null_mut()) };
-    if recv.is_err() {
-        return Err("No response received from lrclib.net.".into());
-    }
-
-    let mut status_code: u32 = 0;
-    let mut status_len: u32 = std::mem::size_of::<u32>() as u32;
-    let _ = unsafe {
-        WinHttpQueryHeaders(
-            request_raw,
-            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            PCWSTR::null(),
-            Some((&mut status_code as *mut u32).cast()),
-            &mut status_len,
-            null_mut(),
-        )
-    };
-
-    if status_code == 404 {
-        return Ok(None);
-    }
-    if status_code >= 400 {
-        return Err(format!("LRCLIB lookup returned HTTP {status_code}."));
-    }
-
-    let mut body = Vec::<u8>::with_capacity(8192);
-    loop {
-        let mut avail: u32 = 0;
-        if unsafe { WinHttpQueryDataAvailable(request_raw, &mut avail) }.is_err() || avail == 0 {
-            break;
-        }
-        let chunk_size = avail.min(16384) as usize;
-        let mut buf = vec![0u8; chunk_size];
-        let mut read: u32 = 0;
-        if unsafe {
-            WinHttpReadData(
-                request_raw,
-                buf.as_mut_ptr().cast(),
-                avail.min(16384),
-                &mut read,
-            )
-        }
-        .is_err()
-            || read == 0
-        {
-            break;
-        }
-        body.extend_from_slice(&buf[..read as usize]);
-        if body.len() > 512 * 1024 {
-            break;
+    if let Some(text) = send_get(&exact_path)? {
+        if let Some(hit) = parse_lrclib_payload(&text) {
+            return Ok(Some(hit));
         }
     }
 
-    let text = String::from_utf8_lossy(&body);
-    Ok(parse_lrclib_payload(&text))
+    // Stage 2: Cleaned title + artist on /api/get (without strict album/duration)
+    let (norm_title, norm_artist) = clean_track_metadata(clean_title, artist);
+    if !norm_title.is_empty() {
+        let mut clean_get = format!("/api/get?track_name={}", percent_encode_query(&norm_title));
+        if !norm_artist.is_empty() {
+            clean_get.push_str("&artist_name=");
+            clean_get.push_str(&percent_encode_query(&norm_artist));
+        }
+        if clean_get != exact_path {
+            if let Some(text) = send_get(&clean_get)? {
+                if let Some(hit) = parse_lrclib_payload(&text) {
+                    return Ok(Some(hit));
+                }
+            }
+        }
+
+        // Stage 3: /api/search?track_name=...&artist_name=...
+        let mut search_path = format!(
+            "/api/search?track_name={}",
+            percent_encode_query(&norm_title)
+        );
+        if !norm_artist.is_empty() {
+            search_path.push_str("&artist_name=");
+            search_path.push_str(&percent_encode_query(&norm_artist));
+        }
+        if let Some(text) = send_get(&search_path)? {
+            if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs) {
+                return Ok(Some(hit));
+            }
+        }
+
+        // Stage 4: Broad query /api/search?q=<title> <artist>
+        let q = if norm_artist.is_empty() {
+            norm_title
+        } else {
+            format!("{norm_title} {norm_artist}")
+        };
+        let broad_path = format!("/api/search?q={}", percent_encode_query(&q));
+        if let Some(text) = send_get(&broad_path)? {
+            if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs) {
+                return Ok(Some(hit));
+            }
+        }
+    }
+
+    Ok(None)
 }
 
 #[cfg(not(windows))]
@@ -347,5 +499,25 @@ mod tests {
         let (text, source) = hit.expect("local lrc file should match");
         assert!(text.contains("one to forget"));
         assert!(source.starts_with("local:"));
+    }
+
+    #[test]
+    fn cleans_streaming_metadata_and_ranks_search_results_by_duration() {
+        let (t, a) = clean_track_metadata("Drake - Passionfruit (Official Audio) [Explicit]", "");
+        assert_eq!(a, "Drake");
+        assert_eq!(t, "Passionfruit");
+
+        let (t2, a2) =
+            clean_track_metadata("DNA. feat. Someone (Deluxe)", "Kendrick Lamar - Topic");
+        assert_eq!(a2, "Kendrick Lamar");
+        assert_eq!(t2, "DNA.");
+
+        let search_json = r#"[
+            {"duration": 120.0, "syncedLyrics": "[00:05.00]Wrong cut", "plainLyrics": "Wrong"},
+            {"duration": 298.0, "syncedLyrics": "[00:10.00]Passionate from miles away", "plainLyrics": "Passionate"}
+        ]"#;
+        let hit = parse_lrclib_search_payload(search_json, Some(299.0)).expect("match closest");
+        assert_eq!(hit.1, "lrclib-synced");
+        assert!(hit.0.contains("Passionate from miles away"));
     }
 }
