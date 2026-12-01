@@ -187,14 +187,26 @@ export function LyricsStage({
             el.style.opacity = hasStarted ? "1" : "0.24";
           } else if (motionPreset === "star-nodes") {
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
-            const driftX = (Math.sin(timeSec * 1.9 + wIdx * 1.35) * 6.5 * motionIntensity).toFixed(2);
+            const seed = wIdx * 2.17 + activeLine.startMs * 0.0013;
+            const spreadX = Math.sin(seed) * 34 * motionIntensity;
+            const spreadY = Math.cos(seed * 1.37 + 0.8) * 32 * motionIntensity;
+            const driftX = (spreadX + Math.sin(timeSec * 1.6 + wIdx * 1.1) * 4.5 * motionIntensity).toFixed(2);
             const driftY = (
-              Math.cos(timeSec * 1.55 + wIdx * 0.95) * 5.5 * motionIntensity -
-              crest * 4.5 * motionIntensity
+              spreadY +
+              Math.cos(timeSec * 1.35 + wIdx * 0.9) * 4.0 * motionIntensity -
+              crest * 5.0 * motionIntensity
             ).toFixed(2);
-            const scale = (1 + crest * 0.11 * motionIntensity + bass * 0.05).toFixed(3);
+            const scale = isCurrent
+              ? (1.34 + crest * 0.26 + bass * 0.1).toFixed(3)
+              : hasStarted
+                ? "0.82"
+                : "0.76";
             el.style.transform = `translate3d(${driftX}px, ${driftY}px, 0) scale(${scale})`;
-            el.style.opacity = hasStarted ? "1" : "0.52";
+            el.style.textShadow = "";
+            el.style.filter = isCurrent
+              ? "drop-shadow(0 0 14px rgba(255,255,255,0.65))"
+              : "";
+            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.72" : "0.14";
           } else if (motionPreset === "cloud-drift") {
             const cloudY = (
               Math.sin(timeSec * 1.15 + wIdx * 0.6) *
@@ -290,6 +302,29 @@ export function LyricsStage({
             el.style.filter = blurAmt > 0.15 ? `blur(${blurAmt.toFixed(2)}px)` : "none";
             el.style.textShadow = "";
             el.style.opacity = hasStarted ? (0.45 + fill * 0.55).toFixed(2) : "0.28";
+          } else if (motionPreset === "lens-fisheye") {
+            const currentIdx = Math.max(
+              0,
+              activeLine.words.findIndex((w) => adjustedMs >= w.startMs && adjustedMs <= w.endMs),
+            );
+            const dist = wIdx - currentIdx;
+            const absDist = Math.abs(dist);
+            const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
+            const barrelScale = isCurrent
+              ? 1.46 + crest * 0.24 + bass * 0.12
+              : Math.max(0.58, 1.0 - absDist * 0.16);
+            const barrelY = isCurrent
+              ? -crest * 4 * motionIntensity
+              : Math.sign(dist) * Math.pow(absDist, 1.15) * 3.5 * motionIntensity;
+            const trail = isCurrent ? (1 - fill) * 7 * motionIntensity : absDist * 1.4;
+            el.style.transform = `translate3d(0, ${barrelY.toFixed(2)}px, 0) scale(${barrelScale.toFixed(3)})`;
+            el.style.textShadow = "";
+            el.style.filter = isCurrent
+              ? trail > 0.6
+                ? `drop-shadow(0 ${(-trail).toFixed(1)}px 0 rgba(255,255,255,0.34)) drop-shadow(0 ${trail.toFixed(1)}px 0 rgba(184,169,255,0.36))`
+                : "drop-shadow(0 0 16px rgba(255,255,255,0.5))"
+              : `blur(${Math.min(2.6, absDist * 0.85).toFixed(2)}px)`;
+            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.48" : "0.32";
           } else {
             const subtleLift = (isCurrent ? -1.5 * motionIntensity : 0).toFixed(2);
             el.style.transform = `translate3d(0, ${subtleLift}px, 0)`;
@@ -331,39 +366,54 @@ export function LyricsStage({
               });
             }
 
-            // Needle-thread edges connecting every word node sequentially
+            // Sequential constellation edges connecting sung words in real time
             for (let i = 0; i < points.length - 1; i += 1) {
               const a = points[i]!;
               const b = points[i + 1]!;
+              if (!a.active && !b.active) continue;
               const lit = a.active && b.active;
               ctx.strokeStyle = lit
-                ? `rgba(220, 232, 255, ${(0.62 + bass * 0.3).toFixed(3)})`
-                : "rgba(184, 169, 255, 0.24)";
-              ctx.lineWidth = lit ? 1.45 + bass * 0.7 : 0.9;
+                ? `rgba(232, 240, 255, ${(0.72 + bass * 0.25).toFixed(3)})`
+                : "rgba(184, 169, 255, 0.22)";
+              ctx.lineWidth = lit ? 1.5 + bass * 0.65 : 0.9;
               ctx.beginPath();
               ctx.moveTo(a.x, a.y);
               ctx.lineTo(b.x, b.y);
               ctx.stroke();
             }
 
-            // Star nodes on each word
+            // Star nodes + crosshair target reticle on active word
             for (const pt of points) {
-              const r = pt.current ? 4.2 + bass * 2.2 : pt.active ? 3.0 : 2.1;
+              if (!pt.active) continue;
+              const r = pt.current ? 4.2 + bass * 2.0 : 2.6;
               ctx.fillStyle = pt.current
                 ? "rgba(255, 255, 255, 0.98)"
-                : pt.active
-                  ? "rgba(216, 206, 255, 0.88)"
-                  : "rgba(255, 255, 255, 0.42)";
+                : "rgba(216, 206, 255, 0.82)";
               ctx.beginPath();
               ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
               ctx.fill();
 
-              if (pt.active) {
-                ctx.fillStyle = pt.current
-                  ? "rgba(184, 169, 255, 0.34)"
-                  : "rgba(184, 169, 255, 0.16)";
+              if (pt.current) {
+                const ringR = 14 + bass * 4.5;
+                const crossLen = 24 + bass * 6;
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+                ctx.lineWidth = 1.2;
                 ctx.beginPath();
-                ctx.arc(pt.x, pt.y, r * 2.7, 0, Math.PI * 2);
+                ctx.arc(pt.x, pt.y, ringR, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.58)";
+                ctx.lineWidth = 1.0;
+                ctx.beginPath();
+                ctx.moveTo(pt.x - crossLen, pt.y);
+                ctx.lineTo(pt.x + crossLen, pt.y);
+                ctx.moveTo(pt.x, pt.y - crossLen);
+                ctx.lineTo(pt.x, pt.y + crossLen);
+                ctx.stroke();
+
+                ctx.fillStyle = "rgba(184, 169, 255, 0.34)";
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, r * 2.8, 0, Math.PI * 2);
                 ctx.fill();
               }
             }

@@ -1,14 +1,16 @@
 export const GITHUB_OWNER = import.meta.env.VITE_GITHUB_OWNER || "LuxShar007";
 export const GITHUB_REPO = import.meta.env.VITE_GITHUB_REPO || "atmos";
+export const RELEASES_REPO = import.meta.env.VITE_RELEASES_REPO || "atmos-releases";
 
 export const REPO_SLUG = `${GITHUB_OWNER}/${GITHUB_REPO}`;
+export const RELEASES_REPO_SLUG = `${GITHUB_OWNER}/${RELEASES_REPO}`;
 export const REPO_URL = `https://github.com/${REPO_SLUG}`;
-export const RELEASES_URL = `${REPO_URL}/releases`;
-export const LATEST_RELEASE_URL = `${REPO_URL}/releases/latest`;
+export const RELEASES_URL = `https://github.com/${RELEASES_REPO_SLUG}/releases`;
+export const LATEST_RELEASE_URL = `${RELEASES_URL}/latest`;
 export const INSTALLER_FILENAME = "Atmos-Setup.exe";
-export const LATEST_INSTALLER_URL = `${REPO_URL}/releases/latest/download/${INSTALLER_FILENAME}`;
-export const LATEST_MANIFEST_URL = `${REPO_URL}/releases/latest/download/latest.json`;
-export const CHECKSUMS_URL = `${REPO_URL}/releases/latest/download/SHA256SUMS.txt`;
+export const LATEST_INSTALLER_URL = `${RELEASES_URL}/latest/download/${INSTALLER_FILENAME}`;
+export const LATEST_MANIFEST_URL = `${RELEASES_URL}/latest/download/latest.json`;
+export const CHECKSUMS_URL = `${RELEASES_URL}/latest/download/SHA256SUMS.txt`;
 
 export const CURRENT_RELEASE = {
   version: "0.1.0",

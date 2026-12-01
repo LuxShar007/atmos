@@ -26,4 +26,5 @@ export const LYRICS_MOTION_PRESETS: ReadonlyArray<LyricsMotionDescriptor> = [
   { id: "prism-split", label: "Prism Split" },
   { id: "wave-ribbon", label: "Wave Ribbon" },
   { id: "ink-bloom", label: "Ink Bloom" },
+  { id: "lens-fisheye", label: "Fisheye Lens" },
 ];

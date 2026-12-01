@@ -168,7 +168,8 @@ export type LyricsMotionPreset =
   | "neon-echo"
   | "prism-split"
   | "wave-ribbon"
-  | "ink-bloom";
+  | "ink-bloom"
+  | "lens-fisheye";
 
 export interface TrackLyricsRecord {
   trackKey: string;
