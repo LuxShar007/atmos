@@ -13,8 +13,8 @@ export const LATEST_MANIFEST_URL = `${RELEASES_URL}/latest/download/latest.json`
 export const CHECKSUMS_URL = `${RELEASES_URL}/latest/download/SHA256SUMS.txt`;
 
 export const CURRENT_RELEASE = {
-  version: "0.1.0",
-  tag: "v0.1.0",
+  version: "0.1.1",
+  tag: "v0.1.1",
   channel: "Stable",
   publishedDate: "2026-12-01",
   architecture: "Windows x86_64 (64-bit)",
@@ -42,6 +42,17 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "0.1.1",
+    date: "2026-12-01",
+    channel: "Stable",
+    highlights: [
+      "Upgraded Star Nodes lyrics motion with 2D constellation word spreading and crosshair target reticle.",
+      "Added Fisheye Lens lyrics motion preset and fixed partial-word sweep/glow rendering.",
+      "Improved Windows GSMTC lyrics timeline sync and added multi-stage LRCLIB search fallback.",
+      "Bundled WebView2Loader.dll cleanly inside standalone Atmos-Setup.exe.",
+    ],
+  },
   {
     version: "0.1.0",
     date: "2026-12-01",
