@@ -55,11 +55,11 @@ impl WindowsMediaAdapter {
                 }
             });
 
-        // Lightweight periodic fallback poll (every 1.2s) for smooth timeline & playback tracking
+        // Lightweight periodic fallback poll (every 350ms) for tight timeline & playback tracking
         let _ = thread::Builder::new()
             .name("atmos-gsmtc-ticker".into())
             .spawn(move || loop {
-                thread::sleep(Duration::from_millis(1200));
+                thread::sleep(Duration::from_millis(350));
                 if tx_ticker.send(WorkerMsg::PollTick).is_err() {
                     break;
                 }
@@ -202,7 +202,7 @@ fn run_worker_loop(
                             s.active_session.as_ref().map(|a| a.title.clone()),
                             s.active_session.as_ref().map(|a| a.artist.clone()),
                             s.active_session.as_ref().map(|a| a.playback_status),
-                            s.position_secs.map(|p| p.round() as i64),
+                            s.position_secs.map(|p| (p * 4.0).round() as i64),
                             s.duration_secs.map(|d| d.round() as i64),
                             s.playback_rate.map(|r| (r * 100.0).round() as i64),
                             s.sessions.len(),

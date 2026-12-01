@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, Code2, Download, Keyboard, Monitor, Music2, Sparkles, Waves } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { CURRENT_RELEASE, LATEST_INSTALLER_URL, REPO_URL } from "@/config/release";
+import { CURRENT_RELEASE, INSTALLER_FILENAME, LATEST_INSTALLER_URL, REPO_URL } from "@/config/release";
 
 export type WebsiteRoute =
   | "home"
@@ -90,8 +90,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <a
               href={LATEST_INSTALLER_URL}
-              target="_blank"
-              rel="noreferrer"
+              download={INSTALLER_FILENAME}
               className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_32px_-8px_rgba(124,92,255,0.75)] transition hover:brightness-110"
             >
               <Download className="h-4 w-4" />

@@ -257,20 +257,20 @@ export function LyricsStage({
             const echoOffset = (3 + crest * 7 + bass * 4) * motionIntensity;
             const ny = (-crest * 4 * motionIntensity + Math.sin(timeSec * 2.2 + wIdx * 0.5) * 2).toFixed(2);
             el.style.transform = `translate3d(0, ${ny}px, 0) scale(${(1 + crest * 0.08).toFixed(3)})`;
-            el.style.textShadow = hasStarted
-              ? `${(-echoOffset).toFixed(1)}px 0 14px rgba(184,169,255,0.65), ${echoOffset.toFixed(1)}px 0 18px rgba(124,92,255,0.55)`
+            el.style.textShadow = "";
+            el.style.filter = hasStarted
+              ? `drop-shadow(${(-echoOffset).toFixed(1)}px 0 10px rgba(184,169,255,0.82)) drop-shadow(${echoOffset.toFixed(1)}px 0 14px rgba(124,92,255,0.75))`
               : "none";
-            el.style.filter = "";
             el.style.opacity = hasStarted ? "1" : "0.4";
           } else if (motionPreset === "prism-split") {
             const split = hasStarted ? (1 - fill) * 5.5 * motionIntensity : 6 * motionIntensity;
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
             el.style.transform = `translate3d(0, ${(-crest * 4 * motionIntensity).toFixed(2)}px, 0) scale(${(1 + crest * 0.07).toFixed(3)})`;
-            el.style.textShadow =
+            el.style.textShadow = "";
+            el.style.filter =
               split > 0.35
-                ? `${(-split).toFixed(1)}px 0 0 rgba(56,189,248,0.75), ${split.toFixed(1)}px 0 0 rgba(232,121,249,0.75)`
-                : "0 0 18px rgba(255,255,255,0.4)";
-            el.style.filter = "";
+                ? `drop-shadow(${(-split).toFixed(1)}px 0 0 rgba(56,189,248,0.82)) drop-shadow(${split.toFixed(1)}px 0 0 rgba(232,121,249,0.82))`
+                : "drop-shadow(0 0 14px rgba(255,255,255,0.45))";
             el.style.opacity = hasStarted ? "1" : "0.45";
           } else if (motionPreset === "wave-ribbon") {
             const phase = timeSec * 2.3 + wIdx * 0.55;
@@ -279,7 +279,9 @@ export function LyricsStage({
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
             el.style.transform = `translate3d(0, ${ry}px, 0) rotate(${rot}deg) scale(${(1 + crest * 0.09).toFixed(3)})`;
             el.style.textShadow = "";
-            el.style.filter = "";
+            el.style.filter = isCurrent
+              ? "drop-shadow(0 0 12px rgba(var(--atmos-accent-rgb), 0.6))"
+              : "";
             el.style.opacity = hasStarted ? "1" : "0.52";
           } else if (motionPreset === "ink-bloom") {
             const blurAmt = hasStarted ? (1 - fill) * 5.5 : 4.5;
@@ -292,7 +294,9 @@ export function LyricsStage({
             const subtleLift = (isCurrent ? -1.5 * motionIntensity : 0).toFixed(2);
             el.style.transform = `translate3d(0, ${subtleLift}px, 0)`;
             el.style.textShadow = "";
-            el.style.filter = "";
+            el.style.filter = isCurrent
+              ? "drop-shadow(0 0 12px rgba(var(--atmos-accent-rgb), 0.55))"
+              : "";
             el.style.opacity = "1";
           }
         }

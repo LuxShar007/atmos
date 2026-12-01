@@ -2,6 +2,7 @@ import { AlertTriangle, Download, ExternalLink, ShieldCheck } from "lucide-react
 import {
   CHECKSUMS_URL,
   CURRENT_RELEASE,
+  INSTALLER_FILENAME,
   LATEST_INSTALLER_URL,
   LATEST_MANIFEST_URL,
   RELEASES_URL,
@@ -27,8 +28,7 @@ export function DownloadPage() {
         <div className="flex flex-col gap-2.5 sm:items-end">
           <a
             href={LATEST_INSTALLER_URL}
-            target="_blank"
-            rel="noreferrer"
+            download={INSTALLER_FILENAME}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110"
           >
             <Download className="h-4 w-4" />
@@ -98,7 +98,7 @@ export function DownloadPage() {
           Verify your downloaded installer in PowerShell before running:
         </p>
         <pre className="mt-3 overflow-x-auto rounded-xl border border-white/8 bg-black/50 p-3.5 text-xs text-white/80">
-          {`Get-FileHash .\\Atmos_${CURRENT_RELEASE.version}_x64-setup.exe -Algorithm SHA256`}
+          {`Get-FileHash .\\${INSTALLER_FILENAME} -Algorithm SHA256`}
         </pre>
         <div className="mt-3 flex flex-wrap gap-4 text-xs font-medium text-[#B8A9FF]">
           <a href={CHECKSUMS_URL} target="_blank" rel="noreferrer" className="hover:underline">

@@ -1,11 +1,12 @@
-export const GITHUB_OWNER = import.meta.env.VITE_GITHUB_OWNER || "OWNER";
-export const GITHUB_REPO = import.meta.env.VITE_GITHUB_REPO || "REPOSITORY";
+export const GITHUB_OWNER = import.meta.env.VITE_GITHUB_OWNER || "LuxShar007";
+export const GITHUB_REPO = import.meta.env.VITE_GITHUB_REPO || "atmos";
 
 export const REPO_SLUG = `${GITHUB_OWNER}/${GITHUB_REPO}`;
 export const REPO_URL = `https://github.com/${REPO_SLUG}`;
 export const RELEASES_URL = `${REPO_URL}/releases`;
 export const LATEST_RELEASE_URL = `${REPO_URL}/releases/latest`;
-export const LATEST_INSTALLER_URL = `${REPO_URL}/releases/latest/download/Atmos_0.1.0_x64-setup.exe`;
+export const INSTALLER_FILENAME = "Atmos-Setup.exe";
+export const LATEST_INSTALLER_URL = `${REPO_URL}/releases/latest/download/${INSTALLER_FILENAME}`;
 export const LATEST_MANIFEST_URL = `${REPO_URL}/releases/latest/download/latest.json`;
 export const CHECKSUMS_URL = `${REPO_URL}/releases/latest/download/SHA256SUMS.txt`;
 
@@ -15,7 +16,7 @@ export const CURRENT_RELEASE = {
   channel: "Stable",
   publishedDate: "2026-12-01",
   architecture: "Windows x86_64 (64-bit)",
-  installerFormat: "NSIS Installer (.exe)",
+  installerFormat: "Atmos Setup (.exe)",
   requirements: [
     "Windows 10 (1903+) or Windows 11 (64-bit)",
     "Microsoft Edge WebView2 Runtime (Evergreen)",

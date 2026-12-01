@@ -101,7 +101,7 @@ export function reconcileLyricsClockAnchor(
       return prev;
     }
     // Moderate drift correction
-    if (driftMs >= 350) {
+    if (driftMs >= 220) {
       return {
         baseMs: nextPosMs,
         capturedAtMs: nowMs,

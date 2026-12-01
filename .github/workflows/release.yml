@@ -103,8 +103,18 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: --bundles nsis
 
-      - name: Generate SHA256 checksums for NSIS artifacts
+      - name: Build custom Atmos-Setup.exe installer
         shell: pwsh
+        run: |
+          cd installer
+          npm ci
+          npx tauri build --no-bundle
+          Copy-Item "src-tauri/target/release/atmos-setup.exe" "../src-tauri/target/release/bundle/nsis/Atmos-Setup.exe" -Force
+
+      - name: Generate SHA256 checksums & upload custom installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $nsisDir = "src-tauri/target/release/bundle/nsis"
           $files = Get-ChildItem -Path $nsisDir -File | Where-Object { $_.Extension -in ".exe", ".zip", ".sig" }
@@ -114,3 +124,4 @@ jobs:
           }
           $lines | Out-File -FilePath "$nsisDir/SHA256SUMS.txt" -Encoding ascii
           Get-Content "$nsisDir/SHA256SUMS.txt"
+          gh release upload "${{ github.ref_name }}" "$nsisDir/Atmos-Setup.exe" "$nsisDir/SHA256SUMS.txt" --clobber
