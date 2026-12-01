@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "quiet-still",
+  "name": "Quiet Still",
+  "author": "Project Atmos",
+  "version": "1.0.0",
+  "description": "Low-contrast warm charcoal workspace with restrained plum highlights for distraction-free focus.",
+  "colors": {
+    "background": "#0A0A0C",
+    "surface": "#131317",
+    "surfaceElevated": "#1A1A20",
+    "accent": "#8B6DFF",
+    "highlight": "#C7BAFF",
+    "textPrimary": "#EDEDEF",
+    "textSecondary": "#8C8C98",
+    "border": "#24242B"
+  },
+  "typography": {
+    "fontFamily": "system-sans",
+    "baseScale": 1.0
+  },
+  "motion": {
+    "animationIntensity": 0.45,
+    "glassOpacity": 0.8,
+    "blurRadius": 16
+  },
+  "defaultSceneId": "still"
+}

@@ -1,0 +1,59 @@
+/* Atmos Design System Tokens
+ * Apple-inspired minimal obsidian aesthetic adapted for Windows 11/10.
+ */
+
+:root {
+  /* Core Surfaces */
+  --atmos-bg: #09090b;
+  --atmos-surface: #121216;
+  --atmos-surface-elevated: #18181d;
+  --atmos-surface-glass: rgba(18, 18, 22, 0.72);
+  --atmos-surface-glass-strong: rgba(24, 24, 29, 0.84);
+
+  /* Accents */
+  --atmos-accent: #7c5cff;
+  --atmos-accent-rgb: 124, 92, 255;
+  --atmos-highlight: #b8a9ff;
+  --atmos-highlight-rgb: 184, 169, 255;
+
+  /* Typography */
+  --atmos-text-primary: #f5f5f7;
+  --atmos-text-secondary: #9a9aa6;
+  --atmos-text-muted: #6c6c78;
+  --atmos-font-sans: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --atmos-font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --atmos-font-scale: 1;
+
+  /* Borders & Hairlines */
+  --atmos-border: #26262e;
+  --atmos-border-subtle: rgba(255, 255, 255, 0.075);
+  --atmos-border-strong: rgba(255, 255, 255, 0.14);
+
+  /* Radii */
+  --atmos-radius-sm: 8px;
+  --atmos-radius-md: 12px;
+  --atmos-radius-lg: 16px;
+  --atmos-radius-xl: 20px;
+
+  /* Shadows */
+  --atmos-shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --atmos-shadow-panel: 0 18px 48px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --atmos-shadow-glow: 0 0 28px rgba(124, 92, 255, 0.22);
+
+  /* Glass & Motion */
+  --atmos-glass-opacity: 0.72;
+  --atmos-blur-radius: 20px;
+  --atmos-motion-intensity: 0.85;
+  --atmos-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --atmos-duration-fast: 150ms;
+  --atmos-duration-base: 240ms;
+
+  /* Spacing scale */
+  --atmos-space-1: 4px;
+  --atmos-space-2: 8px;
+  --atmos-space-3: 12px;
+  --atmos-space-4: 16px;
+  --atmos-space-5: 20px;
+  --atmos-space-6: 24px;
+  --atmos-space-8: 32px;
+}

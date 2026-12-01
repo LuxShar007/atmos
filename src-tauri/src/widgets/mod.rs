@@ -1,0 +1,152 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WidgetKind {
+    NowPlaying,
+    AlbumArtwork,
+    AmbientClock,
+    FocusTimer,
+    AudioWaveform,
+    SceneSwitcher,
+    PersonalQuote,
+    LyricsSync,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetConfig {
+    pub id: String,
+    pub kind: WidgetKind,
+    pub title: String,
+    pub visible: bool,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    pub opacity: f64,
+    pub custom_text: Option<String>,
+    pub use_theme_accent: bool,
+}
+
+pub fn sanitize_widget_config(mut widget: WidgetConfig) -> WidgetConfig {
+    widget.x = widget.x.clamp(0, 1200);
+    widget.y = widget.y.clamp(0, 900);
+    widget.width = widget.width.clamp(120, 640);
+    widget.height = widget.height.clamp(72, 480);
+    widget.opacity = widget.opacity.clamp(0.25, 1.0);
+    if let Some(ref mut text) = widget.custom_text {
+        let trimmed: String = text.chars().filter(|c| !c.is_control()).take(180).collect();
+        *text = trimmed;
+    }
+    widget
+}
+
+pub fn default_widgets() -> Vec<WidgetConfig> {
+    vec![
+        WidgetConfig {
+            id: "w-now-playing".into(),
+            kind: WidgetKind::NowPlaying,
+            title: "Now Playing".into(),
+            visible: true,
+            x: 24,
+            y: 24,
+            width: 310,
+            height: 112,
+            opacity: 0.86,
+            custom_text: None,
+            use_theme_accent: true,
+        },
+        WidgetConfig {
+            id: "w-album-artwork".into(),
+            kind: WidgetKind::AlbumArtwork,
+            title: "Album Artwork".into(),
+            visible: true,
+            x: 24,
+            y: 152,
+            width: 160,
+            height: 160,
+            opacity: 0.9,
+            custom_text: None,
+            use_theme_accent: true,
+        },
+        WidgetConfig {
+            id: "w-ambient-clock".into(),
+            kind: WidgetKind::AmbientClock,
+            title: "Ambient Clock".into(),
+            visible: true,
+            x: 356,
+            y: 24,
+            width: 220,
+            height: 112,
+            opacity: 0.84,
+            custom_text: None,
+            use_theme_accent: false,
+        },
+        WidgetConfig {
+            id: "w-focus-timer".into(),
+            kind: WidgetKind::FocusTimer,
+            title: "Focus Timer".into(),
+            visible: false,
+            x: 356,
+            y: 152,
+            width: 220,
+            height: 140,
+            opacity: 0.85,
+            custom_text: Some("25".into()),
+            use_theme_accent: true,
+        },
+        WidgetConfig {
+            id: "w-audio-waveform".into(),
+            kind: WidgetKind::AudioWaveform,
+            title: "Audio Waveform".into(),
+            visible: true,
+            x: 200,
+            y: 152,
+            width: 376,
+            height: 120,
+            opacity: 0.85,
+            custom_text: None,
+            use_theme_accent: true,
+        },
+        WidgetConfig {
+            id: "w-scene-switcher".into(),
+            kind: WidgetKind::SceneSwitcher,
+            title: "Scene Switcher".into(),
+            visible: true,
+            x: 24,
+            y: 332,
+            width: 310,
+            height: 96,
+            opacity: 0.82,
+            custom_text: None,
+            use_theme_accent: true,
+        },
+        WidgetConfig {
+            id: "w-personal-quote".into(),
+            kind: WidgetKind::PersonalQuote,
+            title: "Personal Quote".into(),
+            visible: false,
+            x: 356,
+            y: 312,
+            width: 240,
+            height: 116,
+            opacity: 0.82,
+            custom_text: Some("Quiet clarity beats constant noise.".into()),
+            use_theme_accent: false,
+        },
+        WidgetConfig {
+            id: "w-lyrics-sync".into(),
+            kind: WidgetKind::LyricsSync,
+            title: "Synced Lyrics".into(),
+            visible: false,
+            x: 200,
+            y: 286,
+            width: 376,
+            height: 140,
+            opacity: 0.86,
+            custom_text: None,
+            use_theme_accent: true,
+        },
+    ]
+}

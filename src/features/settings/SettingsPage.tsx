@@ -1,0 +1,240 @@
+import { GlassSurface } from "@/components/GlassSurface";
+import { SectionHeader } from "@/components/SectionHeader";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { SliderControl } from "@/components/SliderControl";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { MediaSessionsPanel } from "@/features/media/MediaSessionsPanel";
+import { useHardwareCapabilities } from "@/hooks/useHardwareCapabilities";
+import { resolveQualitySettings, type HardwareCapabilities } from "@/lib/hardwareCapabilities";
+import { updaterService, useUpdaterState } from "@/services/updaterService";
+import type {
+  AppFontStyle,
+  AppSettings,
+  AppSnapshot,
+  MediaCommandAction,
+  QualityProfile,
+} from "@/types/contracts";
+
+interface SettingsPageProps {
+  snapshot: AppSnapshot;
+  onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  onSelectTheme: (themeId: string) => Promise<void>;
+  onRefreshMedia: () => Promise<void>;
+  onSelectSession: (sessionId: string) => Promise<void>;
+  onControlMedia: (action: MediaCommandAction) => Promise<void>;
+}
+
+function formatRendererLabel(caps: HardwareCapabilities): string {
+  if (!caps.webgl2Supported) {
+    return "Canvas 2D";
+  }
+  const raw = caps.webglRenderer ?? "WebGL2";
+  // Extract readable adapter name from ANGLE strings when present
+  const angleMatch = /ANGLE\s*\([^,]+,\s*([^,(]+)/i.exec(raw);
+  const adapter = (angleMatch?.[1] ?? raw).trim();
+  const shortAdapter = adapter.length > 34 ? `${adapter.slice(0, 31)}...` : adapter;
+  return caps.webgpu.available ? `WebGL2 · ${shortAdapter} (WebGPU Ready)` : `WebGL2 · ${shortAdapter}`;
+}
+
+export function SettingsPage({
+  snapshot,
+  onUpdateSettings,
+  onSelectTheme,
+  onRefreshMedia,
+  onSelectSession,
+  onControlMedia,
+}: SettingsPageProps) {
+  const { settings, runtime, themes } = snapshot;
+  const capabilities = useHardwareCapabilities();
+  const effectiveQuality = resolveQualitySettings(settings.qualityProfile, capabilities);
+  const updater = useUpdaterState();
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader title="Settings" />
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <GlassSurface className="lg:col-span-6 space-y-5 p-5">
+          <div className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+            Performance & Window
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[13px] font-medium text-[var(--atmos-text-primary)]">
+              Theme
+            </span>
+            <select
+              aria-label="Application theme"
+              value={settings.activeThemeId}
+              onChange={(e) => void onSelectTheme(e.target.value)}
+              className="cursor-pointer rounded-xl border border-[var(--atmos-border-subtle)] bg-black/35 px-3 py-1.5 text-[12px] font-medium text-[var(--atmos-text-primary)] outline-none focus:border-[var(--atmos-accent)]"
+            >
+              {themes.map((t) => (
+                <option key={t.theme.id} value={t.theme.id} className="bg-[#121216] text-white">
+                  {t.theme.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[13px] font-medium text-[var(--atmos-text-primary)]">
+              Font
+            </span>
+            <select
+              aria-label="Application font"
+              value={settings.appFontFamily ?? "sf-pro"}
+              onChange={(e) =>
+                void onUpdateSettings({ appFontFamily: e.target.value as AppFontStyle })
+              }
+              className="cursor-pointer rounded-xl border border-[var(--atmos-border-subtle)] bg-black/35 px-3 py-1.5 text-[12px] font-medium text-[var(--atmos-text-primary)] outline-none focus:border-[var(--atmos-accent)]"
+            >
+              <option value="sf-pro" className="bg-[#121216] text-white">
+                Apple Sans Pro
+              </option>
+              <option value="geometric" className="bg-[#121216] text-white">
+                Geometric Modern
+              </option>
+              <option value="editorial-serif" className="bg-[#121216] text-white">
+                Editorial Serif
+              </option>
+              <option value="modern-grotesk" className="bg-[#121216] text-white">
+                Clean Grotesk
+              </option>
+              <option value="mono-tech" className="bg-[#121216] text-white">
+                Technical Mono
+              </option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[13px] font-medium text-[var(--atmos-text-primary)]">
+              Quality
+            </span>
+            <SegmentedControl<QualityProfile>
+              layoutId="quality-profile-pill"
+              options={[
+                { value: "auto", label: "Auto" },
+                { value: "power-saver", label: "Power Saver" },
+                { value: "balanced", label: "Balanced" },
+                { value: "high-performance", label: "High" },
+              ]}
+              value={settings.qualityProfile}
+              reducedMotion={settings.reducedMotion}
+              onChange={(qualityProfile) => void onUpdateSettings({ qualityProfile })}
+            />
+          </div>
+
+          <ToggleSwitch
+            label="Reduced Motion"
+            checked={settings.reducedMotion}
+            onChange={(reducedMotion) => void onUpdateSettings({ reducedMotion })}
+          />
+
+          <ToggleSwitch
+            label="Auto Listening Mode on Playback"
+            checked={settings.autoModeOnPlayback}
+            onChange={(autoModeOnPlayback) => void onUpdateSettings({ autoModeOnPlayback })}
+          />
+
+          <ToggleSwitch
+            label="Auto Beat-Orbit Edge Light on Playback"
+            checked={settings.autoEdgeLightOnPlayback}
+            onChange={(autoEdgeLightOnPlayback) =>
+              void onUpdateSettings({ autoEdgeLightOnPlayback })
+            }
+          />
+
+          <ToggleSwitch
+            label="Online Lyrics Lookup (LRCLIB)"
+            checked={settings.lyricsOnlineLookup}
+            onChange={(lyricsOnlineLookup) => void onUpdateSettings({ lyricsOnlineLookup })}
+          />
+
+          <ToggleSwitch
+            label="Close to System Tray"
+            checked={settings.minimizeToTray}
+            onChange={(minimizeToTray) => void onUpdateSettings({ minimizeToTray })}
+          />
+
+          <ToggleSwitch
+            label="Launch on Windows Startup"
+            checked={settings.launchOnStartup}
+            onChange={(launchOnStartup) => void onUpdateSettings({ launchOnStartup })}
+          />
+
+          <SliderControl
+            label="Companion Opacity"
+            value={settings.companionTransparency}
+            min={0.45}
+            max={1}
+            step={0.05}
+            valueLabel={`${Math.round(settings.companionTransparency * 100)}%`}
+            onChange={(companionTransparency) =>
+              void onUpdateSettings({ companionTransparency })
+            }
+          />
+        </GlassSurface>
+
+        <GlassSurface className="lg:col-span-6 space-y-3 p-5">
+          <div className="mb-1 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+            System
+          </div>
+
+          <SettingRow label="Version" value={runtime.appVersion} />
+          <SettingRow label="Renderer" value={formatRendererLabel(capabilities)} />
+          <SettingRow
+            label="Frame Target"
+            value={`${effectiveQuality.targetFps} FPS (${capabilities.displayRefreshHz} Hz)`}
+          />
+          <SettingRow label="Media Integration" value={runtime.mediaAdapterStatus} />
+          <SettingRow label="Audio Engine" value={runtime.audioAdapterStatus} />
+          <SettingRow label="Lyrics" value={runtime.lyricsStatus} />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.02] px-3.5 py-2.5 text-[12px]">
+            <div className="min-w-0 flex-1">
+              <div className="text-[var(--atmos-text-secondary)]">Software Updates</div>
+              <div className="mt-0.5 truncate font-medium text-[var(--atmos-text-primary)]">
+                {updater.status === "checking"
+                  ? "Checking for updates..."
+                  : updater.status === "up-to-date"
+                    ? `Up to date (v${updater.currentVersion})`
+                    : updater.status === "available"
+                      ? `Update v${updater.availableVersion} available`
+                      : updater.status === "error" && updater.errorMessage
+                        ? updater.errorMessage
+                        : `Installed v${updater.currentVersion}`}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={updater.status === "checking" || updater.status === "downloading" || updater.status === "installing"}
+              onClick={() => void updaterService.checkForUpdates(false)}
+              className="shrink-0 rounded-xl border border-white/12 bg-white/6 px-3 py-1.5 text-[12px] font-medium text-[var(--atmos-text-primary)] transition hover:bg-white/12 disabled:opacity-50"
+            >
+              {updater.status === "checking" ? "Checking..." : "Check for Updates"}
+            </button>
+          </div>
+        </GlassSurface>
+      </div>
+
+      <MediaSessionsPanel
+        media={snapshot.media}
+        onRefresh={onRefreshMedia}
+        onSelectSession={onSelectSession}
+        onControl={onControlMedia}
+      />
+    </div>
+  );
+}
+
+function SettingRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.02] px-3.5 py-2.5 text-[12px]">
+      <span className="text-[var(--atmos-text-secondary)]">{label}</span>
+      <span className="truncate text-right font-medium text-[var(--atmos-text-primary)]">
+        {value}
+      </span>
+    </div>
+  );
+}

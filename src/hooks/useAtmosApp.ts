@@ -1,0 +1,415 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  clearAudioFeatures,
+  publishAudioFeatures,
+  setPulseBandGains,
+} from "@/lib/audioFeatureBus";
+import { extractPaletteFromDataUrl } from "@/lib/colorExtractor";
+import { publishLyricsUpdated } from "@/lib/lyricsBus";
+import { setSleepCompleteHandler } from "@/lib/sleepTimerStore";
+import { applyThemeCssVariables } from "@/lib/themeValidator";
+import { publishWindowVisibility } from "@/lib/windowActivity";
+import * as bridge from "@/services/tauriBridge";
+import type {
+  AppSettings,
+  AppSnapshot,
+  MediaCommandAction,
+  PersonalModeId,
+  PulseConfig,
+  SceneId,
+  WidgetConfig,
+} from "@/types/contracts";
+
+export interface UseAtmosAppResult {
+  snapshot: AppSnapshot | null;
+  loading: boolean;
+  error: string | null;
+  setScene: (sceneId: SceneId) => Promise<void>;
+  updateSceneOptions: (patch: {
+    intensity?: number;
+    speed?: number;
+    albumArtTint?: boolean;
+  }) => Promise<void>;
+  refreshMedia: () => Promise<void>;
+  selectSession: (sessionId: string) => Promise<void>;
+  controlMedia: (action: MediaCommandAction) => Promise<void>;
+  togglePulse: (enabled: boolean) => Promise<void>;
+  updatePulse: (patch: Partial<PulseConfig>) => Promise<void>;
+  refreshDevices: () => Promise<void>;
+  saveWidget: (widget: WidgetConfig) => Promise<void>;
+  resetWidgets: () => Promise<void>;
+  selectMode: (modeId: PersonalModeId) => Promise<void>;
+  chooseTheme: (themeId: string) => Promise<void>;
+  importTheme: (rawJson: string) => Promise<void>;
+  exportTheme: (themeId: string) => Promise<string>;
+  exportThemeFile: (themeId: string) => Promise<string | null>;
+  updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  toggleCompanion: (visible?: boolean) => Promise<void>;
+  toggleWallpaper: (enabled?: boolean) => Promise<void>;
+  toggleLockscreen: (visible?: boolean) => Promise<void>;
+  clearError: () => void;
+}
+
+export function useAtmosApp(): UseAtmosAppResult {
+  const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Sync active theme tokens to CSS variables whenever theme selection changes
+  useEffect(() => {
+    if (!snapshot) return;
+    const activeTheme =
+      snapshot.themes.find((t) => t.theme.id === snapshot.settings.activeThemeId)?.theme ??
+      snapshot.themes[0]?.theme;
+    if (activeTheme) {
+      applyThemeCssVariables(
+        activeTheme,
+        snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null,
+        snapshot.settings.appFontFamily,
+      );
+    }
+    setPulseBandGains({
+      bassGain: snapshot.pulse.config.bassGain,
+      midGain: snapshot.pulse.config.midGain,
+      highGain: snapshot.pulse.config.highGain,
+    });
+  }, [snapshot]);
+
+  // Extract palette from real album artwork when enabled
+  const artworkDataUrl = snapshot?.media.artworkDataUrl ?? null;
+  const albumArtTint = snapshot?.scene.albumArtTint ?? false;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!albumArtTint || !artworkDataUrl) {
+      return;
+    }
+    void extractPaletteFromDataUrl(artworkDataUrl).then((palette) => {
+      if (cancelled || palette.length === 0) return;
+      setSnapshot((prev) =>
+        prev
+          ? {
+              ...prev,
+              scene: { ...prev.scene, extractedPalette: palette },
+            }
+          : prev,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [artworkDataUrl, albumArtTint]);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let mounted = true;
+
+    async function boot() {
+      try {
+        const initial = await bridge.getInitialSnapshot();
+        if (!mounted) return;
+        setSnapshot(initial);
+        setLoading(false);
+
+        unlisten = await bridge.subscribeAtmosEvents({
+          onSnapshot: (next) => {
+            if (!mounted) return;
+            setSnapshot(next);
+          },
+          onMedia: (media) => {
+            if (!mounted) return;
+            setSnapshot((prev) => (prev ? { ...prev, media } : prev));
+          },
+          onAudio: (features) => {
+            if (!mounted) return;
+            publishAudioFeatures(features);
+          },
+          onPulse: (pulse) => {
+            if (!mounted) return;
+            if (pulse.status !== "active") {
+              clearAudioFeatures();
+            }
+            setSnapshot((prev) => (prev ? { ...prev, pulse } : prev));
+          },
+          onWindowVisibility: (visibility) => {
+            if (!mounted) return;
+            publishWindowVisibility(visibility);
+          },
+          onLyricsUpdated: (trackKey) => {
+            if (!mounted) return;
+            publishLyricsUpdated(trackKey);
+          },
+        });
+      } catch (err) {
+        if (!mounted) return;
+        setError(err instanceof Error ? err.message : "Failed to load Atmos state.");
+        setLoading(false);
+      }
+    }
+
+    void boot();
+
+    return () => {
+      mounted = false;
+      unlisten?.();
+    };
+  }, []);
+
+  const wrap = useCallback(async (action: () => Promise<void>) => {
+    try {
+      setError(null);
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  const setScene = useCallback(
+    async (sceneId: SceneId) => {
+      await wrap(async () => {
+        const scene = await bridge.setActiveScene(sceneId);
+        setSnapshot((prev) => (prev ? { ...prev, scene } : prev));
+      });
+    },
+    [wrap],
+  );
+
+  const updateSceneOptions = useCallback(
+    async (patch: { intensity?: number; speed?: number; albumArtTint?: boolean }) => {
+      await wrap(async () => {
+        const scene = await bridge.updateSceneConfig({
+          ...patch,
+          extractedPalette: patch.albumArtTint === false ? null : undefined,
+        });
+        setSnapshot((prev) => (prev ? { ...prev, scene } : prev));
+      });
+    },
+    [wrap],
+  );
+
+  const refreshMedia = useCallback(async () => {
+    await wrap(async () => {
+      const media = await bridge.refreshMediaState();
+      setSnapshot((prev) => (prev ? { ...prev, media } : prev));
+    });
+  }, [wrap]);
+
+  const selectSession = useCallback(
+    async (sessionId: string) => {
+      await wrap(async () => {
+        const media = await bridge.selectMediaSession(sessionId);
+        setSnapshot((prev) => (prev ? { ...prev, media } : prev));
+      });
+    },
+    [wrap],
+  );
+
+  const controlMedia = useCallback(
+    async (action: MediaCommandAction) => {
+      await wrap(async () => {
+        const media = await bridge.sendMediaCommand(action);
+        setSnapshot((prev) => (prev ? { ...prev, media } : prev));
+      });
+    },
+    [wrap],
+  );
+
+  const togglePulse = useCallback(
+    async (enabled: boolean) => {
+      await wrap(async () => {
+        const pulse = await bridge.setPulseEnabled(enabled);
+        if (!enabled || pulse.status !== "active") {
+          clearAudioFeatures();
+        }
+        setSnapshot((prev) => (prev ? { ...prev, pulse } : prev));
+      });
+    },
+    [wrap],
+  );
+
+  const updatePulse = useCallback(
+    async (patch: Partial<PulseConfig>) => {
+      await wrap(async () => {
+        const pulse = await bridge.updatePulseConfig(patch);
+        setSnapshot((prev) => (prev ? { ...prev, pulse } : prev));
+      });
+    },
+    [wrap],
+  );
+
+  const refreshDevices = useCallback(async () => {
+    await wrap(async () => {
+      const pulse = await bridge.refreshAudioDevices();
+      setSnapshot((prev) => (prev ? { ...prev, pulse } : prev));
+    });
+  }, [wrap]);
+
+  const saveWidget = useCallback(
+    async (widget: WidgetConfig) => {
+      await wrap(async () => {
+        const widgets = await bridge.saveWidgetConfig(widget);
+        setSnapshot((prev) => (prev ? { ...prev, widgets } : prev));
+      });
+    },
+    [wrap],
+  );
+
+  const resetWidgets = useCallback(async () => {
+    await wrap(async () => {
+      const widgets = await bridge.resetWidgetsLayout();
+      setSnapshot((prev) => (prev ? { ...prev, widgets } : prev));
+    });
+  }, [wrap]);
+
+  const selectMode = useCallback(
+    async (modeId: PersonalModeId) => {
+      await wrap(async () => {
+        const next = await bridge.applyPersonalMode(modeId);
+        setSnapshot(next);
+      });
+    },
+    [wrap],
+  );
+
+  const chooseTheme = useCallback(
+    async (themeId: string) => {
+      await wrap(async () => {
+        const next = await bridge.selectTheme(themeId);
+        setSnapshot(next);
+      });
+    },
+    [wrap],
+  );
+
+  const importTheme = useCallback(
+    async (rawJson: string) => {
+      await wrap(async () => {
+        const next = await bridge.importAtmosTheme(rawJson);
+        setSnapshot(next);
+      });
+    },
+    [wrap],
+  );
+
+  const exportTheme = useCallback(async (themeId: string) => {
+    return bridge.exportAtmosTheme(themeId);
+  }, []);
+
+  const exportThemeFile = useCallback(async (themeId: string) => {
+    return bridge.exportAtmosThemeFile(themeId);
+  }, []);
+
+  const updateSettings = useCallback(
+    async (patch: Partial<AppSettings>) => {
+      await wrap(async () => {
+        const settings = await bridge.updateAppSettings(patch);
+        setSnapshot((prev) => (prev ? { ...prev, settings } : prev));
+      });
+    },
+    [wrap],
+  );
+
+  const toggleCompanion = useCallback(
+    async (visible?: boolean) => {
+      await wrap(async () => {
+        const nextVisible = await bridge.toggleCompanionWindow(visible);
+        setSnapshot((prev) =>
+          prev ? { ...prev, settings: { ...prev.settings, companionVisible: nextVisible } } : prev,
+        );
+      });
+    },
+    [wrap],
+  );
+
+  const toggleWallpaper = useCallback(
+    async (enabled?: boolean) => {
+      await wrap(async () => {
+        const nextEnabled = await bridge.toggleWallpaperWindow(enabled);
+        setSnapshot((prev) =>
+          prev
+            ? {
+                ...prev,
+                settings: { ...prev.settings, desktopWallpaperEnabled: nextEnabled },
+              }
+            : prev,
+        );
+      });
+    },
+    [wrap],
+  );
+
+  const toggleLockscreen = useCallback(
+    async (visible?: boolean) => {
+      await wrap(async () => {
+        await bridge.toggleLockscreenWindow(visible);
+      });
+    },
+    [wrap],
+  );
+
+  const prevPlayingRef = useRef<boolean>(false);
+  const playbackStatus = snapshot?.media.activeSession?.playbackStatus;
+  const autoModeOnPlayback = snapshot?.settings.autoModeOnPlayback ?? false;
+  const autoEdgeLightOnPlayback = snapshot?.settings.autoEdgeLightOnPlayback ?? false;
+  const activeModeId = snapshot?.settings.activeModeId;
+
+  useEffect(() => {
+    const isPlayingNow = playbackStatus === "playing";
+    const startedPlaying = !prevPlayingRef.current && isPlayingNow;
+    const stoppedPlaying = prevPlayingRef.current && !isPlayingNow;
+    prevPlayingRef.current = isPlayingNow;
+
+    if (startedPlaying && autoModeOnPlayback && activeModeId !== "listening") {
+      void selectMode("listening");
+    }
+    if (autoEdgeLightOnPlayback) {
+      if (startedPlaying) {
+        void updateSettings({ screenEdgeLight: "beat-orbit" });
+      } else if (stoppedPlaying) {
+        void updateSettings({ screenEdgeLight: "off" });
+      }
+    }
+  }, [
+    playbackStatus,
+    autoModeOnPlayback,
+    autoEdgeLightOnPlayback,
+    activeModeId,
+    selectMode,
+    updateSettings,
+  ]);
+
+  useEffect(() => {
+    setSleepCompleteHandler(() => {
+      void controlMedia("pause");
+      void setScene("still");
+      void updateSettings({ screenEdgeLight: "off" });
+    });
+    return () => setSleepCompleteHandler(null);
+  }, [controlMedia, setScene, updateSettings]);
+
+  return {
+    snapshot,
+    loading,
+    error,
+    setScene,
+    updateSceneOptions,
+    refreshMedia,
+    selectSession,
+    controlMedia,
+    togglePulse,
+    updatePulse,
+    refreshDevices,
+    saveWidget,
+    resetWidgets,
+    selectMode,
+    chooseTheme,
+    importTheme,
+    exportTheme,
+    exportThemeFile,
+    updateSettings,
+    toggleCompanion,
+    toggleWallpaper,
+    toggleLockscreen,
+    clearError: () => setError(null),
+  };
+}

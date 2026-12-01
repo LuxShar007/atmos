@@ -1,0 +1,835 @@
+use crate::audio::{PulseConfigPatch, PulseState};
+use crate::events;
+use crate::lyrics::{
+    default_music_search_dirs, fetch_lrclib_opt_in, normalize_track_key, scan_local_lrc_for_track,
+    TrackLyricsLookupResult, TrackLyricsRecord,
+};
+use crate::media::{MediaAdapter, MediaCommandAction, MediaState};
+use crate::scene::{SceneConfig, SceneId, ScenePatch};
+use crate::state::{AppSnapshot, AppState};
+use crate::storage::{AppSettings, AppSettingsPatch, PersonalModeId};
+use crate::widgets::WidgetConfig;
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+
+#[tauri::command]
+pub fn get_app_snapshot(state: State<'_, AppState>) -> AppSnapshot {
+    state.snapshot()
+}
+
+#[tauri::command]
+pub fn set_active_scene(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    scene_id: SceneId,
+) -> Result<SceneConfig, String> {
+    let config = state.set_active_scene(scene_id)?;
+    events::emit_snapshot(&app, &state.snapshot());
+    Ok(config)
+}
+
+#[tauri::command]
+pub fn update_scene_config(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    patch: ScenePatch,
+) -> Result<SceneConfig, String> {
+    let config = state.update_scene_config(patch)?;
+    events::emit_snapshot(&app, &state.snapshot());
+    Ok(config)
+}
+
+#[tauri::command]
+pub fn refresh_media_state(app: AppHandle, state: State<'_, AppState>) -> MediaState {
+    let preferred = state
+        .preferred_media_session_id
+        .lock()
+        .ok()
+        .and_then(|g| g.clone());
+    let media = state.media_adapter.snapshot(preferred.as_deref());
+    events::emit_media(&app, &media);
+    media
+}
+
+#[tauri::command]
+pub fn select_media_session(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    session_id: String,
+) -> MediaState {
+    if let Ok(mut guard) = state.preferred_media_session_id.lock() {
+        *guard = Some(session_id.clone());
+    }
+    let media = state.media_adapter.snapshot(Some(&session_id));
+    events::emit_media(&app, &media);
+    media
+}
+
+#[tauri::command]
+pub fn send_media_command(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    action: MediaCommandAction,
+) -> Result<MediaState, String> {
+    let preferred = state
+        .preferred_media_session_id
+        .lock()
+        .ok()
+        .and_then(|g| g.clone());
+    let media = state
+        .media_adapter
+        .send_command(action, preferred.as_deref())?;
+    events::emit_media(&app, &media);
+    Ok(media)
+}
+
+#[tauri::command]
+pub fn set_pulse_enabled(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> PulseState {
+    let pulse = state.audio_engine.set_enabled(enabled);
+    events::emit_pulse_state(&app, &pulse);
+    pulse
+}
+
+#[tauri::command]
+pub fn update_pulse_config(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    patch: PulseConfigPatch,
+) -> PulseState {
+    let pulse = state.audio_engine.update_config(
+        patch.selected_device_id,
+        patch.sensitivity,
+        patch.animation_intensity,
+        patch.bass_gain,
+        patch.mid_gain,
+        patch.high_gain,
+    );
+    events::emit_pulse_state(&app, &pulse);
+    pulse
+}
+
+#[tauri::command]
+pub fn refresh_audio_devices(app: AppHandle, state: State<'_, AppState>) -> PulseState {
+    let pulse = state.audio_engine.refresh_devices();
+    events::emit_pulse_state(&app, &pulse);
+    pulse
+}
+
+#[tauri::command]
+pub fn save_widget_config(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    widget: WidgetConfig,
+) -> Result<Vec<WidgetConfig>, String> {
+    let list = state
+        .store
+        .upsert_widget(&widget)
+        .map_err(|e| format!("Failed to save widget config: {e}"))?;
+    events::emit_snapshot(&app, &state.snapshot());
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn reset_widgets_layout(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<WidgetConfig>, String> {
+    let list = state
+        .store
+        .reset_widgets()
+        .map_err(|e| format!("Failed to reset widgets: {e}"))?;
+    events::emit_snapshot(&app, &state.snapshot());
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn apply_personal_mode(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mode_id: PersonalModeId,
+) -> Result<AppSnapshot, String> {
+    let snapshot = state.apply_personal_mode(mode_id)?;
+    events::emit_snapshot(&app, &snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+pub fn select_theme(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    theme_id: String,
+) -> Result<AppSnapshot, String> {
+    let snapshot = state.snapshot();
+    if !snapshot.themes.iter().any(|t| t.theme.id == theme_id) {
+        return Err(format!("Unknown theme id `{theme_id}`."));
+    }
+    state.update_settings(AppSettingsPatch {
+        active_theme_id: Some(theme_id),
+        ..Default::default()
+    })?;
+    let updated = state.snapshot();
+    events::emit_snapshot(&app, &updated);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn import_atmos_theme(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    raw_json: String,
+) -> Result<AppSnapshot, String> {
+    let saved = state.store.save_imported_theme(&raw_json)?;
+    state.update_settings(AppSettingsPatch {
+        active_theme_id: Some(saved.theme.id),
+        ..Default::default()
+    })?;
+    let updated = state.snapshot();
+    events::emit_snapshot(&app, &updated);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn export_atmos_theme(state: State<'_, AppState>, theme_id: String) -> Result<String, String> {
+    let snapshot = state.snapshot();
+    let theme = snapshot
+        .themes
+        .into_iter()
+        .find(|t| t.theme.id == theme_id)
+        .map(|r| r.theme)
+        .ok_or_else(|| format!("Theme `{theme_id}` not found."))?;
+    serde_json::to_string_pretty(&theme).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn export_atmos_theme_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    theme_id: String,
+) -> Result<String, String> {
+    let snapshot = state.snapshot();
+    let theme = snapshot
+        .themes
+        .into_iter()
+        .find(|t| t.theme.id == theme_id)
+        .map(|r| r.theme)
+        .ok_or_else(|| format!("Theme `{theme_id}` not found."))?;
+
+    let json = serde_json::to_string_pretty(&theme).map_err(|e| e.to_string())?;
+    let base_dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .or_else(|_| app.path().app_data_dir())
+        .map_err(|e| format!("Unable to locate export folder: {e}"))?;
+    std::fs::create_dir_all(&base_dir)
+        .map_err(|e| format!("Unable to prepare export folder: {e}"))?;
+
+    let safe_id: String = theme
+        .id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let filename = if safe_id.is_empty() {
+        "theme.atmos.json".to_string()
+    } else {
+        format!("{safe_id}.atmos.json")
+    };
+    let dest = base_dir.join(filename);
+    std::fs::write(&dest, json).map_err(|e| format!("Failed to write theme file: {e}"))?;
+    Ok(dest.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn update_app_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    patch: AppSettingsPatch,
+) -> Result<AppSettings, String> {
+    let startup_changed = patch.launch_on_startup;
+    let edit_mode_changed = patch.wallpaper_edit_mode;
+    let monitor_changed = patch.wallpaper_monitor_index.is_some();
+    let settings = state.update_settings(patch)?;
+    if let Some(companion) = app.get_webview_window("companion") {
+        let _ = companion.set_always_on_top(settings.companion_always_on_top);
+        let _ = companion.set_skip_taskbar(settings.companion_skip_taskbar);
+        #[cfg(windows)]
+        crate::platform::windows::windows_window::set_companion_click_through(
+            &companion,
+            settings.companion_click_through,
+        );
+    }
+    #[cfg(windows)]
+    if let Some(enabled) = startup_changed {
+        crate::platform::windows::windows_window::set_windows_startup_enabled(enabled);
+    }
+    #[cfg(windows)]
+    if let Some(edit_mode) = edit_mode_changed {
+        if let Some(wp) = app.get_webview_window("wallpaper") {
+            crate::platform::windows::windows_window::set_wallpaper_edit_mode(&wp, edit_mode);
+        }
+    }
+    if monitor_changed {
+        if let Some(wp) = app.get_webview_window("wallpaper") {
+            let bounds = resolve_app_wallpaper_bounds(&app, settings.wallpaper_monitor_index);
+            let _ = wp.set_position(tauri::PhysicalPosition::new(bounds.x, bounds.y));
+            let _ = wp.set_size(tauri::PhysicalSize::new(bounds.width, bounds.height));
+        }
+    }
+    events::emit_snapshot(&app, &state.snapshot());
+    Ok(settings)
+}
+
+#[tauri::command]
+pub fn show_main_window_cmd(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
+#[tauri::command]
+pub async fn toggle_companion_window(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    visible: Option<bool>,
+) -> Result<bool, String> {
+    toggle_companion_internal(&app, &state, visible)
+}
+
+pub fn toggle_companion_internal(
+    app: &AppHandle,
+    state: &AppState,
+    visible: Option<bool>,
+) -> Result<bool, String> {
+    let current = state.settings.lock().map(|g| g.clone()).unwrap_or_default();
+    let target_visible = visible.unwrap_or(!current.companion_visible);
+
+    if target_visible {
+        let orb_width = 392.0;
+        let orb_height = 336.0;
+        let monitor = app.primary_monitor().ok().flatten().or_else(|| {
+            app.get_webview_window("main")
+                .and_then(|w| w.current_monitor().ok().flatten())
+        });
+        let (x, y) = if let Some(mon) = monitor {
+            let scale = mon.scale_factor().max(1.0);
+            let pos = mon.position();
+            let size = mon.size();
+            let mon_x = pos.x as f64 / scale;
+            let mon_y = pos.y as f64 / scale;
+            let mon_w = size.width as f64 / scale;
+            (mon_x + (mon_w - orb_width) / 2.0, mon_y + 12.0)
+        } else {
+            (780.0, 12.0)
+        };
+
+        let win = if let Some(existing) = app.get_webview_window("companion") {
+            existing
+        } else {
+            WebviewWindowBuilder::new(
+                app,
+                "companion",
+                WebviewUrl::App("index.html?window=companion".into()),
+            )
+            .title("Atmos Orb")
+            .position(x, y)
+            .inner_size(orb_width, orb_height)
+            .transparent(true)
+            .decorations(false)
+            .shadow(false)
+            .always_on_top(current.companion_always_on_top)
+            .skip_taskbar(current.companion_skip_taskbar)
+            .resizable(false)
+            .visible(false)
+            .build()
+            .map_err(|e| format!("Failed to create companion orb window: {e}"))?
+        };
+
+        let _ = win.set_always_on_top(current.companion_always_on_top);
+        let _ = win.set_skip_taskbar(current.companion_skip_taskbar);
+        let _ = win.set_position(tauri::LogicalPosition::new(x, y));
+        let _ = win.set_size(tauri::LogicalSize::new(orb_width, orb_height));
+
+        #[cfg(windows)]
+        {
+            crate::platform::windows::windows_window::show_without_activating(&win);
+            crate::platform::windows::windows_window::set_companion_click_through(
+                &win,
+                current.companion_click_through,
+            );
+        }
+        #[cfg(not(windows))]
+        let _ = win.show();
+        events::emit_window_visibility(
+            app,
+            &events::WindowVisibilityEvent {
+                window: "companion".into(),
+                visible: true,
+                minimized: false,
+                focused: false,
+            },
+        );
+    } else if let Some(existing) = app.get_webview_window("companion") {
+        let _ = existing.hide();
+        events::emit_window_visibility(
+            app,
+            &events::WindowVisibilityEvent {
+                window: "companion".into(),
+                visible: false,
+                minimized: false,
+                focused: false,
+            },
+        );
+    }
+
+    state.update_settings(AppSettingsPatch {
+        companion_visible: Some(target_visible),
+        ..Default::default()
+    })?;
+
+    events::emit_snapshot(app, &state.snapshot());
+    Ok(target_visible)
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonitorInfo {
+    pub index: usize,
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub is_primary: bool,
+}
+
+#[tauri::command]
+pub fn list_monitors(app: AppHandle) -> Vec<MonitorInfo> {
+    let primary_name = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .and_then(|m| m.name().cloned());
+    app.available_monitors()
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+        .map(|(index, mon)| {
+            let raw_name = mon
+                .name()
+                .cloned()
+                .unwrap_or_else(|| format!("Display {}", index + 1));
+            let is_primary = primary_name.as_deref() == Some(raw_name.as_str())
+                || (primary_name.is_none() && index == 0);
+            let size = mon.size();
+            MonitorInfo {
+                index,
+                name: format!("Display {} ({}×{})", index + 1, size.width, size.height),
+                width: size.width,
+                height: size.height,
+                is_primary,
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PhysicalMonitorRect {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+pub fn resolve_monitor_bounds(
+    monitors: &[PhysicalMonitorRect],
+    requested_index: Option<usize>,
+    primary_index: Option<usize>,
+) -> PhysicalMonitorRect {
+    if let Some(idx) = requested_index {
+        if let Some(rect) = monitors.get(idx) {
+            return *rect;
+        }
+    }
+    if let Some(p_idx) = primary_index {
+        if let Some(rect) = monitors.get(p_idx) {
+            return *rect;
+        }
+    }
+    monitors.first().copied().unwrap_or(PhysicalMonitorRect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+    })
+}
+
+fn resolve_app_wallpaper_bounds(
+    app: &AppHandle,
+    requested_index: Option<usize>,
+) -> PhysicalMonitorRect {
+    let primary_name = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .and_then(|m| m.name().cloned());
+    let list = app.available_monitors().unwrap_or_default();
+    let mut primary_index = None;
+    let rects: Vec<PhysicalMonitorRect> = list
+        .into_iter()
+        .enumerate()
+        .map(|(idx, mon)| {
+            if primary_index.is_none() && primary_name.as_deref() == mon.name().map(|s| s.as_str())
+            {
+                primary_index = Some(idx);
+            }
+            let pos = mon.position();
+            let size = mon.size();
+            PhysicalMonitorRect {
+                x: pos.x,
+                y: pos.y,
+                width: size.width.max(320),
+                height: size.height.max(240),
+            }
+        })
+        .collect();
+
+    resolve_monitor_bounds(&rects, requested_index, primary_index)
+}
+
+#[tauri::command]
+pub async fn toggle_wallpaper_window(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    enabled: Option<bool>,
+) -> Result<bool, String> {
+    toggle_wallpaper_internal(&app, &state, enabled)
+}
+
+pub fn toggle_wallpaper_internal(
+    app: &AppHandle,
+    state: &AppState,
+    enabled: Option<bool>,
+) -> Result<bool, String> {
+    let current = state.settings.lock().map(|g| g.clone()).unwrap_or_default();
+    let target_enabled = enabled.unwrap_or(!current.desktop_wallpaper_enabled);
+
+    if target_enabled {
+        let bounds = resolve_app_wallpaper_bounds(app, current.wallpaper_monitor_index);
+
+        let win = if let Some(existing) = app.get_webview_window("wallpaper") {
+            existing
+        } else {
+            WebviewWindowBuilder::new(
+                app,
+                "wallpaper",
+                WebviewUrl::App("index.html?window=wallpaper".into()),
+            )
+            .title("Atmos Wallpaper")
+            .position(bounds.x as f64, bounds.y as f64)
+            .inner_size(bounds.width as f64, bounds.height as f64)
+            .decorations(false)
+            .transparent(false)
+            .always_on_top(false)
+            .skip_taskbar(true)
+            .shadow(false)
+            .resizable(false)
+            .focused(false)
+            .visible(false)
+            .build()
+            .map_err(|e| format!("Failed to create desktop wallpaper window: {e}"))?
+        };
+
+        let _ = win.set_skip_taskbar(true);
+        let _ = win.set_always_on_top(false);
+        let _ = win.set_position(tauri::PhysicalPosition::new(bounds.x, bounds.y));
+        let _ = win.set_size(tauri::PhysicalSize::new(bounds.width, bounds.height));
+
+        #[cfg(windows)]
+        crate::platform::windows::windows_window::pin_to_desktop_bottom(&win);
+        #[cfg(not(windows))]
+        let _ = win.show();
+
+        events::emit_window_visibility(
+            app,
+            &events::WindowVisibilityEvent {
+                window: "wallpaper".into(),
+                visible: true,
+                minimized: false,
+                focused: false,
+            },
+        );
+    } else if let Some(existing) = app.get_webview_window("wallpaper") {
+        let _ = existing.hide();
+        events::emit_window_visibility(
+            app,
+            &events::WindowVisibilityEvent {
+                window: "wallpaper".into(),
+                visible: false,
+                minimized: false,
+                focused: false,
+            },
+        );
+    }
+
+    state.update_settings(AppSettingsPatch {
+        desktop_wallpaper_enabled: Some(target_enabled),
+        ..Default::default()
+    })?;
+
+    events::emit_snapshot(app, &state.snapshot());
+    Ok(target_enabled)
+}
+
+#[tauri::command]
+pub async fn toggle_lockscreen_window(
+    app: AppHandle,
+    visible: Option<bool>,
+) -> Result<bool, String> {
+    toggle_lockscreen_internal(&app, visible)
+}
+
+pub fn toggle_lockscreen_internal(app: &AppHandle, visible: Option<bool>) -> Result<bool, String> {
+    let currently_visible = app
+        .get_webview_window("lockscreen")
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false);
+    let target_visible = visible.unwrap_or(!currently_visible);
+
+    if target_visible {
+        let win = if let Some(existing) = app.get_webview_window("lockscreen") {
+            existing
+        } else {
+            WebviewWindowBuilder::new(
+                app,
+                "lockscreen",
+                WebviewUrl::App("index.html?window=lockscreen".into()),
+            )
+            .title("Atmos Lock Screen")
+            .decorations(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .fullscreen(true)
+            .focused(true)
+            .visible(false)
+            .build()
+            .map_err(|e| format!("Failed to create lock screen window: {e}"))?
+        };
+
+        let _ = win.set_always_on_top(true);
+        let _ = win.set_skip_taskbar(true);
+        let _ = win.set_fullscreen(true);
+        let _ = win.show();
+        let _ = win.set_focus();
+
+        events::emit_window_visibility(
+            app,
+            &events::WindowVisibilityEvent {
+                window: "lockscreen".into(),
+                visible: true,
+                minimized: false,
+                focused: true,
+            },
+        );
+    } else if let Some(existing) = app.get_webview_window("lockscreen") {
+        let _ = existing.set_fullscreen(false);
+        let _ = existing.hide();
+        events::emit_window_visibility(
+            app,
+            &events::WindowVisibilityEvent {
+                window: "lockscreen".into(),
+                visible: false,
+                minimized: false,
+                focused: false,
+            },
+        );
+    }
+
+    Ok(target_visible)
+}
+
+#[tauri::command]
+pub fn get_track_lyrics(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    title: String,
+    artist: String,
+    album: Option<String>,
+    duration_secs: Option<f64>,
+    force_online: Option<bool>,
+) -> TrackLyricsLookupResult {
+    let track_key = normalize_track_key(&title, &artist);
+    if track_key.is_empty() {
+        return TrackLyricsLookupResult {
+            record: None,
+            message: Some("No active track metadata".into()),
+        };
+    }
+
+    if let Some(cached) = state.store.load_lyrics(&track_key) {
+        return TrackLyricsLookupResult {
+            record: Some(cached),
+            message: None,
+        };
+    }
+
+    let app_lyrics_dir = app
+        .path()
+        .app_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("atmos"))
+        .join("lyrics");
+    let search_dirs = default_music_search_dirs(app_lyrics_dir);
+    if let Some((raw_lrc, source)) = scan_local_lrc_for_track(&search_dirs, &title, &artist) {
+        if let Ok(saved) = state
+            .store
+            .save_lyrics(&track_key, &title, &artist, &raw_lrc, &source, 0)
+        {
+            return TrackLyricsLookupResult {
+                record: Some(saved),
+                message: None,
+            };
+        }
+    }
+
+    let online_enabled = force_online.unwrap_or(false)
+        || state
+            .settings
+            .lock()
+            .map(|g| g.lyrics_online_lookup)
+            .unwrap_or(false);
+
+    if !online_enabled {
+        return TrackLyricsLookupResult {
+            record: None,
+            message: Some(
+                "No local .lrc found in Music or Atmos library. Import .lrc or enable online lookup."
+                    .into(),
+            ),
+        };
+    }
+
+    match fetch_lrclib_opt_in(&title, &artist, album.as_deref(), duration_secs) {
+        Ok(Some((raw_lrc, source))) => match state
+            .store
+            .save_lyrics(&track_key, &title, &artist, &raw_lrc, source, 0)
+        {
+            Ok(saved) => TrackLyricsLookupResult {
+                record: Some(saved),
+                message: None,
+            },
+            Err(e) => TrackLyricsLookupResult {
+                record: None,
+                message: Some(e),
+            },
+        },
+        Ok(None) => TrackLyricsLookupResult {
+            record: None,
+            message: Some("No matching synced lyrics found on LRCLIB.".into()),
+        },
+        Err(err) => TrackLyricsLookupResult {
+            record: None,
+            message: Some(err),
+        },
+    }
+}
+
+#[tauri::command]
+pub fn save_track_lyrics(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    title: String,
+    artist: String,
+    raw_lrc: String,
+    offset_ms: Option<i32>,
+) -> Result<TrackLyricsRecord, String> {
+    let key = normalize_track_key(&title, &artist);
+    if key.is_empty() {
+        return Err("Track title is required before saving lyrics.".into());
+    }
+    let record = state.store.save_lyrics(
+        &key,
+        &title,
+        &artist,
+        &raw_lrc,
+        "manual",
+        offset_ms.unwrap_or(0),
+    )?;
+    events::emit_lyrics_updated(&app, &record.track_key);
+    Ok(record)
+}
+
+#[tauri::command]
+pub fn update_lyrics_offset(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    track_key: String,
+    offset_ms: i32,
+) -> Result<Option<TrackLyricsRecord>, String> {
+    let res = state.store.update_lyrics_offset(&track_key, offset_ms)?;
+    events::emit_lyrics_updated(&app, &track_key);
+    Ok(res)
+}
+
+#[tauri::command]
+pub fn delete_track_lyrics(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    track_key: String,
+) -> Result<(), String> {
+    state.store.delete_lyrics(&track_key)?;
+    events::emit_lyrics_updated(&app, &track_key);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn list_saved_lyrics(state: State<'_, AppState>) -> Vec<TrackLyricsRecord> {
+    state.store.list_lyrics_library()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_multi_monitor_bounds_and_handles_display_removal_and_restoration() {
+        let primary = PhysicalMonitorRect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        };
+        let secondary_left_4k = PhysicalMonitorRect {
+            x: -3840,
+            y: 0,
+            width: 3840,
+            height: 2160,
+        };
+
+        // Two displays: requesting index 1 picks secondary left 4K display
+        assert_eq!(
+            resolve_monitor_bounds(&[primary, secondary_left_4k], Some(1), Some(0)),
+            secondary_left_4k
+        );
+
+        // Secondary display unplugged: requesting index 1 falls back cleanly to primary
+        assert_eq!(
+            resolve_monitor_bounds(&[primary], Some(1), Some(0)),
+            primary
+        );
+
+        // Secondary display restored: requesting index 1 targets secondary again
+        assert_eq!(
+            resolve_monitor_bounds(&[primary, secondary_left_4k], Some(1), Some(0)),
+            secondary_left_4k
+        );
+
+        // No displays detected: safe 1080p fallback
+        assert_eq!(
+            resolve_monitor_bounds(&[], Some(0), None),
+            PhysicalMonitorRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080
+            }
+        );
+    }
+}

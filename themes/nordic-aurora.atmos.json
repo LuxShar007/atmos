@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "nordic-aurora",
+  "name": "Nordic Aurora",
+  "author": "Project Atmos",
+  "version": "1.0.0",
+  "description": "Deep midnight slate paired with cool iris violet and glacial mist highlights.",
+  "colors": {
+    "background": "#07090E",
+    "surface": "#0F131C",
+    "surfaceElevated": "#161C28",
+    "accent": "#6E7BFF",
+    "highlight": "#A5C4FF",
+    "textPrimary": "#F3F6FC",
+    "textSecondary": "#8F9BB0",
+    "border": "#232B3A"
+  },
+  "typography": {
+    "fontFamily": "inter",
+    "baseScale": 1.0
+  },
+  "motion": {
+    "animationIntensity": 0.95,
+    "glassOpacity": 0.68,
+    "blurRadius": 24
+  },
+  "defaultSceneId": "aurora"
+}

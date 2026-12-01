@@ -1,0 +1,220 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--atmos-font-sans);
+    font-size: calc(14px * var(--atmos-font-scale));
+    color: var(--atmos-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+  }
+
+  body.atmos-main-body {
+    background-color: var(--atmos-bg);
+    overflow: hidden;
+  }
+
+  body.atmos-companion-body {
+    background-color: transparent;
+    overflow: hidden;
+  }
+
+  input,
+  textarea {
+    user-select: text;
+  }
+}
+
+/* Subtle custom scrollbars matching deep graphite surfaces */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+@keyframes atmos-border-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 20px 48px rgba(0, 0, 0, 0.44),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  }
+  50% {
+    box-shadow:
+      0 24px 56px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(var(--atmos-highlight-rgb), 0.24),
+      inset 0 0 0 1px rgba(var(--atmos-accent-rgb), 0.09);
+  }
+}
+
+.atmos-glass {
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.065) 0%,
+    color-mix(in srgb, var(--atmos-surface) calc(var(--atmos-glass-opacity) * 78%), transparent) 55%,
+    color-mix(in srgb, var(--atmos-surface) calc(var(--atmos-glass-opacity) * 86%), transparent) 100%
+  );
+  backdrop-filter: blur(var(--atmos-blur-radius)) saturate(185%) brightness(1.06);
+  -webkit-backdrop-filter: blur(var(--atmos-blur-radius)) saturate(185%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  animation: atmos-border-breathe 8s ease-in-out infinite;
+}
+
+.atmos-glass-sidebar {
+  background: color-mix(
+    in srgb,
+    var(--atmos-surface) calc(var(--atmos-glass-opacity) * 74%),
+    transparent
+  );
+  backdrop-filter: blur(calc(var(--atmos-blur-radius) + 6px)) saturate(185%) brightness(1.04);
+  -webkit-backdrop-filter: blur(calc(var(--atmos-blur-radius) + 6px)) saturate(185%) brightness(1.04);
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
+}
+
+.atmos-hairline {
+  border: 1px solid var(--atmos-border-subtle);
+}
+
+.atmos-accent-ring:focus-visible {
+  outline: 2px solid var(--atmos-accent);
+  outline-offset: 2px;
+}
+
+/* Lyrics Motion Choreography Primitives */
+.atmos-lyric-word-sweep {
+  color: rgba(255, 255, 255, 0.34);
+  background-image: linear-gradient(
+    90deg,
+    #ffffff 0%,
+    var(--atmos-highlight) 48%,
+    #ffffff var(--w-fill, 0%),
+    rgba(255, 255, 255, 0.32) var(--w-fill, 0%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.atmos-lyric-word-lit {
+  color: #ffffff;
+  text-shadow: 0 0 22px rgba(var(--atmos-accent-rgb), 0.55);
+}
+
+@keyframes atmos-spotlight-sheen {
+  0% {
+    background-position: -120% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+.atmos-lyric-sheen {
+  background-image: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0.85) 35%,
+    var(--atmos-highlight) 50%,
+    rgba(255, 255, 255, 0.92) 65%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: atmos-spotlight-sheen 4.2s linear infinite;
+}
+
+/* Paper Crumple Comic Cutout Lyric Strip */
+.atmos-lyric-paper-comic {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.22em;
+  padding: 0.38em 0.72em;
+  background:
+    linear-gradient(132deg, rgba(0, 0, 0, 0.08) 0%, transparent 28%, rgba(255, 255, 255, 0.32) 48%, rgba(0, 0, 0, 0.06) 66%, transparent 100%),
+    linear-gradient(175deg, #fbf7ec 0%, #ede2ca 100%);
+  color: #141418;
+  border: 2.5px solid #141418;
+  clip-path: polygon(1% 4%, 18% 0%, 42% 3%, 68% 0%, 98% 3%, 100% 24%, 98% 62%, 100% 94%, 82% 100%, 54% 97%, 24% 100%, 2% 96%, 0% 58%);
+  box-shadow: 6px 7px 0 #141418, 0 18px 36px rgba(0, 0, 0, 0.5);
+  transform: rotate(-1.2deg);
+}
+
+.atmos-lyric-paper-word {
+  display: inline-block;
+  padding: 0.04em 0.22em;
+  color: #141418;
+  -webkit-text-fill-color: #141418;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1.5px solid rgba(20, 20, 24, 0.25);
+  box-shadow: 2px 2px 0 rgba(20, 20, 24, 0.85);
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--atmos-accent-rgb), 0.78);
+  text-decoration-thickness: 2.5px;
+  text-underline-offset: 4px;
+}
+
+/* Cloud Drift Soft Bloom */
+@keyframes atmos-cloud-float {
+  0%,
+  100% {
+    transform: translate3d(-12px, 0px, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(14px, -8px, 0) scale(1.06);
+  }
+}
+
+.atmos-cloud-puff {
+  animation: atmos-cloud-float 9s ease-in-out infinite;
+}
+
+/* Spinning Vinyl Record Showcase */
+@keyframes atmos-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.atmos-vinyl-spin {
+  animation: atmos-vinyl-spin 11s linear infinite;
+}
+
+.atmos-vinyl-disc {
+  background:
+    radial-gradient(circle at center, rgba(255, 255, 255, 0.08) 0%, transparent 45%),
+    repeating-radial-gradient(
+      circle at center,
+      #101014 0px,
+      #101014 2px,
+      #191920 3px,
+      #101014 4px
+    );
+}

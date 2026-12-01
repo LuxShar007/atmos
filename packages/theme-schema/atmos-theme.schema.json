@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atmos.local/schemas/atmos-theme.v1.json",
+  "title": "Atmos Declarative Theme Package",
+  "description": "Strict declarative .atmos theme specification (v1). Executable scripts, external URLs, and arbitrary HTML/CSS are forbidden.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "author",
+    "version",
+    "description",
+    "colors",
+    "typography",
+    "motion",
+    "defaultSceneId"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,48}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "background",
+        "surface",
+        "surfaceElevated",
+        "accent",
+        "highlight",
+        "textPrimary",
+        "textSecondary",
+        "border"
+      ],
+      "properties": {
+        "background": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "surface": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "surfaceElevated": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "accent": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "highlight": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "textPrimary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "textSecondary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "border": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fontFamily", "baseScale"],
+      "properties": {
+        "fontFamily": {
+          "type": "string",
+          "enum": ["inter", "system-sans", "segoe-ui", "mono"]
+        },
+        "baseScale": {
+          "type": "number",
+          "minimum": 0.85,
+          "maximum": 1.25
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["animationIntensity", "glassOpacity", "blurRadius"],
+      "properties": {
+        "animationIntensity": { "type": "number", "minimum": 0.0, "maximum": 1.5 },
+        "glassOpacity": { "type": "number", "minimum": 0.2, "maximum": 0.95 },
+        "blurRadius": { "type": "number", "minimum": 0, "maximum": 40 }
+      }
+    },
+    "defaultSceneId": {
+      "type": "string",
+      "enum": ["drift", "aurora", "still", "pulse", "focus"]
+    }
+  }
+}

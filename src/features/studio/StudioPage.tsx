@@ -1,0 +1,524 @@
+import { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  Download,
+  FileCode2,
+  Palette,
+  Save,
+  ShieldAlert,
+  Sliders,
+  Upload,
+} from "lucide-react";
+import { GlassSurface } from "@/components/GlassSurface";
+import { SectionHeader } from "@/components/SectionHeader";
+import { SliderControl } from "@/components/SliderControl";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { applyThemeCssVariables, validateAtmosThemeJson } from "@/lib/themeValidator";
+import type {
+  AppSnapshot,
+  AtmosTheme,
+  PersonalModeId,
+  ThemeFontFamily,
+} from "@/types/contracts";
+
+interface StudioPageProps {
+  snapshot: AppSnapshot;
+  onSelectMode: (modeId: PersonalModeId) => Promise<void>;
+  onSelectTheme: (themeId: string) => Promise<void>;
+  onImportTheme: (rawJson: string) => Promise<void>;
+  onExportTheme: (themeId: string) => Promise<string>;
+  onExportThemeFile: (themeId: string) => Promise<string | null>;
+  onUpdateSceneOptions: (patch: { intensity?: number; speed?: number; albumArtTint?: boolean }) => Promise<void>;
+}
+
+function slugifyThemeId(name: string): string {
+  const cleaned = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 42);
+  return cleaned.length >= 2 ? cleaned : "custom-theme";
+}
+
+export function StudioPage({
+  snapshot,
+  onSelectMode,
+  onSelectTheme,
+  onImportTheme,
+  onExportTheme,
+  onExportThemeFile,
+  onUpdateSceneOptions,
+}: StudioPageProps) {
+  const [importText, setImportText] = useState("");
+  const [statusMessage, setStatusMessage] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const activeTheme =
+    snapshot.themes.find((t) => t.theme.id === snapshot.settings.activeThemeId)?.theme ??
+    snapshot.themes[0]?.theme;
+  const activeRecord = snapshot.themes.find(
+    (t) => t.theme.id === snapshot.settings.activeThemeId,
+  );
+
+  const handleImportSubmit = async () => {
+    const check = validateAtmosThemeJson(importText);
+    if (!check.valid || !check.theme) {
+      setStatusMessage({
+        ok: false,
+        message: check.errors.join(" "),
+      });
+      return;
+    }
+
+    try {
+      await onImportTheme(importText);
+      setStatusMessage({
+        ok: true,
+        message: `Imported "${check.theme.name}".`,
+      });
+      setImportText("");
+    } catch (err) {
+      setStatusMessage({
+        ok: false,
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
+
+  const handleExport = async () => {
+    if (!activeTheme) return;
+    try {
+      const savedPath = await onExportThemeFile(activeTheme.id);
+      if (savedPath) {
+        setStatusMessage({
+          ok: true,
+          message: `Saved ${savedPath}`,
+        });
+        return;
+      }
+
+      const json = await onExportTheme(activeTheme.id);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${activeTheme.id}.atmos.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setStatusMessage({
+        ok: true,
+        message: `Exported ${activeTheme.id}.atmos.json`,
+      });
+    } catch (err) {
+      setStatusMessage({
+        ok: false,
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImportText(reader.result);
+        setStatusMessage(null);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        title="Studio"
+        action={
+          <button
+            type="button"
+            onClick={() => void handleExport()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.04] px-3.5 py-1.5 text-[12px] font-medium text-[var(--atmos-text-primary)] backdrop-blur-md hover:border-[rgba(var(--atmos-accent-rgb),0.5)]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export .atmos
+          </button>
+        }
+      />
+
+      {/* Personal Modes */}
+      <GlassSurface className="p-5">
+        <div className="mb-3 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+          Modes
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {snapshot.modes.map((mode) => {
+            const active = mode.id === snapshot.settings.activeModeId;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => void onSelectMode(mode.id)}
+                className={`cursor-pointer rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                  active
+                    ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.18)]"
+                    : "border-[var(--atmos-border-subtle)] bg-white/[0.03] hover:bg-white/[0.06]"
+                }`}
+              >
+                <span className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                  {mode.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </GlassSurface>
+
+      {/* Themes, Workshop & Live Preview */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <GlassSurface className="lg:col-span-5 space-y-4 p-5">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+            <Palette className="h-4 w-4 text-[var(--atmos-highlight)]" />
+            <span>Themes</span>
+          </div>
+
+          <div className="space-y-2">
+            {snapshot.themes.map(({ theme }) => {
+              const active = theme.id === snapshot.settings.activeThemeId;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  onClick={() => {
+                    setStatusMessage(null);
+                    void onSelectTheme(theme.id);
+                  }}
+                  className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                    active
+                      ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.16)]"
+                      : "border-[var(--atmos-border-subtle)] bg-white/[0.025] hover:bg-white/[0.05]"
+                  }`}
+                >
+                  <span className="text-[13px] font-medium text-[var(--atmos-text-primary)]">
+                    {theme.name}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      style={{ backgroundColor: theme.colors.accent }}
+                      className="h-3 w-3 rounded-full border border-white/20"
+                    />
+                    <span
+                      style={{ backgroundColor: theme.colors.highlight }}
+                      className="h-3 w-3 rounded-full border border-white/20"
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-4 border-t border-[var(--atmos-border-subtle)] pt-4">
+            <ToggleSwitch
+              label="Album Art RGB Sync"
+              checked={snapshot.scene.albumArtTint}
+              onChange={(albumArtTint) => void onUpdateSceneOptions({ albumArtTint })}
+            />
+            <SliderControl
+              label="Animation Intensity"
+              value={snapshot.scene.intensity}
+              min={0.2}
+              max={1.4}
+              step={0.05}
+              valueLabel={`${Math.round(snapshot.scene.intensity * 100)}%`}
+              onChange={(intensity) => void onUpdateSceneOptions({ intensity })}
+            />
+          </div>
+        </GlassSurface>
+
+        <div className="space-y-5 lg:col-span-7">
+          <GlassSurface className="overflow-hidden p-0">
+            <div className="border-b border-[var(--atmos-border-subtle)] px-5 py-3 text-[12px] font-medium text-[var(--atmos-text-primary)]">
+              {activeTheme?.name ?? "Preview"}
+            </div>
+            <div className="h-52 w-full">
+              <SceneCanvas
+                sceneId={snapshot.scene.activeSceneId}
+                intensity={snapshot.scene.intensity}
+                speed={snapshot.scene.speed ?? 1.0}
+                qualityProfile={snapshot.settings.qualityProfile}
+                reducedMotion={snapshot.settings.reducedMotion}
+                accentHex={activeTheme?.colors.accent}
+                highlightHex={activeTheme?.colors.highlight}
+                paletteOverride={
+                  snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
+                }
+                pulseActive={snapshot.pulse.status === "active"}
+              />
+            </div>
+          </GlassSurface>
+
+          {activeTheme && (
+            <ThemeWorkshop
+              key={activeTheme.id}
+              activeTheme={activeTheme}
+              isBuiltIn={activeRecord?.isBuiltIn ?? true}
+              onSaveCustomTheme={async (nextTheme) => {
+                const raw = JSON.stringify(nextTheme, null, 2);
+                await onImportTheme(raw);
+                setStatusMessage({
+                  ok: true,
+                  message: `Saved theme "${nextTheme.name}".`,
+                });
+              }}
+              onError={(message) => setStatusMessage({ ok: false, message })}
+            />
+          )}
+
+          <GlassSurface className="space-y-3 p-5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                <FileCode2 className="h-4 w-4 text-[var(--atmos-highlight)]" />
+                <span>Import Theme</span>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--atmos-border-subtle)] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[var(--atmos-text-secondary)] hover:text-white">
+                <Upload className="h-3 w-3" />
+                Open File
+                <input
+                  type="file"
+                  accept=".json,.atmos,.atmos.json"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <textarea
+              value={importText}
+              onChange={(e) => setImportText(e.target.value)}
+              rows={4}
+              placeholder="Paste .atmos JSON"
+              className="w-full rounded-xl border border-[var(--atmos-border-subtle)] bg-black/45 p-3 font-mono text-[11px] text-[var(--atmos-text-primary)] outline-none focus:border-[var(--atmos-accent)]"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                {statusMessage && (
+                  <div
+                    className={`flex items-center gap-1.5 text-[11px] ${
+                      statusMessage.ok ? "text-emerald-300" : "text-amber-300"
+                    }`}
+                  >
+                    {statusMessage.ok ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span className="truncate">{statusMessage.message}</span>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={importText.trim().length === 0}
+                onClick={() => void handleImportSubmit()}
+                className="cursor-pointer rounded-xl bg-[var(--atmos-accent)] px-4 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Import
+              </button>
+            </div>
+          </GlassSurface>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ThemeWorkshop({
+  activeTheme,
+  isBuiltIn,
+  onSaveCustomTheme,
+  onError,
+}: {
+  activeTheme: AtmosTheme;
+  isBuiltIn: boolean;
+  onSaveCustomTheme: (theme: AtmosTheme) => Promise<void>;
+  onError: (msg: string) => void;
+}) {
+  const [name, setName] = useState(() => (isBuiltIn ? `${activeTheme.name} Custom` : activeTheme.name));
+  const [accent, setAccent] = useState(() => activeTheme.colors.accent);
+  const [highlight, setHighlight] = useState(() => activeTheme.colors.highlight);
+  const [surface, setSurface] = useState(() => activeTheme.colors.surface);
+  const [glassOpacity, setGlassOpacity] = useState(() => activeTheme.motion.glassOpacity);
+  const [blurRadius, setBlurRadius] = useState(() => activeTheme.motion.blurRadius);
+  const [fontFamily, setFontFamily] = useState<ThemeFontFamily>(() => activeTheme.typography.fontFamily);
+  const [saving, setSaving] = useState(false);
+
+  // Live preview glass & accent tokens as user edits in Studio; restore persisted theme cleanly on exit
+  useEffect(() => {
+    const draft: AtmosTheme = {
+      ...activeTheme,
+      colors: {
+        ...activeTheme.colors,
+        accent,
+        highlight,
+        surface,
+      },
+      typography: {
+        ...activeTheme.typography,
+        fontFamily,
+      },
+      motion: {
+        ...activeTheme.motion,
+        glassOpacity,
+        blurRadius,
+      },
+    };
+    applyThemeCssVariables(draft);
+    return () => {
+      applyThemeCssVariables(activeTheme);
+    };
+  }, [activeTheme, accent, highlight, surface, glassOpacity, blurRadius, fontFamily]);
+
+  const handleSave = async () => {
+    const cleanName = name.trim() || "Custom Theme";
+    const id = isBuiltIn ? slugifyThemeId(cleanName) : activeTheme.id;
+    const candidate: AtmosTheme = {
+      ...activeTheme,
+      id,
+      name: cleanName,
+      author: isBuiltIn ? "Custom" : activeTheme.author,
+      colors: {
+        ...activeTheme.colors,
+        accent: accent.toUpperCase(),
+        highlight: highlight.toUpperCase(),
+        surface: surface.toUpperCase(),
+      },
+      typography: {
+        ...activeTheme.typography,
+        fontFamily,
+      },
+      motion: {
+        ...activeTheme.motion,
+        glassOpacity,
+        blurRadius,
+      },
+    };
+
+    const validated = validateAtmosThemeJson(JSON.stringify(candidate));
+    if (!validated.valid || !validated.theme) {
+      onError(validated.errors.join(" "));
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await onSaveCustomTheme(validated.theme);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <GlassSurface className="space-y-4 p-5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+          <Sliders className="h-4 w-4 text-[var(--atmos-highlight)]" />
+          <span>Customize Theme</span>
+        </div>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void handleSave()}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--atmos-accent)] px-3.5 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          <Save className="h-3.5 w-3.5" />
+          Save Theme
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block space-y-1">
+          <span className="text-[11px] font-medium text-[var(--atmos-text-secondary)]">Name</span>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full rounded-xl border border-[var(--atmos-border-subtle)] bg-black/40 px-3 py-1.5 text-[12px] text-[var(--atmos-text-primary)] outline-none focus:border-[var(--atmos-accent)]"
+          />
+        </label>
+
+        <label className="block space-y-1">
+          <span className="text-[11px] font-medium text-[var(--atmos-text-secondary)]">Font</span>
+          <select
+            value={fontFamily}
+            onChange={(e) => setFontFamily(e.target.value as ThemeFontFamily)}
+            className="w-full rounded-xl border border-[var(--atmos-border-subtle)] bg-black/45 px-3 py-1.5 text-[12px] text-[var(--atmos-text-primary)] outline-none focus:border-[var(--atmos-accent)]"
+          >
+            <option value="inter">Inter</option>
+            <option value="system-sans">System Sans</option>
+            <option value="segoe-ui">Segoe UI</option>
+            <option value="mono">Monospace</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        <ColorPickerField label="Accent" value={accent} onChange={setAccent} />
+        <ColorPickerField label="Highlight" value={highlight} onChange={setHighlight} />
+        <ColorPickerField label="Surface" value={surface} onChange={setSurface} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <SliderControl
+          label="Glass Opacity"
+          value={glassOpacity}
+          min={0.35}
+          max={0.92}
+          step={0.02}
+          valueLabel={`${Math.round(glassOpacity * 100)}%`}
+          onChange={setGlassOpacity}
+        />
+        <SliderControl
+          label="Glass Blur"
+          value={blurRadius}
+          min={8}
+          max={36}
+          step={1}
+          valueLabel={`${blurRadius} px`}
+          onChange={setBlurRadius}
+        />
+      </div>
+    </GlassSurface>
+  );
+}
+
+function ColorPickerField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (hex: string) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.03] px-3 py-2">
+      <div>
+        <div className="text-[11px] font-medium text-[var(--atmos-text-secondary)]">{label}</div>
+        <div className="font-mono text-[11px] uppercase text-[var(--atmos-text-primary)]">
+          {value}
+        </div>
+      </div>
+      <input
+        type="color"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0"
+      />
+    </label>
+  );
+}

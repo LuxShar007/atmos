@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "crystal-glass",
+  "name": "Crystal Glass",
+  "author": "Project Atmos",
+  "version": "1.0.0",
+  "description": "Unified single-tone frosted crystal glassmorphism with cool silver-ice highlights.",
+  "colors": {
+    "background": "#0C0E14",
+    "surface": "#0E1118",
+    "surfaceElevated": "#0E1118",
+    "accent": "#8FB8FF",
+    "highlight": "#DCE9FF",
+    "textPrimary": "#F6F8FC",
+    "textSecondary": "#A8B1C2",
+    "border": "#272D3B"
+  },
+  "typography": {
+    "fontFamily": "inter",
+    "baseScale": 1.0
+  },
+  "motion": {
+    "animationIntensity": 0.9,
+    "glassOpacity": 0.54,
+    "blurRadius": 28
+  },
+  "defaultSceneId": "aurora"
+}

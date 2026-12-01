@@ -1,0 +1,145 @@
+import { Code2, ExternalLink } from "lucide-react";
+import { CHANGELOG, RELEASES_URL, REPO_SLUG, REPO_URL } from "@/config/release";
+
+export function ChangelogPage() {
+  return (
+    <div className="space-y-8">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-3xl font-semibold tracking-tight text-white">Changelog</h1>
+        <a
+          href={RELEASES_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B8A9FF] hover:underline"
+        >
+          GitHub Releases
+          <ExternalLink className="h-3.5 w-3.5" />
+        </a>
+      </div>
+
+      <div className="space-y-5">
+        {CHANGELOG.map((entry) => (
+          <div
+            key={entry.version}
+            className="rounded-2xl border border-white/8 bg-[#111115] p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-white">v{entry.version}</h2>
+              <span className="text-xs text-white/55">
+                {entry.channel} · {entry.date}
+              </span>
+            </div>
+            <ul className="mt-4 space-y-2 text-sm text-white/65">
+              {entry.highlights.map((item) => (
+                <li key={item} className="flex gap-2.5">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#7C5CFF]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DocumentationPage() {
+  return (
+    <div className="space-y-8">
+      <h1 className="text-3xl font-semibold tracking-tight text-white">Documentation</h1>
+
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="rounded-2xl border border-white/8 bg-[#111115] p-6">
+          <h2 className="text-base font-semibold text-white">Global Shortcuts</h2>
+          <ul className="mt-3 space-y-2 text-sm text-white/65">
+            <li><code className="text-white/90">Ctrl + Alt + O</code> — Toggle Atmos Orb</li>
+            <li><code className="text-white/90">Ctrl + Alt + W</code> — Toggle Home Display Wallpaper</li>
+            <li><code className="text-white/90">Ctrl + Alt + L</code> — Open Live Lock Screen Stage</li>
+            <li><code className="text-white/90">Ctrl + K</code> — Command Palette (inside Atmos)</li>
+          </ul>
+        </div>
+
+        <div className="rounded-2xl border border-white/8 bg-[#111115] p-6">
+          <h2 className="text-base font-semibold text-white">Local Data & Themes</h2>
+          <ul className="mt-3 space-y-2 text-sm text-white/65">
+            <li>Settings, widget layouts, themes, and lyrics cache live in local SQLite (<code className="text-white/85">atmos.db</code>).</li>
+            <li>Custom <code className="text-white/85">.atmos.json</code> themes are validated for size, schema, hex colors, and safe text before import.</li>
+            <li>Online lyrics lookup (LRCLIB) is opt-in and disabled until enabled in Lyrics or Settings.</li>
+          </ul>
+        </div>
+
+        <div className="rounded-2xl border border-white/8 bg-[#111115] p-6 md:col-span-2">
+          <h2 className="text-base font-semibold text-white">Automatic Updates</h2>
+          <p className="mt-2 text-sm leading-relaxed text-white/65">
+            Atmos checks for signed releases after startup, every 24 hours, or manually in
+            Settings. Every update package is verified against Atmos&apos;s public signing key
+            before installation, and never installs without your explicit confirmation.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PrivacyPage() {
+  return (
+    <div className="space-y-6">
+      <h1 className="text-3xl font-semibold tracking-tight text-white">Privacy</h1>
+
+      <div className="space-y-4 rounded-2xl border border-white/8 bg-[#111115] p-6 text-sm leading-relaxed text-white/70">
+        <p>
+          Atmos runs locally on your Windows device. Settings, scenes, widgets, and cached lyrics
+          are stored locally in SQLite without telemetry, analytics, or user accounts.
+        </p>
+        <p>
+          <strong className="text-white">Audio Capture:</strong> Pulse WASAPI loopback capture is
+          opt-in, processes frequency bands in memory on your device, and never records or
+          transmits audio.
+        </p>
+        <p>
+          <strong className="text-white">Network Requests:</strong> Atmos only makes outbound HTTPS
+          requests when you opt into LRCLIB lyrics lookup or when checking/downloading signed
+          updates from GitHub Releases.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function OpenSourcePage() {
+  return (
+    <div className="space-y-6">
+      <h1 className="text-3xl font-semibold tracking-tight text-white">Open Source</h1>
+
+      <div className="rounded-2xl border border-white/8 bg-[#111115] p-6">
+        <p className="text-sm leading-relaxed text-white/70">
+          Atmos is open-source software licensed under the{" "}
+          <strong className="text-white">Mozilla Public License 2.0 (MPL-2.0)</strong>. Source
+          code, issue tracking, release workflows, and third-party notices are maintained on
+          GitHub.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <a
+            href={REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
+          >
+            <Code2 className="h-4 w-4" />
+            {REPO_SLUG}
+          </a>
+          <a
+            href={RELEASES_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/5 px-4 py-2.5 text-sm font-medium text-white/85 transition hover:bg-white/10"
+          >
+            Releases
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}

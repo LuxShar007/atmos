@@ -1,0 +1,643 @@
+import { useEffect, useRef, useState } from "react";
+import { AppWindow, Eye, EyeOff, LayoutGrid, Lock, Monitor, RotateCcw } from "lucide-react";
+import { GlassSurface } from "@/components/GlassSurface";
+import { SectionHeader } from "@/components/SectionHeader";
+import { SliderControl } from "@/components/SliderControl";
+import { ToggleSwitch } from "@/components/ToggleSwitch";
+import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
+import { setFocusTimerDurationMinutes } from "@/lib/focusTimerStore";
+import { clamp } from "@/lib/formatters";
+import { listMonitors } from "@/services/tauriBridge";
+import type {
+  AppSettings,
+  MediaCommandAction,
+  MediaState,
+  MonitorInfo,
+  PulseState,
+  SceneId,
+  ScreenEdgeLightMode,
+  WallpaperCoverStyle,
+  WallpaperShowcaseMode,
+  WidgetConfig,
+  WidgetKind,
+} from "@/types/contracts";
+
+const WIDGET_SUB_OPTIONS: Partial<
+  Record<WidgetKind, ReadonlyArray<{ id: string; label: string }>>
+> = {
+  "now-playing": [
+    { id: "standard", label: "Standard" },
+    { id: "compact", label: "Compact" },
+    { id: "art-focus", label: "Art Focus" },
+  ],
+  "album-artwork": [
+    { id: "card", label: "Card" },
+    { id: "vinyl", label: "Vinyl" },
+    { id: "bleed", label: "Full" },
+  ],
+  "ambient-clock": [
+    { id: "24h", label: "24-Hour" },
+    { id: "12h", label: "12-Hour" },
+    { id: "seconds", label: "Seconds" },
+    { id: "minimal", label: "Minimal" },
+  ],
+  "audio-waveform": [
+    { id: "bars", label: "Bars" },
+    { id: "mirror", label: "Mirror" },
+    { id: "dots", label: "Dots" },
+  ],
+  "scene-switcher": [
+    { id: "grid", label: "Grid" },
+    { id: "row", label: "Row" },
+  ],
+  "lyrics-sync": [
+    { id: "dual", label: "Dual" },
+    { id: "single", label: "Single" },
+  ],
+};
+
+interface WidgetsPageProps {
+  widgets: WidgetConfig[];
+  settings: AppSettings;
+  media: MediaState;
+  pulse: PulseState;
+  activeSceneId: SceneId;
+  onSaveWidget: (widget: WidgetConfig) => Promise<void>;
+  onResetWidgets: () => Promise<void>;
+  onSelectScene: (sceneId: SceneId) => void;
+  onControlMedia: (action: MediaCommandAction) => void;
+  onToggleCompanion: (visible?: boolean) => Promise<void>;
+  onToggleWallpaper: (enabled?: boolean) => Promise<void>;
+  onToggleLockscreen: () => Promise<void>;
+  onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+}
+
+export function WidgetsPage({
+  widgets,
+  settings,
+  media,
+  pulse,
+  activeSceneId,
+  onSaveWidget,
+  onResetWidgets,
+  onSelectScene,
+  onControlMedia,
+  onToggleCompanion,
+  onToggleWallpaper,
+  onToggleLockscreen,
+  onUpdateSettings,
+}: WidgetsPageProps) {
+  const [selectedId, setSelectedId] = useState<string>(widgets[0]?.id ?? "w-now-playing");
+  const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0] ?? null;
+
+  useEffect(() => {
+    void listMonitors().then(setMonitors).catch(() => {});
+  }, []);
+
+  const handleDragStart = (widget: WidgetConfig, e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("button, input, select, [data-resize-handle='true']")) return;
+    e.preventDefault();
+    setSelectedId(widget.id);
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const originX = widget.x;
+    const originY = widget.y;
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      const bounds = canvasRef.current?.getBoundingClientRect();
+      const maxX = bounds ? Math.max(0, bounds.width - widget.width) : 640;
+      const maxY = bounds ? Math.max(0, bounds.height - widget.height) : 420;
+      const nextX = Math.round(clamp(originX + (moveEvent.clientX - startX), 8, maxX));
+      const nextY = Math.round(clamp(originY + (moveEvent.clientY - startY), 8, maxY));
+      const el = document.getElementById(`widget-preview-${widget.id}`);
+      if (el) {
+        el.style.left = `${nextX}px`;
+        el.style.top = `${nextY}px`;
+      }
+    };
+
+    const handleUp = (upEvent: PointerEvent) => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      const bounds = canvasRef.current?.getBoundingClientRect();
+      const maxX = bounds ? Math.max(0, bounds.width - widget.width) : 640;
+      const maxY = bounds ? Math.max(0, bounds.height - widget.height) : 420;
+      const nextX = Math.round(clamp(originX + (upEvent.clientX - startX), 8, maxX));
+      const nextY = Math.round(clamp(originY + (upEvent.clientY - startY), 8, maxY));
+      if (nextX !== originX || nextY !== originY) {
+        void onSaveWidget({ ...widget, x: nextX, y: nextY });
+      }
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+  };
+
+  const handleResizeStart = (widget: WidgetConfig, e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setSelectedId(widget.id);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const originW = widget.width;
+    const originH = widget.height;
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      const nextW = Math.round(clamp(originW + (moveEvent.clientX - startX), 140, 460));
+      const nextH = Math.round(clamp(originH + (moveEvent.clientY - startY), 84, 280));
+      const el = document.getElementById(`widget-preview-${widget.id}`);
+      if (el) {
+        el.style.width = `${nextW}px`;
+        el.style.height = `${nextH}px`;
+      }
+    };
+
+    const handleUp = (upEvent: PointerEvent) => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      const nextW = Math.round(clamp(originW + (upEvent.clientX - startX), 140, 460));
+      const nextH = Math.round(clamp(originH + (upEvent.clientY - startY), 84, 280));
+      if (nextW !== originW || nextH !== originH) {
+        void onSaveWidget({ ...widget, width: nextW, height: nextH });
+      }
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+  };
+
+  const handleAutoArrange = async () => {
+    const visibleList = widgets.filter((w) => w.visible);
+    const colWidth = 304;
+    const rowHeight = 128;
+    const gapX = 20;
+    const gapY = 18;
+    const marginX = 20;
+    const marginY = 20;
+
+    await Promise.all(
+      visibleList.map((w, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        return onSaveWidget({
+          ...w,
+          x: marginX + col * (colWidth + gapX),
+          y: marginY + row * (rowHeight + gapY),
+          width: colWidth,
+          height: rowHeight,
+        });
+      }),
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader
+        title="Widgets"
+        action={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleAutoArrange()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.03] px-3 py-1.5 text-[12px] font-medium text-[var(--atmos-text-secondary)] hover:text-white"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Auto Arrange
+            </button>
+            <button
+              type="button"
+              onClick={() => void onResetWidgets()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.03] px-3 py-1.5 text-[12px] font-medium text-[var(--atmos-text-secondary)] hover:text-white"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={() => void onToggleCompanion()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.18)] px-3.5 py-1.5 text-[12px] font-medium text-[var(--atmos-highlight)] hover:bg-[rgba(var(--atmos-accent-rgb),0.28)]"
+            >
+              <AppWindow className="h-3.5 w-3.5" />
+              {settings.companionVisible ? "Hide Companion" : "Show Companion"}
+            </button>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <GlassSurface className="xl:col-span-8 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
+              Layout
+            </span>
+          </div>
+
+          <div
+            ref={canvasRef}
+            className="relative h-[470px] w-full overflow-hidden rounded-xl border border-[var(--atmos-border-subtle)] bg-[radial-gradient(circle_at_25%_20%,rgba(124,92,255,0.12),transparent_48%),#070709]"
+          >
+            {widgets
+              .filter((w) => w.visible)
+              .map((widget) => (
+                <div
+                  key={widget.id}
+                  id={`widget-preview-${widget.id}`}
+                  onPointerDown={(e) => handleDragStart(widget, e)}
+                  style={{
+                    left: `${widget.x}px`,
+                    top: `${widget.y}px`,
+                    width: `${widget.width}px`,
+                    height: `${widget.height}px`,
+                  }}
+                  className={`absolute cursor-grab active:cursor-grabbing rounded-2xl transition-shadow ${
+                    selected?.id === widget.id
+                      ? "ring-2 ring-[var(--atmos-accent)]"
+                      : "hover:ring-1 hover:ring-white/25"
+                  }`}
+                >
+                  <WidgetRenderer
+                    widget={widget}
+                    media={media}
+                    pulse={pulse}
+                    activeSceneId={activeSceneId}
+                    onSelectScene={onSelectScene}
+                    onControlMedia={onControlMedia}
+                    compact
+                    reducedMotion={settings.reducedMotion}
+                    motionPreset={settings.lyricsMotionPreset}
+                  />
+                  <div
+                    data-resize-handle="true"
+                    title="Resize widget"
+                    onPointerDown={(e) => handleResizeStart(widget, e)}
+                    className={`absolute right-1 bottom-1 h-3.5 w-3.5 cursor-nwse-resize rounded-br-xl border-r-2 border-b-2 transition-opacity ${
+                      selected?.id === widget.id
+                        ? "border-[var(--atmos-highlight)] opacity-90"
+                        : "border-white/30 opacity-0 hover:opacity-80"
+                    }`}
+                  />
+                </div>
+              ))}
+          </div>
+        </GlassSurface>
+
+        <div className="space-y-4 xl:col-span-4">
+          <GlassSurface className="p-4">
+            <div className="mb-3 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+              Components
+            </div>
+            <div className="space-y-1.5">
+              {widgets.map((widget) => {
+                const active = selected?.id === widget.id;
+                return (
+                  <div
+                    key={widget.id}
+                    className={`flex items-center justify-between rounded-xl border px-3 py-2 transition-colors ${
+                      active
+                        ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.12)]"
+                        : "border-[var(--atmos-border-subtle)] bg-white/[0.02]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(widget.id)}
+                      className="flex-1 cursor-pointer text-left text-[12px] font-medium text-[var(--atmos-text-primary)]"
+                    >
+                      {widget.title}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Toggle ${widget.title}`}
+                      onClick={() => void onSaveWidget({ ...widget, visible: !widget.visible })}
+                      className="cursor-pointer rounded-lg p-1 text-[var(--atmos-text-secondary)] hover:bg-white/[0.08] hover:text-white"
+                    >
+                      {widget.visible ? (
+                        <Eye className="h-3.5 w-3.5 text-[var(--atmos-highlight)]" />
+                      ) : (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </GlassSurface>
+
+          {selected && (
+            <GlassSurface className="space-y-4 p-4">
+              <div className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                {selected.title}
+              </div>
+
+              <SliderControl
+                label="Width"
+                value={selected.width}
+                min={140}
+                max={460}
+                step={4}
+                valueLabel={`${selected.width}px`}
+                onChange={(width) => void onSaveWidget({ ...selected, width })}
+              />
+
+              <SliderControl
+                label="Height"
+                value={selected.height}
+                min={84}
+                max={280}
+                step={4}
+                valueLabel={`${selected.height}px`}
+                onChange={(height) => void onSaveWidget({ ...selected, height })}
+              />
+
+              <SliderControl
+                label="Opacity"
+                value={selected.opacity}
+                min={0.35}
+                max={1}
+                step={0.05}
+                valueLabel={`${Math.round(selected.opacity * 100)}%`}
+                onChange={(opacity) => void onSaveWidget({ ...selected, opacity })}
+              />
+
+              <ToggleSwitch
+                label="Theme accent"
+                checked={selected.useThemeAccent}
+                onChange={(useThemeAccent) => void onSaveWidget({ ...selected, useThemeAccent })}
+              />
+
+              {(selected.kind === "personal-quote" || selected.kind === "focus-timer") && (
+                <div className="space-y-2">
+                  <label className="block space-y-1.5">
+                    <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
+                      {selected.kind === "focus-timer" ? "Minutes" : "Text"}
+                    </span>
+                    <input
+                      type={selected.kind === "focus-timer" ? "number" : "text"}
+                      min={selected.kind === "focus-timer" ? 1 : undefined}
+                      max={selected.kind === "focus-timer" ? 90 : undefined}
+                      value={selected.customText ?? ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        void onSaveWidget({ ...selected, customText: val });
+                        if (selected.kind === "focus-timer") {
+                          const num = Number(val);
+                          if (Number.isFinite(num) && num >= 1 && num <= 90) {
+                            setFocusTimerDurationMinutes(num);
+                          }
+                        }
+                      }}
+                      className="w-full rounded-xl border border-[var(--atmos-border-subtle)] bg-black/40 px-3 py-1.5 text-[12px] text-[var(--atmos-text-primary)] outline-none focus:border-[var(--atmos-accent)]"
+                    />
+                  </label>
+                  {selected.kind === "focus-timer" && (
+                    <div className="grid grid-cols-4 gap-1">
+                      {["15", "25", "45", "60"].map((mins) => (
+                        <button
+                          key={mins}
+                          type="button"
+                          onClick={() => {
+                            void onSaveWidget({ ...selected, customText: mins });
+                            setFocusTimerDurationMinutes(Number(mins));
+                          }}
+                          className={`cursor-pointer rounded-lg border py-1 text-[11px] font-medium transition-colors ${
+                            (selected.customText ?? "25") === mins
+                              ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                              : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                          }`}
+                        >
+                          {mins}m
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {WIDGET_SUB_OPTIONS[selected.kind] && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
+                    Style
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {WIDGET_SUB_OPTIONS[selected.kind]!.map((opt) => {
+                      const activeSub =
+                        selected.customText ?? WIDGET_SUB_OPTIONS[selected.kind]![0]!.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => void onSaveWidget({ ...selected, customText: opt.id })}
+                          className={`cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors ${
+                            activeSub === opt.id
+                              ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                              : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </GlassSurface>
+          )}
+
+          <GlassSurface className="space-y-3 p-4">
+            <div className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+              Companion Window
+            </div>
+            <ToggleSwitch
+              label="Always on top"
+              checked={settings.companionAlwaysOnTop}
+              onChange={(companionAlwaysOnTop) => void onUpdateSettings({ companionAlwaysOnTop })}
+            />
+            <ToggleSwitch
+              label="Hide from taskbar"
+              checked={settings.companionSkipTaskbar}
+              onChange={(companionSkipTaskbar) => void onUpdateSettings({ companionSkipTaskbar })}
+            />
+            <ToggleSwitch
+              label="Click-through lock"
+              checked={settings.companionClickThrough}
+              onChange={(companionClickThrough) => void onUpdateSettings({ companionClickThrough })}
+            />
+            <ToggleSwitch
+              label="Mini Dot mode"
+              checked={settings.companionMiniDot}
+              onChange={(companionMiniDot) => void onUpdateSettings({ companionMiniDot })}
+            />
+          </GlassSurface>
+
+          <GlassSurface className="space-y-3 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                <Monitor className="h-4 w-4 text-[var(--atmos-highlight)]" />
+                Desktop Wallpaper
+              </div>
+              <button
+                type="button"
+                onClick={() => void onToggleWallpaper()}
+                className="cursor-pointer rounded-lg border border-[var(--atmos-border-subtle)] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[var(--atmos-text-primary)] transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
+              >
+                {settings.desktopWallpaperEnabled ? "Disable" : "Enable"}
+              </button>
+            </div>
+            <ToggleSwitch
+              label="Show widgets"
+              checked={settings.wallpaperShowWidgets}
+              onChange={(wallpaperShowWidgets) => void onUpdateSettings({ wallpaperShowWidgets })}
+            />
+            <ToggleSwitch
+              label="Show lyrics"
+              checked={settings.wallpaperShowLyrics}
+              onChange={(wallpaperShowLyrics) =>
+                void onUpdateSettings({
+                  wallpaperShowLyrics,
+                  wallpaperShowcaseMode: wallpaperShowLyrics ? "lyrics" : "none",
+                })
+              }
+            />
+            <ToggleSwitch
+              label="Edit widgets on desktop"
+              checked={settings.wallpaperEditMode}
+              onChange={(wallpaperEditMode) => void onUpdateSettings({ wallpaperEditMode })}
+            />
+            <div className="space-y-1.5 pt-1">
+              <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
+                Showcase
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {(
+                  [
+                    { id: "none", label: "Off" },
+                    { id: "lyrics", label: "Lyrics" },
+                    { id: "cover-art", label: "Cover" },
+                    { id: "vinyl", label: "Vinyl" },
+                  ] as ReadonlyArray<{ id: WallpaperShowcaseMode; label: string }>
+                ).map((opt) => {
+                  const activeMode =
+                    settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
+                      ? settings.wallpaperShowcaseMode
+                      : settings.wallpaperShowLyrics
+                        ? "lyrics"
+                        : "none";
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        void onUpdateSettings({
+                          wallpaperShowcaseMode: opt.id,
+                          wallpaperShowLyrics: opt.id === "lyrics",
+                        })
+                      }
+                      className={`cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors ${
+                        activeMode === opt.id
+                          ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                          : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="space-y-1.5 pt-1">
+              <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
+                Screen Edge Light
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: "off", label: "Off" },
+                    { id: "steady", label: "Steady" },
+                    { id: "beat-orbit", label: "Beat Orbit" },
+                  ] as ReadonlyArray<{ id: ScreenEdgeLightMode; label: string }>
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => void onUpdateSettings({ screenEdgeLight: opt.id })}
+                    className={`cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors ${
+                      (settings.screenEdgeLight ?? "off") === opt.id
+                        ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                        : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5 pt-1">
+              <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
+                Cover Art Wallpaper
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: "none", label: "Off" },
+                    { id: "oil-paint", label: "Oil Paint" },
+                    { id: "crumpled-paper", label: "Crumpled" },
+                  ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => void onUpdateSettings({ wallpaperCoverStyle: opt.id })}
+                    className={`cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors ${
+                      (settings.wallpaperCoverStyle ?? "none") === opt.id
+                        ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                        : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {monitors.length > 0 && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
+                  Target Display
+                </span>
+                <select
+                  aria-label="Target wallpaper monitor"
+                  value={settings.wallpaperMonitorIndex === null ? "primary" : String(settings.wallpaperMonitorIndex)}
+                  onChange={(e) => {
+                    const val = e.target.value === "primary" ? null : Number(e.target.value);
+                    void onUpdateSettings({ wallpaperMonitorIndex: val });
+                  }}
+                  className="cursor-pointer rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-1 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
+                >
+                  <option value="primary" className="bg-[#121216]">
+                    Primary Display
+                  </option>
+                  {monitors.map((mon) => (
+                    <option key={mon.index} value={String(mon.index)} className="bg-[#121216]">
+                      {mon.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => void onToggleLockscreen()}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.04] px-3 py-2 text-[12px] font-medium text-[var(--atmos-text-primary)] transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
+            >
+              <Lock className="h-3.5 w-3.5 text-[var(--atmos-highlight)]" />
+              Launch Lock Screen
+            </button>
+          </GlassSurface>
+        </div>
+      </div>
+    </div>
+  );
+}

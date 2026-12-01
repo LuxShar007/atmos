@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "atmos-obsidian",
+  "name": "Atmos Obsidian",
+  "author": "Project Atmos",
+  "version": "1.0.0",
+  "description": "Default near-black obsidian palette with deep graphite surfaces, electric violet accents, and soft lavender highlights.",
+  "colors": {
+    "background": "#09090B",
+    "surface": "#121216",
+    "surfaceElevated": "#18181D",
+    "accent": "#7C5CFF",
+    "highlight": "#B8A9FF",
+    "textPrimary": "#F5F5F7",
+    "textSecondary": "#9A9AA6",
+    "border": "#26262E"
+  },
+  "typography": {
+    "fontFamily": "inter",
+    "baseScale": 1.0
+  },
+  "motion": {
+    "animationIntensity": 0.85,
+    "glassOpacity": 0.72,
+    "blurRadius": 20
+  },
+  "defaultSceneId": "drift"
+}
