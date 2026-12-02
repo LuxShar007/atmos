@@ -453,3 +453,70 @@ fn apply_tray_scene(app: &AppHandle, state: &AppState, scene_id: SceneId) {
         events::emit_snapshot(app, &state.snapshot());
     }
 }
+
+/// Restricts embedded WebView navigation strictly to bundled Tauri origins
+/// (and localhost:1420 in debug dev builds).
+pub fn is_trusted_webview_url(url: &tauri::Url) -> bool {
+    let scheme = url.scheme();
+    let host = url.host_str().unwrap_or("");
+    if (scheme == "tauri" || scheme == "http" || scheme == "https") && host == "tauri.localhost" {
+        return true;
+    }
+    if scheme == "tauri" && host == "localhost" {
+        return true;
+    }
+    #[cfg(debug_assertions)]
+    if scheme == "http" && host == "localhost" && url.port() == Some(1420) {
+        return true;
+    }
+    false
+}
+
+/// Validates that an external link is strictly HTTPS without embedded credentials
+/// or control characters before opening in the system browser.
+pub fn is_allowed_external_https_url(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return false;
+    }
+    let Ok(parsed) = tauri::Url::parse(trimmed) else {
+        return false;
+    };
+    parsed.scheme() == "https"
+        && parsed.host_str().is_some_and(|h| !h.is_empty())
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+
+    #[test]
+    fn blocks_untrusted_webview_navigations() {
+        let trusted = tauri::Url::parse("https://tauri.localhost/index.html").unwrap();
+        let trusted_tauri = tauri::Url::parse("tauri://localhost/index.html").unwrap();
+        let untrusted = tauri::Url::parse("https://evil.example.com/payload").unwrap();
+        let file_url = tauri::Url::parse("file:///C:/Windows/System32/cmd.exe").unwrap();
+
+        assert!(is_trusted_webview_url(&trusted));
+        assert!(is_trusted_webview_url(&trusted_tauri));
+        assert!(!is_trusted_webview_url(&untrusted));
+        assert!(!is_trusted_webview_url(&file_url));
+    }
+
+    #[test]
+    fn validates_external_https_urls_strictly() {
+        assert!(is_allowed_external_https_url(
+            "https://github.com/LuxShar007/atmos-releases"
+        ));
+        assert!(!is_allowed_external_https_url(
+            "http://github.com/LuxShar007/atmos"
+        ));
+        assert!(!is_allowed_external_https_url("javascript:alert(1)"));
+        assert!(!is_allowed_external_https_url("file:///C:/test.exe"));
+        assert!(!is_allowed_external_https_url(
+            "https://user:pass@github.com/"
+        ));
+    }
+}

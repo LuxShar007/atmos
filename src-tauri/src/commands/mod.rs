@@ -331,6 +331,7 @@ pub fn toggle_companion_internal(
                 "companion",
                 WebviewUrl::App("index.html?window=companion".into()),
             )
+            .on_navigation(crate::is_trusted_webview_url)
             .title("Atmos Orb")
             .position(x, y)
             .inner_size(orb_width, orb_height)
@@ -523,6 +524,7 @@ pub fn toggle_wallpaper_internal(
                 "wallpaper",
                 WebviewUrl::App("index.html?window=wallpaper".into()),
             )
+            .on_navigation(crate::is_trusted_webview_url)
             .title("Atmos Wallpaper")
             .position(bounds.x as f64, bounds.y as f64)
             .inner_size(bounds.width as f64, bounds.height as f64)
@@ -603,6 +605,7 @@ pub fn toggle_lockscreen_internal(app: &AppHandle, visible: Option<bool>) -> Res
                 "lockscreen",
                 WebviewUrl::App("index.html?window=lockscreen".into()),
             )
+            .on_navigation(crate::is_trusted_webview_url)
             .title("Atmos Lock Screen")
             .decorations(false)
             .always_on_top(true)

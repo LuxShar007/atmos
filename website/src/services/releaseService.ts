@@ -52,6 +52,12 @@ function parseReleaseNotes(body: string | undefined): string[] {
   return lines.length > 0 ? lines.slice(0, 8) : STABLE_FALLBACK_RELEASE.notes;
 }
 
+const OFFICIAL_ASSET_PREFIX = `https://github.com/${RELEASES_REPO_SLUG}/releases/download/`;
+
+function isTrustedAssetUrl(url: string | undefined): boolean {
+  return typeof url === "string" && url.startsWith(OFFICIAL_ASSET_PREFIX);
+}
+
 export function parseGitHubReleasePayload(
   payload: GitHubReleasePayload,
 ): PublishedReleaseInfo | null {
@@ -65,9 +71,15 @@ export function parseGitHubReleasePayload(
   const checksums = assets.find((a) => a.name === "SHA256SUMS.txt");
   const updaterManifest = assets.find((a) => a.name === "latest.json");
 
-  const installerAvailable = Boolean(installer?.browser_download_url && installer.size > 0);
-  const checksumsAvailable = Boolean(checksums?.browser_download_url);
-  const updaterManifestAvailable = Boolean(updaterManifest?.browser_download_url);
+  const installerAvailable = Boolean(
+    installer && isTrustedAssetUrl(installer.browser_download_url) && installer.size > 0,
+  );
+  const checksumsAvailable = Boolean(
+    checksums && isTrustedAssetUrl(checksums.browser_download_url),
+  );
+  const updaterManifestAvailable = Boolean(
+    updaterManifest && isTrustedAssetUrl(updaterManifest.browser_download_url),
+  );
 
   return {
     ...STABLE_FALLBACK_RELEASE,

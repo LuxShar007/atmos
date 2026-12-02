@@ -6,6 +6,8 @@ struct Migration {
     sql: &'static str,
 }
 
+pub const LATEST_SCHEMA_VERSION: i64 = 3;
+
 const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 1,

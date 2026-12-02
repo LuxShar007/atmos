@@ -1,6 +1,6 @@
 use crate::lyrics::TrackLyricsRecord;
 use crate::scene::{SceneConfig, SceneId};
-use crate::storage::migrations::apply_migrations;
+use crate::storage::migrations::{apply_migrations, current_schema_version, LATEST_SCHEMA_VERSION};
 use crate::themes::{validator::validate_atmos_theme_json, ThemeRecord};
 use crate::widgets::{default_widgets, sanitize_widget_config, WidgetConfig, WidgetKind};
 use rusqlite::{params, Connection, OptionalExtension, Result as SqlResult};
@@ -279,6 +279,16 @@ impl SqliteStore {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
+        if path.exists() {
+            if let Ok(check_conn) = Connection::open(path) {
+                let ver = current_schema_version(&check_conn).unwrap_or(0);
+                drop(check_conn);
+                if ver > 0 && ver < LATEST_SCHEMA_VERSION {
+                    let backup_path = path.with_extension("db.bak");
+                    let _ = std::fs::copy(path, backup_path);
+                }
+            }
+        }
         let conn = Connection::open(path)?;
         Self::from_connection(conn)
     }
@@ -289,6 +299,12 @@ impl SqliteStore {
     }
 
     fn from_connection(conn: Connection) -> SqlResult<Self> {
+        conn.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA synchronous = NORMAL;
+             PRAGMA foreign_keys = ON;
+             PRAGMA busy_timeout = 5000;",
+        )?;
         apply_migrations(&conn)?;
         let store = Self {
             conn: Mutex::new(conn),
@@ -887,5 +903,19 @@ mod tests {
         assert!((parsed.companion_transparency - 0.72).abs() < 1e-6);
         assert_eq!(parsed.quality_profile, QualityProfile::Auto);
         assert_eq!(parsed.target_fps, 60);
+    }
+
+    #[test]
+    fn enforces_sqlite_safety_pragmas() {
+        let store = SqliteStore::open_in_memory().expect("open in-memory db");
+        let conn = store.conn.lock().expect("lock db");
+        let fk: i64 = conn
+            .query_row("PRAGMA foreign_keys;", [], |r| r.get(0))
+            .expect("foreign_keys pragma");
+        let timeout: i64 = conn
+            .query_row("PRAGMA busy_timeout;", [], |r| r.get(0))
+            .expect("busy_timeout pragma");
+        assert_eq!(fk, 1);
+        assert_eq!(timeout, 5000);
     }
 }

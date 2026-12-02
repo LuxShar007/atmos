@@ -42,6 +42,82 @@ export interface UpdaterSnapshot {
 
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
+export type UpdateChannel = "stable" | "beta";
+
+export const STABLE_UPDATE_ENDPOINT =
+  "https://github.com/LuxShar007/atmos-releases/releases/latest/download/latest.json";
+export const BETA_UPDATE_ENDPOINT =
+  "https://github.com/LuxShar007/atmos-releases/releases/download/beta/latest-beta.json";
+const TRUSTED_RELEASE_ORIGIN = "https://github.com/LuxShar007/atmos-releases/";
+
+export function resolveUpdaterChannel(version: string): UpdateChannel {
+  return version.includes("-") ? "beta" : "stable";
+}
+
+interface ParsedSemver {
+  major: number;
+  minor: number;
+  patch: number;
+  prerelease: string | null;
+}
+
+export function parseSemver(raw: string): ParsedSemver | null {
+  const clean = raw.trim().replace(/^v/i, "");
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(clean);
+  if (!match) return null;
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    prerelease: match[4] ?? null,
+  };
+}
+
+export function compareSemver(aRaw: string, bRaw: string): number | null {
+  const a = parseSemver(aRaw);
+  const b = parseSemver(bRaw);
+  if (!a || !b) return null;
+  if (a.major !== b.major) return a.major > b.major ? 1 : -1;
+  if (a.minor !== b.minor) return a.minor > b.minor ? 1 : -1;
+  if (a.patch !== b.patch) return a.patch > b.patch ? 1 : -1;
+  if (a.prerelease === b.prerelease) return 0;
+  if (a.prerelease === null) return 1;
+  if (b.prerelease === null) return -1;
+  return a.prerelease.localeCompare(b.prerelease);
+}
+
+export function validateUpdateCandidate(input: {
+  channel: UpdateChannel;
+  currentVersion: string;
+  targetVersion: string;
+  endpointUrl: string;
+  signaturePresent: boolean;
+  platform: string;
+}): { ok: true } | { ok: false; reason: string } {
+  if (!input.endpointUrl.startsWith("https://") || !input.endpointUrl.startsWith(TRUSTED_RELEASE_ORIGIN)) {
+    return { ok: false, reason: "Update source is not an official HTTPS Atmos release endpoint." };
+  }
+  if (!input.signaturePresent) {
+    return { ok: false, reason: "Unsigned updates are blocked for security." };
+  }
+  if (input.platform !== "windows-x86_64") {
+    return { ok: false, reason: `Unsupported update platform: ${input.platform}` };
+  }
+  const target = parseSemver(input.targetVersion);
+  const current = parseSemver(input.currentVersion);
+  if (!target || !current) {
+    return { ok: false, reason: "Invalid version metadata in update manifest." };
+  }
+  if (input.channel === "stable" && (target.prerelease !== null || input.endpointUrl.includes("latest-beta.json"))) {
+    return { ok: false, reason: "Stable builds reject beta or prerelease update manifests." };
+  }
+  const cmp = compareSemver(input.targetVersion, input.currentVersion);
+  if (cmp === null || cmp <= 0) {
+    return { ok: false, reason: "Downgrades and same-version installs are blocked." };
+  }
+  return { ok: true };
+}
+
 export function classifyUpdateError(
   err: unknown,
   stage: "check" | "download" | "install",
@@ -193,6 +269,7 @@ class AtmosUpdaterController {
 
     try {
       const currentVersion = await getVersion().catch(() => this.snapshot.currentVersion);
+      const channel = resolveUpdaterChannel(currentVersion);
       const update = await check();
       if (!update) {
         this.pendingUpdate = null;
@@ -205,6 +282,25 @@ class AtmosUpdaterController {
           downloadProgressPct: null,
           downloadedBytes: 0,
           totalBytes: null,
+          lastCheckedAt: Date.now(),
+        });
+        return;
+      }
+
+      const validation = validateUpdateCandidate({
+        channel,
+        currentVersion,
+        targetVersion: update.version,
+        endpointUrl: channel === "beta" ? BETA_UPDATE_ENDPOINT : STABLE_UPDATE_ENDPOINT,
+        signaturePresent: true,
+        platform: "windows-x86_64",
+      });
+      if (!validation.ok) {
+        this.pendingUpdate = null;
+        this.emit({
+          status: background ? "idle" : "error",
+          errorKind: background ? null : "invalid-signature",
+          errorMessage: background ? null : validation.reason,
           lastCheckedAt: Date.now(),
         });
         return;

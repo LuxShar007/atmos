@@ -1,33 +1,25 @@
-# Atmos — Code Signing & Windows Trust Strategy
+# Atmos — Windows Code Signing & Packaging Order
 
-## 1. Tauri Updater Signing vs. Windows Authenticode Signing
+## 1. Two Independent Signatures
+Atmos uses **two separate signing layers** that serve different purposes:
+1. **Windows Authenticode (`signtool.exe`):** Proves publisher identity to Windows, Microsoft Defender, and SmartScreen for PE binaries (`atmos.exe`, `atmos-setup.exe`, `WebView2Loader.dll`, `Atmos-Setup.exe`, and NSIS setup/uninstaller binaries).
+2. **Tauri Ed25519/Minisign Updater Signature (`.sig`):** Verified inside `tauri-plugin-updater` using the embedded `pubkey` in `src-tauri/tauri.conf.json`. **Never replace or rotate this key unless intentionally migrating all users.**
 
-These are two separate cryptographic mechanisms:
+## 2. Critical Packaging & Signing Order
+Modifying a binary **after** a signature is applied invalidates that signature. The release workflow enforces this exact order:
+1. Build and **Authenticode-sign** `atmos.exe` and `WebView2Loader.dll` (and `atmos-setup.exe` for the standalone installer) *before* packaging into the updater archive or NSIS wrapper.
+2. Run Tauri NSIS bundling and **Tauri Ed25519 updater signing** (`TAURI_SIGNING_PRIVATE_KEY` + `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) so `.sig` matches the final Authenticode-signed payload.
+3. Build and **Authenticode-sign** `Atmos-Setup.exe` and any outer NSIS `.exe` artifacts.
+4. Verify Authenticode signatures (`signtool verify /pa /v` + publisher subject check) and Tauri `.sig` / `latest.json` (or `latest-beta.json`) parity.
+5. Generate `SHA256SUMS.txt` **last**, over the exact final signed artifacts.
 
-| Mechanism | What It Verifies | Protects |
-| --- | --- | --- |
-| **Tauri Updater Signature** (Minisign Ed25519) | Verifies that an in-app update downloaded from `latest.json` was built with Atmos's private updater key. | Existing Atmos installations upgrading in-app. |
-| **Windows Authenticode Signature** (X.509 Publisher Certificate) | Verifies the publisher's legal/organizational identity to Windows OS and Microsoft Defender SmartScreen. | First-time `.exe` / `.msi` downloads in Edge, Chrome, and Windows Explorer. |
+## 3. Required GitHub Actions Secrets (`LuxShar007/atmos`)
+- `WINDOWS_CODESIGN_CERTIFICATE`: Base64-encoded PFX/P12 code-signing certificate issued by a publicly trusted CA (never self-signed).
+- `WINDOWS_CODESIGN_PASSWORD`: Password for the PFX certificate.
+- `WINDOWS_CODESIGN_SUBJECT`: Expected certificate Subject/Publisher string verified after signing.
+- `TAURI_SIGNING_PRIVATE_KEY` & `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: Existing Tauri updater signing credentials.
+- `RELEASES_REPO_TOKEN`: Fine-grained PAT (`Contents: Read and write` on `LuxShar007/atmos-releases`).
 
-> **Important:** Having a signed Tauri updater package does **not** make the Windows installer trusted by Windows Defender SmartScreen. Until Authenticode signing is configured, first-time users may see a SmartScreen prompt on the `.exe` installer.
-
-## 2. First-Release Distribution Warning
-
-Until a Windows Authenticode certificate is active:
-- The Download page on the Atmos website includes a clear **Windows SmartScreen Notice** explaining that initial builds are unsigned by a Windows publisher certificate.
-- Every GitHub Release publishes `SHA256SUMS.txt` so users can independently verify installer integrity via `Get-FileHash`.
-
-## 3. SignPath Foundation (Open-Source Windows Code Signing)
-
-Because **Atmos** is licensed under an OSI-approved open-source license (**MPL-2.0**), it is eligible to apply for free Windows code signing through the **SignPath Foundation** (`https://signpath.org/`):
-
-### Eligibility & Preparation Checklist
-1. **Public GitHub Repository:** Source code must be publicly hosted on GitHub under `MPL-2.0` (`LICENSE` present at repo root).
-2. **Reproducible CI Builds:** All release artifacts must be built exclusively in GitHub Actions (`.github/workflows/release.yml`) from tagged commits—never uploaded from a local developer workstation.
-3. **Clear Signing Policy:** Document in `SECURITY.md` / `README.md` that SignPath signs only tagged CI artifacts from the official repository.
-4. **Application Steps:**
-   - Apply at `https://about.signpath.io/product/open-source` once the public GitHub repository and initial tagged CI workflow are live.
-   - Once approved, integrate `signpath/github-action-submit-signing-request` into `.github/workflows/release.yml` to sign `atmos-desktop.exe` and the NSIS setup executable before uploading to GitHub Releases.
-
-### Alternative Paid Path
-- **Azure Trusted Signing** or an **OV/EV Code Signing Certificate** (`signtool.exe` with RFC 3161 timestamping) if immediate signing is needed outside SignPath.
+## 4. Fail-Closed Production Policy
+- **Local development builds:** May remain unsigned for fast iteration.
+- **Public beta and stable CI releases (`.github/workflows/release.yml`):** Fail closed if `WINDOWS_CODESIGN_CERTIFICATE`, `WINDOWS_CODESIGN_PASSWORD`, or `WINDOWS_CODESIGN_SUBJECT` is missing, or if `signtool verify` fails.

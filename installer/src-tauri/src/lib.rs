@@ -4,9 +4,44 @@ use tauri::{AppHandle, Emitter};
 
 #[cfg(atmos_embedded_payload)]
 const EMBEDDED_APP_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/atmos-desktop.exe"));
-#[cfg(atmos_embedded_payload)]
+#[cfg(atmos_embedded_loader)]
 const EMBEDDED_LOADER_BYTES: &[u8] =
     include_bytes!(concat!(env!("OUT_DIR"), "/WebView2Loader.dll"));
+
+pub fn verify_embedded_payload() -> Result<usize, String> {
+    #[cfg(atmos_embedded_payload)]
+    {
+        if EMBEDDED_APP_BYTES.is_empty() {
+            return Err("Embedded Atmos application payload is empty.".into());
+        }
+        Ok(EMBEDDED_APP_BYTES.len())
+    }
+    #[cfg(not(atmos_embedded_payload))]
+    {
+        Err("Embedded Atmos application payload is missing from atmos-setup.exe.".into())
+    }
+}
+
+pub fn run_smoke_install(target_dir: &str) -> Result<PathBuf, String> {
+    let install_dir = validate_install_dir(target_dir)?;
+    std::fs::create_dir_all(&install_dir)
+        .map_err(|e| format!("Unable to create {}: {e}", install_dir.display()))?;
+    let target_exe = install_dir.join("Atmos.exe");
+    write_payload_files(&install_dir, &target_exe)?;
+    let meta = std::fs::metadata(&target_exe).map_err(|e| {
+        format!(
+            "Installed Atmos.exe missing at {}: {e}",
+            target_exe.display()
+        )
+    })?;
+    if meta.len() == 0 {
+        return Err(format!(
+            "Installed Atmos.exe is empty at {}",
+            target_exe.display()
+        ));
+    }
+    Ok(target_exe)
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,22 +90,72 @@ pub fn validate_install_dir(raw: &str) -> Result<PathBuf, String> {
     if trimmed.is_empty() {
         return Err("Destination folder cannot be empty.".into());
     }
+    if trimmed.contains('\0') {
+        return Err("Destination folder contains invalid characters.".into());
+    }
+    if trimmed.starts_with("\\\\") || trimmed.starts_with("//") {
+        return Err("Network UNC paths are not supported for installation.".into());
+    }
     let path = PathBuf::from(trimmed);
     if !path.is_absolute() {
         return Err("Destination folder must be an absolute path.".into());
     }
-    let normalized = trimmed.to_ascii_lowercase().replace('/', "\\");
-    let blocked = ["c:\\", "c:\\windows", "c:\\windows\\system32"];
-    if blocked.contains(&normalized.trim_end_matches('\\'))
-        && normalized.trim_end_matches('\\') != "c:"
+    if path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
     {
-        return Err("Cannot install directly into a protected Windows system folder.".into());
+        return Err("Destination folder cannot contain parent directory traversal ('..').".into());
     }
-    if path.parent().is_none() {
+    let normalized = trimmed
+        .to_ascii_lowercase()
+        .replace('/', "\\")
+        .trim_end_matches('\\')
+        .to_string();
+    let blocked_prefixes = [
+        "c:\\windows",
+        "c:\\program files",
+        "c:\\program files (x86)",
+        "c:\\programdata",
+    ];
+    if blocked_prefixes
+        .iter()
+        .any(|p| normalized == *p || normalized.starts_with(&format!("{p}\\")))
+    {
+        return Err("Cannot install into a protected Windows system or global folder.".into());
+    }
+    if path.parent().is_none() || normalized.ends_with(':') {
         return Err(
             "Cannot install directly to a drive root. Choose a subfolder like Atmos.".into(),
         );
     }
+    Ok(path)
+}
+
+pub fn validate_launch_exe_path(raw: &str) -> Result<PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        return Err("Invalid Atmos executable path.".into());
+    }
+    let path = PathBuf::from(trimmed);
+    if !path.is_absolute()
+        || path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err("Invalid Atmos executable path.".into());
+    }
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    if !file_name.eq_ignore_ascii_case("Atmos.exe") {
+        return Err("Only Atmos.exe may be launched from the installer.".into());
+    }
+    let parent = path
+        .parent()
+        .and_then(|p| p.to_str())
+        .ok_or_else(|| "Invalid Atmos install directory.".to_string())?;
+    validate_install_dir(parent)?;
     Ok(path)
 }
 
@@ -113,16 +198,14 @@ fn get_setup_defaults() -> SetupDefaults {
 fn pick_install_folder(current_dir: String) -> Option<String> {
     #[cfg(windows)]
     {
-        let escaped = current_dir.replace('\'', "''");
-        let script = format!(
-            "Add-Type -AssemblyName System.Windows.Forms; \
+        let script = "Add-Type -AssemblyName System.Windows.Forms; \
              $dlg = New-Object System.Windows.Forms.FolderBrowserDialog; \
              $dlg.Description = 'Choose Atmos installation folder'; \
-             if (Test-Path '{escaped}') {{ $dlg.SelectedPath = '{escaped}' }}; \
-             if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $dlg.SelectedPath }}"
-        );
+             if ($env:ATMOS_CURRENT_DIR -and (Test-Path -LiteralPath $env:ATMOS_CURRENT_DIR)) { $dlg.SelectedPath = $env:ATMOS_CURRENT_DIR }; \
+             if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }";
         let out = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-Command", &script])
+            .env("ATMOS_CURRENT_DIR", current_dir)
+            .args(["-NoProfile", "-Command", script])
             .output()
             .ok()?;
         let chosen = String::from_utf8_lossy(&out.stdout).trim().to_string();
@@ -141,54 +224,66 @@ fn pick_install_folder(current_dir: String) -> Option<String> {
 
 fn write_payload_files(install_dir: &Path, target_exe: &Path) -> Result<(), String> {
     let target_loader = install_dir.join("WebView2Loader.dll");
+    let _current_exe = std::env::current_exe().ok();
+
     #[cfg(atmos_embedded_payload)]
     {
         std::fs::write(target_exe, EMBEDDED_APP_BYTES)
             .map_err(|e| format!("Failed to write Atmos.exe: {e}"))?;
-        std::fs::write(&target_loader, EMBEDDED_LOADER_BYTES)
-            .map_err(|e| format!("Failed to write WebView2Loader.dll: {e}"))?;
-        Ok(())
     }
     #[cfg(not(atmos_embedded_payload))]
     {
-        let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let side_by_side = current_exe
-            .parent()
+        let side_by_side = _current_exe
+            .as_ref()
+            .and_then(|exe| exe.parent())
             .map(|p| p.join("atmos-desktop.exe"))
             .filter(|p| p.is_file());
         if let Some(src) = side_by_side {
             std::fs::copy(&src, target_exe)
                 .map_err(|e| format!("Failed to copy Atmos.exe: {e}"))?;
-            if let Some(loader_src) = current_exe
-                .parent()
-                .map(|p| p.join("WebView2Loader.dll"))
-                .filter(|p| p.is_file())
-            {
-                std::fs::copy(&loader_src, &target_loader)
-                    .map_err(|e| format!("Failed to copy WebView2Loader.dll: {e}"))?;
-            }
-            return Ok(());
+        } else {
+            return Err(
+                "Installer payload not found. Build Atmos release binary first before packaging atmos-setup.exe."
+                    .into(),
+            );
         }
-        Err("Installer payload not found. Build Atmos release binary first before packaging atmos-setup.exe.".into())
     }
+
+    #[cfg(atmos_embedded_loader)]
+    {
+        std::fs::write(&target_loader, EMBEDDED_LOADER_BYTES)
+            .map_err(|e| format!("Failed to write WebView2Loader.dll: {e}"))?;
+    }
+    #[cfg(not(atmos_embedded_loader))]
+    {
+        if let Some(loader_src) = _current_exe
+            .as_ref()
+            .and_then(|exe| exe.parent())
+            .map(|p| p.join("WebView2Loader.dll"))
+            .filter(|p| p.is_file())
+        {
+            std::fs::copy(&loader_src, &target_loader)
+                .map_err(|e| format!("Failed to copy WebView2Loader.dll: {e}"))?;
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(windows)]
 fn create_shortcut(lnk_path: &Path, target_exe: &Path, working_dir: &Path) -> Result<(), String> {
-    let lnk = lnk_path.to_string_lossy().replace('\'', "''");
-    let target = target_exe.to_string_lossy().replace('\'', "''");
-    let work = working_dir.to_string_lossy().replace('\'', "''");
-    let script = format!(
-        "$ws = New-Object -ComObject WScript.Shell; \
-         $s = $ws.CreateShortcut('{lnk}'); \
-         $s.TargetPath = '{target}'; \
-         $s.WorkingDirectory = '{work}'; \
-         $s.IconLocation = '{target},0'; \
+    let script = "$ws = New-Object -ComObject WScript.Shell; \
+         $s = $ws.CreateShortcut($env:ATMOS_LNK_PATH); \
+         $s.TargetPath = $env:ATMOS_TARGET_EXE; \
+         $s.WorkingDirectory = $env:ATMOS_WORK_DIR; \
+         $s.IconLocation = \"$($env:ATMOS_TARGET_EXE),0\"; \
          $s.Description = 'Atmos Desktop Experience Engine'; \
-         $s.Save()"
-    );
+         $s.Save()";
     let out = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-Command", &script])
+        .env("ATMOS_LNK_PATH", lnk_path.as_os_str())
+        .env("ATMOS_TARGET_EXE", target_exe.as_os_str())
+        .env("ATMOS_WORK_DIR", working_dir.as_os_str())
+        .args(["-NoProfile", "-Command", script])
         .output()
         .map_err(|e| format!("Shortcut command failed: {e}"))?;
     if !out.status.success() {
@@ -303,7 +398,7 @@ async fn run_install(app: AppHandle, options: InstallOptions) -> Result<String, 
 
 #[tauri::command]
 fn launch_installed_app(exe_path: String) -> Result<(), String> {
-    let path = PathBuf::from(exe_path);
+    let path = validate_launch_exe_path(&exe_path)?;
     if !path.is_file() {
         return Err("Installed Atmos executable was not found.".into());
     }
@@ -378,14 +473,31 @@ mod tests {
     fn validates_install_directories_safely() {
         assert!(validate_install_dir("").is_err());
         assert!(validate_install_dir("relative\\Atmos").is_err());
+        assert!(validate_install_dir("\\\\server\\share\\Atmos").is_err());
+        assert!(validate_install_dir("C:\\Users\\Alice\\..\\Windows\\Atmos").is_err());
         assert!(validate_install_dir("C:\\").is_err());
         assert!(validate_install_dir("C:\\Windows").is_err());
+        assert!(validate_install_dir("C:\\Windows\\SysWOW64\\Atmos").is_err());
+        assert!(validate_install_dir("C:\\Program Files\\Atmos").is_err());
 
         let valid = validate_install_dir("C:\\Users\\Alice\\AppData\\Local\\Atmos")
             .expect("valid user install path");
         assert_eq!(
             valid,
             PathBuf::from("C:\\Users\\Alice\\AppData\\Local\\Atmos")
+        );
+    }
+
+    #[test]
+    fn validates_launch_executable_path_strictly() {
+        assert!(validate_launch_exe_path("").is_err());
+        assert!(validate_launch_exe_path("C:\\Windows\\System32\\cmd.exe").is_err());
+        assert!(
+            validate_launch_exe_path("C:\\Users\\Alice\\AppData\\Local\\Atmos\\evil.exe").is_err()
+        );
+        assert!(validate_launch_exe_path("C:\\Users\\Alice\\..\\Atmos\\Atmos.exe").is_err());
+        assert!(
+            validate_launch_exe_path("C:\\Users\\Alice\\AppData\\Local\\Atmos\\Atmos.exe").is_ok()
         );
     }
 }
