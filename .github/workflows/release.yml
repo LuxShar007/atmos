@@ -56,6 +56,7 @@ jobs:
         shell: pwsh
         run: |
           $tagVersion = "${{ github.ref_name }}".TrimStart("v")
+          $baseVersion = $tagVersion -replace '-.*$', ''
           $pkgVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           $cargoToml = Get-Content src-tauri/Cargo.toml -Raw
@@ -63,10 +64,10 @@ jobs:
           $cargoVersion = $Matches[1]
           $instPkg = (Get-Content installer/package.json -Raw | ConvertFrom-Json).version
           $instTauri = (Get-Content installer/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ($pkgVersion -ne $tagVersion -or $tauriVersion -ne $tagVersion -or $cargoVersion -ne $tagVersion -or $instPkg -ne $tagVersion -or $instTauri -ne $tagVersion) {
-            throw "Version mismatch: tag=$tagVersion package.json=$pkgVersion tauri.conf.json=$tauriVersion Cargo.toml=$cargoVersion installer=$instPkg/$instTauri"
+          if ($pkgVersion -ne $baseVersion -or $tauriVersion -ne $baseVersion -or $cargoVersion -ne $baseVersion -or $instPkg -ne $baseVersion -or $instTauri -ne $baseVersion) {
+            throw "Version mismatch: tag=$tagVersion (base=$baseVersion) package.json=$pkgVersion tauri.conf.json=$tauriVersion Cargo.toml=$cargoVersion installer=$instPkg/$instTauri"
           }
-          Write-Output "Version verified: $tagVersion"
+          Write-Output "Version verified: tag=$tagVersion base=$baseVersion"
 
   release:
     name: Build, Sign & Stage Draft Release
@@ -116,6 +117,7 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           $tagVersion = $tag.TrimStart("v")
+          $baseVersion = $tagVersion -replace '-.*$', ''
           $isPre = $tag.Contains("-")
           $nsisDir = "src-tauri/target/release/bundle/nsis"
 
@@ -132,8 +134,8 @@ jobs:
           $latestJsonPath = "$nsisDir/latest.json"
           if (-not (Test-Path $latestJsonPath)) { throw "latest.json missing from $nsisDir" }
           $json = Get-Content $latestJsonPath -Raw | ConvertFrom-Json
-          if ($json.version -ne $tagVersion) {
-            throw "Manifest version mismatch: $($json.version) != $tagVersion"
+          if ($json.version -ne $baseVersion) {
+            throw "Manifest version mismatch: $($json.version) != $baseVersion"
           }
           $winTarget = $json.platforms."windows-x86_64"
           if (-not $winTarget -or -not $winTarget.url -or -not $winTarget.signature) {
