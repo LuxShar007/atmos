@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   verify:
-    name: Verify Frontend, Website & Rust
+    name: Verify Desktop, Website & Rust
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -22,18 +22,20 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies & verify frontend
+      - name: Install & verify desktop frontend
         run: |
           npm ci
           npm run typecheck
           npm run lint
           npm run test
+          npm run build
 
-      - name: Verify website build
+      - name: Install & verify website
         working-directory: website
         run: |
           npm ci
           npm run typecheck
+          npm run test
           npm run build
 
       - name: Setup Rust toolchain
@@ -67,9 +69,11 @@ jobs:
           Write-Output "Version verified: $tagVersion"
 
   release:
-    name: Build & Stage Signed Windows Release
+    name: Build, Sign & Stage Draft Release
     needs: verify
     runs-on: windows-latest
+    env:
+      RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -102,16 +106,20 @@ jobs:
           releaseName: "Atmos ${{ github.ref_name }}"
           releaseBody: |
             Windows x86_64 release of Atmos ${{ github.ref_name }}.
-            Includes signed updater artifacts, standalone Atmos-Setup.exe, latest.json, and SHA256SUMS.txt.
+            Drafted for verification before manual publication.
           releaseDraft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: --bundles nsis
 
-      - name: Build standalone Atmos-Setup.exe & rewrite latest.json for atmos-releases
+      - name: Build standalone Atmos-Setup.exe & verify updater manifest
         shell: pwsh
         run: |
+          $tag = "${{ github.ref_name }}"
+          $tagVersion = $tag.TrimStart("v")
+          $isPre = $tag.Contains("-")
           $nsisDir = "src-tauri/target/release/bundle/nsis"
-          cd installer
+
+          Push-Location installer
           npm ci
           npx tauri build --no-bundle
           $makensis = Get-ChildItem "$env:LOCALAPPDATA\tauri" -Recurse -Filter "makensis.exe" | Select-Object -First 1 -ExpandProperty FullName
@@ -119,17 +127,38 @@ jobs:
           & $makensis "package-setup.nsi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item "Atmos-Setup.exe" "../$nsisDir/Atmos-Setup.exe" -Force
-          cd ..
+          Pop-Location
 
           $latestJsonPath = "$nsisDir/latest.json"
-          if (Test-Path $latestJsonPath) {
-            $json = Get-Content $latestJsonPath -Raw | ConvertFrom-Json
-            if ($json.platforms."windows-x86_64".url) {
-              $assetName = [System.IO.Path]::GetFileName($json.platforms."windows-x86_64".url)
-              $json.platforms."windows-x86_64".url = "https://github.com/LuxShar007/atmos-releases/releases/download/${{ github.ref_name }}/$assetName"
-            }
-            $json | ConvertTo-Json -Depth 10 | Out-File -FilePath $latestJsonPath -Encoding utf8
+          if (-not (Test-Path $latestJsonPath)) { throw "latest.json missing from $nsisDir" }
+          $json = Get-Content $latestJsonPath -Raw | ConvertFrom-Json
+          if ($json.version -ne $tagVersion) {
+            throw "Manifest version mismatch: $($json.version) != $tagVersion"
           }
+          $winTarget = $json.platforms."windows-x86_64"
+          if (-not $winTarget -or -not $winTarget.url -or -not $winTarget.signature) {
+            throw "latest.json missing windows-x86_64 url or signature"
+          }
+
+          $assetName = [System.IO.Path]::GetFileName($winTarget.url)
+          $archivePath = Join-Path $nsisDir $assetName
+          $sigPath = "$archivePath.sig"
+          if (-not (Test-Path $archivePath)) { throw "Updater archive missing: $archivePath" }
+          if (-not (Test-Path $sigPath)) { throw "Updater signature missing: $sigPath" }
+          $sigText = (Get-Content $sigPath -Raw).Trim()
+          if ($winTarget.signature.Trim() -ne $sigText) {
+            throw "Manifest signature does not match $sigPath"
+          }
+
+          $expectedUrl = "https://github.com/LuxShar007/atmos-releases/releases/download/$tag/$assetName"
+          $winTarget.url = $expectedUrl
+          $manifestName = if ($isPre) { "latest-beta.json" } else { "latest.json" }
+          $manifestOut = Join-Path $nsisDir $manifestName
+          $json | ConvertTo-Json -Depth 10 | Out-File -FilePath $manifestOut -Encoding utf8
+          if ($isPre -and (Test-Path $latestJsonPath)) {
+            Remove-Item $latestJsonPath -Force
+          }
+          Write-Output "Verified $manifestName -> $expectedUrl"
 
           $files = Get-ChildItem -Path $nsisDir -File | Where-Object { $_.Extension -in ".exe", ".zip", ".sig" }
           $lines = foreach ($f in $files) {
@@ -139,24 +168,46 @@ jobs:
           $lines | Out-File -FilePath "$nsisDir/SHA256SUMS.txt" -Encoding ascii
           Get-Content "$nsisDir/SHA256SUMS.txt"
 
-      - name: Publish binary release to LuxShar007/atmos-releases (when RELEASES_REPO_TOKEN is set)
-        if: ${{ secrets.RELEASES_REPO_TOKEN != '' }}
+      - name: Stage draft release in LuxShar007/atmos-releases
+        if: ${{ env.RELEASES_REPO_TOKEN != '' }}
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          GH_TOKEN: ${{ env.RELEASES_REPO_TOKEN }}
         run: |
           $tag = "${{ github.ref_name }}"
           $isPre = $tag.Contains("-")
           $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $manifestName = if ($isPre) { "latest-beta.json" } else { "latest.json" }
+          $manifestPath = Join-Path $nsisDir $manifestName
+
           $assets = @(
             "$nsisDir/Atmos-Setup.exe",
             "$nsisDir/SHA256SUMS.txt",
-            "$nsisDir/latest.json"
+            $manifestPath
           )
           $nsisSetup = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
           $nsisSig = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe.sig" | Select-Object -First 1
           if ($nsisSetup) { $assets += $nsisSetup.FullName }
           if ($nsisSig) { $assets += $nsisSig.FullName }
 
-          $preFlag = if ($isPre) { "--prerelease" } else { "" }
-          gh release create $tag @assets --repo "LuxShar007/atmos-releases" --title "Atmos $tag" --notes "Official Windows x86_64 release $tag." $preFlag --clobber
+          $existingJson = gh release view $tag --repo "LuxShar007/atmos-releases" --json isDraft,isPrerelease,url 2>$null
+          if ($LASTEXITCODE -eq 0 -and $existingJson) {
+            $existing = $existingJson | ConvertFrom-Json
+            if (-not $existing.isDraft) {
+              throw "Conflict: published release $tag already exists in LuxShar007/atmos-releases ($($existing.url)). Refusing to overwrite."
+            }
+            $editArgs = @("release", "edit", $tag, "--repo", "LuxShar007/atmos-releases", "--title", "Atmos $tag", "--notes", "Windows x86_64 release $tag (drafted for verification).", "--draft")
+            if ($isPre) { $editArgs += "--prerelease" }
+            & gh @editArgs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & gh release upload $tag @assets --repo "LuxShar007/atmos-releases" --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            $createArgs = @("release", "create", $tag, "--repo", "LuxShar007/atmos-releases", "--title", "Atmos $tag", "--notes", "Windows x86_64 release $tag (drafted for verification).", "--draft")
+            if ($isPre) { $createArgs += "--prerelease" }
+            & gh @createArgs @assets
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+          $draftUrl = gh release view $tag --repo "LuxShar007/atmos-releases" --json url -q .url
+          Write-Output "Draft release staged for manual verification: $draftUrl"

@@ -22,9 +22,12 @@ export interface PublishedReleaseInfo {
   installerFormat: string;
   installerSizeBytes: number | null;
   installerSizeLabel: string;
-  installerUrl: string;
+  installerAvailable: boolean;
+  installerUrl: string | null;
   releaseUrl: string;
-  checksumsUrl: string;
+  checksumsAvailable: boolean;
+  checksumsUrl: string | null;
+  updaterManifestAvailable: boolean;
   sha256: string | null;
   notes: string[];
   requirements: string[];
@@ -38,9 +41,12 @@ export const STABLE_FALLBACK_RELEASE: PublishedReleaseInfo = {
   installerFormat: "Atmos Setup (.exe)",
   installerSizeBytes: 13_406_960,
   installerSizeLabel: "12.79 MB",
+  installerAvailable: true,
   installerUrl: LATEST_INSTALLER_URL,
   releaseUrl: LATEST_RELEASE_URL,
+  checksumsAvailable: true,
   checksumsUrl: CHECKSUMS_URL,
+  updaterManifestAvailable: false,
   sha256: null,
   requirements: [
     "Windows 10 (1903+) or Windows 11 (64-bit)",

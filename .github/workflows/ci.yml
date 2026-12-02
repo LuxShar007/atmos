@@ -30,13 +30,21 @@ jobs:
         with:
           workspaces: "src-tauri -> target"
 
-      - name: Install frontend dependencies
+      - name: Install desktop frontend dependencies
         run: npm ci
 
-      - name: Frontend typecheck, lint, test, and build
+      - name: Desktop typecheck, lint, test, and build
         run: |
           npm run typecheck
           npm run lint
+          npm run test
+          npm run build
+
+      - name: Website install, typecheck, test, and build
+        working-directory: website
+        run: |
+          npm ci
+          npm run typecheck
           npm run test
           npm run build
 

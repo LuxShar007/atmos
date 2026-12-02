@@ -3,8 +3,10 @@ import { Menu, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { SignatureIntro } from "@/components/SignatureIntro";
 import {
+  CHANGELOG,
   REPO_URL,
   STABLE_FALLBACK_RELEASE,
+  type ChangelogEntry,
   type PublishedReleaseInfo,
 } from "@/config/release";
 import { DownloadPage } from "@/pages/DownloadPage";
@@ -51,6 +53,8 @@ export function App() {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [release, setRelease] = useState<PublishedReleaseInfo>(STABLE_FALLBACK_RELEASE);
+  const [stableChangelog, setStableChangelog] = useState<ChangelogEntry[]>(CHANGELOG);
+  const [betaChangelog, setBetaChangelog] = useState<ChangelogEntry[]>([]);
   const [metadataStatus, setMetadataStatus] = useState<ReleaseMetadataStatus>("loading");
   const [metadataError, setMetadataError] = useState<string | null>(null);
 
@@ -58,6 +62,8 @@ export function App() {
     setMetadataStatus("loading");
     const res = await fetchLatestStableRelease(force);
     setRelease(res.release);
+    setStableChangelog(res.stableChangelog);
+    setBetaChangelog(res.betaChangelog);
     setMetadataStatus(res.status);
     setMetadataError(res.errorMessage);
   };
@@ -204,7 +210,9 @@ export function App() {
                   onRefreshMetadata={() => void loadMetadata(true)}
                 />
               )}
-              {route === "changelog" && <ChangelogPage />}
+              {route === "changelog" && (
+                <ChangelogPage stableEntries={stableChangelog} betaEntries={betaChangelog} />
+              )}
               {route === "docs" && <DocumentationPage />}
               {route === "privacy" && <PrivacyPage />}
               {route === "opensource" && <OpenSourcePage />}

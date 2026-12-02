@@ -36,14 +36,20 @@ export function DownloadPage({
         </div>
 
         <div className="flex flex-col gap-2.5 sm:items-end">
-          <a
-            href={release.installerUrl}
-            download={INSTALLER_FILENAME}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110"
-          >
-            <Download className="h-4 w-4" />
-            Download {INSTALLER_FILENAME}
-          </a>
+          {release.installerAvailable && release.installerUrl ? (
+            <a
+              href={release.installerUrl}
+              download={INSTALLER_FILENAME}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110"
+            >
+              <Download className="h-4 w-4" />
+              Download {INSTALLER_FILENAME}
+            </a>
+          ) : (
+            <span className="inline-flex items-center justify-center rounded-xl border border-white/12 bg-white/5 px-5 py-3 text-sm font-medium text-white/60">
+              Installer unavailable
+            </span>
+          )}
           <div className="flex items-center gap-4 text-xs font-medium text-white/65">
             <a
               href={RELEASES_URL}
@@ -68,7 +74,7 @@ export function DownloadPage({
         </div>
       </div>
 
-      {metadataStatus === "unavailable" && metadataError && (
+      {(metadataStatus === "unavailable" || !release.installerAvailable) && metadataError && (
         <div
           role="status"
           className="rounded-2xl border border-white/12 bg-white/[0.03] px-4 py-3 text-xs text-white/75"
@@ -132,12 +138,19 @@ export function DownloadPage({
           {`Get-FileHash .\\${INSTALLER_FILENAME} -Algorithm SHA256`}
         </pre>
         <div className="mt-3 flex flex-wrap gap-5 text-xs font-medium text-[#B8A9FF]">
-          <a href={release.checksumsUrl} target="_blank" rel="noreferrer" className="hover:underline">
-            SHA256SUMS.txt
-          </a>
+          {release.checksumsAvailable && release.checksumsUrl ? (
+            <a href={release.checksumsUrl} target="_blank" rel="noreferrer" className="hover:underline">
+              SHA256SUMS.txt
+            </a>
+          ) : (
+            <span className="text-white/45">SHA256SUMS.txt unavailable</span>
+          )}
           <a href={release.releaseUrl} target="_blank" rel="noreferrer" className="hover:underline">
             Release Page ({release.tag})
           </a>
+          <span className="text-white/55">
+            Updater manifest (latest.json): {release.updaterManifestAvailable ? "Published" : "Not published"}
+          </span>
         </div>
       </div>
     </div>

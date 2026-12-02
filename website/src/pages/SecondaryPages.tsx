@@ -1,7 +1,12 @@
 import { Code2, ExternalLink } from "lucide-react";
-import { CHANGELOG, RELEASES_URL, REPO_SLUG, REPO_URL } from "@/config/release";
+import { RELEASES_URL, REPO_SLUG, REPO_URL, type ChangelogEntry } from "@/config/release";
 
-export function ChangelogPage() {
+interface ChangelogPageProps {
+  stableEntries: ChangelogEntry[];
+  betaEntries: ChangelogEntry[];
+}
+
+export function ChangelogPage({ stableEntries, betaEntries }: ChangelogPageProps) {
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between gap-4">
@@ -18,7 +23,7 @@ export function ChangelogPage() {
       </div>
 
       <div className="space-y-5">
-        {CHANGELOG.map((entry) => (
+        {stableEntries.map((entry) => (
           <div
             key={entry.version}
             className="rounded-2xl border border-white/8 bg-[#111115] p-6"
@@ -40,6 +45,35 @@ export function ChangelogPage() {
           </div>
         ))}
       </div>
+
+      {betaEntries.length > 0 && (
+        <div className="space-y-4 pt-4">
+          <h2 className="text-xl font-semibold text-white">Beta & Release Candidates</h2>
+          <div className="space-y-4">
+            {betaEntries.map((entry) => (
+              <div
+                key={`beta-${entry.version}`}
+                className="rounded-2xl border border-white/8 bg-[#111115]/70 p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold text-white">v{entry.version}</h3>
+                  <span className="text-xs text-white/55">
+                    {entry.channel} · {entry.date}
+                  </span>
+                </div>
+                <ul className="mt-3 space-y-1.5 text-sm text-white/60">
+                  {entry.highlights.map((item) => (
+                    <li key={item} className="flex gap-2.5">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B8A9FF]" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

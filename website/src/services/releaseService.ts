@@ -1,7 +1,9 @@
 import {
+  CHANGELOG,
   INSTALLER_FILENAME,
   RELEASES_REPO_SLUG,
   STABLE_FALLBACK_RELEASE,
+  type ChangelogEntry,
   type PublishedReleaseInfo,
 } from "@/config/release";
 
@@ -10,6 +12,8 @@ export type ReleaseMetadataStatus = "loading" | "live" | "unavailable";
 export interface ReleaseMetadataResult {
   status: ReleaseMetadataStatus;
   release: PublishedReleaseInfo;
+  stableChangelog: ChangelogEntry[];
+  betaChangelog: ChangelogEntry[];
   errorMessage: string | null;
 }
 
@@ -19,7 +23,7 @@ interface GitHubReleaseAsset {
   browser_download_url: string;
 }
 
-interface GitHubLatestReleasePayload {
+export interface GitHubReleasePayload {
   tag_name?: string;
   draft?: boolean;
   prerelease?: boolean;
@@ -29,13 +33,13 @@ interface GitHubLatestReleasePayload {
   assets?: GitHubReleaseAsset[];
 }
 
-const CACHE_KEY = "atmos_latest_stable_release_v1";
+const CACHE_KEY = "atmos_releases_state_v2";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 let memoryCache: { expiresAt: number; result: ReleaseMetadataResult } | null = null;
 
 function formatBytesMb(bytes: number | null): string {
-  if (!bytes || bytes <= 0) return STABLE_FALLBACK_RELEASE.installerSizeLabel;
+  if (!bytes || bytes <= 0) return "Size unavailable";
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
@@ -48,29 +52,89 @@ function parseReleaseNotes(body: string | undefined): string[] {
   return lines.length > 0 ? lines.slice(0, 8) : STABLE_FALLBACK_RELEASE.notes;
 }
 
-export function parseGitHubReleasePayload(payload: GitHubLatestReleasePayload): PublishedReleaseInfo | null {
+export function parseGitHubReleasePayload(
+  payload: GitHubReleasePayload,
+): PublishedReleaseInfo | null {
+  if (!payload || typeof payload !== "object") return null;
   if (!payload.tag_name || payload.draft || payload.prerelease) {
     return null;
   }
-  const assets = payload.assets ?? [];
+
+  const assets = Array.isArray(payload.assets) ? payload.assets : [];
   const installer = assets.find((a) => a.name === INSTALLER_FILENAME);
   const checksums = assets.find((a) => a.name === "SHA256SUMS.txt");
+  const updaterManifest = assets.find((a) => a.name === "latest.json");
+
+  const installerAvailable = Boolean(installer?.browser_download_url && installer.size > 0);
+  const checksumsAvailable = Boolean(checksums?.browser_download_url);
+  const updaterManifestAvailable = Boolean(updaterManifest?.browser_download_url);
 
   return {
     ...STABLE_FALLBACK_RELEASE,
     version: payload.tag_name.replace(/^v/i, ""),
     tag: payload.tag_name,
-    publishedDate: payload.published_at ? payload.published_at.slice(0, 10) : STABLE_FALLBACK_RELEASE.publishedDate,
-    installerSizeBytes: installer?.size ?? STABLE_FALLBACK_RELEASE.installerSizeBytes,
-    installerSizeLabel: formatBytesMb(installer?.size ?? null),
-    installerUrl: installer?.browser_download_url ?? STABLE_FALLBACK_RELEASE.installerUrl,
+    publishedDate: payload.published_at
+      ? payload.published_at.slice(0, 10)
+      : STABLE_FALLBACK_RELEASE.publishedDate,
+    installerSizeBytes: installer?.size ?? null,
+    installerSizeLabel: installerAvailable ? formatBytesMb(installer?.size ?? null) : "Unavailable",
+    installerAvailable,
+    installerUrl: installerAvailable ? installer!.browser_download_url : null,
     releaseUrl: payload.html_url ?? STABLE_FALLBACK_RELEASE.releaseUrl,
-    checksumsUrl: checksums?.browser_download_url ?? STABLE_FALLBACK_RELEASE.checksumsUrl,
+    checksumsAvailable,
+    checksumsUrl: checksumsAvailable ? checksums!.browser_download_url : null,
+    updaterManifestAvailable,
     notes: parseReleaseNotes(payload.body),
   };
 }
 
-export async function fetchLatestStableRelease(forceRefresh = false): Promise<ReleaseMetadataResult> {
+export function parseReleasesList(payloads: unknown): {
+  latestStable: PublishedReleaseInfo | null;
+  stableChangelog: ChangelogEntry[];
+  betaChangelog: ChangelogEntry[];
+} {
+  if (!Array.isArray(payloads)) {
+    return {
+      latestStable: null,
+      stableChangelog: CHANGELOG,
+      betaChangelog: [],
+    };
+  }
+
+  const published = payloads.filter(
+    (p): p is GitHubReleasePayload =>
+      Boolean(p && typeof p === "object" && (p as GitHubReleasePayload).tag_name && !(p as GitHubReleasePayload).draft),
+  );
+
+  const stablePayloads = published.filter((p) => !p.prerelease);
+  const betaPayloads = published.filter((p) => Boolean(p.prerelease));
+
+  const latestStable =
+    stablePayloads.length > 0 ? parseGitHubReleasePayload(stablePayloads[0]!) : null;
+
+  const toEntry = (
+    p: GitHubReleasePayload,
+    channel: "Stable" | "Release Candidate",
+  ): ChangelogEntry => ({
+    version: (p.tag_name ?? "").replace(/^v/i, ""),
+    date: p.published_at ? p.published_at.slice(0, 10) : "",
+    channel,
+    highlights: parseReleaseNotes(p.body),
+  });
+
+  return {
+    latestStable,
+    stableChangelog:
+      stablePayloads.length > 0
+        ? stablePayloads.map((p) => toEntry(p, "Stable"))
+        : CHANGELOG,
+    betaChangelog: betaPayloads.map((p) => toEntry(p, "Release Candidate")),
+  };
+}
+
+export async function fetchLatestStableRelease(
+  forceRefresh = false,
+): Promise<ReleaseMetadataResult> {
   const now = Date.now();
   if (!forceRefresh && memoryCache && memoryCache.expiresAt > now) {
     return memoryCache.result;
@@ -87,29 +151,35 @@ export async function fetchLatestStableRelease(forceRefresh = false): Promise<Re
         }
       }
     } catch {
-      // Ignore invalid sessionStorage cache
+      // Ignore corrupt cache
     }
   }
 
   try {
     const res = await fetch(
-      `https://api.github.com/repos/${RELEASES_REPO_SLUG}/releases/latest`,
+      `https://api.github.com/repos/${RELEASES_REPO_SLUG}/releases?per_page=15`,
       { headers: { Accept: "application/vnd.github+json" } },
     );
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    const payload = (await res.json()) as GitHubLatestReleasePayload;
-    const parsed = parseGitHubReleasePayload(payload);
-    if (!parsed) {
+    const rawList: unknown = await res.json();
+    const { latestStable, stableChangelog, betaChangelog } = parseReleasesList(rawList);
+    if (!latestStable) {
       throw new Error("No published stable release found");
     }
 
     const result: ReleaseMetadataResult = {
       status: "live",
-      release: parsed,
-      errorMessage: null,
+      release: latestStable,
+      stableChangelog,
+      betaChangelog,
+      errorMessage:
+        !latestStable.installerAvailable
+          ? `Published release ${latestStable.tag} is missing ${INSTALLER_FILENAME}.`
+          : null,
     };
+
     memoryCache = { expiresAt: now + CACHE_TTL_MS, result };
     if (typeof window !== "undefined" && window.sessionStorage) {
       try {
@@ -123,8 +193,17 @@ export async function fetchLatestStableRelease(forceRefresh = false): Promise<Re
     const message = err instanceof Error ? err.message : "Unable to reach release API";
     return {
       status: "unavailable",
-      release: STABLE_FALLBACK_RELEASE,
-      errorMessage: `Live release metadata unavailable (${message}). Showing last verified stable release v${STABLE_FALLBACK_RELEASE.version}.`,
+      release: {
+        ...STABLE_FALLBACK_RELEASE,
+        installerAvailable: false,
+        installerUrl: null,
+        checksumsAvailable: false,
+        checksumsUrl: null,
+        installerSizeLabel: "Unavailable",
+      },
+      stableChangelog: CHANGELOG,
+      betaChangelog: [],
+      errorMessage: `Live release metadata unavailable (${message}).`,
     };
   }
 }

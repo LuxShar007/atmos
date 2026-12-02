@@ -106,14 +106,25 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
-            <a
-              href={release.installerUrl}
-              download={INSTALLER_FILENAME}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_14px_34px_-8px_rgba(124,92,255,0.8)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
-            >
-              <Download className="h-4 w-4" />
-              Download for Windows
-            </a>
+            {release.installerAvailable && release.installerUrl ? (
+              <a
+                href={release.installerUrl}
+                download={INSTALLER_FILENAME}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_14px_34px_-8px_rgba(124,92,255,0.8)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
+              >
+                <Download className="h-4 w-4" />
+                Download for Windows
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onNavigate("download")}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/8 px-6 py-3.5 text-sm font-semibold text-white/85 transition hover:bg-white/12"
+              >
+                <Download className="h-4 w-4" />
+                Download Details
+              </button>
+            )}
             <a
               href={REPO_URL}
               target="_blank"
@@ -402,14 +413,16 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             Checksums & Notes
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
-          <a
-            href={release.installerUrl}
-            download={INSTALLER_FILENAME}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-2.5 text-xs font-semibold text-white hover:brightness-110"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download {INSTALLER_FILENAME}
-          </a>
+          {release.installerAvailable && release.installerUrl && (
+            <a
+              href={release.installerUrl}
+              download={INSTALLER_FILENAME}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-2.5 text-xs font-semibold text-white hover:brightness-110"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download {INSTALLER_FILENAME}
+            </a>
+          )}
         </div>
       </section>
     </div>
