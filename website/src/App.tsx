@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Analytics } from "@vercel/analytics/react";
 import { SignatureIntro } from "@/components/SignatureIntro";
 import {
   CHANGELOG,
@@ -91,7 +92,9 @@ export function App() {
   };
 
   return (
-    <MotionConfig reducedMotion="user">
+    <>
+      <Analytics />
+      <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col text-[#F5F5F7]">
         <a
           href="#main-content"
@@ -245,5 +248,6 @@ export function App() {
         </footer>
       </div>
     </MotionConfig>
+    </>
   );
 }
