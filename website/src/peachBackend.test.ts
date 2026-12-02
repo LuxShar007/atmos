@@ -7,6 +7,7 @@ import {
   hmacSha256Hex,
   requestManageLink,
   resolveManageSession,
+  resolvePaddleEnvironment,
   resolveTierFromPaddlePriceId,
   type CustomerDevice,
   type EmailGateway,
@@ -106,7 +107,9 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     );
 
     const unconfigured = getPublicPeachConfig({});
+    expect(unconfigured.environment).toBeNull();
     expect(unconfigured.tiers.every((t) => !t.configured && t.priceId === null)).toBe(true);
+    expect(() => resolvePaddleEnvironment({})).toThrow(/PADDLE_ENVIRONMENT/);
 
     const store = new InMemoryPeachStore();
     const paddle: PaddleGateway = {

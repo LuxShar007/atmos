@@ -15,6 +15,7 @@ export type WebsiteRoute =
   | "gallery"
   | "peach"
   | "manage"
+  | "welcome"
   | "download"
   | "changelog"
   | "docs"

@@ -201,7 +201,16 @@ export async function verifyPaddleWebhookSignature(input: {
 }
 
 export function resolvePaddleEnvironment(env: PeachEnv): PaddleEnvironment {
-  return env.PADDLE_ENVIRONMENT === "production" ? "production" : "sandbox";
+  const raw = env.PADDLE_ENVIRONMENT?.trim().toLowerCase();
+  if (raw === "sandbox" || raw === "production") {
+    return raw;
+  }
+  throw new Error("PADDLE_ENVIRONMENT must be explicitly set to 'sandbox' or 'production'.");
+}
+
+export function getPublicPaddleEnvironment(env: PeachEnv): PaddleEnvironment | null {
+  const raw = env.PADDLE_ENVIRONMENT?.trim().toLowerCase();
+  return raw === "sandbox" || raw === "production" ? raw : null;
 }
 
 export function getPaddlePriceIdForTier(env: PeachEnv, tier: PeachTierId): string | null {
@@ -225,7 +234,7 @@ export function resolveTierFromPaddlePriceId(env: PeachEnv, priceId: string): Pe
 }
 
 export function getPublicPeachConfig(env: PeachEnv) {
-  const environment = resolvePaddleEnvironment(env);
+  const environment = getPublicPaddleEnvironment(env);
   const clientToken = env.PADDLE_CLIENT_TOKEN?.trim() || null;
   const tiers = (Object.keys(PEACH_TIERS) as PeachTierId[]).map((tierId) => {
     const meta = PEACH_TIERS[tierId];
@@ -235,7 +244,7 @@ export function getPublicPeachConfig(env: PeachEnv) {
       label: meta.label,
       maxDevices: meta.maxDevices,
       subtitle: meta.subtitle,
-      configured: Boolean(priceId && clientToken),
+      configured: Boolean(environment && priceId && clientToken),
       priceId,
     };
   });

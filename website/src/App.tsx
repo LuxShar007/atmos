@@ -22,6 +22,7 @@ import {
   PrivacyPage,
   RefundsPage,
   TermsPage,
+  WelcomePage,
 } from "@/pages/SecondaryPages";
 import {
   fetchLatestStableRelease,
@@ -41,6 +42,7 @@ const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
   { id: "features", path: "/features" },
   { id: "peach", path: "/peach" },
   { id: "manage", path: "/manage" },
+  { id: "welcome", path: "/welcome" },
   { id: "gallery", path: "/gallery" },
   { id: "download", path: "/download" },
   { id: "changelog", path: "/changelog" },
@@ -212,6 +214,7 @@ export function App() {
               {route === "features" && <FeaturesPage />}
               {route === "peach" && <PeachPage onNavigate={navigate} />}
               {route === "manage" && <ManageLicensePage />}
+              {route === "welcome" && <WelcomePage onNavigate={navigate} />}
               {route === "gallery" && <GalleryPage />}
               {route === "download" && (
                 <DownloadPage

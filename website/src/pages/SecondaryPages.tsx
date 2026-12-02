@@ -216,3 +216,45 @@ export function RefundsPage() {
     </div>
   );
 }
+
+export function WelcomePage({ onNavigate }: { onNavigate?: (route: "download" | "manage") => void }) {
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
+        Atmos Peach
+      </div>
+      <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+        Payment submitted. Check your inbox.
+      </h1>
+      <div className="space-y-4 rounded-2xl border border-white/10 bg-[#111115] p-6 text-sm leading-relaxed text-white/75">
+        <p>
+          Once Paddle confirms payment fulfilment via webhook, your unique Atmos Peach lifetime
+          license key is delivered to the email address you entered at checkout.
+        </p>
+        <p>
+          To activate: open <strong className="text-white">Atmos</strong> on Windows, go to{" "}
+          <strong className="text-white">Settings → License</strong>, paste your license key, and
+          click <strong className="text-white">Activate</strong>.
+        </p>
+        {onNavigate && (
+          <div className="flex flex-wrap gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => onNavigate("download")}
+              className="rounded-xl bg-[#7C5CFF] px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
+            >
+              Download Atmos
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate("manage")}
+              className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-white hover:bg-white/10"
+            >
+              Manage Devices
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

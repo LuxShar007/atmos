@@ -1,8 +1,41 @@
 import { useEffect, useState } from "react";
-import { Check, KeyRound, ShieldCheck } from "lucide-react";
+import { initializePaddle, type Paddle } from "@paddle/paddle-js";
+import { Check, KeyRound } from "lucide-react";
 import type { WebsiteRoute } from "@/pages/HomePage";
 
-type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
+export type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
+
+export interface TierDefinition {
+  tier: PeachTierId;
+  name: string;
+  description: string;
+  maxDevices: 1 | 3 | 5;
+  features: string[];
+}
+
+export const PEACH_TIER_DEFINITIONS: TierDefinition[] = [
+  {
+    tier: "PEACH_1_DEVICE",
+    name: "Atmos Peach — 1 Device",
+    description: "One-time lifetime license for one active Windows PC.",
+    maxDevices: 1,
+    features: ["Lifetime access", "All Atmos Peach features", "One active Windows PC"],
+  },
+  {
+    tier: "PEACH_3_DEVICES",
+    name: "Atmos Peach — 3 Devices",
+    description: "One-time lifetime license for up to three active Windows PCs.",
+    maxDevices: 3,
+    features: ["Lifetime access", "All Atmos Peach features", "Up to three active Windows PCs"],
+  },
+  {
+    tier: "PEACH_5_DEVICES",
+    name: "Atmos Peach — 5 Devices",
+    description: "One-time lifetime license for up to five active Windows PCs.",
+    maxDevices: 5,
+    features: ["Lifetime access", "All Atmos Peach features", "Up to five active Windows PCs"],
+  },
+];
 
 interface PeachTierConfig {
   tier: PeachTierId;
@@ -15,8 +48,9 @@ interface PeachTierConfig {
 
 interface PeachConfigResponse {
   edition: string;
-  environment: "sandbox" | "production";
+  environment: "sandbox" | "production" | null;
   paddleClientToken: string | null;
+  countryCode: string | null;
   tiers: PeachTierConfig[];
 }
 
@@ -24,88 +58,96 @@ interface PeachPageProps {
   onNavigate: (route: WebsiteRoute) => void;
 }
 
-interface PaddleCheckoutEvent {
-  name?: string;
-}
-
-declare global {
-  interface Window {
-    Paddle?: {
-      Environment?: {
-        set: (env: "sandbox" | "production") => void;
-      };
-      Initialize: (options: {
-        token: string;
-        eventCallback?: (event: PaddleCheckoutEvent) => void;
-      }) => void;
-      Checkout: {
-        open: (options: { transactionId: string }) => void;
-      };
-    };
-  }
-}
-
-const DEFAULT_TIERS: PeachTierConfig[] = [
-  {
-    tier: "PEACH_1_DEVICE",
-    label: "Atmos Peach — 1 Device",
-    maxDevices: 1,
-    subtitle: "One active Windows PC",
-    configured: false,
-    priceId: null,
-  },
-  {
-    tier: "PEACH_3_DEVICES",
-    label: "Atmos Peach — 3 Devices",
-    maxDevices: 3,
-    subtitle: "Up to three active Windows PCs",
-    configured: false,
-    priceId: null,
-  },
-  {
-    tier: "PEACH_5_DEVICES",
-    label: "Atmos Peach — 5 Devices",
-    maxDevices: 5,
-    subtitle: "Up to five active Windows PCs",
-    configured: false,
-    priceId: null,
-  },
-];
-
-async function loadPaddleScript(): Promise<boolean> {
-  if (typeof window === "undefined") return false;
-  if (window.Paddle) return true;
-  return new Promise((resolve) => {
-    const script = document.createElement("script");
-    script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
-    script.async = true;
-    script.onload = () => resolve(Boolean(window.Paddle));
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
-
 export function PeachPage({ onNavigate }: PeachPageProps) {
   const [config, setConfig] = useState<PeachConfigResponse | null>(null);
+  const [paddle, setPaddle] = useState<Paddle | null>(null);
+  const [formattedPrices, setFormattedPrices] = useState<Record<string, string>>({});
   const [selectedTier, setSelectedTier] = useState<PeachTierId>("PEACH_3_DEVICES");
   const [email, setEmail] = useState("");
   const [checkoutState, setCheckoutState] = useState<
     | { kind: "idle" }
     | { kind: "loading" }
-    | { kind: "success"; purchaseId: string; transactionId: string; tierLabel: string }
     | { kind: "failed"; message: string }
   >({ kind: "idle" });
 
   useEffect(() => {
-    void fetch("/api/peach/config")
-      .then((r) => (r.ok ? (r.json() as Promise<PeachConfigResponse>) : null))
-      .then((data) => {
-        if (data) setConfig(data);
-      })
-      .catch(() => {});
-  }, []);
+    let cancelled = false;
 
-  const tiers = config?.tiers?.length ? config.tiers : DEFAULT_TIERS;
+    async function init() {
+      try {
+        const res = await fetch("/api/peach/config");
+        if (!res.ok) return;
+        const data = (await res.json()) as PeachConfigResponse;
+        if (cancelled) return;
+        setConfig(data);
+
+        if (!data.environment || !data.paddleClientToken) {
+          return;
+        }
+
+        const paddleInstance = await initializePaddle({
+          environment: data.environment,
+          token: data.paddleClientToken,
+          eventCallback: (event) => {
+            if (event.name === "checkout.completed") {
+              onNavigate("welcome");
+            } else if (event.name === "checkout.closed") {
+              setCheckoutState((prev) =>
+                prev.kind === "loading"
+                  ? { kind: "failed", message: "Checkout closed before payment completion." }
+                  : prev,
+              );
+            } else if (event.name === "checkout.error") {
+              setCheckoutState({
+                kind: "failed",
+                message: "Payment could not be completed. No license was issued.",
+              });
+            }
+          },
+        });
+        if (!paddleInstance || cancelled) return;
+        setPaddle(paddleInstance);
+
+        const priceItems = data.tiers
+          .filter((t): t is PeachTierConfig & { priceId: string } => Boolean(t.priceId))
+          .map((t) => ({ priceId: t.priceId, quantity: 1 }));
+
+        if (priceItems.length > 0) {
+          const preview = await paddleInstance.PricePreview({
+            items: priceItems,
+            ...(data.countryCode ? { address: { countryCode: data.countryCode } } : {}),
+          });
+          if (cancelled) return;
+          const map: Record<string, string> = {};
+          for (const detail of preview.data.details.lineItems) {
+            map[detail.price.id] = detail.formattedTotals.total;
+          }
+          setFormattedPrices(map);
+        }
+      } catch {
+        // Keep Price pending state if preview fails
+      }
+    }
+
+    void init();
+    return () => {
+      cancelled = true;
+    };
+  }, [onNavigate]);
+
+  const tiers = PEACH_TIER_DEFINITIONS.map((def) => {
+    const serverTier = config?.tiers.find((t) => t.tier === def.tier);
+    const priceId = serverTier?.priceId ?? null;
+    const configured = Boolean(serverTier?.configured);
+    const formattedTotal = priceId ? (formattedPrices[priceId] ?? null) : null;
+    return {
+      ...def,
+      priceId,
+      configured,
+      formattedTotal,
+    };
+  });
+
   const activeTier = tiers.find((t) => t.tier === selectedTier) ?? tiers[0]!;
 
   const handleCheckout = async (e: React.FormEvent) => {
@@ -119,6 +161,14 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
       return;
     }
 
+    if (!config?.environment || !config?.paddleClientToken || !paddle) {
+      setCheckoutState({
+        kind: "failed",
+        message: "Paddle environment or client token is not configured on the server.",
+      });
+      return;
+    }
+
     setCheckoutState({ kind: "loading" });
     try {
       const res = await fetch("/api/peach/checkout", {
@@ -127,13 +177,10 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
         body: JSON.stringify({ email: trimmedEmail, tier: activeTier.tier }),
       });
       const data = (await res.json()) as {
-        purchaseId?: string;
         transactionId?: string;
-        environment?: "sandbox" | "production";
-        paddleClientToken?: string;
         error?: string;
       };
-      if (!res.ok || !data.transactionId || !data.paddleClientToken || !data.purchaseId) {
+      if (!res.ok || !data.transactionId) {
         setCheckoutState({
           kind: "failed",
           message: data.error || "Checkout is currently unavailable.",
@@ -141,47 +188,15 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
         return;
       }
 
-      const loaded = await loadPaddleScript();
-      if (!loaded || !window.Paddle) {
-        setCheckoutState({
-          kind: "failed",
-          message: "Unable to load Paddle Checkout.",
-        });
-        return;
-      }
-
-      if (data.environment === "sandbox" && window.Paddle.Environment) {
-        window.Paddle.Environment.set("sandbox");
-      }
-
-      const purchaseId = data.purchaseId;
-      const transactionId = data.transactionId;
-      window.Paddle.Initialize({
-        token: data.paddleClientToken,
-        eventCallback: (event) => {
-          if (event.name === "checkout.completed") {
-            setCheckoutState({
-              kind: "success",
-              purchaseId,
-              transactionId,
-              tierLabel: activeTier.label,
-            });
-          } else if (event.name === "checkout.closed") {
-            setCheckoutState((prev) =>
-              prev.kind === "loading"
-                ? { kind: "failed", message: "Checkout closed before payment completion." }
-                : prev,
-            );
-          } else if (event.name === "checkout.error") {
-            setCheckoutState({
-              kind: "failed",
-              message: "Payment could not be completed. No license was issued.",
-            });
-          }
+      paddle.Checkout.open({
+        transactionId: data.transactionId,
+        customer: { email: trimmedEmail },
+        settings: {
+          displayMode: "overlay",
+          variant: "one-page",
+          successUrl: `${window.location.origin}/welcome`,
         },
       });
-
-      window.Paddle.Checkout.open({ transactionId });
     } catch (err) {
       setCheckoutState({
         kind: "failed",
@@ -246,23 +261,21 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
               }`}
             >
               <div>
-                <div className="text-base font-semibold text-white">{t.label}</div>
+                <div className="text-base font-semibold text-white">{t.name}</div>
                 <div className="mt-1 text-xs text-[#B8A9FF]">
-                  {t.configured ? "One-time lifetime" : "Price pending"}
+                  {t.formattedTotal
+                    ? `${t.formattedTotal} · One-time lifetime`
+                    : t.configured
+                      ? "One-time lifetime"
+                      : "Price pending"}
                 </div>
                 <ul className="mt-5 space-y-2 text-xs text-white/80">
-                  <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B8A9FF]" />
-                    <span>Lifetime access</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B8A9FF]" />
-                    <span>All Atmos Peach features</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B8A9FF]" />
-                    <span>{t.subtitle}</span>
-                  </li>
+                  {t.features.map((feat) => (
+                    <li key={feat} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B8A9FF]" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
                 </ul>
               </div>
               <button
@@ -286,13 +299,11 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
       <div className="atmos-stage rounded-3xl p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-white">{activeTier.label}</div>
-            <div className="mt-0.5 text-xs text-white/60">
-              All Atmos Peach features included · {activeTier.subtitle}
-            </div>
+            <div className="text-sm font-semibold text-white">{activeTier.name}</div>
+            <div className="mt-0.5 text-xs text-white/60">{activeTier.description}</div>
           </div>
-          <div className="text-xs font-medium text-[#B8A9FF]">
-            {activeTier.configured ? "Paddle Checkout" : "Price pending"}
+          <div className="text-sm font-semibold text-[#B8A9FF]">
+            {activeTier.formattedTotal ?? (activeTier.configured ? "Paddle Checkout" : "Price pending")}
           </div>
         </div>
 
@@ -312,26 +323,12 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
             className="rounded-xl bg-[#7C5CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {checkoutState.kind === "loading"
-              ? "Starting Checkout..."
+              ? "Opening Checkout..."
               : activeTier.configured
-                ? `Buy ${activeTier.label}`
+                ? `Buy ${activeTier.name}`
                 : "Price pending"}
           </button>
         </form>
-
-        {checkoutState.kind === "success" && (
-          <div className="mt-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-xs text-emerald-100">
-            <div className="flex items-center gap-2 font-semibold">
-              <ShieldCheck className="h-4 w-4" />
-              Payment submitted ({checkoutState.tierLabel}) — {checkoutState.purchaseId}
-            </div>
-            <p className="mt-1.5 text-emerald-100/85">
-              Once Paddle confirms payment fulfilment via webhook, your unique Atmos Peach license
-              key will be delivered by email to <strong>{email}</strong>. Open Atmos → Settings →
-              License and paste your key to activate.
-            </p>
-          </div>
-        )}
 
         {checkoutState.kind === "failed" && (
           <div className="mt-4 rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-200">
