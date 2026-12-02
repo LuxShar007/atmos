@@ -1,4 +1,4 @@
-import { handlePaddleWebhook } from "../_lib/peachBackend.js";
+import { getPublicPaddleEnvironment, handlePaddleWebhook } from "../_lib/peachBackend.js";
 import {
   getEnvFromProcess,
   LiveKeygenAdminGateway,
@@ -28,7 +28,10 @@ export default async function handler(
   }
 
   const env = getEnvFromProcess();
+  const paddleEnv = getPublicPaddleEnvironment(env);
+  const hasEmailConfig = Boolean(env.EMAIL_API_KEY && env.EMAIL_FROM);
   if (
+    !paddleEnv ||
     !env.TURSO_DATABASE_URL ||
     !env.TURSO_AUTH_TOKEN ||
     !env.PADDLE_WEBHOOK_SECRET ||
@@ -37,8 +40,7 @@ export default async function handler(
     !env.KEYGEN_POLICY_PEACH_1_DEVICE ||
     !env.KEYGEN_POLICY_PEACH_3_DEVICES ||
     !env.KEYGEN_POLICY_PEACH_5_DEVICES ||
-    !env.EMAIL_API_KEY ||
-    !env.EMAIL_FROM
+    (paddleEnv === "production" && !hasEmailConfig)
   ) {
     res.status(503).json({ error: "Paddle webhook processor not configured." });
     return;
@@ -53,7 +55,10 @@ export default async function handler(
     PEACH_3_DEVICES: env.KEYGEN_POLICY_PEACH_3_DEVICES,
     PEACH_5_DEVICES: env.KEYGEN_POLICY_PEACH_5_DEVICES,
   });
-  const mailer = new ResendEmailGateway(env.EMAIL_API_KEY, env.EMAIL_FROM);
+  const mailer =
+    hasEmailConfig && env.EMAIL_API_KEY && env.EMAIL_FROM
+      ? new ResendEmailGateway(env.EMAIL_API_KEY, env.EMAIL_FROM)
+      : null;
 
   const result = await handlePaddleWebhook(env, store, keygen, mailer, {
     rawBody,

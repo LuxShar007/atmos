@@ -415,4 +415,86 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     expect([res1.status, res2.status].every((s) => s === 200 || s === 409)).toBe(true);
     expect([res1.status, res2.status]).toContain(200);
   });
+
+  it("allows Sandbox fulfillment without email config (deliveryStatus=pending) while keeping Production strict", async () => {
+    const store = new InMemoryPeachStore();
+    let issuedCount = 0;
+
+    const paddle: PaddleGateway = {
+      async createTransaction(input) {
+        return { transactionId: `txn_noemail_${input.tier}` };
+      },
+    };
+    const keygen: KeygenAdminGateway = {
+      async createPerpetualPeachLicense() {
+        issuedCount += 1;
+        return { licenseId: `lic_noemail_${issuedCount}`, licenseKey: "PEACH-NOEMAIL-KEY-1234" };
+      },
+      async listLicenseDevices(licenseId) {
+        return {
+          licenseId,
+          tier: "PEACH_1_DEVICE",
+          licenseKeyMasked: "PEACH-****-1234",
+          maxDevices: 1,
+          devices: [],
+        };
+      },
+      async deactivateDevice() {},
+    };
+
+    const checkout = await createPeachCheckout(env, store, paddle, {
+      email: "sandbox-noemail@example.com",
+      tier: "PEACH_1_DEVICE",
+    });
+
+    const now = 1_750_000_000;
+    const completedBody = JSON.stringify({
+      event_id: "evt_sandbox_noemail_1",
+      event_type: "transaction.completed",
+      data: {
+        id: checkout.transactionId,
+        status: "completed",
+        currency_code: "INR",
+        customer_id: "ctm_noemail",
+        custom_data: { purchase_id: checkout.purchaseId, tier: "PEACH_1_DEVICE" },
+        details: { totals: { total: "14900" } },
+        items: [{ price: { id: "pri_peach_1_dev" }, quantity: 1 }],
+      },
+    });
+    const sig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, completedBody);
+
+    // Production without mailer is strictly rejected (503)
+    const prodRes = await handlePaddleWebhook(
+      { ...env, PADDLE_ENVIRONMENT: "production" },
+      store,
+      keygen,
+      null,
+      { rawBody: completedBody, signatureHeader: sig, nowSecs: now },
+    );
+    expect(prodRes).toEqual({ status: 503, outcome: "production_email_not_configured" });
+    expect(issuedCount).toBe(0);
+
+    // Sandbox without mailer provisions Keygen license and leaves deliveryStatus=pending
+    const sandboxRes = await handlePaddleWebhook(env, store, keygen, null, {
+      rawBody: completedBody,
+      signatureHeader: sig,
+      nowSecs: now,
+    });
+    expect(sandboxRes).toEqual({ status: 200, outcome: "license_issued_email_pending" });
+    expect(issuedCount).toBe(1);
+
+    const saved = await store.getPurchase(checkout.purchaseId);
+    expect(saved?.status).toBe("fulfilled");
+    expect(saved?.keygenLicenseId).toBe("lic_noemail_1");
+    expect(saved?.deliveryStatus).toBe("pending");
+
+    // Duplicate webhook in Sandbox no-email mode does not issue another license
+    const dupRes = await handlePaddleWebhook(env, store, keygen, null, {
+      rawBody: completedBody,
+      signatureHeader: sig,
+      nowSecs: now,
+    });
+    expect(dupRes).toEqual({ status: 200, outcome: "duplicate_event_ignored" });
+    expect(issuedCount).toBe(1);
+  });
 });

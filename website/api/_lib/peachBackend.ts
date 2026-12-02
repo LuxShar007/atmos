@@ -338,9 +338,17 @@ export async function handlePaddleWebhook(
   env: PeachEnv,
   store: PeachStore,
   keygen: KeygenAdminGateway,
-  mailer: EmailGateway,
+  mailer: EmailGateway | null,
   input: { rawBody: string; signatureHeader: string; nowSecs?: number },
 ): Promise<{ status: number; outcome: string }> {
+  const paddleEnv = getPublicPaddleEnvironment(env);
+  if (!paddleEnv) {
+    return { status: 503, outcome: "paddle_environment_not_configured" };
+  }
+  if (paddleEnv === "production" && !mailer) {
+    return { status: 503, outcome: "production_email_not_configured" };
+  }
+
   const webhookSecret = env.PADDLE_WEBHOOK_SECRET ?? "";
   const sigCheck = await verifyPaddleWebhookSignature({
     rawBody: input.rawBody,
@@ -436,7 +444,7 @@ export async function handlePaddleWebhook(
   }
 
   if (purchase.keygenLicenseId) {
-    if (purchase.deliveryStatus !== "sent" && keygen.getLicenseById) {
+    if (mailer && purchase.deliveryStatus !== "sent" && keygen.getLicenseById) {
       const existing = await keygen.getLicenseById(purchase.keygenLicenseId);
       if (existing?.licenseKey) {
         try {
@@ -499,8 +507,13 @@ export async function handlePaddleWebhook(
     currency: tx.currency_code ?? null,
     amount: tx.details?.totals?.total ?? null,
     keygenLicenseId: issued.licenseId,
+    ...(mailer ? {} : { deliveryStatus: "pending" }),
   });
   await store.recordWebhookEvent(eventId, eventType);
+
+  if (!mailer) {
+    return { status: 200, outcome: "license_issued_email_pending" };
+  }
 
   try {
     await mailer.sendPeachLicenseEmail({
