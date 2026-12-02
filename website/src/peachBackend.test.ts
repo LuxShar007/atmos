@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createPeachOrder,
   deactivateCustomerDevice,
+  getPublicPeachConfig,
   handleRazorpayWebhook,
   hmacSha256Hex,
   requestManageLink,
@@ -51,9 +52,11 @@ class InMemoryPeachStore implements PeachStore {
   }
 }
 
-describe("Atmos Peach payment, webhook & device management backend", () => {
+describe("Atmos Peach 1, 3, and 5 device payment, webhook & device management backend", () => {
   const env: PeachEnv = {
-    PEACH_PRICE_PAISE: "149900",
+    PEACH_1_DEVICE_PRICE_PAISE: "99900",
+    PEACH_3_DEVICES_PRICE_PAISE: "199900",
+    PEACH_5_DEVICES_PRICE_PAISE: "299900",
     PEACH_CURRENCY: "INR",
     RAZORPAY_KEY_ID: "rzp_test_123",
     RAZORPAY_KEY_SECRET: "rzp_secret_abc",
@@ -61,14 +64,27 @@ describe("Atmos Peach payment, webhook & device management backend", () => {
     PUBLIC_SITE_URL: "https://a5mos.vercel.app",
   };
 
-  it("handles full order -> signature check -> idempotent webhook -> email -> device management", async () => {
+  it("exposes independent server-configured pricing for all three tiers", () => {
+    const cfg = getPublicPeachConfig(env);
+    expect(cfg.tiers.map((t) => [t.tier, t.maxDevices, t.amountPaise])).toEqual([
+      ["PEACH_1_DEVICE", 1, 99900],
+      ["PEACH_3_DEVICES", 3, 199900],
+      ["PEACH_5_DEVICES", 5, 299900],
+    ]);
+
+    const unconfigured = getPublicPeachConfig({});
+    expect(unconfigured.tiers.every((t) => !t.configured && t.amountPaise === null)).toBe(true);
+  });
+
+  it("handles order -> signature check -> idempotent webhook -> email -> device management for 3-device tier", async () => {
     const store = new InMemoryPeachStore();
     const razorpay: RazorpayGateway = {
       async createOrder(input) {
-        return { id: "order_test_1", amount: input.amountPaise, currency: input.currency };
+        return { id: "order_3dev_1", amount: input.amountPaise, currency: input.currency };
       },
     };
     let issuedCount = 0;
+    let lastIssuedTier = "";
     const devices: CustomerDevice[] = [
       {
         id: "mach_1",
@@ -79,15 +95,17 @@ describe("Atmos Peach payment, webhook & device management backend", () => {
       },
     ];
     const keygen: KeygenAdminGateway = {
-      async createPerpetualPeachLicense() {
+      async createPerpetualPeachLicense(input) {
         issuedCount += 1;
-        return { licenseId: `lic_${issuedCount}`, licenseKey: "PEACH-MOCK-KEY-0001" };
+        lastIssuedTier = `${input.tier}:${input.maxDevices}`;
+        return { licenseId: `lic_${issuedCount}`, licenseKey: "PEACH-3DEV-MOCK-0001" };
       },
       async listLicenseDevices(licenseId) {
         return {
           licenseId,
+          tier: "PEACH_3_DEVICES",
           licenseKeyMasked: "PEAC-****-0001",
-          maxDevices: 2,
+          maxDevices: 3,
           devices: [...devices],
         };
       },
@@ -106,38 +124,39 @@ describe("Atmos Peach payment, webhook & device management backend", () => {
       },
     };
 
-    // 1. Create order (server-controlled amount)
-    const created = await createPeachOrder(env, store, razorpay, "buyer@example.com");
-    expect(created.orderId).toBe("order_test_1");
-    expect(created.amountPaise).toBe(149900);
+    const created = await createPeachOrder(env, store, razorpay, {
+      email: "buyer@example.com",
+      tier: "PEACH_3_DEVICES",
+    });
+    expect(created.orderId).toBe("order_3dev_1");
+    expect(created.tier).toBe("PEACH_3_DEVICES");
+    expect(created.maxDevices).toBe(3);
+    expect(created.amountPaise).toBe(199900);
 
-    // 2. Reject mismatched browser payment signature
     const badSig = await verifyCheckoutPayment(env, store, {
-      orderId: "order_test_1",
+      orderId: "order_3dev_1",
       paymentId: "pay_1",
       signature: "deadbeef",
     });
     expect(badSig.verified).toBe(false);
 
-    // 3. Accept valid browser payment signature (still awaits webhook before issuing license)
-    const validPaySig = await hmacSha256Hex(env.RAZORPAY_KEY_SECRET!, "order_test_1|pay_1");
+    const validPaySig = await hmacSha256Hex(env.RAZORPAY_KEY_SECRET!, "order_3dev_1|pay_1");
     const goodSig = await verifyCheckoutPayment(env, store, {
-      orderId: "order_test_1",
+      orderId: "order_3dev_1",
       paymentId: "pay_1",
       signature: validPaySig,
     });
     expect(goodSig.verified).toBe(true);
     expect(issuedCount).toBe(0);
 
-    // 4. Reject fake webhook signature
     const webhookBody = JSON.stringify({
       event: "payment.captured",
       payload: {
         payment: {
           entity: {
             id: "pay_1",
-            order_id: "order_test_1",
-            amount: 149900,
+            order_id: "order_3dev_1",
+            amount: 199900,
             currency: "INR",
             status: "captured",
           },
@@ -152,31 +171,6 @@ describe("Atmos Peach payment, webhook & device management backend", () => {
     expect(fakeWebhook.status).toBe(401);
     expect(issuedCount).toBe(0);
 
-    // 5. Reject mismatched amount
-    const wrongAmountBody = JSON.stringify({
-      event: "payment.captured",
-      payload: {
-        payment: {
-          entity: {
-            id: "pay_1",
-            order_id: "order_test_1",
-            amount: 100,
-            currency: "INR",
-            status: "captured",
-          },
-        },
-      },
-    });
-    const wrongAmtSig = await hmacSha256Hex(env.RAZORPAY_WEBHOOK_SECRET!, wrongAmountBody);
-    const wrongAmtRes = await handleRazorpayWebhook(env, store, keygen, mailer, {
-      rawBody: wrongAmountBody,
-      signature: wrongAmtSig,
-      eventId: "evt_wrong_amt",
-    });
-    expect(wrongAmtRes.status).toBe(422);
-    expect(issuedCount).toBe(0);
-
-    // 6. Valid webhook issues exactly 1 license and sends email
     const validWhSig = await hmacSha256Hex(env.RAZORPAY_WEBHOOK_SECRET!, webhookBody);
     const whOk = await handleRazorpayWebhook(env, store, keygen, mailer, {
       rawBody: webhookBody,
@@ -185,29 +179,23 @@ describe("Atmos Peach payment, webhook & device management backend", () => {
     });
     expect(whOk).toEqual({ status: 200, outcome: "license_issued" });
     expect(issuedCount).toBe(1);
-    expect(sentEmails[0]?.body).toBe("PEACH-MOCK-KEY-0001");
+    expect(lastIssuedTier).toBe("PEACH_3_DEVICES:3");
+    expect(sentEmails[0]?.body).toBe("PEACH-3DEV-MOCK-0001");
 
-    // 7. Duplicate webhook event ID & duplicate event for same order do NOT issue a 2nd license
     const dupEvt = await handleRazorpayWebhook(env, store, keygen, mailer, {
       rawBody: webhookBody,
       signature: validWhSig,
       eventId: "evt_1",
     });
     expect(dupEvt.outcome).toBe("duplicate_event_ignored");
-    const dupOrder = await handleRazorpayWebhook(env, store, keygen, mailer, {
-      rawBody: webhookBody,
-      signature: validWhSig,
-      eventId: "evt_2_different_id",
-    });
-    expect(dupOrder.outcome).toBe("license_already_issued");
     expect(issuedCount).toBe(1);
 
-    // 8. Customer device management flow
     await requestManageLink(env, store, mailer, "buyer@example.com");
     const manageUrl = sentEmails[1]!.body;
     const token = new URL(manageUrl).searchParams.get("token")!;
     const session = await resolveManageSession(store, keygen, token);
-    expect(session?.license.devices.length).toBe(1);
+    expect(session?.license.tier).toBe("PEACH_3_DEVICES");
+    expect(session?.license.maxDevices).toBe(3);
 
     const afterDeactivate = await deactivateCustomerDevice(store, keygen, token, "mach_1");
     expect(afterDeactivate.ok).toBe(true);

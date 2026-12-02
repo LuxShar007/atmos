@@ -284,6 +284,8 @@ export interface RuntimeEnvironment {
 
 export type Edition = "free" | "peach";
 
+export type PeachTier = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
+
 export type EntitlementId =
   | "peach.premium_scenes"
   | "peach.advanced_visualizer"
@@ -310,6 +312,7 @@ export interface ActivatedDeviceInfo {
 
 export interface LicenseState {
   edition: Edition;
+  tier: PeachTier | null;
   status: LicenseStatus;
   licenseKeyMasked: string | null;
   entitlements: EntitlementId[];

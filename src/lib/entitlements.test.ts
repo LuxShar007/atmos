@@ -14,11 +14,12 @@ function makeSnapshot(license?: Partial<LicenseState>): AppSnapshot {
     runtime: {} as AppSnapshot["runtime"],
     license: {
       edition: "free",
+      tier: null,
       status: "free",
       licenseKeyMasked: null,
       entitlements: [],
       activatedDevicesCount: 0,
-      maxDevices: 2,
+      maxDevices: 0,
       currentDevice: {
         id: "local",
         name: "Test-PC",

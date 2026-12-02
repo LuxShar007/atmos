@@ -1,11 +1,14 @@
-import type {
-  CustomerLicenseSummary,
-  EmailGateway,
-  KeygenAdminGateway,
-  PeachEnv,
-  PeachOrderRecord,
-  PeachStore,
-  RazorpayGateway,
+import {
+  isValidPeachTier,
+  PEACH_TIERS,
+  type CustomerLicenseSummary,
+  type EmailGateway,
+  type KeygenAdminGateway,
+  type PeachEnv,
+  type PeachOrderRecord,
+  type PeachStore,
+  type PeachTierId,
+  type RazorpayGateway,
 } from "./peachBackend";
 
 export interface D1DatabaseLike {
@@ -28,14 +31,16 @@ export class D1PeachStore implements PeachStore {
   async createOrder(order: PeachOrderRecord): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO peach_orders (order_id, amount_paise, currency, product, email, status, payment_id, keygen_license_id, delivery_status)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+        `INSERT INTO peach_orders (order_id, amount_paise, currency, product, tier, max_devices, email, status, payment_id, keygen_license_id, delivery_status)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
       )
       .bind(
         order.orderId,
         order.amountPaise,
         order.currency,
         order.product,
+        order.tier,
+        order.maxDevices,
         order.email,
         order.status,
         order.paymentId,
@@ -51,11 +56,15 @@ export class D1PeachStore implements PeachStore {
       .bind(orderId)
       .first<Record<string, unknown>>();
     if (!row) return null;
+    const rawTier = String(row.tier ?? "PEACH_1_DEVICE");
+    const tier: PeachTierId = isValidPeachTier(rawTier) ? rawTier : "PEACH_1_DEVICE";
     return {
       orderId: String(row.order_id),
       amountPaise: Number(row.amount_paise),
       currency: String(row.currency),
       product: "atmos-peach",
+      tier,
+      maxDevices: Number(row.max_devices ?? PEACH_TIERS[tier].maxDevices),
       email: String(row.email),
       status: String(row.status) as PeachOrderRecord["status"],
       paymentId: row.payment_id ? String(row.payment_id) : null,
@@ -122,11 +131,15 @@ export class D1PeachStore implements PeachStore {
       .bind(email)
       .first<Record<string, unknown>>();
     if (!row) return null;
+    const rawTier = String(row.tier ?? "PEACH_1_DEVICE");
+    const tier: PeachTierId = isValidPeachTier(rawTier) ? rawTier : "PEACH_1_DEVICE";
     return {
       orderId: String(row.order_id),
       amountPaise: Number(row.amount_paise),
       currency: String(row.currency),
       product: "atmos-peach",
+      tier,
+      maxDevices: Number(row.max_devices ?? PEACH_TIERS[tier].maxDevices),
       email: String(row.email),
       status: "paid",
       paymentId: row.payment_id ? String(row.payment_id) : null,
@@ -162,8 +175,7 @@ export class LiveRazorpayGateway implements RazorpayGateway {
     if (!res.ok) {
       throw new Error(`Razorpay order creation failed (${res.status}).`);
     }
-    const data = (await res.json()) as { id: string; amount: number; currency: string };
-    return data;
+    return (await res.json()) as { id: string; amount: number; currency: string };
   }
 }
 
@@ -171,14 +183,20 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
   constructor(
     private accountId: string,
     private adminToken: string,
-    private policyId: string,
+    private policies: Record<PeachTierId, string>,
   ) {}
 
   async createPerpetualPeachLicense(input: {
     email: string;
+    tier: PeachTierId;
+    maxDevices: number;
     orderId: string;
     paymentId: string;
   }): Promise<{ licenseId: string; licenseKey: string }> {
+    const policyId = this.policies[input.tier];
+    if (!policyId) {
+      throw new Error(`Keygen policy ID is not configured for tier ${input.tier}.`);
+    }
     const res = await fetch(
       `https://api.keygen.sh/v1/accounts/${this.accountId}/licenses`,
       {
@@ -192,17 +210,19 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
           data: {
             type: "licenses",
             attributes: {
-              name: "Atmos Peach",
-              maxMachines: 2,
+              name: PEACH_TIERS[input.tier].label,
+              maxMachines: input.maxDevices,
               metadata: {
                 edition: "peach",
+                tier: input.tier,
+                maxDevices: input.maxDevices,
                 orderId: input.orderId,
                 paymentId: input.paymentId,
                 email: input.email,
               },
             },
             relationships: {
-              policy: { data: { type: "policies", id: this.policyId } },
+              policy: { data: { type: "policies", id: policyId } },
             },
           },
         }),
@@ -221,19 +241,38 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
   }
 
   async listLicenseDevices(licenseId: string): Promise<CustomerLicenseSummary> {
-    const res = await fetch(
-      `https://api.keygen.sh/v1/accounts/${this.accountId}/licenses/${licenseId}/machines`,
-      {
+    const [licRes, machRes] = await Promise.all([
+      fetch(`https://api.keygen.sh/v1/accounts/${this.accountId}/licenses/${licenseId}`, {
         headers: {
           Authorization: `Bearer ${this.adminToken}`,
           Accept: "application/vnd.api+json",
         },
-      },
-    );
-    if (!res.ok) {
-      throw new Error(`Keygen device list failed (${res.status}).`);
+      }),
+      fetch(
+        `https://api.keygen.sh/v1/accounts/${this.accountId}/licenses/${licenseId}/machines`,
+        {
+          headers: {
+            Authorization: `Bearer ${this.adminToken}`,
+            Accept: "application/vnd.api+json",
+          },
+        },
+      ),
+    ]);
+    if (!machRes.ok) {
+      throw new Error(`Keygen device list failed (${machRes.status}).`);
     }
-    const json = (await res.json()) as {
+    const licJson = licRes.ok
+      ? ((await licRes.json()) as {
+          data?: {
+            attributes?: { maxMachines?: number; metadata?: { tier?: string } };
+          };
+        })
+      : null;
+    const rawTier = licJson?.data?.attributes?.metadata?.tier ?? "";
+    const tier = isValidPeachTier(rawTier) ? rawTier : null;
+    const maxDevices = Number(licJson?.data?.attributes?.maxMachines ?? 0);
+
+    const machJson = (await machRes.json()) as {
       data: Array<{
         id: string;
         attributes: { fingerprint: string; name?: string; platform?: string; created?: string };
@@ -241,9 +280,10 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
     };
     return {
       licenseId,
+      tier,
       licenseKeyMasked: "PEACH-****",
-      maxDevices: 2,
-      devices: (json.data ?? []).map((m) => ({
+      maxDevices,
+      devices: (machJson.data ?? []).map((m) => ({
         id: m.id,
         name: m.attributes.name || "Windows PC",
         fingerprintShort: (m.attributes.fingerprint || "").slice(0, 12),
@@ -275,9 +315,12 @@ export class ResendEmailGateway implements EmailGateway {
 
   async sendPeachLicenseEmail(input: {
     to: string;
+    tier: PeachTierId;
+    maxDevices: number;
     licenseKey: string;
     orderId: string;
   }): Promise<void> {
+    const tierMeta = PEACH_TIERS[input.tier];
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -287,9 +330,9 @@ export class ResendEmailGateway implements EmailGateway {
       body: JSON.stringify({
         from: this.from,
         to: [input.to],
-        subject: "Your Atmos Peach License Key",
+        subject: `Your ${tierMeta.label} License Key`,
         text: [
-          "Thank you for purchasing Atmos Peach (Lifetime license · 2 Windows devices).",
+          `Thank you for purchasing ${tierMeta.label} (Lifetime license · ${tierMeta.subtitle}).`,
           "",
           `Order ID: ${input.orderId}`,
           `License Key: ${input.licenseKey}`,

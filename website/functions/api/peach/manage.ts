@@ -10,6 +10,15 @@ import {
   resolveManageSession,
 } from "../../lib/peachBackend";
 
+function buildKeygen(env: CloudflarePeachEnv): LiveKeygenAdminGateway | null {
+  if (!env.KEYGEN_ACCOUNT_ID || !env.KEYGEN_ADMIN_TOKEN) return null;
+  return new LiveKeygenAdminGateway(env.KEYGEN_ACCOUNT_ID, env.KEYGEN_ADMIN_TOKEN, {
+    PEACH_1_DEVICE: env.KEYGEN_POLICY_PEACH_1_DEVICE ?? "",
+    PEACH_3_DEVICES: env.KEYGEN_POLICY_PEACH_3_DEVICES ?? "",
+    PEACH_5_DEVICES: env.KEYGEN_POLICY_PEACH_5_DEVICES ?? "",
+  });
+}
+
 export async function onRequestPost(context: {
   request: Request;
   env: CloudflarePeachEnv;
@@ -27,22 +36,13 @@ export async function onRequestGet(context: {
   request: Request;
   env: CloudflarePeachEnv;
 }): Promise<Response> {
-  if (
-    !context.env.PEACH_DB ||
-    !context.env.KEYGEN_ACCOUNT_ID ||
-    !context.env.KEYGEN_ADMIN_TOKEN ||
-    !context.env.KEYGEN_PEACH_POLICY_ID
-  ) {
+  const keygen = buildKeygen(context.env);
+  if (!context.env.PEACH_DB || !keygen) {
     return Response.json({ error: "License management not configured." }, { status: 503 });
   }
   const url = new URL(context.request.url);
   const token = url.searchParams.get("token") ?? "";
   const store = new D1PeachStore(context.env.PEACH_DB);
-  const keygen = new LiveKeygenAdminGateway(
-    context.env.KEYGEN_ACCOUNT_ID,
-    context.env.KEYGEN_ADMIN_TOKEN,
-    context.env.KEYGEN_PEACH_POLICY_ID,
-  );
   const session = await resolveManageSession(store, keygen, token);
   if (!session) {
     return Response.json({ error: "Invalid or expired management link." }, { status: 401 });
@@ -54,21 +54,12 @@ export async function onRequestDelete(context: {
   request: Request;
   env: CloudflarePeachEnv;
 }): Promise<Response> {
-  if (
-    !context.env.PEACH_DB ||
-    !context.env.KEYGEN_ACCOUNT_ID ||
-    !context.env.KEYGEN_ADMIN_TOKEN ||
-    !context.env.KEYGEN_PEACH_POLICY_ID
-  ) {
+  const keygen = buildKeygen(context.env);
+  if (!context.env.PEACH_DB || !keygen) {
     return Response.json({ error: "License management not configured." }, { status: 503 });
   }
   const body = (await context.request.json()) as { token?: string; machineId?: string };
   const store = new D1PeachStore(context.env.PEACH_DB);
-  const keygen = new LiveKeygenAdminGateway(
-    context.env.KEYGEN_ACCOUNT_ID,
-    context.env.KEYGEN_ADMIN_TOKEN,
-    context.env.KEYGEN_PEACH_POLICY_ID,
-  );
   const res = await deactivateCustomerDevice(
     store,
     keygen,

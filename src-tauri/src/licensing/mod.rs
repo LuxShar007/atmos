@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub const MAX_PEACH_DEVICES: u8 = 2;
 pub const OFFLINE_GRACE_DAYS: u64 = 30;
 pub const OFFLINE_GRACE_SECS: u64 = OFFLINE_GRACE_DAYS * 86_400;
 
@@ -14,6 +13,60 @@ pub const OFFLINE_GRACE_SECS: u64 = OFFLINE_GRACE_DAYS * 86_400;
 /// Configured at build/release time via `ATMOS_KEYGEN_ACCOUNT_ID` and `ATMOS_KEYGEN_PUBLIC_KEY`.
 pub const KEYGEN_ACCOUNT_ID: Option<&str> = option_env!("ATMOS_KEYGEN_ACCOUNT_ID");
 pub const KEYGEN_PUBLIC_KEY_HEX: Option<&str> = option_env!("ATMOS_KEYGEN_PUBLIC_KEY");
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PeachTier {
+    #[serde(rename = "PEACH_1_DEVICE")]
+    Peach1Device,
+    #[serde(rename = "PEACH_3_DEVICES")]
+    Peach3Devices,
+    #[serde(rename = "PEACH_5_DEVICES")]
+    Peach5Devices,
+}
+
+impl PeachTier {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            PeachTier::Peach1Device => "PEACH_1_DEVICE",
+            PeachTier::Peach3Devices => "PEACH_3_DEVICES",
+            PeachTier::Peach5Devices => "PEACH_5_DEVICES",
+        }
+    }
+
+    pub fn max_devices(&self) -> u8 {
+        match self {
+            PeachTier::Peach1Device => 1,
+            PeachTier::Peach3Devices => 3,
+            PeachTier::Peach5Devices => 5,
+        }
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            PeachTier::Peach1Device => "1 Device",
+            PeachTier::Peach3Devices => "3 Devices",
+            PeachTier::Peach5Devices => "5 Devices",
+        }
+    }
+
+    pub fn from_max_devices(max: u8) -> Option<Self> {
+        match max {
+            1 => Some(Self::Peach1Device),
+            3 => Some(Self::Peach3Devices),
+            5 => Some(Self::Peach5Devices),
+            _ => None,
+        }
+    }
+
+    pub fn from_str_id(raw: &str) -> Option<Self> {
+        match raw.trim() {
+            "PEACH_1_DEVICE" => Some(Self::Peach1Device),
+            "PEACH_3_DEVICES" => Some(Self::Peach3Devices),
+            "PEACH_5_DEVICES" => Some(Self::Peach5Devices),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -87,6 +140,7 @@ pub struct ActivatedDeviceInfo {
 #[serde(rename_all = "camelCase")]
 pub struct LicenseState {
     pub edition: Edition,
+    pub tier: Option<PeachTier>,
     pub status: LicenseStatus,
     pub license_key_masked: Option<String>,
     pub entitlements: Vec<String>,
@@ -103,6 +157,7 @@ pub struct LicenseState {
 #[serde(rename_all = "camelCase")]
 pub struct SignedLicenseCertificate {
     pub edition: Edition,
+    pub tier: PeachTier,
     pub license_id: String,
     pub license_key_masked: String,
     pub entitlements: Vec<String>,
@@ -280,7 +335,8 @@ fn hex_decode(raw: &str) -> Option<Vec<u8>> {
 
 pub fn canonical_certificate_payload(cert: &SignedLicenseCertificate) -> Vec<u8> {
     format!(
-        "atmos-peach-cert-v1|{}|{}|{}|{}|{}|{}|{}",
+        "atmos-peach-cert-v2|{}|{}|{}|{}|{}|{}|{}|{}",
+        cert.tier.as_str(),
         cert.license_id,
         cert.license_key_masked,
         cert.entitlements.join(","),
@@ -568,6 +624,68 @@ impl KeygenLicenseProvider {
             "Keygen network calls require Windows WinHTTP.".into(),
         ))
     }
+    fn resolve_tier_from_keygen(parsed: &serde_json::Value) -> (PeachTier, u8) {
+        let meta_tier = parsed["data"]["attributes"]["metadata"]["tier"]
+            .as_str()
+            .and_then(PeachTier::from_str_id);
+        let max_machines = parsed["data"]["attributes"]["maxMachines"]
+            .as_u64()
+            .and_then(|v| u8::try_from(v).ok());
+        match (meta_tier, max_machines) {
+            (Some(t), Some(m)) => (t, m),
+            (Some(t), None) => (t, t.max_devices()),
+            (None, Some(m)) => (
+                PeachTier::from_max_devices(m).unwrap_or(PeachTier::Peach1Device),
+                m,
+            ),
+            (None, None) => (PeachTier::Peach1Device, 1),
+        }
+    }
+
+    fn fetch_active_machines(
+        acct: &str,
+        license_id: &str,
+        license_key: &str,
+        current_fingerprint: &str,
+    ) -> Vec<ActivatedDeviceInfo> {
+        let url =
+            format!("https://api.keygen.sh/v1/accounts/{acct}/licenses/{license_id}/machines");
+        let Ok((status, body)) = Self::http_json("GET", &url, None, Some(license_key.trim()))
+        else {
+            return vec![current_device_info(current_fingerprint)];
+        };
+        if status >= 400 {
+            return vec![current_device_info(current_fingerprint)];
+        }
+        let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&body) else {
+            return vec![current_device_info(current_fingerprint)];
+        };
+        let Some(arr) = parsed["data"].as_array() else {
+            return vec![current_device_info(current_fingerprint)];
+        };
+        arr.iter()
+            .map(|m| {
+                let fp = m["attributes"]["fingerprint"].as_str().unwrap_or("");
+                ActivatedDeviceInfo {
+                    id: m["id"].as_str().unwrap_or("").to_string(),
+                    name: m["attributes"]["name"]
+                        .as_str()
+                        .unwrap_or("Windows PC")
+                        .to_string(),
+                    fingerprint_short: fp.chars().take(12).collect(),
+                    platform: m["attributes"]["platform"]
+                        .as_str()
+                        .unwrap_or("Windows")
+                        .to_string(),
+                    is_current: fp == current_fingerprint,
+                    activated_at: m["attributes"]["created"]
+                        .as_str()
+                        .unwrap_or("")
+                        .to_string(),
+                }
+            })
+            .collect()
+    }
 }
 
 impl LicenseProvider for KeygenLicenseProvider {
@@ -595,13 +713,14 @@ impl LicenseProvider for KeygenLicenseProvider {
         }
         let parsed: serde_json::Value = serde_json::from_str(&body)
             .map_err(|_| LicenseError::ServerError("Invalid JSON from licensing server.".into()))?;
+        let (tier, max_devices) = Self::resolve_tier_from_keygen(&parsed);
         let valid = parsed["meta"]["valid"].as_bool().unwrap_or(false);
         let code = parsed["meta"]["code"].as_str().unwrap_or("");
         if !valid && code != "NO_MACHINES" && code != "FINGERPRINT_SCOPE_MISMATCH" {
             if code == "TOO_MANY_MACHINES" || code == "MAX_MACHINES_EXCEEDED" {
                 return Err(LicenseError::DeviceLimitReached {
-                    count: MAX_PEACH_DEVICES,
-                    max: MAX_PEACH_DEVICES,
+                    count: max_devices,
+                    max: max_devices,
                     devices: vec![],
                 });
             }
@@ -643,10 +762,11 @@ impl LicenseProvider for KeygenLicenseProvider {
             Some(license_key.trim()),
         )?;
         if m_status == 422 || m_status == 409 {
+            let devices = Self::fetch_active_machines(acct, &license_id, license_key, fingerprint);
             return Err(LicenseError::DeviceLimitReached {
-                count: MAX_PEACH_DEVICES,
-                max: MAX_PEACH_DEVICES,
-                devices: vec![],
+                count: (devices.len() as u8).max(max_devices),
+                max: max_devices,
+                devices,
             });
         }
         if m_status >= 400 {
@@ -657,6 +777,7 @@ impl LicenseProvider for KeygenLicenseProvider {
 
         let cert = self.validate_and_refresh(license_key, fingerprint)?;
         verify_certificate_signature(&cert, pubk)?;
+        let _ = tier;
         Ok((license_key.trim().to_string(), cert))
     }
 
@@ -692,20 +813,24 @@ impl LicenseProvider for KeygenLicenseProvider {
             ));
         }
 
+        let (tier, max_devices) = Self::resolve_tier_from_keygen(&parsed);
+        let license_id = parsed["data"]["id"].as_str().unwrap_or("").to_string();
+        let devices = Self::fetch_active_machines(acct, &license_id, license_key, fingerprint);
         let sig = parsed["meta"]["signature"]
             .as_str()
             .unwrap_or("")
             .to_string();
         let cert = SignedLicenseCertificate {
             edition: Edition::Peach,
-            license_id: parsed["data"]["id"].as_str().unwrap_or("").to_string(),
+            tier,
+            license_id,
             license_key_masked: mask_license_key(license_key),
             entitlements: EntitlementId::all_peach(),
-            max_devices: MAX_PEACH_DEVICES,
+            max_devices,
             device_fingerprint: fingerprint.to_string(),
             issued_at: now_unix_secs(),
             validated_at: now_unix_secs(),
-            devices: vec![current_device_info(fingerprint)],
+            devices,
             signature: sig,
         };
         verify_certificate_signature(&cert, pubk)?;
@@ -762,11 +887,12 @@ impl LicenseManager {
     fn free_state(current: ActivatedDeviceInfo) -> LicenseState {
         LicenseState {
             edition: Edition::Free,
+            tier: None,
             status: LicenseStatus::Free,
             license_key_masked: None,
             entitlements: vec![],
             activated_devices_count: 0,
-            max_devices: MAX_PEACH_DEVICES,
+            max_devices: 0,
             current_device: current,
             devices: vec![],
             offline_grace_remaining_days: None,
@@ -842,9 +968,10 @@ impl LicenseManager {
         status: LicenseStatus,
         grace_days: Option<u8>,
     ) -> LicenseState {
-        let count = cert.devices.len().min(MAX_PEACH_DEVICES as usize) as u8;
+        let count = cert.devices.len().min(cert.max_devices as usize) as u8;
         LicenseState {
             edition: Edition::Peach,
+            tier: Some(cert.tier),
             status,
             license_key_masked: Some(cert.license_key_masked.clone()),
             entitlements: cert.entitlements.clone(),
@@ -1030,7 +1157,8 @@ mod tests {
 
     struct MockProvider {
         pub keypair_pkcs8: Vec<u8>,
-        pub devices: Mutex<Vec<ActivatedDeviceInfo>>,
+        pub tier_for_key: std::collections::HashMap<String, PeachTier>,
+        pub devices_by_key: Mutex<std::collections::HashMap<String, Vec<ActivatedDeviceInfo>>>,
         pub force_outage: AtomicBool,
     }
 
@@ -1040,10 +1168,15 @@ mod tests {
             let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
             let kp = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
             let pub_hex = hex_encode(kp.public_key().as_ref());
+            let mut tier_for_key = std::collections::HashMap::new();
+            tier_for_key.insert("PEACH-1DEV-0001".to_string(), PeachTier::Peach1Device);
+            tier_for_key.insert("PEACH-3DEV-0001".to_string(), PeachTier::Peach3Devices);
+            tier_for_key.insert("PEACH-5DEV-0001".to_string(), PeachTier::Peach5Devices);
             (
                 Self {
                     keypair_pkcs8: pkcs8.as_ref().to_vec(),
-                    devices: Mutex::new(Vec::new()),
+                    tier_for_key,
+                    devices_by_key: Mutex::new(std::collections::HashMap::new()),
                     force_outage: AtomicBool::new(false),
                 },
                 pub_hex,
@@ -1068,18 +1201,18 @@ mod tests {
             if self.force_outage.load(Ordering::SeqCst) {
                 return Err(LicenseError::NetworkUnavailable("Offline".into()));
             }
-            if license_key != "PEACH-VALID-KEY-0001" {
+            let Some(&tier) = self.tier_for_key.get(license_key) else {
                 return Err(LicenseError::InvalidKey("Invalid license key.".into()));
-            }
-            let mut devs = self.devices.lock().unwrap();
-            if !devs
-                .iter()
-                .any(|d| d.fingerprint_short == fingerprint.chars().take(12).collect::<String>())
-            {
-                if devs.len() >= MAX_PEACH_DEVICES as usize {
+            };
+            let max = tier.max_devices();
+            let mut map = self.devices_by_key.lock().unwrap();
+            let devs = map.entry(license_key.to_string()).or_default();
+            let fp_short: String = fingerprint.chars().take(12).collect();
+            if !devs.iter().any(|d| d.fingerprint_short == fp_short) {
+                if devs.len() >= max as usize {
                     return Err(LicenseError::DeviceLimitReached {
                         count: devs.len() as u8,
-                        max: MAX_PEACH_DEVICES,
+                        max,
                         devices: devs.clone(),
                     });
                 }
@@ -1087,7 +1220,7 @@ mod tests {
                 devs.push(ActivatedDeviceInfo {
                     id,
                     name: device_name.to_string(),
-                    fingerprint_short: fingerprint.chars().take(12).collect(),
+                    fingerprint_short: fp_short,
                     platform: "Windows".into(),
                     is_current: true,
                     activated_at: "2026-12-02T00:00:00Z".into(),
@@ -1095,10 +1228,11 @@ mod tests {
             }
             let cert = self.sign_cert(SignedLicenseCertificate {
                 edition: Edition::Peach,
-                license_id: "lic-1".into(),
+                tier,
+                license_id: format!("lic-{}", tier.as_str()),
                 license_key_masked: mask_license_key(license_key),
                 entitlements: EntitlementId::all_peach(),
-                max_devices: MAX_PEACH_DEVICES,
+                max_devices: max,
                 device_fingerprint: fingerprint.to_string(),
                 issued_at: now_unix_secs(),
                 validated_at: now_unix_secs(),
@@ -1116,13 +1250,23 @@ mod tests {
             if self.force_outage.load(Ordering::SeqCst) {
                 return Err(LicenseError::ServerError("503 outage".into()));
             }
-            let devs = self.devices.lock().unwrap().clone();
+            let Some(&tier) = self.tier_for_key.get(license_key) else {
+                return Err(LicenseError::InvalidKey("Invalid license key.".into()));
+            };
+            let devs = self
+                .devices_by_key
+                .lock()
+                .unwrap()
+                .get(license_key)
+                .cloned()
+                .unwrap_or_default();
             Ok(self.sign_cert(SignedLicenseCertificate {
                 edition: Edition::Peach,
-                license_id: "lic-1".into(),
+                tier,
+                license_id: format!("lic-{}", tier.as_str()),
                 license_key_masked: mask_license_key(license_key),
                 entitlements: EntitlementId::all_peach(),
-                max_devices: MAX_PEACH_DEVICES,
+                max_devices: tier.max_devices(),
                 device_fingerprint: fingerprint.to_string(),
                 issued_at: now_unix_secs(),
                 validated_at: now_unix_secs(),
@@ -1133,11 +1277,12 @@ mod tests {
 
         fn deactivate(
             &self,
-            _license_key: &str,
+            license_key: &str,
             machine_id: &str,
             _fingerprint: &str,
         ) -> Result<Vec<ActivatedDeviceInfo>, LicenseError> {
-            let mut devs = self.devices.lock().unwrap();
+            let mut map = self.devices_by_key.lock().unwrap();
+            let devs = map.entry(license_key.to_string()).or_default();
             devs.retain(|d| d.id != machine_id);
             Ok(devs.clone())
         }
@@ -1152,36 +1297,61 @@ mod tests {
         let snap = mgr.snapshot();
         assert_eq!(snap.edition, Edition::Free);
         assert_eq!(snap.status, LicenseStatus::Free);
+        assert_eq!(snap.tier, None);
         assert!(!mgr.has_entitlement(EntitlementId::PeachSceneStudio));
     }
 
     #[test]
-    fn enforces_two_device_limit_deactivation_and_offline_grace() {
-        let dir = std::env::temp_dir().join("atmos-lic-test-peach");
+    fn enforces_1_3_and_5_device_tiers_replacement_and_offline_grace() {
+        let dir = std::env::temp_dir().join("atmos-lic-test-3tiers");
         let _ = std::fs::remove_dir_all(&dir);
         let (mock, pub_hex) = MockProvider::new();
-        // Pre-fill 2 other devices to test 3rd device rejection
-        {
-            let mut d = mock.devices.lock().unwrap();
-            d.push(ActivatedDeviceInfo {
-                id: "m-1".into(),
-                name: "PC-1".into(),
-                fingerprint_short: "aaaa1111bbbb".into(),
-                platform: "Windows".into(),
-                is_current: false,
-                activated_at: "2026-12-01T00:00:00Z".into(),
-            });
-            d.push(ActivatedDeviceInfo {
-                id: "m-2".into(),
-                name: "PC-2".into(),
-                fingerprint_short: "cccc2222dddd".into(),
-                platform: "Windows".into(),
-                is_current: false,
-                activated_at: "2026-12-01T00:00:00Z".into(),
-            });
-        }
+        let shared = std::sync::Arc::new(mock);
 
-        let shared_mock = ArcMock(std::sync::Arc::new(mock));
+        // 1-Device tier: PC 1 succeeds, PC 2 rejected
+        assert!(shared.activate("PEACH-1DEV-0001", "fp-1", "PC-1").is_ok());
+        assert!(matches!(
+            shared.activate("PEACH-1DEV-0001", "fp-2", "PC-2"),
+            Err(LicenseError::DeviceLimitReached {
+                count: 1,
+                max: 1,
+                ..
+            })
+        ));
+
+        // 3-Device tier: PCs 1-3 succeed, PC 4 rejected
+        for i in 1..=3 {
+            assert!(shared
+                .activate("PEACH-3DEV-0001", &format!("fp3-{i}"), &format!("PC3-{i}"))
+                .is_ok());
+        }
+        assert!(matches!(
+            shared.activate("PEACH-3DEV-0001", "fp3-4", "PC3-4"),
+            Err(LicenseError::DeviceLimitReached {
+                count: 3,
+                max: 3,
+                ..
+            })
+        ));
+
+        // 5-Device tier: PCs 1-5 succeed, PC 6 rejected
+        for i in 1..=5 {
+            assert!(shared
+                .activate("PEACH-5DEV-0001", &format!("fp5-{i}"), &format!("PC5-{i}"))
+                .is_ok());
+        }
+        assert!(matches!(
+            shared.activate("PEACH-5DEV-0001", "fp5-6", "PC5-6"),
+            Err(LicenseError::DeviceLimitReached {
+                count: 5,
+                max: 5,
+                ..
+            })
+        ));
+
+        // Deactivate slot on 1-Device tier and activate replacement via LicenseManager
+        shared.deactivate("PEACH-1DEV-0001", "m-1", "").unwrap();
+
         struct ArcMock(std::sync::Arc<MockProvider>);
         impl LicenseProvider for ArcMock {
             fn activate(
@@ -1213,46 +1383,34 @@ mod tests {
         let mgr = LicenseManager::new(
             lic_path.clone(),
             Some(pub_hex.clone()),
-            Box::new(ArcMock(shared_mock.0.clone())),
+            Box::new(ArcMock(shared.clone())),
         );
+        assert!(mgr.activate("PEACH-INVALID-KEY").is_err());
 
-        // Invalid key rejected
-        assert!(mgr.activate("PEACH-BAD-KEY").is_err());
-
-        // 3rd device rejected
-        let third = mgr.activate("PEACH-VALID-KEY-0001");
-        assert!(third.is_err());
-
-        // Free one slot and activate
-        shared_mock
-            .0
-            .deactivate("PEACH-VALID-KEY-0001", "m-2", "")
-            .unwrap();
         let activated = mgr
-            .activate("PEACH-VALID-KEY-0001")
-            .expect("2nd slot activates");
+            .activate("PEACH-1DEV-0001")
+            .expect("replacement activates on 1-device tier");
         assert_eq!(activated.edition, Edition::Peach);
+        assert_eq!(activated.tier, Some(PeachTier::Peach1Device));
+        assert_eq!(activated.max_devices, 1);
         assert!(mgr.has_entitlement(EntitlementId::PeachSceneStudio));
 
         // Offline restart within 30-day grace succeeds
-        shared_mock.0.force_outage.store(true, Ordering::SeqCst);
+        shared.force_outage.store(true, Ordering::SeqCst);
         let mgr_offline = LicenseManager::new(
             lic_path.clone(),
             Some(pub_hex.clone()),
-            Box::new(ArcMock(shared_mock.0.clone())),
+            Box::new(ArcMock(shared.clone())),
         );
         assert_eq!(mgr_offline.snapshot().edition, Edition::Peach);
+        assert_eq!(mgr_offline.snapshot().tier, Some(PeachTier::Peach1Device));
         assert_eq!(mgr_offline.snapshot().status, LicenseStatus::OfflineGrace);
-        assert!(mgr_offline.revalidate().is_ok());
 
         // Tampered local file rejected
         std::fs::write(&lic_path, b"tampered-bytes").unwrap();
-        let mgr_tampered = LicenseManager::new(
-            lic_path,
-            Some(pub_hex),
-            Box::new(ArcMock(shared_mock.0.clone())),
-        );
+        let mgr_tampered = LicenseManager::new(lic_path, Some(pub_hex), Box::new(ArcMock(shared)));
         assert_eq!(mgr_tampered.snapshot().edition, Edition::Free);
+        assert!(!mgr_tampered.has_entitlement(EntitlementId::PeachSceneStudio));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

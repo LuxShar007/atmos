@@ -1,8 +1,40 @@
+export type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
+
+export const PEACH_TIERS: Record<
+  PeachTierId,
+  { id: PeachTierId; label: string; maxDevices: 1 | 3 | 5; subtitle: string }
+> = {
+  PEACH_1_DEVICE: {
+    id: "PEACH_1_DEVICE",
+    label: "Atmos Peach — 1 Device",
+    maxDevices: 1,
+    subtitle: "One active Windows PC",
+  },
+  PEACH_3_DEVICES: {
+    id: "PEACH_3_DEVICES",
+    label: "Atmos Peach — 3 Devices",
+    maxDevices: 3,
+    subtitle: "Up to three active Windows PCs",
+  },
+  PEACH_5_DEVICES: {
+    id: "PEACH_5_DEVICES",
+    label: "Atmos Peach — 5 Devices",
+    maxDevices: 5,
+    subtitle: "Up to five active Windows PCs",
+  },
+};
+
+export function isValidPeachTier(raw: string): raw is PeachTierId {
+  return raw === "PEACH_1_DEVICE" || raw === "PEACH_3_DEVICES" || raw === "PEACH_5_DEVICES";
+}
+
 export interface PeachOrderRecord {
   orderId: string;
   amountPaise: number;
   currency: string;
   product: "atmos-peach";
+  tier: PeachTierId;
+  maxDevices: number;
   email: string;
   status: "created" | "signature_verified" | "paid" | "failed";
   paymentId: string | null;
@@ -20,6 +52,7 @@ export interface CustomerDevice {
 
 export interface CustomerLicenseSummary {
   licenseId: string;
+  tier: PeachTierId | null;
   licenseKeyMasked: string;
   maxDevices: number;
   devices: CustomerDevice[];
@@ -48,6 +81,8 @@ export interface RazorpayGateway {
 export interface KeygenAdminGateway {
   createPerpetualPeachLicense(input: {
     email: string;
+    tier: PeachTierId;
+    maxDevices: number;
     orderId: string;
     paymentId: string;
   }): Promise<{ licenseId: string; licenseKey: string }>;
@@ -58,6 +93,8 @@ export interface KeygenAdminGateway {
 export interface EmailGateway {
   sendPeachLicenseEmail(input: {
     to: string;
+    tier: PeachTierId;
+    maxDevices: number;
     licenseKey: string;
     orderId: string;
   }): Promise<void>;
@@ -68,14 +105,18 @@ export interface EmailGateway {
 }
 
 export interface PeachEnv {
-  PEACH_PRICE_PAISE?: string;
+  PEACH_1_DEVICE_PRICE_PAISE?: string;
+  PEACH_3_DEVICES_PRICE_PAISE?: string;
+  PEACH_5_DEVICES_PRICE_PAISE?: string;
   PEACH_CURRENCY?: string;
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
   RAZORPAY_WEBHOOK_SECRET?: string;
   KEYGEN_ACCOUNT_ID?: string;
   KEYGEN_ADMIN_TOKEN?: string;
-  KEYGEN_PEACH_POLICY_ID?: string;
+  KEYGEN_POLICY_PEACH_1_DEVICE?: string;
+  KEYGEN_POLICY_PEACH_3_DEVICES?: string;
+  KEYGEN_POLICY_PEACH_5_DEVICES?: string;
   EMAIL_API_KEY?: string;
   EMAIL_FROM?: string;
   PUBLIC_SITE_URL?: string;
@@ -138,18 +179,42 @@ export async function verifyRazorpayWebhookSignature(input: {
   return timingSafeEqualHex(expected, input.signature.trim().toLowerCase());
 }
 
+function parsePositiveInt(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+export function getTierPricePaise(env: PeachEnv, tier: PeachTierId): number | null {
+  switch (tier) {
+    case "PEACH_1_DEVICE":
+      return parsePositiveInt(env.PEACH_1_DEVICE_PRICE_PAISE);
+    case "PEACH_3_DEVICES":
+      return parsePositiveInt(env.PEACH_3_DEVICES_PRICE_PAISE);
+    case "PEACH_5_DEVICES":
+      return parsePositiveInt(env.PEACH_5_DEVICES_PRICE_PAISE);
+  }
+}
+
 export function getPublicPeachConfig(env: PeachEnv) {
-  const parsedPrice = env.PEACH_PRICE_PAISE ? Number(env.PEACH_PRICE_PAISE) : NaN;
-  const validPrice = Number.isInteger(parsedPrice) && parsedPrice > 0 ? parsedPrice : null;
   const currency = (env.PEACH_CURRENCY || "INR").toUpperCase();
-  const configured = Boolean(validPrice && env.RAZORPAY_KEY_ID);
+  const tiers = (Object.keys(PEACH_TIERS) as PeachTierId[]).map((tierId) => {
+    const meta = PEACH_TIERS[tierId];
+    const amountPaise = getTierPricePaise(env, tierId);
+    return {
+      tier: tierId,
+      label: meta.label,
+      maxDevices: meta.maxDevices,
+      subtitle: meta.subtitle,
+      configured: Boolean(amountPaise && env.RAZORPAY_KEY_ID),
+      amountPaise,
+    };
+  });
   return {
     edition: "Atmos Peach",
-    devices: 2,
-    configured,
-    amountPaise: validPrice,
     currency,
-    razorpayKeyId: configured ? env.RAZORPAY_KEY_ID! : null,
+    razorpayKeyId: env.RAZORPAY_KEY_ID || null,
+    tiers,
   };
 }
 
@@ -157,28 +222,40 @@ export async function createPeachOrder(
   env: PeachEnv,
   store: PeachStore,
   razorpay: RazorpayGateway,
-  email: string,
+  input: { email: string; tier: string },
 ): Promise<{
   orderId: string;
+  tier: PeachTierId;
+  maxDevices: number;
   amountPaise: number;
   currency: string;
   razorpayKeyId: string;
 }> {
-  const cleanEmail = email.trim().toLowerCase();
+  const cleanEmail = input.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error("A valid email address is required for license delivery.");
   }
-  const cfg = getPublicPeachConfig(env);
-  if (!cfg.configured || !cfg.amountPaise || !cfg.razorpayKeyId) {
-    throw new Error("Atmos Peach checkout pricing is not yet configured on the server.");
+  if (!isValidPeachTier(input.tier)) {
+    throw new Error("Invalid Atmos Peach tier selected.");
   }
-  const receipt = `peach_${Date.now()}`;
+  const tier = input.tier;
+  const meta = PEACH_TIERS[tier];
+  const amountPaise = getTierPricePaise(env, tier);
+  const currency = (env.PEACH_CURRENCY || "INR").toUpperCase();
+
+  if (!amountPaise || !env.RAZORPAY_KEY_ID) {
+    throw new Error(`Pricing for ${meta.label} is not yet configured on the server.`);
+  }
+
+  const receipt = `peach_${meta.maxDevices}d_${Date.now()}`;
   const order = await razorpay.createOrder({
-    amountPaise: cfg.amountPaise,
-    currency: cfg.currency,
+    amountPaise,
+    currency,
     receipt,
     notes: {
       product: "atmos-peach",
+      tier,
+      maxDevices: String(meta.maxDevices),
       email: cleanEmail,
     },
   });
@@ -188,6 +265,8 @@ export async function createPeachOrder(
     amountPaise: order.amount,
     currency: order.currency,
     product: "atmos-peach",
+    tier,
+    maxDevices: meta.maxDevices,
     email: cleanEmail,
     status: "created",
     paymentId: null,
@@ -197,9 +276,11 @@ export async function createPeachOrder(
 
   return {
     orderId: order.id,
+    tier,
+    maxDevices: meta.maxDevices,
     amountPaise: order.amount,
     currency: order.currency,
-    razorpayKeyId: cfg.razorpayKeyId,
+    razorpayKeyId: env.RAZORPAY_KEY_ID,
   };
 }
 
@@ -262,7 +343,6 @@ export async function handleRazorpayWebhook(
           amount?: number;
           currency?: string;
           status?: string;
-          email?: string;
           notes?: Record<string, string>;
         };
       };
@@ -295,12 +375,14 @@ export async function handleRazorpayWebhook(
     return { status: 200, outcome: "payment_not_captured" };
   }
 
-  if (payment.amount !== order.amountPaise || (payment.currency ?? "").toUpperCase() !== order.currency) {
+  if (
+    payment.amount !== order.amountPaise ||
+    (payment.currency ?? "").toUpperCase() !== order.currency
+  ) {
     await store.updateOrder(order.orderId, { status: "failed", paymentId: payment.id });
     return { status: 422, outcome: "amount_or_currency_mismatch" };
   }
 
-  // Prevent duplicate license issuance for the same order
   if (order.keygenLicenseId) {
     if (input.eventId) await store.recordWebhookEvent(input.eventId, eventType);
     return { status: 200, outcome: "license_already_issued" };
@@ -308,6 +390,8 @@ export async function handleRazorpayWebhook(
 
   const issued = await keygen.createPerpetualPeachLicense({
     email: order.email,
+    tier: order.tier,
+    maxDevices: order.maxDevices,
     orderId: order.orderId,
     paymentId: payment.id,
   });
@@ -321,6 +405,8 @@ export async function handleRazorpayWebhook(
   try {
     await mailer.sendPeachLicenseEmail({
       to: order.email,
+      tier: order.tier,
+      maxDevices: order.maxDevices,
       licenseKey: issued.licenseKey,
       orderId: order.orderId,
     });
@@ -344,7 +430,6 @@ export async function requestManageLink(
   const cleanEmail = email.trim().toLowerCase();
   const order = await store.getPaidOrderByEmail(cleanEmail);
   if (!order?.keygenLicenseId) {
-    // Do not leak whether an email exists
     return { ok: true };
   }
   const bytes = new Uint8Array(24);
@@ -353,7 +438,7 @@ export async function requestManageLink(
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
   const tokenHash = await sha256Hex(token);
-  const expiresAt = Math.floor(Date.now() / 1000) + 1800; // 30 minutes
+  const expiresAt = Math.floor(Date.now() / 1000) + 1800;
   await store.saveManageToken(tokenHash, cleanEmail, expiresAt);
 
   const siteUrl = (env.PUBLIC_SITE_URL || "https://a5mos.vercel.app").replace(/\/+$/, "");
@@ -378,7 +463,14 @@ export async function resolveManageSession(
   const order = await store.getPaidOrderByEmail(rec.email);
   if (!order?.keygenLicenseId) return null;
   const license = await keygen.listLicenseDevices(order.keygenLicenseId);
-  return { email: rec.email, license };
+  return {
+    email: rec.email,
+    license: {
+      ...license,
+      tier: license.tier ?? order.tier,
+      maxDevices: license.maxDevices || order.maxDevices,
+    },
+  };
 }
 
 export async function deactivateCustomerDevice(
@@ -391,5 +483,12 @@ export async function deactivateCustomerDevice(
   if (!session) return { ok: false };
   await keygen.deactivateDevice(session.license.licenseId, machineId);
   const updated = await keygen.listLicenseDevices(session.license.licenseId);
-  return { ok: true, license: updated };
+  return {
+    ok: true,
+    license: {
+      ...updated,
+      tier: updated.tier ?? session.license.tier,
+      maxDevices: updated.maxDevices || session.license.maxDevices,
+    },
+  };
 }

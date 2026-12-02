@@ -6,7 +6,20 @@ import {
   deactivatePeachDevice,
   revalidatePeachLicense,
 } from "@/services/tauriBridge";
-import type { LicenseState } from "@/types/contracts";
+import type { LicenseState, PeachTier } from "@/types/contracts";
+
+function formatTierLabel(tier: PeachTier | null | undefined, maxDevices?: number): string {
+  switch (tier) {
+    case "PEACH_1_DEVICE":
+      return "1 Device";
+    case "PEACH_3_DEVICES":
+      return "3 Devices";
+    case "PEACH_5_DEVICES":
+      return "5 Devices";
+    default:
+      return maxDevices === 1 ? "1 Device" : maxDevices ? `${maxDevices} Devices` : "Atmos Peach";
+  }
+}
 
 interface LicenseSectionProps {
   license?: LicenseState;
@@ -116,7 +129,7 @@ export function LicenseSection({ license: initialLicense, onLicenseUpdated }: Li
                   Atmos Peach
                 </div>
                 <div className="mt-0.5 text-[12px] text-[var(--atmos-text-secondary)]">
-                  Lifetime license · 2 Windows devices.
+                  Lifetime license · 1, 3, or 5 Windows devices.
                 </div>
               </div>
               <a
@@ -154,16 +167,16 @@ export function LicenseSection({ license: initialLicense, onLicenseUpdated }: Li
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.3)] bg-[rgba(var(--atmos-accent-rgb),0.07)] p-3.5">
             <div>
               <div className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
-                Atmos Peach
+                Atmos Peach — Activated
               </div>
               <div className="mt-0.5 text-[12px] text-[var(--atmos-text-secondary)]">
                 {license?.status === "offline-grace" && license.offlineGraceRemainingDays != null
-                  ? `Activated (offline grace · ${license.offlineGraceRemainingDays} days remaining).`
-                  : "Activated."}
+                  ? `Tier: ${formatTierLabel(license?.tier, license?.maxDevices)} · Offline grace (${license.offlineGraceRemainingDays} days remaining)`
+                  : `Tier: ${formatTierLabel(license?.tier, license?.maxDevices)}`}
               </div>
             </div>
             <div className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
-              {license?.activatedDevicesCount ?? 1} of {license?.maxDevices ?? 2} devices
+              {license?.activatedDevicesCount ?? 1} of {license?.maxDevices ?? 1} devices
             </div>
           </div>
 
@@ -211,7 +224,9 @@ export function LicenseSection({ license: initialLicense, onLicenseUpdated }: Li
                 </div>
               ) : (
                 <div className="mt-1.5 text-[11px] text-[var(--atmos-text-secondary)]">
-                  Second activation slot available.
+                  {(license?.maxDevices ?? 1) <= 1
+                    ? "Single-device license. Deactivate this device to transfer to another PC."
+                    : `${Math.max(0, (license?.maxDevices ?? 1) - (license?.activatedDevicesCount ?? 1))} activation slot(s) remaining.`}
                 </div>
               )}
               <button

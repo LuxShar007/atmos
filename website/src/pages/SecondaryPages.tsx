@@ -189,9 +189,9 @@ export function TermsPage() {
         </p>
         <p>
           <strong className="text-white">Atmos Peach</strong> is a one-time perpetual license
-          entitling the purchaser to activate Atmos Peach on up to two simultaneous Windows
-          devices. Activation slots may be deactivated and transferred to replacement PCs at any
-          time.
+          entitling the purchaser to activate Atmos Peach on up to 1, 3, or 5 simultaneous Windows
+          devices depending on the purchased tier. Activation slots may be deactivated and
+          transferred to replacement PCs at any time.
         </p>
       </div>
     </div>

@@ -46,11 +46,12 @@ export async function getLicenseState(): Promise<LicenseState> {
   if (!isDesktopRuntime()) {
     return {
       edition: "free",
+      tier: null,
       status: "free",
       licenseKeyMasked: null,
       entitlements: [],
       activatedDevicesCount: 0,
-      maxDevices: 2,
+      maxDevices: 0,
       currentDevice: {
         id: "preview",
         name: "Browser Preview",

@@ -16,13 +16,16 @@ export async function onRequestPost(context: {
     );
   }
   try {
-    const body = (await context.request.json()) as { email?: string };
+    const body = (await context.request.json()) as { email?: string; tier?: string };
     const store = new D1PeachStore(context.env.PEACH_DB);
     const rzp = new LiveRazorpayGateway(
       context.env.RAZORPAY_KEY_ID,
       context.env.RAZORPAY_KEY_SECRET,
     );
-    const order = await createPeachOrder(context.env, store, rzp, body.email ?? "");
+    const order = await createPeachOrder(context.env, store, rzp, {
+      email: body.email ?? "",
+      tier: body.tier ?? "",
+    });
     return Response.json(order);
   } catch (err) {
     return Response.json(

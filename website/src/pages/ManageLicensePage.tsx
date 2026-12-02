@@ -13,6 +13,7 @@ interface ManageSessionData {
   email: string;
   license: {
     licenseId: string;
+    tier: "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES" | null;
     licenseKeyMasked: string;
     maxDevices: number;
     devices: ManagedDevice[];
@@ -106,7 +107,7 @@ export function ManageLicensePage() {
           Manage Activated Devices
         </h1>
         <p className="mt-2 text-sm text-white/65">
-          View your two Windows activation slots, deactivate a replaced PC, or recover access after
+          View your active Windows device slots, deactivate a replaced PC, or recover access after
           reinstalling Windows.
         </p>
       </div>

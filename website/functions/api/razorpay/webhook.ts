@@ -15,7 +15,9 @@ export async function onRequestPost(context: {
     !context.env.RAZORPAY_WEBHOOK_SECRET ||
     !context.env.KEYGEN_ACCOUNT_ID ||
     !context.env.KEYGEN_ADMIN_TOKEN ||
-    !context.env.KEYGEN_PEACH_POLICY_ID ||
+    !context.env.KEYGEN_POLICY_PEACH_1_DEVICE ||
+    !context.env.KEYGEN_POLICY_PEACH_3_DEVICES ||
+    !context.env.KEYGEN_POLICY_PEACH_5_DEVICES ||
     !context.env.EMAIL_API_KEY ||
     !context.env.EMAIL_FROM
   ) {
@@ -30,7 +32,11 @@ export async function onRequestPost(context: {
   const keygen = new LiveKeygenAdminGateway(
     context.env.KEYGEN_ACCOUNT_ID,
     context.env.KEYGEN_ADMIN_TOKEN,
-    context.env.KEYGEN_PEACH_POLICY_ID,
+    {
+      PEACH_1_DEVICE: context.env.KEYGEN_POLICY_PEACH_1_DEVICE,
+      PEACH_3_DEVICES: context.env.KEYGEN_POLICY_PEACH_3_DEVICES,
+      PEACH_5_DEVICES: context.env.KEYGEN_POLICY_PEACH_5_DEVICES,
+    },
   );
   const mailer = new ResendEmailGateway(context.env.EMAIL_API_KEY, context.env.EMAIL_FROM);
 

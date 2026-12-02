@@ -6,11 +6,12 @@ import type { LicenseState } from "@/types/contracts";
 
 const FREE_LICENSE: LicenseState = {
   edition: "free",
+  tier: null,
   status: "free",
   licenseKeyMasked: null,
   entitlements: [],
   activatedDevicesCount: 0,
-  maxDevices: 2,
+  maxDevices: 0,
   currentDevice: {
     id: "local",
     name: "Workstation",
@@ -27,11 +28,12 @@ const FREE_LICENSE: LicenseState = {
 
 const PEACH_LICENSE: LicenseState = {
   edition: "peach",
+  tier: "PEACH_3_DEVICES",
   status: "activated",
   licenseKeyMasked: "PEAC-****-****-0001",
   entitlements: ["peach.premium_scenes", "peach.theme_studio"],
   activatedDevicesCount: 2,
-  maxDevices: 2,
+  maxDevices: 3,
   currentDevice: FREE_LICENSE.currentDevice,
   devices: [
     FREE_LICENSE.currentDevice,
@@ -74,8 +76,9 @@ describe("LicenseSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Activate" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Activated.")).toBeInTheDocument();
-      expect(screen.getByText("2 of 2 devices")).toBeInTheDocument();
+      expect(screen.getByText("Atmos Peach — Activated")).toBeInTheDocument();
+      expect(screen.getByText("Tier: 3 Devices")).toBeInTheDocument();
+      expect(screen.getByText("2 of 3 devices")).toBeInTheDocument();
       expect(screen.getByText(/Laptop-PC/)).toBeInTheDocument();
     });
 
@@ -88,7 +91,7 @@ describe("LicenseSection", () => {
       .mockResolvedValueOnce(FREE_LICENSE);
 
     render(<LicenseSection license={PEACH_LICENSE} />);
-    expect(screen.getByText("Activated.")).toBeInTheDocument();
+    expect(screen.getByText("Atmos Peach — Activated")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Deactivate this device" }));
 
