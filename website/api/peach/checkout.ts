@@ -1,14 +1,14 @@
-import { createPeachCheckout, resolvePaddleEnvironment } from "../_lib/peachBackend";
+import { createPeachCheckout, resolvePaddleEnvironment } from "../_lib/peachBackend.js";
 import {
   getEnvFromProcess,
   LivePaddleGateway,
   TursoPeachStore,
-} from "../_lib/vercelAdapters";
+} from "../_lib/vercelAdapters.js";
 import {
   readJsonBody,
   type VercelRequestLike,
   type VercelResponseLike,
-} from "../_lib/vercelTypes";
+} from "../_lib/vercelTypes.js";
 
 export default async function handler(
   req: VercelRequestLike,

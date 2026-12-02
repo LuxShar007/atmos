@@ -2,19 +2,19 @@ import {
   deactivateCustomerDevice,
   requestManageLink,
   resolveManageSession,
-} from "../_lib/peachBackend";
+} from "../_lib/peachBackend.js";
 import {
   getEnvFromProcess,
   LiveKeygenAdminGateway,
   ResendEmailGateway,
   TursoPeachStore,
   type VercelPeachEnv,
-} from "../_lib/vercelAdapters";
+} from "../_lib/vercelAdapters.js";
 import {
   readJsonBody,
   type VercelRequestLike,
   type VercelResponseLike,
-} from "../_lib/vercelTypes";
+} from "../_lib/vercelTypes.js";
 
 function buildKeygen(env: VercelPeachEnv): LiveKeygenAdminGateway | null {
   if (!env.KEYGEN_ACCOUNT_ID || !env.KEYGEN_ADMIN_TOKEN) return null;

@@ -10,7 +10,7 @@ import {
   type PeachPurchaseRecord,
   type PeachStore,
   type PeachTierId,
-} from "./peachBackend";
+} from "./peachBackend.js";
 
 export interface VercelPeachEnv extends PeachEnv {
   TURSO_DATABASE_URL?: string;

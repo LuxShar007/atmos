@@ -1,10 +1,10 @@
-import { getPublicPeachConfig } from "../_lib/peachBackend";
-import { getEnvFromProcess } from "../_lib/vercelAdapters";
+import { getPublicPeachConfig } from "../_lib/peachBackend.js";
+import { getEnvFromProcess } from "../_lib/vercelAdapters.js";
 import {
   getHeader,
   type VercelRequestLike,
   type VercelResponseLike,
-} from "../_lib/vercelTypes";
+} from "../_lib/vercelTypes.js";
 
 function resolveVercelCountryCode(headers: Record<string, string | string[] | undefined>): string | null {
   const raw = getHeader(headers, "x-vercel-ip-country").trim().toUpperCase();

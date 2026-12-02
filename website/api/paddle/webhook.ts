@@ -1,16 +1,16 @@
-import { handlePaddleWebhook } from "../_lib/peachBackend";
+import { handlePaddleWebhook } from "../_lib/peachBackend.js";
 import {
   getEnvFromProcess,
   LiveKeygenAdminGateway,
   ResendEmailGateway,
   TursoPeachStore,
-} from "../_lib/vercelAdapters";
+} from "../_lib/vercelAdapters.js";
 import {
   getHeader,
   readRawBody,
   type VercelRequestLike,
   type VercelResponseLike,
-} from "../_lib/vercelTypes";
+} from "../_lib/vercelTypes.js";
 
 export const config = {
   api: {
