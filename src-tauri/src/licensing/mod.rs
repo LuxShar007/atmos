@@ -716,7 +716,11 @@ impl LicenseProvider for KeygenLicenseProvider {
         let (tier, max_devices) = Self::resolve_tier_from_keygen(&parsed);
         let valid = parsed["meta"]["valid"].as_bool().unwrap_or(false);
         let code = parsed["meta"]["code"].as_str().unwrap_or("");
-        if !valid && code != "NO_MACHINES" && code != "FINGERPRINT_SCOPE_MISMATCH" {
+        if !valid
+            && code != "NO_MACHINE"
+            && code != "NO_MACHINES"
+            && code != "FINGERPRINT_SCOPE_MISMATCH"
+        {
             if code == "TOO_MANY_MACHINES" || code == "MAX_MACHINES_EXCEEDED" {
                 return Err(LicenseError::DeviceLimitReached {
                     count: max_devices,
