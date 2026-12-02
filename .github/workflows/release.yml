@@ -206,14 +206,14 @@ jobs:
           npx tauri build --no-bundle
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          $setupExe = "src-tauri/target/release/atmos-setup.exe"
-          & $setupExe --verify-payload
-          if ($LASTEXITCODE -ne 0) { throw "Embedded payload verification failed for $setupExe" }
+          $setupExe = (Resolve-Path "src-tauri/target/release/atmos-setup.exe").Path
+          $verifyProc = Start-Process -FilePath $setupExe -ArgumentList "--verify-payload" -Wait -PassThru -NoNewWindow
+          if ($verifyProc.ExitCode -ne 0) { throw "Embedded payload verification failed for $setupExe (exit $($verifyProc.ExitCode))" }
 
           $smokeDir = Join-Path $env:RUNNER_TEMP "atmos-smoke-install"
           if (Test-Path $smokeDir) { Remove-Item $smokeDir -Recurse -Force }
-          & $setupExe --smoke-install $smokeDir
-          if ($LASTEXITCODE -ne 0) { throw "Installer smoke test failed" }
+          $smokeProc = Start-Process -FilePath $setupExe -ArgumentList "--smoke-install", $smokeDir -Wait -PassThru -NoNewWindow
+          if ($smokeProc.ExitCode -ne 0) { throw "Installer smoke test failed (exit $($smokeProc.ExitCode))" }
           $smokedApp = Join-Path $smokeDir "Atmos.exe"
           if (-not (Test-Path $smokedApp) -or ((Get-Item $smokedApp).Length -le 0)) {
             throw "Smoke install did not produce a valid Atmos.exe at $smokedApp"
