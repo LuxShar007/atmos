@@ -1,0 +1,9 @@
+name = "atmos-website"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+# Bind your Cloudflare D1 database in the Cloudflare Pages dashboard or uncomment below:
+# [[d1_databases]]
+# binding = "PEACH_DB"
+# database_name = "atmos-peach"
+# database_id = "<YOUR_D1_DATABASE_ID>"
