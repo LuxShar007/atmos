@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createAuthenticatedPortalSession,
   createPeachCheckout,
   deactivateCustomerDevice,
   getPublicPeachConfig,
@@ -20,6 +21,7 @@ import {
 
 class InMemoryPeachStore implements PeachStore {
   purchases = new Map<string, PeachPurchaseRecord>();
+  customers = new Map<string, string>();
   events = new Set<string>();
   tokens = new Map<string, { email: string; expiresAt: number }>();
 
@@ -54,6 +56,15 @@ class InMemoryPeachStore implements PeachStore {
   async getFulfilledPurchaseByEmail(email: string) {
     for (const p of this.purchases.values()) {
       if (p.email === email && p.status === "fulfilled" && p.keygenLicenseId) return p;
+    }
+    return null;
+  }
+  async upsertCustomer(customerId: string, email: string) {
+    this.customers.set(customerId, email);
+  }
+  async getCustomerByEmail(email: string) {
+    for (const [customerId, e] of this.customers.entries()) {
+      if (e === email) return { customerId, email: e };
     }
     return null;
   }
@@ -139,6 +150,9 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       async createTransaction() {
         txCounter += 1;
         return { transactionId: `txn_sdbx_${txCounter}` };
+      },
+      async createCustomerPortalSession(customerId) {
+        return { url: `https://sandbox-customer-portal.paddle.com/cpl_${customerId}` };
       },
     };
 
@@ -326,5 +340,25 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     const afterDeactivate = await deactivateCustomerDevice(store, keygen, token, "mach_1");
     expect(afterDeactivate.ok).toBe(true);
     expect(afterDeactivate.license?.devices.length).toBe(0);
+
+    // 10. Customer sync & authenticated Paddle portal session
+    const custBody = JSON.stringify({
+      event_id: "evt_cust_1",
+      event_type: "customer.created",
+      data: { id: "ctm_123", email: "buyer@example.com" },
+    });
+    const custSig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, custBody);
+    const custRes = await handlePaddleWebhook(env, store, keygen, mailer, {
+      rawBody: custBody,
+      signatureHeader: custSig,
+      nowSecs: now,
+    });
+    expect(custRes).toEqual({ status: 200, outcome: "customer_synced" });
+
+    await expect(createAuthenticatedPortalSession(store, paddle, "bad-token")).rejects.toThrow(
+      /Invalid or expired/,
+    );
+    const portal = await createAuthenticatedPortalSession(store, paddle, token);
+    expect(portal.url).toBe("https://sandbox-customer-portal.paddle.com/cpl_ctm_123");
   });
 });

@@ -35,6 +35,7 @@ export function isValidPeachTier(raw: string): raw is PeachTierId {
 export interface PeachPurchaseRecord {
   purchaseId: string;
   paddleTransactionId: string | null;
+  paddleCustomerId?: string | null;
   paddlePriceId: string | null;
   amount: string | null;
   currency: string | null;
@@ -73,6 +74,8 @@ export interface PeachStore {
   saveManageToken(tokenHash: string, email: string, expiresAt: number): Promise<void>;
   getManageToken(tokenHash: string): Promise<{ email: string; expiresAt: number } | null>;
   getFulfilledPurchaseByEmail(email: string): Promise<PeachPurchaseRecord | null>;
+  upsertCustomer?(customerId: string, email: string): Promise<void>;
+  getCustomerByEmail?(email: string): Promise<{ customerId: string; email: string } | null>;
 }
 
 export interface PaddleGateway {
@@ -82,6 +85,7 @@ export interface PaddleGateway {
     purchaseId: string;
     tier: PeachTierId;
   }): Promise<{ transactionId: string }>;
+  createCustomerPortalSession?(customerId: string): Promise<{ url: string }>;
 }
 
 export interface KeygenAdminGateway {
@@ -353,7 +357,9 @@ export async function handlePaddleWebhook(
       id?: string;
       status?: string;
       currency_code?: string;
-      customer?: { email?: string };
+      customer_id?: string;
+      email?: string;
+      customer?: { id?: string; email?: string };
       custom_data?: { purchase_id?: string; tier?: string };
       details?: { totals?: { total?: string } };
       items?: Array<{ price?: { id?: string }; quantity?: number }>;
@@ -373,6 +379,16 @@ export async function handlePaddleWebhook(
 
   if (await store.hasWebhookEvent(eventId)) {
     return { status: 200, outcome: "duplicate_event_ignored" };
+  }
+
+  if (eventType === "customer.created" || eventType === "customer.updated") {
+    const custId = payload.data?.id?.trim();
+    const custEmail = payload.data?.email?.trim().toLowerCase();
+    if (custId && custEmail && store.upsertCustomer) {
+      await store.upsertCustomer(custId, custEmail);
+    }
+    await store.recordWebhookEvent(eventId, eventType);
+    return { status: 200, outcome: "customer_synced" };
   }
 
   if (eventType === "transaction.payment_failed" || eventType === "transaction.canceled") {
@@ -431,9 +447,15 @@ export async function handlePaddleWebhook(
     transactionId: tx.id,
   });
 
+  const customerId = tx.customer_id ?? tx.customer?.id ?? null;
+  if (customerId && store.upsertCustomer) {
+    await store.upsertCustomer(customerId, purchase.email);
+  }
+
   await store.updatePurchase(purchase.purchaseId, {
     status: "fulfilled",
     paddleTransactionId: tx.id,
+    paddleCustomerId: customerId,
     paddlePriceId: priceId,
     tier: authoritativeTier,
     maxDevices: tierMeta.maxDevices,
@@ -529,4 +551,29 @@ export async function deactivateCustomerDevice(
       maxDevices: updated.maxDevices || session.license.maxDevices,
     },
   };
+}
+
+export async function createAuthenticatedPortalSession(
+  store: PeachStore,
+  paddle: PaddleGateway,
+  token: string,
+): Promise<{ url: string }> {
+  if (!token) {
+    throw new Error("Authentication token is required.");
+  }
+  const tokenHash = await sha256Hex(token.trim());
+  const rec = await store.getManageToken(tokenHash);
+  if (!rec || rec.expiresAt < Math.floor(Date.now() / 1000)) {
+    throw new Error("Invalid or expired management session.");
+  }
+  const purchase = await store.getFulfilledPurchaseByEmail(rec.email);
+  const cust = store.getCustomerByEmail ? await store.getCustomerByEmail(rec.email) : null;
+  const customerId = cust?.customerId ?? purchase?.paddleCustomerId;
+  if (!customerId) {
+    throw new Error("No Paddle customer record found for this account yet.");
+  }
+  if (!paddle.createCustomerPortalSession) {
+    throw new Error("Customer portal is not supported by the active payment adapter.");
+  }
+  return paddle.createCustomerPortalSession(customerId);
 }

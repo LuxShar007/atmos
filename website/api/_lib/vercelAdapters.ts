@@ -73,6 +73,7 @@ function rowToPurchase(row: Record<string, string | null>): PeachPurchaseRecord 
   return {
     purchaseId: row.order_id ?? "",
     paddleTransactionId: row.paddle_transaction_id ?? null,
+    paddleCustomerId: row.paddle_customer_id ?? null,
     paddlePriceId: row.paddle_price_id ?? null,
     amount: row.amount ?? null,
     currency: row.currency ?? null,
@@ -134,11 +135,12 @@ export class TursoPeachStore implements PeachStore {
 
   async createPurchase(purchase: PeachPurchaseRecord): Promise<void> {
     await this.query(
-      `INSERT INTO peach_orders (order_id, paddle_transaction_id, paddle_price_id, amount, currency, product, tier, max_devices, email, status, keygen_license_id, delivery_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO peach_orders (order_id, paddle_transaction_id, paddle_customer_id, paddle_price_id, amount, currency, product, tier, max_devices, email, status, keygen_license_id, delivery_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         purchase.purchaseId,
         purchase.paddleTransactionId,
+        purchase.paddleCustomerId ?? null,
         purchase.paddlePriceId,
         purchase.amount,
         purchase.currency,
@@ -175,6 +177,7 @@ export class TursoPeachStore implements PeachStore {
       `UPDATE peach_orders
        SET status = ?,
            paddle_transaction_id = ?,
+           paddle_customer_id = ?,
            paddle_price_id = ?,
            amount = ?,
            currency = ?,
@@ -189,6 +192,9 @@ export class TursoPeachStore implements PeachStore {
         patch.paddleTransactionId !== undefined
           ? patch.paddleTransactionId
           : current.paddleTransactionId,
+        patch.paddleCustomerId !== undefined
+          ? patch.paddleCustomerId
+          : (current.paddleCustomerId ?? null),
         patch.paddlePriceId !== undefined ? patch.paddlePriceId : current.paddlePriceId,
         patch.amount !== undefined ? patch.amount : current.amount,
         patch.currency !== undefined ? patch.currency : current.currency,
@@ -239,6 +245,23 @@ export class TursoPeachStore implements PeachStore {
     );
     return rows[0] ? rowToPurchase(rows[0]) : null;
   }
+
+  async upsertCustomer(customerId: string, email: string): Promise<void> {
+    await this.query(
+      `INSERT INTO customers (customer_id, email) VALUES (?, ?)
+       ON CONFLICT(customer_id) DO UPDATE SET email = excluded.email, updated_at = datetime('now')`,
+      [customerId, email],
+    );
+  }
+
+  async getCustomerByEmail(email: string): Promise<{ customerId: string; email: string } | null> {
+    const rows = await this.query(
+      `SELECT customer_id, email FROM customers WHERE email = ? ORDER BY updated_at DESC LIMIT 1`,
+      [email],
+    );
+    if (!rows[0] || !rows[0].customer_id || !rows[0].email) return null;
+    return { customerId: rows[0].customer_id, email: rows[0].email };
+  }
 }
 
 export class LivePaddleGateway implements PaddleGateway {
@@ -281,6 +304,32 @@ export class LivePaddleGateway implements PaddleGateway {
       throw new Error("Paddle transaction ID missing from API response.");
     }
     return { transactionId: json.data.id };
+  }
+
+  async createCustomerPortalSession(customerId: string): Promise<{ url: string }> {
+    const baseUrl =
+      this.environment === "production"
+        ? "https://api.paddle.com"
+        : "https://sandbox-api.paddle.com";
+    const res = await fetch(`${baseUrl}/customers/${customerId}/portal-sessions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({}),
+    });
+    if (!res.ok) {
+      throw new Error(`Paddle portal session creation failed (${res.status}).`);
+    }
+    const json = (await res.json()) as {
+      data?: { urls?: { general?: { overview?: string } } };
+    };
+    const url = json.data?.urls?.general?.overview;
+    if (!url) {
+      throw new Error("Paddle portal URL missing from API response.");
+    }
+    return { url };
   }
 }
 

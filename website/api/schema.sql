@@ -1,8 +1,16 @@
--- Atmos Peach D1 Database Schema (Cloudflare D1 / SQLite)
+-- Atmos Peach Turso / SQLite Schema
+
+CREATE TABLE IF NOT EXISTS customers (
+  customer_id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 
 CREATE TABLE IF NOT EXISTS peach_orders (
   order_id TEXT PRIMARY KEY,
   paddle_transaction_id TEXT UNIQUE,
+  paddle_customer_id TEXT,
   paddle_price_id TEXT,
   amount TEXT,
   currency TEXT,

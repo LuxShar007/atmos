@@ -97,6 +97,27 @@ export function ManageLicensePage() {
     }
   };
 
+  const handleOpenPortal = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/peach/portal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || "Unable to open billing portal.");
+      }
+      window.location.href = data.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to open billing portal.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <div>
@@ -157,8 +178,18 @@ export function ManageLicensePage() {
                 {session.license.licenseKeyMasked}
               </div>
             </div>
-            <div className="text-xs font-medium text-[#B8A9FF]">
-              {session.license.devices.length} of {session.license.maxDevices} Windows devices
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="text-xs font-medium text-[#B8A9FF]">
+                {session.license.devices.length} of {session.license.maxDevices} Windows devices
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleOpenPortal()}
+                className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50"
+              >
+                Billing & Invoices
+              </button>
             </div>
           </div>
 
