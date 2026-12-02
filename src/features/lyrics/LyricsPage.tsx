@@ -72,6 +72,9 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
   const [wordSweep, setWordSweep] = useState(true);
   const [beatReactive, setBeatReactive] = useState(true);
   const [motionIntensity, setMotionIntensity] = useState(1.0);
+  const [starNodeSpacing, setStarNodeSpacing] = useState<number>(
+    settings.lyricsStarNodeSpacing ?? 1.0,
+  );
   const [sizeScale, setSizeScale] = useState<LyricsSizeScale>("standard");
   const [alignment, setAlignment] = useState<LyricsAlignment>("center");
   const [fullscreen, setFullscreen] = useState(false);
@@ -253,7 +256,7 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
             <ToggleSwitch label="Beat React" checked={beatReactive} onChange={setBeatReactive} />
           </div>
 
-          <div className="md:col-span-4">
+          <div className="md:col-span-4 space-y-2.5">
             <SliderControl
               label="Motion Energy"
               value={motionIntensity}
@@ -263,6 +266,20 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
               valueLabel={`${Math.round(motionIntensity * 100)}%`}
               onChange={setMotionIntensity}
             />
+            {motionPreset === "star-nodes" && (
+              <SliderControl
+                label="Star Node Distance"
+                value={starNodeSpacing}
+                min={0.6}
+                max={2.6}
+                step={0.1}
+                valueLabel={`${Math.round(starNodeSpacing * 100)}%`}
+                onChange={(val) => {
+                  setStarNodeSpacing(val);
+                  void onUpdateSettings({ lyricsStarNodeSpacing: val });
+                }}
+              />
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-1.5 md:col-span-3">
@@ -403,6 +420,7 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
               wordSweep={wordSweep}
               beatReactive={beatReactive}
               motionIntensity={motionIntensity}
+              starNodeSpacing={starNodeSpacing}
               sizeScale={sizeScale}
               alignment={alignment}
               reducedMotion={settings.reducedMotion}
@@ -571,6 +589,7 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
                 wordSweep={wordSweep}
                 beatReactive={beatReactive}
                 motionIntensity={motionIntensity}
+                starNodeSpacing={starNodeSpacing}
                 sizeScale="stage"
                 alignment={alignment}
                 reducedMotion={settings.reducedMotion}

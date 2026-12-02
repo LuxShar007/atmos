@@ -24,6 +24,7 @@ interface LyricsStageProps {
   suspended?: boolean;
   fullscreen?: boolean;
   desktopOneByOne?: boolean;
+  starNodeSpacing?: number;
 }
 
 const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }> = {
@@ -47,6 +48,7 @@ export function LyricsStage({
   suspended = false,
   fullscreen = false,
   desktopOneByOne = false,
+  starNodeSpacing = 1.0,
 }: LyricsStageProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const starCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -119,6 +121,31 @@ export function LyricsStage({
       if (activeLine && parsed.synced) {
         const adjustedMs = playbackMs + parsed.offsetMs;
         const timeSec = nowMs / 1000;
+        const spacing = Math.max(0.6, Math.min(2.6, starNodeSpacing));
+
+        let fisheyeCurrentIdx = activeLine.words.findIndex(
+          (w) => adjustedMs >= w.startMs && adjustedMs <= w.endMs,
+        );
+        if (fisheyeCurrentIdx < 0) {
+          for (let i = activeLine.words.length - 1; i >= 0; i -= 1) {
+            if (adjustedMs >= activeLine.words[i]!.startMs) {
+              fisheyeCurrentIdx = i;
+              break;
+            }
+          }
+          if (fisheyeCurrentIdx < 0) fisheyeCurrentIdx = 0;
+        }
+        const fisheyeActiveWord = activeLine.words[fisheyeCurrentIdx];
+        const fisheyeFill = fisheyeActiveWord
+          ? Math.max(
+              0,
+              Math.min(
+                1,
+                (adjustedMs - fisheyeActiveWord.startMs) /
+                  Math.max(80, fisheyeActiveWord.endMs - fisheyeActiveWord.startMs),
+              ),
+            )
+          : 0;
 
         for (let wIdx = 0; wIdx < activeLine.words.length; wIdx += 1) {
           const word = activeLine.words[wIdx]!;
@@ -189,15 +216,20 @@ export function LyricsStage({
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
             const stageW = wrapperRef.current?.clientWidth ?? 640;
             const stageH = wrapperRef.current?.clientHeight ?? 360;
-            const maxSpreadX = Math.min(180, stageW * 0.2);
-            const maxSpreadY = Math.min(82, stageH * 0.18);
+            const totalWords = Math.max(1, activeLine.words.length - 1);
+            const normX = activeLine.words.length > 1 ? wIdx / totalWords - 0.5 : 0;
+            const maxSpreadX = Math.min(stageW * 0.42, 185 * spacing);
+            const maxSpreadY = Math.min(stageH * 0.36, 95 * spacing);
             const seed = wIdx * 2.31 + activeLine.startMs * 0.0017;
-            const spreadX = Math.sin(seed) * maxSpreadX * motionIntensity;
-            const spreadY = Math.cos(seed * 1.43 + 0.7) * maxSpreadY * motionIntensity;
-            const driftX = (spreadX + Math.sin(timeSec * 1.3 + wIdx * 1.1) * 4.0 * motionIntensity).toFixed(2);
+            const spreadX =
+              (normX * maxSpreadX * 0.85 + Math.sin(seed) * maxSpreadX * 0.42) * motionIntensity;
+            const zigzagY = (wIdx % 2 === 0 ? -1 : 1) * maxSpreadY * 0.48 * spacing;
+            const spreadY =
+              (zigzagY + Math.cos(seed * 1.43 + 0.7) * maxSpreadY * 0.52) * motionIntensity;
+            const driftX = (spreadX + Math.sin(timeSec * 1.3 + wIdx * 1.1) * 3.5 * motionIntensity).toFixed(2);
             const driftY = (
               spreadY +
-              Math.cos(timeSec * 1.15 + wIdx * 0.9) * 3.5 * motionIntensity -
+              Math.cos(timeSec * 1.15 + wIdx * 0.9) * 3.0 * motionIntensity -
               crest * 5.0 * motionIntensity
             ).toFixed(2);
             const scale = isCurrent
@@ -307,28 +339,32 @@ export function LyricsStage({
             el.style.textShadow = "";
             el.style.opacity = hasStarted ? (0.45 + fill * 0.55).toFixed(2) : "0.28";
           } else if (motionPreset === "lens-fisheye") {
-            const currentIdx = Math.max(
-              0,
-              activeLine.words.findIndex((w) => adjustedMs >= w.startMs && adjustedMs <= w.endMs),
-            );
-            const dist = wIdx - currentIdx;
+            const dist = wIdx - fisheyeCurrentIdx - (fisheyeFill - 0.5) * 0.34;
             const absDist = Math.abs(dist);
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
+            const stepY =
+              (desktopOneByOne ? 66 : sizeScale === "stage" ? 56 : 46) *
+              Math.max(0.75, motionIntensity);
             const barrelScale = isCurrent
-              ? 1.46 + crest * 0.24 + bass * 0.12
-              : Math.max(0.58, 1.0 - absDist * 0.16);
-            const barrelY = isCurrent
-              ? -crest * 4 * motionIntensity
-              : Math.sign(dist) * Math.pow(absDist, 1.15) * 3.5 * motionIntensity;
-            const trail = isCurrent ? (1 - fill) * 7 * motionIntensity : absDist * 1.4;
-            el.style.transform = `translate3d(0, ${barrelY.toFixed(2)}px, 0) scale(${barrelScale.toFixed(3)})`;
+              ? 1.45 + crest * 0.22 + bass * 0.12
+              : Math.max(0.52, 1.0 - absDist * 0.2);
+            const barrelY =
+              Math.sign(dist) * Math.pow(absDist, 0.88) * stepY -
+              (isCurrent ? crest * 3 * motionIntensity : 0);
+            const trail = isCurrent ? (1 - fill) * 6 * motionIntensity : absDist * 1.4;
+            el.style.transform = `translate3d(-50%, calc(-50% + ${barrelY.toFixed(2)}px), 0) scale(${barrelScale.toFixed(3)})`;
             el.style.textShadow = "";
             el.style.filter = isCurrent
               ? trail > 0.6
                 ? `drop-shadow(0 ${(-trail).toFixed(1)}px 0 rgba(255,255,255,0.34)) drop-shadow(0 ${trail.toFixed(1)}px 0 rgba(184,169,255,0.36))`
-                : "drop-shadow(0 0 16px rgba(255,255,255,0.5))"
-              : `blur(${Math.min(2.6, absDist * 0.85).toFixed(2)}px)`;
-            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.48" : "0.32";
+                : "drop-shadow(0 0 16px rgba(255,255,255,0.55))"
+              : `blur(${Math.min(3.0, absDist * 0.9).toFixed(2)}px)`;
+            el.style.opacity =
+              absDist > 2.35
+                ? "0"
+                : isCurrent
+                  ? "1"
+                  : Math.max(0.18, 0.62 - absDist * 0.2).toFixed(2);
           } else {
             const subtleLift = (isCurrent ? -1.5 * motionIntensity : 0).toFixed(2);
             el.style.transform = `translate3d(0, ${subtleLift}px, 0)`;
@@ -446,6 +482,8 @@ export function LyricsStage({
     getPlaybackMs,
     beatReactive,
     motionIntensity,
+    sizeScale,
+    starNodeSpacing,
     reducedMotion,
     suspended,
     desktopOneByOne,
@@ -528,6 +566,7 @@ export function LyricsStage({
                   className={cn(
                     "m-0 leading-[1.2]",
                     motionPreset === "paper-comic" && "atmos-lyric-paper-comic",
+                    motionPreset === "lens-fisheye" && "relative h-[260px] w-full overflow-hidden",
                   )}
                 >
                   {activeLine.words.map((word, wIdx) => (
@@ -539,7 +578,10 @@ export function LyricsStage({
                         else wordRefs.current.delete(key);
                       }}
                       className={cn(
-                        "inline-block will-change-transform whitespace-pre-wrap",
+                        "will-change-transform",
+                        motionPreset === "lens-fisheye"
+                          ? "absolute left-1/2 top-1/2 whitespace-nowrap text-center"
+                          : "inline-block whitespace-pre-wrap",
                         motionPreset === "paper-comic"
                           ? "atmos-lyric-paper-word"
                           : wordSweep
@@ -547,7 +589,7 @@ export function LyricsStage({
                             : "atmos-lyric-word-lit",
                       )}
                     >
-                      {word.text}
+                      {motionPreset === "lens-fisheye" ? word.text.trim() : word.text}
                     </span>
                   ))}
                 </p>
@@ -701,6 +743,7 @@ export function LyricsStage({
                   className={cn(
                     "m-0 leading-[1.22]",
                     motionPreset === "paper-comic" && "atmos-lyric-paper-comic",
+                    motionPreset === "lens-fisheye" && "relative h-[200px] w-full overflow-hidden",
                   )}
                 >
                   {line.words.map((word, wIdx) => (
@@ -712,7 +755,10 @@ export function LyricsStage({
                         else wordRefs.current.delete(key);
                       }}
                       className={cn(
-                        "inline-block will-change-transform whitespace-pre-wrap",
+                        "will-change-transform",
+                        motionPreset === "lens-fisheye"
+                          ? "absolute left-1/2 top-1/2 whitespace-nowrap text-center"
+                          : "inline-block whitespace-pre-wrap",
                         motionPreset === "paper-comic"
                           ? "atmos-lyric-paper-word"
                           : wordSweep
@@ -720,7 +766,7 @@ export function LyricsStage({
                             : "atmos-lyric-word-lit",
                       )}
                     >
-                      {word.text}
+                      {motionPreset === "lens-fisheye" ? word.text.trim() : word.text}
                     </span>
                   ))}
                 </p>

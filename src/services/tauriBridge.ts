@@ -758,6 +758,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     autoModeOnPlayback: false,
     lyricsOnlineLookup: false,
     lyricsMotionPreset: "fluid-focus",
+    lyricsStarNodeSpacing: 1.0,
     desktopWallpaperEnabled: false,
     wallpaperShowLyrics: false,
     wallpaperShowWidgets: true,

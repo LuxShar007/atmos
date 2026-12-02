@@ -243,6 +243,7 @@ export interface AppSettings {
   autoModeOnPlayback: boolean;
   lyricsOnlineLookup: boolean;
   lyricsMotionPreset: LyricsMotionPreset;
+  lyricsStarNodeSpacing?: number;
   desktopWallpaperEnabled: boolean;
   wallpaperShowLyrics: boolean;
   wallpaperShowWidgets: boolean;

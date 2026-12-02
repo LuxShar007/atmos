@@ -222,6 +222,7 @@ export function WallpaperView() {
             wordSweep
             beatReactive={pulse.status === "active"}
             motionIntensity={scene.intensity}
+            starNodeSpacing={settings.lyricsStarNodeSpacing ?? 1.0}
             sizeScale="stage"
             alignment="center"
             reducedMotion={settings.reducedMotion}

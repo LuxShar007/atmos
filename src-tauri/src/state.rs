@@ -263,9 +263,15 @@ impl AppState {
                     | "prism-split"
                     | "wave-ribbon"
                     | "ink-bloom"
+                    | "lens-fisheye"
             );
             if valid {
                 guard.lyrics_motion_preset = preset;
+            }
+        }
+        if let Some(spacing) = patch.lyrics_star_node_spacing {
+            if spacing.is_finite() {
+                guard.lyrics_star_node_spacing = spacing.clamp(0.6, 2.6);
             }
         }
         if let Some(wp) = patch.desktop_wallpaper_enabled {

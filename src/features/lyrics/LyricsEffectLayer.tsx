@@ -9,15 +9,6 @@ interface LyricsEffectLayerProps {
   suspended?: boolean;
 }
 
-interface StarNode {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  phase: number;
-}
-
 interface WindStreak {
   x: number;
   y: number;
@@ -34,7 +25,7 @@ export function LyricsEffectLayer({
   suspended = false,
 }: LyricsEffectLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const needsCanvas = motionPreset === "star-nodes" || motionPreset === "wind-sweep";
+  const needsCanvas = motionPreset === "wind-sweep";
 
   useEffect(() => {
     if (!needsCanvas) return;
@@ -62,16 +53,6 @@ export function LyricsEffectLayer({
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
     observer?.observe(canvas);
 
-    const nodeCount = 34;
-    const nodes: StarNode[] = Array.from({ length: nodeCount }, (_, i) => ({
-      x: ((i * 73) % 100) / 100,
-      y: ((i * 41 + 19) % 100) / 100,
-      vx: (((i % 5) - 2) * 0.00018 + 0.00008) * (i % 2 === 0 ? 1 : -1),
-      vy: (((i % 3) - 1) * 0.00014 + 0.00006) * (i % 3 === 0 ? -1 : 1),
-      radius: 1.5 + (i % 3) * 0.9,
-      phase: i * 0.7,
-    }));
-
     const streakCount = 26;
     const streaks: WindStreak[] = Array.from({ length: streakCount }, (_, i) => ({
       x: ((i * 53) % 100) / 100,
@@ -89,63 +70,13 @@ export function LyricsEffectLayer({
       const dt = Math.min(48, Math.max(0, ts - lastTs));
       lastTs = ts;
       const audio = getLatestAudioFeatures();
-      const bass = audio ? audio.bass : 0;
       const mid = audio ? audio.mid : 0;
+      const bass = audio ? audio.bass : 0;
       const energy = 1 + (bass * 0.65 + mid * 0.35) * motionIntensity;
 
       ctx.clearRect(0, 0, width, height);
 
-      if (motionPreset === "star-nodes") {
-        const linkDist = Math.min(185, Math.max(115, width * 0.22));
-        for (const n of nodes) {
-          if (!reducedMotion) {
-            n.x += n.vx * dt * energy;
-            n.y += n.vy * dt * energy;
-            if (n.x < 0.02 || n.x > 0.98) n.vx *= -1;
-            if (n.y < 0.04 || n.y > 0.96) n.vy *= -1;
-          }
-        }
-
-        // Join nearby star nodes with glowing constellation edges
-        for (let i = 0; i < nodes.length; i += 1) {
-          const a = nodes[i]!;
-          const ax = a.x * width;
-          const ay = a.y * height;
-          for (let j = i + 1; j < nodes.length; j += 1) {
-            const b = nodes[j]!;
-            const bx = b.x * width;
-            const by = b.y * height;
-            const dist = Math.hypot(bx - ax, by - ay);
-            if (dist < linkDist) {
-              const strength = (1 - dist / linkDist) * (0.28 + bass * 0.35);
-              ctx.strokeStyle = `rgba(196, 181, 253, ${strength.toFixed(3)})`;
-              ctx.lineWidth = 0.9 + bass * 0.8;
-              ctx.beginPath();
-              ctx.moveTo(ax, ay);
-              ctx.lineTo(bx, by);
-              ctx.stroke();
-            }
-          }
-        }
-
-        // Draw glowing star nodes
-        for (const n of nodes) {
-          const px = n.x * width;
-          const py = n.y * height;
-          const pulse = reducedMotion ? 1 : 0.8 + 0.3 * Math.sin(ts * 0.0024 + n.phase);
-          const r = n.radius * pulse * (1 + bass * 0.35);
-
-          ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
-          ctx.beginPath();
-          ctx.arc(px, py, r, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = "rgba(167, 139, 250, 0.22)";
-          ctx.beginPath();
-          ctx.arc(px, py, r * 2.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else if (motionPreset === "wind-sweep") {
+      if (motionPreset === "wind-sweep") {
         for (const s of streaks) {
           if (!reducedMotion) {
             s.x += s.speed * (dt / 16) * energy * 0.35;

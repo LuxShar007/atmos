@@ -67,6 +67,10 @@ fn default_lyrics_motion() -> String {
     "fluid-focus".into()
 }
 
+fn default_star_node_spacing() -> f64 {
+    1.0
+}
+
 fn default_true() -> bool {
     true
 }
@@ -106,6 +110,8 @@ pub struct AppSettings {
     pub lyrics_online_lookup: bool,
     #[serde(default = "default_lyrics_motion")]
     pub lyrics_motion_preset: String,
+    #[serde(default = "default_star_node_spacing")]
+    pub lyrics_star_node_spacing: f64,
     #[serde(default)]
     pub desktop_wallpaper_enabled: bool,
     #[serde(default)]
@@ -150,6 +156,7 @@ impl Default for AppSettings {
             auto_mode_on_playback: false,
             lyrics_online_lookup: false,
             lyrics_motion_preset: default_lyrics_motion(),
+            lyrics_star_node_spacing: default_star_node_spacing(),
             desktop_wallpaper_enabled: false,
             wallpaper_show_lyrics: false,
             wallpaper_show_widgets: true,
@@ -183,6 +190,7 @@ pub struct AppSettingsPatch {
     pub auto_mode_on_playback: Option<bool>,
     pub lyrics_online_lookup: Option<bool>,
     pub lyrics_motion_preset: Option<String>,
+    pub lyrics_star_node_spacing: Option<f64>,
     pub desktop_wallpaper_enabled: Option<bool>,
     pub wallpaper_show_lyrics: Option<bool>,
     pub wallpaper_show_widgets: Option<bool>,

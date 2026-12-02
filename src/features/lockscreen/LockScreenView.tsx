@@ -119,6 +119,7 @@ export function LockScreenView() {
               wordSweep={true}
               beatReactive={true}
               motionIntensity={1.0}
+              starNodeSpacing={settings.lyricsStarNodeSpacing ?? 1.0}
               sizeScale="stage"
               alignment="center"
               reducedMotion={settings.reducedMotion}
