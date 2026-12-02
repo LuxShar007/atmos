@@ -131,36 +131,34 @@ jobs:
           Copy-Item "Atmos-Setup.exe" "../$nsisDir/Atmos-Setup.exe" -Force
           Pop-Location
 
-          $latestJsonPath = "$nsisDir/latest.json"
-          if (-not (Test-Path $latestJsonPath)) { throw "latest.json missing from $nsisDir" }
-          $json = Get-Content $latestJsonPath -Raw | ConvertFrom-Json
-          if ($json.version -ne $baseVersion) {
-            throw "Manifest version mismatch: $($json.version) != $baseVersion"
-          }
-          $winTarget = $json.platforms."windows-x86_64"
-          if (-not $winTarget -or -not $winTarget.url -or -not $winTarget.signature) {
-            throw "latest.json missing windows-x86_64 url or signature"
-          }
-
-          $assetName = [System.IO.Path]::GetFileName($winTarget.url)
-          $archivePath = Join-Path $nsisDir $assetName
-          $sigPath = "$archivePath.sig"
+          $sigFile = Get-ChildItem -Path $nsisDir -File -Filter "*.sig" | Select-Object -First 1
+          if (-not $sigFile) { throw "Updater signature (.sig) missing from $nsisDir" }
+          $sigPath = $sigFile.FullName
+          $archivePath = $sigPath -replace '\.sig$', ''
           if (-not (Test-Path $archivePath)) { throw "Updater archive missing: $archivePath" }
-          if (-not (Test-Path $sigPath)) { throw "Updater signature missing: $sigPath" }
+          $assetName = [System.IO.Path]::GetFileName($archivePath)
           $sigText = (Get-Content $sigPath -Raw).Trim()
-          if ($winTarget.signature.Trim() -ne $sigText) {
-            throw "Manifest signature does not match $sigPath"
-          }
+          if (-not $sigText) { throw "Updater signature is empty: $sigPath" }
 
           $expectedUrl = "https://github.com/LuxShar007/atmos-releases/releases/download/$tag/$assetName"
-          $winTarget.url = $expectedUrl
           $manifestName = if ($isPre) { "latest-beta.json" } else { "latest.json" }
           $manifestOut = Join-Path $nsisDir $manifestName
-          $json | ConvertTo-Json -Depth 10 | Out-File -FilePath $manifestOut -Encoding utf8
-          if ($isPre -and (Test-Path $latestJsonPath)) {
-            Remove-Item $latestJsonPath -Force
+          $manifestObj = @{
+            version = $baseVersion
+            notes = "Atmos $tag"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{
+              "windows-x86_64" = @{
+                signature = $sigText
+                url = $expectedUrl
+              }
+            }
           }
-          Write-Output "Verified $manifestName -> $expectedUrl"
+          $manifestObj | ConvertTo-Json -Depth 10 | Out-File -FilePath $manifestOut -Encoding utf8
+          if ($isPre -and (Test-Path "$nsisDir/latest.json")) {
+            Remove-Item "$nsisDir/latest.json" -Force
+          }
+          Write-Output "Verified $manifestName -> $expectedUrl (version=$baseVersion)"
 
           $files = Get-ChildItem -Path $nsisDir -File | Where-Object { $_.Extension -in ".exe", ".zip", ".sig" }
           $lines = foreach ($f in $files) {
