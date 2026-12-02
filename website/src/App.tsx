@@ -13,11 +13,15 @@ import { DownloadPage } from "@/pages/DownloadPage";
 import { FeaturesPage } from "@/pages/FeaturesPage";
 import { GalleryPage } from "@/pages/GalleryPage";
 import { HomePage, type WebsiteRoute } from "@/pages/HomePage";
+import { ManageLicensePage } from "@/pages/ManageLicensePage";
+import { PeachPage } from "@/pages/PeachPage";
 import {
   ChangelogPage,
   DocumentationPage,
   OpenSourcePage,
   PrivacyPage,
+  RefundsPage,
+  TermsPage,
 } from "@/pages/SecondaryPages";
 import {
   fetchLatestStableRelease,
@@ -26,6 +30,7 @@ import {
 
 const NAV_ITEMS: Array<{ id: WebsiteRoute; label: string; path: string }> = [
   { id: "features", label: "Features", path: "/features" },
+  { id: "peach", label: "Editions", path: "/peach" },
   { id: "gallery", label: "Gallery", path: "/gallery" },
   { id: "changelog", label: "Changelog", path: "/changelog" },
   { id: "docs", label: "Documentation", path: "/docs" },
@@ -34,11 +39,15 @@ const NAV_ITEMS: Array<{ id: WebsiteRoute; label: string; path: string }> = [
 const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
   { id: "home", path: "/" },
   { id: "features", path: "/features" },
+  { id: "peach", path: "/peach" },
+  { id: "manage", path: "/manage" },
   { id: "gallery", path: "/gallery" },
   { id: "download", path: "/download" },
   { id: "changelog", path: "/changelog" },
   { id: "docs", path: "/docs" },
   { id: "privacy", path: "/privacy" },
+  { id: "terms", path: "/terms" },
+  { id: "refunds", path: "/refunds" },
   { id: "opensource", path: "/open-source" },
 ];
 
@@ -201,6 +210,8 @@ export function App() {
             >
               {route === "home" && <HomePage release={release} onNavigate={navigate} />}
               {route === "features" && <FeaturesPage />}
+              {route === "peach" && <PeachPage onNavigate={navigate} />}
+              {route === "manage" && <ManageLicensePage />}
               {route === "gallery" && <GalleryPage />}
               {route === "download" && (
                 <DownloadPage
@@ -215,6 +226,8 @@ export function App() {
               )}
               {route === "docs" && <DocumentationPage />}
               {route === "privacy" && <PrivacyPage />}
+              {route === "terms" && <TermsPage />}
+              {route === "refunds" && <RefundsPage />}
               {route === "opensource" && <OpenSourcePage />}
             </motion.div>
           </AnimatePresence>

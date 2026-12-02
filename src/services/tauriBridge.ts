@@ -5,6 +5,7 @@ import type {
   AppSnapshot,
   AtmosTheme,
   AudioFeatures,
+  LicenseState,
   MediaCommandAction,
   MediaState,
   MonitorInfo,
@@ -39,6 +40,53 @@ export async function getInitialSnapshot(): Promise<AppSnapshot> {
     return createBrowserPreviewSnapshot();
   }
   return invoke<AppSnapshot>("get_app_snapshot");
+}
+
+export async function getLicenseState(): Promise<LicenseState> {
+  if (!isDesktopRuntime()) {
+    return {
+      edition: "free",
+      status: "free",
+      licenseKeyMasked: null,
+      entitlements: [],
+      activatedDevicesCount: 0,
+      maxDevices: 2,
+      currentDevice: {
+        id: "preview",
+        name: "Browser Preview",
+        fingerprintShort: "preview",
+        platform: "Windows",
+        isCurrent: true,
+        activatedAt: "",
+      },
+      devices: [],
+      offlineGraceRemainingDays: null,
+      lastValidatedAt: null,
+      lastError: null,
+    };
+  }
+  return invoke<LicenseState>("get_license_state");
+}
+
+export async function activatePeachLicense(licenseKey: string): Promise<LicenseState> {
+  if (!isDesktopRuntime()) {
+    throw new Error("License activation is available in the installed Windows desktop app.");
+  }
+  return invoke<LicenseState>("activate_peach_license", { licenseKey });
+}
+
+export async function deactivatePeachDevice(machineId?: string): Promise<LicenseState> {
+  if (!isDesktopRuntime()) {
+    return getLicenseState();
+  }
+  return invoke<LicenseState>("deactivate_peach_device", { machineId: machineId ?? null });
+}
+
+export async function revalidatePeachLicense(): Promise<LicenseState> {
+  if (!isDesktopRuntime()) {
+    return getLicenseState();
+  }
+  return invoke<LicenseState>("revalidate_peach_license");
 }
 
 export async function setActiveScene(sceneId: SceneId): Promise<SceneConfig> {

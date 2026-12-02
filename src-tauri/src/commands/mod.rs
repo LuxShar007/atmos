@@ -1,5 +1,6 @@
 use crate::audio::{PulseConfigPatch, PulseState};
 use crate::events;
+use crate::licensing::{EntitlementId, LicenseState};
 use crate::lyrics::{
     default_music_search_dirs, fetch_lrclib_opt_in, normalize_track_key, scan_local_lrc_for_track,
     TrackLyricsLookupResult, TrackLyricsRecord,
@@ -12,6 +13,43 @@ use crate::widgets::WidgetConfig;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 #[tauri::command]
+pub fn get_license_state(state: State<'_, AppState>) -> LicenseState {
+    state.license.snapshot()
+}
+
+#[tauri::command]
+pub fn activate_peach_license(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    license_key: String,
+) -> Result<LicenseState, String> {
+    let res = state.license.activate(&license_key)?;
+    events::emit_snapshot(&app, &state.snapshot());
+    Ok(res)
+}
+
+#[tauri::command]
+pub fn deactivate_peach_device(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    machine_id: Option<String>,
+) -> Result<LicenseState, String> {
+    let res = state.license.deactivate_device(machine_id.as_deref())?;
+    events::emit_snapshot(&app, &state.snapshot());
+    Ok(res)
+}
+
+#[tauri::command]
+pub fn revalidate_peach_license(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LicenseState, String> {
+    let res = state.license.revalidate()?;
+    events::emit_snapshot(&app, &state.snapshot());
+    Ok(res)
+}
+
+#[tauri::command]
 pub fn get_app_snapshot(state: State<'_, AppState>) -> AppSnapshot {
     state.snapshot()
 }
@@ -22,6 +60,11 @@ pub fn set_active_scene(
     state: State<'_, AppState>,
     scene_id: SceneId,
 ) -> Result<SceneConfig, String> {
+    if matches!(scene_id, SceneId::Aurora | SceneId::Pulse) {
+        state
+            .license
+            .require_entitlement(EntitlementId::PeachPremiumScenes)?;
+    }
     let config = state.set_active_scene(scene_id)?;
     events::emit_snapshot(&app, &state.snapshot());
     Ok(config)
@@ -94,7 +137,16 @@ pub fn update_pulse_config(
     app: AppHandle,
     state: State<'_, AppState>,
     patch: PulseConfigPatch,
-) -> PulseState {
+) -> Result<PulseState, String> {
+    let uses_advanced_eq = patch.selected_device_id.is_some()
+        || patch.bass_gain.is_some_and(|v| (v - 1.0).abs() > 0.01)
+        || patch.mid_gain.is_some_and(|v| (v - 1.0).abs() > 0.01)
+        || patch.high_gain.is_some_and(|v| (v - 1.0).abs() > 0.01);
+    if uses_advanced_eq {
+        state
+            .license
+            .require_entitlement(EntitlementId::PeachAdvancedVisualizer)?;
+    }
     let pulse = state.audio_engine.update_config(
         patch.selected_device_id,
         patch.sensitivity,
@@ -104,7 +156,7 @@ pub fn update_pulse_config(
         patch.high_gain,
     );
     events::emit_pulse_state(&app, &pulse);
-    pulse
+    Ok(pulse)
 }
 
 #[tauri::command]
@@ -120,6 +172,17 @@ pub fn save_widget_config(
     state: State<'_, AppState>,
     widget: WidgetConfig,
 ) -> Result<Vec<WidgetConfig>, String> {
+    if matches!(
+        widget.kind,
+        crate::widgets::WidgetKind::AudioWaveform
+            | crate::widgets::WidgetKind::SceneSwitcher
+            | crate::widgets::WidgetKind::PersonalQuote
+            | crate::widgets::WidgetKind::LyricsSync
+    ) {
+        state
+            .license
+            .require_entitlement(EntitlementId::PeachAdvancedWidgets)?;
+    }
     let list = state
         .store
         .upsert_widget(&widget)
@@ -177,6 +240,9 @@ pub fn import_atmos_theme(
     state: State<'_, AppState>,
     raw_json: String,
 ) -> Result<AppSnapshot, String> {
+    state
+        .license
+        .require_entitlement(EntitlementId::PeachThemeStudio)?;
     let saved = state.store.save_imported_theme(&raw_json)?;
     state.update_settings(AppSettingsPatch {
         active_theme_id: Some(saved.theme.id),
@@ -189,6 +255,9 @@ pub fn import_atmos_theme(
 
 #[tauri::command]
 pub fn export_atmos_theme(state: State<'_, AppState>, theme_id: String) -> Result<String, String> {
+    state
+        .license
+        .require_entitlement(EntitlementId::PeachThemeStudio)?;
     let snapshot = state.snapshot();
     let theme = snapshot
         .themes
@@ -205,6 +274,9 @@ pub fn export_atmos_theme_file(
     state: State<'_, AppState>,
     theme_id: String,
 ) -> Result<String, String> {
+    state
+        .license
+        .require_entitlement(EntitlementId::PeachThemeStudio)?;
     let snapshot = state.snapshot();
     let theme = snapshot
         .themes
@@ -247,6 +319,14 @@ pub fn update_app_settings(
     let startup_changed = patch.launch_on_startup;
     let edit_mode_changed = patch.wallpaper_edit_mode;
     let monitor_changed = patch.wallpaper_monitor_index.is_some();
+    if patch
+        .wallpaper_monitor_index
+        .is_some_and(|idx| idx > Some(0))
+    {
+        state
+            .license
+            .require_entitlement(EntitlementId::PeachMultiMonitor)?;
+    }
     let settings = state.update_settings(patch)?;
     if let Some(companion) = app.get_webview_window("companion") {
         let _ = companion.set_always_on_top(settings.companion_always_on_top);

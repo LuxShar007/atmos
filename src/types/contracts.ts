@@ -282,6 +282,46 @@ export interface RuntimeEnvironment {
   appVersion: string;
 }
 
+export type Edition = "free" | "peach";
+
+export type EntitlementId =
+  | "peach.premium_scenes"
+  | "peach.advanced_visualizer"
+  | "peach.multi_monitor"
+  | "peach.scene_studio"
+  | "peach.advanced_widgets"
+  | "peach.theme_studio";
+
+export type LicenseStatus =
+  | "free"
+  | "activated"
+  | "offline-grace"
+  | "expired-grace"
+  | "invalid";
+
+export interface ActivatedDeviceInfo {
+  id: string;
+  name: string;
+  fingerprintShort: string;
+  platform: string;
+  isCurrent: boolean;
+  activatedAt: string;
+}
+
+export interface LicenseState {
+  edition: Edition;
+  status: LicenseStatus;
+  licenseKeyMasked: string | null;
+  entitlements: EntitlementId[];
+  activatedDevicesCount: number;
+  maxDevices: number;
+  currentDevice: ActivatedDeviceInfo;
+  devices: ActivatedDeviceInfo[];
+  offlineGraceRemainingDays: number | null;
+  lastValidatedAt: number | null;
+  lastError: string | null;
+}
+
 export interface AppSnapshot {
   settings: AppSettings;
   scene: SceneConfig;
@@ -291,6 +331,7 @@ export interface AppSnapshot {
   themes: ThemeRecord[];
   modes: PersonalModePreset[];
   runtime: RuntimeEnvironment;
+  license?: LicenseState;
 }
 
 export type MediaCommandAction = "play" | "pause" | "next" | "previous";

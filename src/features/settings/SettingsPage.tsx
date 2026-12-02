@@ -4,6 +4,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { MediaSessionsPanel } from "@/features/media/MediaSessionsPanel";
+import { LicenseSection } from "@/features/settings/LicenseSection";
 import { useHardwareCapabilities } from "@/hooks/useHardwareCapabilities";
 import { resolveQualitySettings, type HardwareCapabilities } from "@/lib/hardwareCapabilities";
 import { updaterService, useUpdaterState } from "@/services/updaterService";
@@ -217,6 +218,8 @@ export function SettingsPage({
           </div>
         </GlassSurface>
       </div>
+
+      <LicenseSection license={snapshot.license} />
 
       <MediaSessionsPanel
         media={snapshot.media}

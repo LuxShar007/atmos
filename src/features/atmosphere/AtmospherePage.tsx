@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Activity, Maximize2, Minimize2, Pause, Play } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
+import { PeachNotice } from "@/components/PeachNotice";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { getSceneDescriptor, SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
+import { isSceneUnlocked } from "@/lib/entitlements";
 import { isDesktopRuntime } from "@/services/tauriBridge";
 import type { AppSnapshot, MediaCommandAction, SceneId } from "@/types/contracts";
 
@@ -151,6 +153,9 @@ export function AtmospherePage({
               );
             })}
           </div>
+          {!isSceneUnlocked(snapshot, "aurora") && (
+            <PeachNotice feature="Aurora & Pulse scenes" />
+          )}
         </GlassSurface>
 
         <GlassSurface className="lg:col-span-4 space-y-5 p-5">

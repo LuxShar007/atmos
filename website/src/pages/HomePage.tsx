@@ -13,10 +13,14 @@ export type WebsiteRoute =
   | "home"
   | "features"
   | "gallery"
+  | "peach"
+  | "manage"
   | "download"
   | "changelog"
   | "docs"
   | "privacy"
+  | "terms"
+  | "refunds"
   | "opensource";
 
 interface HomePageProps {

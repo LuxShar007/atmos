@@ -1,4 +1,7 @@
 use crate::audio::PulseState;
+use crate::licensing::{
+    KeygenLicenseProvider, LicenseManager, LicenseState, KEYGEN_PUBLIC_KEY_HEX,
+};
 use crate::media::{MediaAdapter, MediaState};
 use crate::scene::{push_recent_scene, SceneConfig, SceneId, ScenePatch};
 use crate::storage::{
@@ -41,6 +44,7 @@ pub struct AppSnapshot {
     pub themes: Vec<ThemeRecord>,
     pub modes: Vec<PersonalModePreset>,
     pub runtime: RuntimeEnvironment,
+    pub license: LicenseState,
 }
 
 pub struct AppState {
@@ -50,12 +54,14 @@ pub struct AppState {
     pub preferred_media_session_id: Mutex<Option<String>>,
     pub media_adapter: WindowsMediaAdapter,
     pub audio_engine: WindowsAudioEngine,
+    pub license: LicenseManager,
     pub should_exit: AtomicBool,
 }
 
 impl AppState {
     pub fn new(
         store: SqliteStore,
+        license_path: std::path::PathBuf,
         on_media: Arc<dyn Fn(MediaState) + Send + Sync>,
         on_audio: Arc<dyn Fn(crate::audio::AudioFeatures) + Send + Sync>,
         on_pulse: Arc<dyn Fn(PulseState) + Send + Sync>,
@@ -64,6 +70,11 @@ impl AppState {
         let scene = store.load_scene_config();
         let media_adapter = WindowsMediaAdapter::start(on_media);
         let audio_engine = WindowsAudioEngine::new(on_audio, on_pulse);
+        let license = LicenseManager::new(
+            license_path,
+            KEYGEN_PUBLIC_KEY_HEX.map(String::from),
+            Box::new(KeygenLicenseProvider::default()),
+        );
 
         Self {
             store,
@@ -72,6 +83,7 @@ impl AppState {
             preferred_media_session_id: Mutex::new(None),
             media_adapter,
             audio_engine,
+            license,
             should_exit: AtomicBool::new(false),
         }
     }
@@ -128,6 +140,7 @@ impl AppState {
                 lyrics_status,
                 app_version: env!("CARGO_PKG_VERSION").to_string(),
             },
+            license: self.license.snapshot(),
         }
     }
 
@@ -348,7 +361,15 @@ mod tests {
     #[test]
     fn app_state_switches_scenes_and_modes_with_pulse_disabled_by_default() {
         let store = SqliteStore::open_in_memory().expect("sqlite");
-        let state = AppState::new(store, Arc::new(|_| {}), Arc::new(|_| {}), Arc::new(|_| {}));
+        let lic_path = std::env::temp_dir().join("atmos-state-test.lic.dat");
+        let _ = std::fs::remove_file(&lic_path);
+        let state = AppState::new(
+            store,
+            lic_path,
+            Arc::new(|_| {}),
+            Arc::new(|_| {}),
+            Arc::new(|_| {}),
+        );
 
         let initial = state.snapshot();
         assert!(!initial.pulse.config.enabled);

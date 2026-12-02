@@ -1,0 +1,28 @@
+-- Atmos Peach D1 Database Schema (Cloudflare D1 / SQLite)
+
+CREATE TABLE IF NOT EXISTS peach_orders (
+  order_id TEXT PRIMARY KEY,
+  amount_paise INTEGER NOT NULL,
+  currency TEXT NOT NULL,
+  product TEXT NOT NULL,
+  email TEXT NOT NULL,
+  status TEXT NOT NULL, -- created | signature_verified | paid | failed
+  payment_id TEXT UNIQUE,
+  keygen_license_id TEXT UNIQUE,
+  delivery_status TEXT NOT NULL DEFAULT 'pending', -- pending | sent | failed
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+  event_id TEXT PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  processed_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS manage_tokens (
+  token_hash TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER
+);

@@ -177,3 +177,42 @@ export function OpenSourcePage() {
     </div>
   );
 }
+
+export function TermsPage() {
+  return (
+    <div className="space-y-6">
+      <h1 className="text-3xl font-semibold tracking-tight text-white">Terms of License</h1>
+      <div className="space-y-4 rounded-2xl border border-white/8 bg-[#111115] p-6 text-sm leading-relaxed text-white/70">
+        <p>
+          <strong className="text-white">Atmos Free</strong> is free forever and requires no account
+          or license key.
+        </p>
+        <p>
+          <strong className="text-white">Atmos Peach</strong> is a one-time perpetual license
+          entitling the purchaser to activate Atmos Peach on up to two simultaneous Windows
+          devices. Activation slots may be deactivated and transferred to replacement PCs at any
+          time.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function RefundsPage() {
+  return (
+    <div className="space-y-6">
+      <h1 className="text-3xl font-semibold tracking-tight text-white">Refund Policy</h1>
+      <div className="space-y-4 rounded-2xl border border-white/8 bg-[#111115] p-6 text-sm leading-relaxed text-white/70">
+        <p>
+          Atmos Free lets you evaluate the core Atmos experience on your Windows hardware before
+          purchasing Atmos Peach.
+        </p>
+        <p>
+          If Atmos Peach does not activate or function as expected on a supported Windows 10/11
+          device, contact support with your Razorpay order ID within 14 days of purchase for a
+          full refund (which deactivates the associated license key).
+        </p>
+      </div>
+    </div>
+  );
+}
