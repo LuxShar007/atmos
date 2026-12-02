@@ -1,6 +1,11 @@
-import { Download, RefreshCw, X } from "lucide-react";
+import { useEffect } from "react";
+import { AlertCircle, Download, RefreshCw, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { updaterService, useUpdaterState } from "@/services/updaterService";
+
+function formatMb(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function UpdateModal() {
   const state = useUpdaterState();
@@ -13,6 +18,17 @@ export function UpdateModal() {
 
   const isBusy = state.status === "downloading" || state.status === "installing";
 
+  useEffect(() => {
+    if (!isOpen || isBusy) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        updaterService.dismissPrompt();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, isBusy]);
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -21,33 +37,43 @@ export function UpdateModal() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
-          aria-label="Software Update"
+          aria-labelledby="atmos-update-dialog-title"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: 8 }}
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 8 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full max-w-md rounded-2xl border border-white/12 bg-[#121216]/95 p-5 shadow-2xl"
+            className="relative w-full max-w-md overflow-hidden rounded-2xl border border-white/12 bg-[#111116]/95 p-5 shadow-[0_28px_80px_-20px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)]"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[15px] font-semibold text-white">
-                  Atmos {state.availableVersion} is available
-                </h2>
-                <p className="mt-1 text-[12px] text-white/60">
-                  Installed: v{state.currentVersion} · Available: v{state.availableVersion}
-                </p>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-16 left-1/2 h-32 w-64 -translate-x-1/2 rounded-full bg-[var(--atmos-accent)]/20 blur-3xl"
+            />
+
+            <div className="relative flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--atmos-accent)]/15 text-[var(--atmos-highlight)]">
+                  <Sparkles className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 id="atmos-update-dialog-title" className="text-[15px] font-semibold text-white">
+                    Update Available — v{state.availableVersion}
+                  </h2>
+                  <p className="mt-0.5 text-[12px] text-white/60">
+                    Current: v{state.currentVersion} → New: v{state.availableVersion}
+                  </p>
+                </div>
               </div>
               {!isBusy && (
                 <button
                   type="button"
                   onClick={() => updaterService.dismissPrompt()}
                   className="rounded-lg p-1.5 text-white/50 transition hover:bg-white/8 hover:text-white"
-                  aria-label="Close update prompt"
+                  aria-label="Close update dialog"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -55,39 +81,47 @@ export function UpdateModal() {
             </div>
 
             {state.releaseNotes && (
-              <div className="mt-4 max-h-44 overflow-y-auto rounded-xl border border-white/8 bg-black/30 p-3 text-[12px] leading-relaxed whitespace-pre-wrap text-white/75">
+              <div className="relative mt-4 max-h-44 overflow-y-auto rounded-xl border border-white/8 bg-black/35 p-3.5 text-[12px] leading-relaxed whitespace-pre-wrap text-white/75">
                 {state.releaseNotes}
               </div>
             )}
 
             {(state.status === "downloading" || state.status === "installing") && (
-              <div className="mt-4 space-y-2">
-                <div className="flex items-center justify-between text-[12px] text-white/75">
+              <div className="relative mt-4 space-y-2 rounded-xl border border-white/8 bg-black/25 p-3">
+                <div className="flex items-center justify-between text-[12px] text-white/80">
                   <span>
                     {state.status === "installing"
                       ? "Installing update and restarting..."
                       : "Downloading update..."}
                   </span>
-                  <span>
-                    {state.downloadProgressPct !== null ? `${state.downloadProgressPct}%` : ""}
+                  <span className="tabular-nums text-white/65">
+                    {state.totalBytes
+                      ? `${formatMb(state.downloadedBytes)} / ${formatMb(state.totalBytes)} (${state.downloadProgressPct ?? 0}%)`
+                      : state.downloadProgressPct !== null
+                        ? `${state.downloadProgressPct}%`
+                        : ""}
                   </span>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                   <div
-                    className="h-full rounded-full bg-[var(--atmos-accent)] transition-all duration-150"
-                    style={{ width: `${state.downloadProgressPct ?? 12}%` }}
+                    className="h-full rounded-full bg-gradient-to-r from-[var(--atmos-accent)] to-[var(--atmos-highlight)] transition-all duration-150"
+                    style={{ width: `${state.downloadProgressPct ?? 10}%` }}
                   />
                 </div>
               </div>
             )}
 
             {state.status === "error" && state.errorMessage && (
-              <div className="mt-4 rounded-xl border border-red-400/25 bg-red-500/10 px-3 py-2.5 text-[12px] text-red-200">
-                {state.errorMessage}
+              <div
+                role="alert"
+                className="relative mt-4 flex items-start gap-2 rounded-xl border border-red-400/25 bg-red-500/10 px-3 py-2.5 text-[12px] text-red-200"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
+                <span>{state.errorMessage}</span>
               </div>
             )}
 
-            <div className="mt-5 flex items-center justify-end gap-2.5">
+            <div className="relative mt-5 flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 disabled={isBusy}
@@ -107,7 +141,7 @@ export function UpdateModal() {
                 ) : (
                   <Download className="h-3.5 w-3.5" />
                 )}
-                Install and restart
+                {state.status === "error" ? "Retry update" : "Install and restart"}
               </button>
             </div>
           </motion.div>
