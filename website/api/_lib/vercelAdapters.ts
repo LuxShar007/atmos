@@ -1,5 +1,6 @@
 import {
   isValidPeachTier,
+  PaddleApiError,
   PEACH_TIERS,
   type CustomerLicenseSummary,
   type EmailGateway,
@@ -281,6 +282,40 @@ export class TursoPeachStore implements PeachStore {
   }
 }
 
+export function parsePaddleApiError(status: number, rawBody: string, fallback: string): PaddleApiError {
+  try {
+    const parsed = JSON.parse(rawBody) as {
+      error?: {
+        code?: string;
+        detail?: string;
+        errors?: Array<{ field?: string; message?: string }>;
+      };
+      meta?: { request_id?: string };
+    };
+    const code = parsed.error?.code ?? null;
+    const detail = parsed.error?.detail ?? fallback;
+    const requestId = parsed.meta?.request_id ?? null;
+    const fieldErrors = (parsed.error?.errors ?? []).map((e) => ({
+      ...(e.field ? { field: e.field } : {}),
+      ...(e.message ? { message: e.message } : {}),
+    }));
+    const parts = [detail];
+    if (code) parts.push(`[${code}]`);
+    if (fieldErrors.length > 0) {
+      parts.push(
+        fieldErrors
+          .map((e) => [e.field, e.message].filter(Boolean).join(": "))
+          .filter(Boolean)
+          .join("; "),
+      );
+    }
+    if (requestId) parts.push(`(request_id: ${requestId})`);
+    return new PaddleApiError(status, code, parts.join(" "), requestId, fieldErrors);
+  } catch {
+    return new PaddleApiError(status, null, `${fallback} (${status}).`);
+  }
+}
+
 export class LivePaddleGateway implements PaddleGateway {
   constructor(
     private apiKey: string,
@@ -314,7 +349,7 @@ export class LivePaddleGateway implements PaddleGateway {
       }),
     });
     if (!res.ok) {
-      throw new Error(`Paddle transaction creation failed (${res.status}).`);
+      throw parsePaddleApiError(res.status, await res.text(), "Paddle transaction creation failed");
     }
     const json = (await res.json()) as { data?: { id?: string } };
     if (!json.data?.id) {

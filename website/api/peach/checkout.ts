@@ -1,4 +1,8 @@
-import { createPeachCheckout, resolvePaddleEnvironment } from "../_lib/peachBackend.js";
+import {
+  createPeachCheckout,
+  PaddleApiError,
+  resolvePaddleEnvironment,
+} from "../_lib/peachBackend.js";
 import {
   getEnvFromProcess,
   LivePaddleGateway,
@@ -38,6 +42,15 @@ export default async function handler(
     });
     res.status(200).json(checkout);
   } catch (err) {
+    if (err instanceof PaddleApiError) {
+      const status = err.status >= 400 && err.status < 600 ? err.status : 400;
+      res.status(status).json({
+        error: err.message,
+        ...(err.code ? { code: err.code } : {}),
+        ...(err.requestId ? { requestId: err.requestId } : {}),
+      });
+      return;
+    }
     res.status(400).json({
       error: err instanceof Error ? err.message : "Failed to create Paddle checkout.",
     });

@@ -1,6 +1,19 @@
 export type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
 export type PaddleEnvironment = "sandbox" | "production";
 
+export class PaddleApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string | null,
+    public readonly detail: string,
+    public readonly requestId: string | null = null,
+    public readonly fieldErrors: Array<{ field?: string; message?: string }> = [],
+  ) {
+    super(detail);
+    this.name = "PaddleApiError";
+  }
+}
+
 export const MAX_PADDLE_WEBHOOK_AGE_SECS = 300;
 export const MAX_PADDLE_WEBHOOK_FUTURE_SKEW_SECS = 60;
 
@@ -313,12 +326,18 @@ export async function createPeachCheckout(
     deliveryStatus: "pending",
   });
 
-  const tx = await paddle.createTransaction({
-    priceId,
-    email: cleanEmail,
-    purchaseId,
-    tier,
-  });
+  let tx: { transactionId: string };
+  try {
+    tx = await paddle.createTransaction({
+      priceId,
+      email: cleanEmail,
+      purchaseId,
+      tier,
+    });
+  } catch (err) {
+    await store.updatePurchase(purchaseId, { status: "failed" });
+    throw err;
+  }
 
   await store.updatePurchase(purchaseId, {
     paddleTransactionId: tx.transactionId,

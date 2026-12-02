@@ -6,6 +6,7 @@ import {
   getPublicPeachConfig,
   handlePaddleWebhook,
   hmacSha256Hex,
+  PaddleApiError,
   requestManageLink,
   resolveManageSession,
   resolvePaddleEnvironment,
@@ -18,6 +19,7 @@ import {
   type PeachPurchaseRecord,
   type PeachStore,
 } from "../api/_lib/peachBackend";
+import { parsePaddleApiError } from "../api/_lib/vercelAdapters";
 
 class InMemoryPeachStore implements PeachStore {
   purchases = new Map<string, PeachPurchaseRecord>();
@@ -496,5 +498,55 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     });
     expect(dupRes).toEqual({ status: 200, outcome: "duplicate_event_ignored" });
     expect(issuedCount).toBe(1);
+  });
+
+  it("parses safe Paddle API errors and marks failed checkout purchases as failed for safe retry", async () => {
+    const parsed = parsePaddleApiError(
+      400,
+      JSON.stringify({
+        error: {
+          type: "request_error",
+          code: "transaction_default_checkout_url_not_set",
+          detail: "Default checkout URL has not been set.",
+          errors: [{ field: "checkout.url", message: "Required when default checkout URL is unset" }],
+        },
+        meta: { request_id: "req_abc_123" },
+      }),
+      "Paddle transaction creation failed",
+    );
+    expect(parsed).toBeInstanceOf(PaddleApiError);
+    expect(parsed.status).toBe(400);
+    expect(parsed.code).toBe("transaction_default_checkout_url_not_set");
+    expect(parsed.requestId).toBe("req_abc_123");
+    expect(parsed.message).toContain("Default checkout URL has not been set.");
+    expect(parsed.message).toContain("checkout.url");
+
+    const store = new InMemoryPeachStore();
+    let shouldFail = true;
+    const paddle: PaddleGateway = {
+      async createTransaction() {
+        if (shouldFail) throw parsed;
+        return { transactionId: "txn_retry_ok" };
+      },
+    };
+
+    await expect(
+      createPeachCheckout(env, store, paddle, {
+        email: "retry@example.com",
+        tier: "PEACH_1_DEVICE",
+      }),
+    ).rejects.toThrow(/transaction_default_checkout_url_not_set/);
+
+    const failedRecords = Array.from(store.purchases.values());
+    expect(failedRecords).toHaveLength(1);
+    expect(failedRecords[0]!.status).toBe("failed");
+
+    shouldFail = false;
+    const retry = await createPeachCheckout(env, store, paddle, {
+      email: "retry@example.com",
+      tier: "PEACH_1_DEVICE",
+    });
+    expect(retry.transactionId).toBe("txn_retry_ok");
+    expect((await store.getPurchase(retry.purchaseId))?.status).toBe("pending");
   });
 });
