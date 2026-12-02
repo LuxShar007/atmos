@@ -2,11 +2,12 @@
 
 :root {
   color-scheme: dark;
-  --atmos-bg: #070709;
-  --atmos-surface: #101014;
-  --atmos-surface-elevated: #17171e;
+  --atmos-bg: #060608;
+  --atmos-surface: #0e0e13;
+  --atmos-surface-elevated: #15151d;
   --atmos-accent: #7c5cff;
-  --atmos-highlight: #b8a9ff;
+  --atmos-lavender: #b8a9ff;
+  --atmos-aurora: #36d1b7;
   --atmos-border: rgba(255, 255, 255, 0.08);
 }
 
@@ -25,17 +26,17 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(1000px 520px at 50% -140px, rgba(124, 92, 255, 0.2), transparent 65%),
-    radial-gradient(700px 420px at 82% 18%, rgba(184, 169, 255, 0.07), transparent 60%),
+    radial-gradient(1100px 560px at 50% -180px, rgba(124, 92, 255, 0.22), transparent 68%),
+    radial-gradient(640px 420px at 85% 12%, rgba(54, 209, 183, 0.07), transparent 62%),
     var(--atmos-bg);
 }
 
-.atmos-glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.atmos-stage {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
+  border: 1px solid rgba(255, 255, 255, 0.085);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 24px 60px -24px rgba(0, 0, 0, 0.75);
+    0 30px 80px -30px rgba(0, 0, 0, 0.85);
 }
 
 .atmos-kbd {
@@ -49,5 +50,11 @@ body {
   padding: 0.25rem 0.55rem;
   font-size: 0.72rem;
   font-weight: 500;
-  color: rgba(245, 245, 247, 0.9);
+  color: rgba(245, 245, 247, 0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

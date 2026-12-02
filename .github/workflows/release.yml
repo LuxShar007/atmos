@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   verify:
-    name: Verify Frontend & Rust
+    name: Verify Frontend, Website & Rust
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -22,31 +22,33 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install Node.js dependencies
-        run: npm ci
+      - name: Install dependencies & verify frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run lint
+          npm run test
 
-      - name: Run TypeScript checks
-        run: npm run typecheck
-
-      - name: Run ESLint
-        run: npm run lint
-
-      - name: Run frontend tests
-        run: npm run test
+      - name: Verify website build
+        working-directory: website
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
-      - name: Check Rust formatting
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
-
-      - name: Run Clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-
-      - name: Run Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Check Rust formatting, Clippy & tests
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml
+          cargo fmt --manifest-path installer/src-tauri/Cargo.toml --check
+          cargo clippy --manifest-path installer/src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path installer/src-tauri/Cargo.toml
 
       - name: Verify version consistency across tag and manifests
         shell: pwsh
@@ -57,13 +59,15 @@ jobs:
           $cargoToml = Get-Content src-tauri/Cargo.toml -Raw
           if ($cargoToml -notmatch 'version\s*=\s*"([^"]+)"') { throw "Cargo.toml version not found" }
           $cargoVersion = $Matches[1]
-          if ($pkgVersion -ne $tagVersion -or $tauriVersion -ne $tagVersion -or $cargoVersion -ne $tagVersion) {
-            throw "Version mismatch: tag=$tagVersion package.json=$pkgVersion tauri.conf.json=$tauriVersion Cargo.toml=$cargoVersion"
+          $instPkg = (Get-Content installer/package.json -Raw | ConvertFrom-Json).version
+          $instTauri = (Get-Content installer/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($pkgVersion -ne $tagVersion -or $tauriVersion -ne $tagVersion -or $cargoVersion -ne $tagVersion -or $instPkg -ne $tagVersion -or $instTauri -ne $tagVersion) {
+            throw "Version mismatch: tag=$tagVersion package.json=$pkgVersion tauri.conf.json=$tauriVersion Cargo.toml=$cargoVersion installer=$instPkg/$instTauri"
           }
           Write-Output "Version verified: $tagVersion"
 
   release:
-    name: Build & Publish Signed Windows Release
+    name: Build & Stage Signed Windows Release
     needs: verify
     runs-on: windows-latest
     steps:
@@ -87,7 +91,7 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Build Windows NSIS installer & signed updater artifacts
+      - name: Build Windows NSIS updater artifacts
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -98,25 +102,35 @@ jobs:
           releaseName: "Atmos ${{ github.ref_name }}"
           releaseBody: |
             Windows x86_64 release of Atmos ${{ github.ref_name }}.
-            Includes signed NSIS installer and `latest.json` updater manifest.
+            Includes signed updater artifacts, standalone Atmos-Setup.exe, latest.json, and SHA256SUMS.txt.
           releaseDraft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: --bundles nsis
 
-      - name: Build custom Atmos-Setup.exe installer
+      - name: Build standalone Atmos-Setup.exe & rewrite latest.json for atmos-releases
         shell: pwsh
         run: |
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
           cd installer
           npm ci
           npx tauri build --no-bundle
-          Copy-Item "src-tauri/target/release/atmos-setup.exe" "../src-tauri/target/release/bundle/nsis/Atmos-Setup.exe" -Force
+          $makensis = Get-ChildItem "$env:LOCALAPPDATA\tauri" -Recurse -Filter "makensis.exe" | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $makensis) { throw "makensis.exe not found" }
+          & $makensis "package-setup.nsi"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item "Atmos-Setup.exe" "../$nsisDir/Atmos-Setup.exe" -Force
+          cd ..
 
-      - name: Generate SHA256 checksums & upload custom installer
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $latestJsonPath = "$nsisDir/latest.json"
+          if (Test-Path $latestJsonPath) {
+            $json = Get-Content $latestJsonPath -Raw | ConvertFrom-Json
+            if ($json.platforms."windows-x86_64".url) {
+              $assetName = [System.IO.Path]::GetFileName($json.platforms."windows-x86_64".url)
+              $json.platforms."windows-x86_64".url = "https://github.com/LuxShar007/atmos-releases/releases/download/${{ github.ref_name }}/$assetName"
+            }
+            $json | ConvertTo-Json -Depth 10 | Out-File -FilePath $latestJsonPath -Encoding utf8
+          }
+
           $files = Get-ChildItem -Path $nsisDir -File | Where-Object { $_.Extension -in ".exe", ".zip", ".sig" }
           $lines = foreach ($f in $files) {
             $h = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLower()
@@ -124,4 +138,25 @@ jobs:
           }
           $lines | Out-File -FilePath "$nsisDir/SHA256SUMS.txt" -Encoding ascii
           Get-Content "$nsisDir/SHA256SUMS.txt"
-          gh release upload "${{ github.ref_name }}" "$nsisDir/Atmos-Setup.exe" "$nsisDir/SHA256SUMS.txt" --clobber
+
+      - name: Publish binary release to LuxShar007/atmos-releases (when RELEASES_REPO_TOKEN is set)
+        if: ${{ secrets.RELEASES_REPO_TOKEN != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $isPre = $tag.Contains("-")
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $assets = @(
+            "$nsisDir/Atmos-Setup.exe",
+            "$nsisDir/SHA256SUMS.txt",
+            "$nsisDir/latest.json"
+          )
+          $nsisSetup = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
+          $nsisSig = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe.sig" | Select-Object -First 1
+          if ($nsisSetup) { $assets += $nsisSetup.FullName }
+          if ($nsisSig) { $assets += $nsisSig.FullName }
+
+          $preFlag = if ($isPre) { "--prerelease" } else { "" }
+          gh release create $tag @assets --repo "LuxShar007/atmos-releases" --title "Atmos $tag" --notes "Official Windows x86_64 release $tag." $preFlag --clobber

@@ -18,8 +18,54 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
+#[cfg(windows)]
+struct SingleInstanceGuard(windows::Win32::Foundation::HANDLE);
+
+#[cfg(windows)]
+impl Drop for SingleInstanceGuard {
+    fn drop(&mut self) {
+        if !self.0.is_invalid() {
+            unsafe {
+                let _ = windows::Win32::Foundation::CloseHandle(self.0);
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+fn acquire_single_instance_or_focus() -> Option<SingleInstanceGuard> {
+    use windows::core::w;
+    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::System::Threading::CreateMutexW;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE,
+    };
+
+    unsafe {
+        let handle =
+            CreateMutexW(None, false, w!("Local\\AtmosDesktopSingleInstanceMutex")).ok()?;
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            let _ = windows::Win32::Foundation::CloseHandle(handle);
+            if let Ok(hwnd) = FindWindowW(None, w!("Atmos")) {
+                if !hwnd.0.is_null() {
+                    let _ = ShowWindow(hwnd, SW_RESTORE);
+                    let _ = SetForegroundWindow(hwnd);
+                }
+            }
+            return None;
+        }
+        Some(SingleInstanceGuard(handle))
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    let _single_instance = match acquire_single_instance_or_focus() {
+        Some(guard) => guard,
+        None => return,
+    };
+
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -150,19 +196,6 @@ pub fn run() {
                             },
                         );
                         events::emit_snapshot(app, &state.snapshot());
-                    } else if window.label() == "lockscreen" && !state.is_exiting() {
-                        api.prevent_close();
-                        let _ = window.set_fullscreen(false);
-                        let _ = window.hide();
-                        events::emit_window_visibility(
-                            app,
-                            &events::WindowVisibilityEvent {
-                                window: "lockscreen".into(),
-                                visible: false,
-                                minimized: false,
-                                focused: false,
-                            },
-                        );
                     }
                 }
                 WindowEvent::Focused(focused) => {
@@ -239,6 +272,7 @@ pub fn run() {
         if let RunEvent::Exit = event {
             let state = app_handle.state::<AppState>();
             state.request_exit();
+            let _ = state.audio_engine.set_enabled(false);
         }
     });
 }

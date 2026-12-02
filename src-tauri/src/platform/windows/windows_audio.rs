@@ -349,24 +349,42 @@ fn run_loopback_worker(
     let mut mono_scratch: Vec<f32> = Vec::with_capacity(2048);
     let mut analyzer = SpectrumAnalyzer::new();
     let mut last_emit = Instant::now();
+    let mut consecutive_errors: u8 = 0;
+    let mut device_disconnected = false;
 
     while !stop_flag.load(Ordering::SeqCst) {
-        while let Ok(Some(packet_frames)) = capture_client.get_next_packet_size() {
-            if packet_frames == 0 {
-                break;
+        loop {
+            match capture_client.get_next_packet_size() {
+                Ok(Some(0)) | Ok(None) => {
+                    consecutive_errors = 0;
+                    break;
+                }
+                Ok(Some(_packet_frames)) => {
+                    consecutive_errors = 0;
+                    if capture_client
+                        .read_from_device_to_deque(&mut raw_deque)
+                        .is_err()
+                    {
+                        consecutive_errors = consecutive_errors.saturating_add(1);
+                        break;
+                    }
+                    // Keep bounded backlog so raw audio never accumulates
+                    let max_bytes = block_align.max(1) * 2048;
+                    if raw_deque.len() > max_bytes {
+                        let excess = raw_deque.len() - max_bytes;
+                        raw_deque.drain(..excess);
+                    }
+                }
+                Err(_) => {
+                    consecutive_errors = consecutive_errors.saturating_add(1);
+                    break;
+                }
             }
-            if capture_client
-                .read_from_device_to_deque(&mut raw_deque)
-                .is_err()
-            {
-                break;
-            }
-            // Keep bounded backlog so raw audio never accumulates
-            let max_bytes = block_align.max(1) * 2048;
-            if raw_deque.len() > max_bytes {
-                let excess = raw_deque.len() - max_bytes;
-                raw_deque.drain(..excess);
-            }
+        }
+
+        if consecutive_errors >= 3 {
+            device_disconnected = true;
+            break;
         }
 
         if last_emit.elapsed() >= Duration::from_millis(24) {
@@ -402,6 +420,21 @@ fn run_loopback_worker(
     let _ = audio_client.stop_stream();
     mono_scratch.fill(0.0);
     raw_deque.clear();
+
+    if device_disconnected && !stop_flag.load(Ordering::SeqCst) {
+        if let Ok(mut guard) = state.lock() {
+            guard.config.enabled = false;
+            guard.status = PulseStatus::Unavailable;
+            guard.active_device_name = None;
+            guard.devices = enumerate_output_devices().unwrap_or_default();
+            guard.message = Some(
+                "Audio output device disconnected or switched. Re-enable Pulse to resume.".into(),
+            );
+        }
+        if let Ok(s) = state.lock().map(|g| g.clone()) {
+            on_state(s);
+        }
+    }
 }
 
 fn decode_to_mono(

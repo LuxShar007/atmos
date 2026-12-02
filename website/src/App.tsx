@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { SignatureIntro } from "@/components/SignatureIntro";
-import { REPO_URL } from "@/config/release";
+import {
+  REPO_URL,
+  STABLE_FALLBACK_RELEASE,
+  type PublishedReleaseInfo,
+} from "@/config/release";
 import { DownloadPage } from "@/pages/DownloadPage";
 import { FeaturesPage } from "@/pages/FeaturesPage";
 import { GalleryPage } from "@/pages/GalleryPage";
@@ -13,22 +17,32 @@ import {
   OpenSourcePage,
   PrivacyPage,
 } from "@/pages/SecondaryPages";
+import {
+  fetchLatestStableRelease,
+  type ReleaseMetadataStatus,
+} from "@/services/releaseService";
 
 const NAV_ITEMS: Array<{ id: WebsiteRoute; label: string; path: string }> = [
-  { id: "home", label: "Home", path: "/" },
   { id: "features", label: "Features", path: "/features" },
   { id: "gallery", label: "Gallery", path: "/gallery" },
-  { id: "download", label: "Download", path: "/download" },
   { id: "changelog", label: "Changelog", path: "/changelog" },
-  { id: "docs", label: "Docs", path: "/docs" },
-  { id: "privacy", label: "Privacy", path: "/privacy" },
-  { id: "opensource", label: "Open Source", path: "/open-source" },
+  { id: "docs", label: "Documentation", path: "/docs" },
+];
+
+const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
+  { id: "home", path: "/" },
+  { id: "features", path: "/features" },
+  { id: "gallery", path: "/gallery" },
+  { id: "download", path: "/download" },
+  { id: "changelog", path: "/changelog" },
+  { id: "docs", path: "/docs" },
+  { id: "privacy", path: "/privacy" },
+  { id: "opensource", path: "/open-source" },
 ];
 
 function routeFromPathname(pathname: string): WebsiteRoute {
   const clean = pathname.replace(/\/+$/, "") || "/";
-  const found = NAV_ITEMS.find((item) => item.path === clean);
-  return found?.id ?? "home";
+  return ALL_ROUTES.find((item) => item.path === clean)?.id ?? "home";
 }
 
 export function App() {
@@ -36,6 +50,21 @@ export function App() {
     typeof window !== "undefined" ? routeFromPathname(window.location.pathname) : "home",
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [release, setRelease] = useState<PublishedReleaseInfo>(STABLE_FALLBACK_RELEASE);
+  const [metadataStatus, setMetadataStatus] = useState<ReleaseMetadataStatus>("loading");
+  const [metadataError, setMetadataError] = useState<string | null>(null);
+
+  const loadMetadata = async (force = false) => {
+    setMetadataStatus("loading");
+    const res = await fetchLatestStableRelease(force);
+    setRelease(res.release);
+    setMetadataStatus(res.status);
+    setMetadataError(res.errorMessage);
+  };
+
+  useEffect(() => {
+    void loadMetadata(false);
+  }, []);
 
   useEffect(() => {
     const onPopState = () => {
@@ -48,7 +77,7 @@ export function App() {
   const navigate = (next: WebsiteRoute) => {
     setRoute(next);
     setMobileMenuOpen(false);
-    const target = NAV_ITEMS.find((i) => i.id === next)?.path ?? "/";
+    const target = ALL_ROUTES.find((i) => i.id === next)?.path ?? "/";
     if (window.location.pathname !== target) {
       window.history.pushState({}, "", target);
     }
@@ -56,126 +85,157 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col text-[#F5F5F7]">
-      <SignatureIntro />
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen flex-col text-[#F5F5F7]">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#7C5CFF] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        >
+          Skip to content
+        </a>
 
-      <header className="sticky top-0 z-30 pt-3 sm:pt-4">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-[#0D0D12]/80 px-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
-            <button
-              type="button"
-              onClick={() => navigate("home")}
-              className="flex items-center gap-2.5 text-left"
-            >
-              <img src="/atmos-icon.png" alt="Atmos" className="h-7 w-7 rounded-lg" />
-              <span className="text-sm font-semibold tracking-[0.16em] text-white">ATMOS</span>
-            </button>
+        <SignatureIntro />
 
-            <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-              {NAV_ITEMS.map((item) => {
-                const active = route === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate(item.id)}
-                    aria-current={active ? "page" : undefined}
-                    className={`relative rounded-xl px-3 py-1.5 text-xs font-medium transition ${
-                      active ? "text-white" : "text-white/60 hover:text-white"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="atmos-nav-pill"
-                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                        className="absolute inset-0 rounded-xl border border-white/10 bg-white/10"
-                      />
-                    )}
-                    <span className="relative z-10">{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            <div className="flex items-center gap-2">
+        <header className="sticky top-0 z-30 pt-3 sm:pt-4">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-[#0C0C11]/85 px-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
               <button
                 type="button"
-                onClick={() => navigate("download")}
-                className="hidden rounded-xl bg-[#7C5CFF] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_6px_20px_-4px_rgba(124,92,255,0.6)] transition hover:brightness-110 sm:inline-flex"
+                onClick={() => navigate("home")}
+                aria-current={route === "home" ? "page" : undefined}
+                className="flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
               >
-                Download
+                <img src="/atmos-icon.png" alt="Atmos" className="h-7 w-7 rounded-lg" />
+                <span className="text-sm font-semibold tracking-[0.16em] text-white">ATMOS</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen((v) => !v)}
-                className="rounded-lg p-2 text-white/75 hover:bg-white/8 md:hidden"
-                aria-label="Toggle navigation"
-                aria-expanded={mobileMenuOpen}
-              >
-                {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-              </button>
-            </div>
-          </div>
 
-          {mobileMenuOpen && (
-            <div className="mt-2 rounded-2xl border border-white/10 bg-[#0D0D12]/95 p-3 backdrop-blur-xl md:hidden">
-              <div className="grid grid-cols-2 gap-1.5">
-                {NAV_ITEMS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate(item.id)}
-                    aria-current={route === item.id ? "page" : undefined}
-                    className={`rounded-xl px-3 py-2 text-left text-xs font-medium ${
-                      route === item.id ? "bg-white/10 text-white" : "text-white/70"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+              <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+                {NAV_ITEMS.map((item) => {
+                  const active = route === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigate(item.id)}
+                      aria-current={active ? "page" : undefined}
+                      className={`relative rounded-xl px-3 py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] ${
+                        active ? "text-white" : "text-white/65 hover:text-white"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="atmos-nav-pill"
+                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                          className="absolute inset-0 rounded-xl border border-white/10 bg-white/10"
+                        />
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate("download")}
+                  aria-current={route === "download" ? "page" : undefined}
+                  className="hidden rounded-xl bg-[#7C5CFF] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_6px_20px_-4px_rgba(124,92,255,0.6)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] sm:inline-flex"
+                >
+                  Download
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen((v) => !v)}
+                  className="rounded-lg p-2 text-white/75 hover:bg-white/8 md:hidden"
+                  aria-label="Toggle navigation"
+                  aria-expanded={mobileMenuOpen}
+                >
+                  {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                </button>
               </div>
             </div>
-          )}
-        </div>
-      </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-12 sm:px-6">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={route}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {route === "home" && <HomePage onNavigate={navigate} />}
-            {route === "features" && <FeaturesPage />}
-            {route === "gallery" && <GalleryPage />}
-            {route === "download" && <DownloadPage />}
-            {route === "changelog" && <ChangelogPage />}
-            {route === "docs" && <DocumentationPage />}
-            {route === "privacy" && <PrivacyPage />}
-            {route === "opensource" && <OpenSourcePage />}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-
-      <footer className="border-t border-white/8 py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-white/50 sm:flex-row sm:px-6">
-          <span>Atmos · MPL-2.0 Open Source</span>
-          <div className="flex items-center gap-5">
-            <button type="button" onClick={() => navigate("privacy")} className="hover:text-white">
-              Privacy
-            </button>
-            <button type="button" onClick={() => navigate("docs")} className="hover:text-white">
-              Documentation
-            </button>
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:text-white">
-              GitHub
-            </a>
+            {mobileMenuOpen && (
+              <div className="mt-2 rounded-2xl border border-white/10 bg-[#0C0C11]/95 p-3 backdrop-blur-xl md:hidden">
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { id: "home" as const, label: "Home" },
+                    ...NAV_ITEMS,
+                    { id: "download" as const, label: "Download" },
+                    { id: "privacy" as const, label: "Privacy" },
+                    { id: "opensource" as const, label: "Open Source" },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigate(item.id)}
+                      aria-current={route === item.id ? "page" : undefined}
+                      className={`rounded-xl px-3 py-2 text-left text-xs font-medium ${
+                        route === item.id ? "bg-white/10 text-white" : "text-white/70"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      </footer>
-    </div>
+        </header>
+
+        <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={route}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {route === "home" && <HomePage release={release} onNavigate={navigate} />}
+              {route === "features" && <FeaturesPage />}
+              {route === "gallery" && <GalleryPage />}
+              {route === "download" && (
+                <DownloadPage
+                  release={release}
+                  metadataStatus={metadataStatus}
+                  metadataError={metadataError}
+                  onRefreshMetadata={() => void loadMetadata(true)}
+                />
+              )}
+              {route === "changelog" && <ChangelogPage />}
+              {route === "docs" && <DocumentationPage />}
+              {route === "privacy" && <PrivacyPage />}
+              {route === "opensource" && <OpenSourcePage />}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        <footer className="border-t border-white/8 py-8">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-white/55 sm:flex-row sm:px-6">
+            <span>Atmos · MPL-2.0 Open Source</span>
+            <div className="flex flex-wrap items-center gap-5">
+              <button type="button" onClick={() => navigate("privacy")} className="hover:text-white">
+                Privacy
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("opensource")}
+                className="hover:text-white"
+              >
+                Open Source
+              </button>
+              <button type="button" onClick={() => navigate("docs")} className="hover:text-white">
+                Documentation
+              </button>
+              <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:text-white">
+                GitHub
+              </a>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </MotionConfig>
   );
 }
