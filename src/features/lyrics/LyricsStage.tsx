@@ -187,26 +187,30 @@ export function LyricsStage({
             el.style.opacity = hasStarted ? "1" : "0.24";
           } else if (motionPreset === "star-nodes") {
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
-            const seed = wIdx * 2.17 + activeLine.startMs * 0.0013;
-            const spreadX = Math.sin(seed) * 34 * motionIntensity;
-            const spreadY = Math.cos(seed * 1.37 + 0.8) * 32 * motionIntensity;
-            const driftX = (spreadX + Math.sin(timeSec * 1.6 + wIdx * 1.1) * 4.5 * motionIntensity).toFixed(2);
+            const stageW = wrapperRef.current?.clientWidth ?? 640;
+            const stageH = wrapperRef.current?.clientHeight ?? 360;
+            const maxSpreadX = Math.min(180, stageW * 0.2);
+            const maxSpreadY = Math.min(82, stageH * 0.18);
+            const seed = wIdx * 2.31 + activeLine.startMs * 0.0017;
+            const spreadX = Math.sin(seed) * maxSpreadX * motionIntensity;
+            const spreadY = Math.cos(seed * 1.43 + 0.7) * maxSpreadY * motionIntensity;
+            const driftX = (spreadX + Math.sin(timeSec * 1.3 + wIdx * 1.1) * 4.0 * motionIntensity).toFixed(2);
             const driftY = (
               spreadY +
-              Math.cos(timeSec * 1.35 + wIdx * 0.9) * 4.0 * motionIntensity -
+              Math.cos(timeSec * 1.15 + wIdx * 0.9) * 3.5 * motionIntensity -
               crest * 5.0 * motionIntensity
             ).toFixed(2);
             const scale = isCurrent
-              ? (1.34 + crest * 0.26 + bass * 0.1).toFixed(3)
+              ? (1.42 + crest * 0.28 + bass * 0.12).toFixed(3)
               : hasStarted
-                ? "0.82"
-                : "0.76";
+                ? "0.78"
+                : "0.72";
             el.style.transform = `translate3d(${driftX}px, ${driftY}px, 0) scale(${scale})`;
             el.style.textShadow = "";
             el.style.filter = isCurrent
-              ? "drop-shadow(0 0 14px rgba(255,255,255,0.65))"
+              ? "drop-shadow(0 0 16px rgba(255,255,255,0.75))"
               : "";
-            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.72" : "0.14";
+            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.74" : "0.14";
           } else if (motionPreset === "cloud-drift") {
             const cloudY = (
               Math.sin(timeSec * 1.15 + wIdx * 0.6) *
