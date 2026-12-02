@@ -124,7 +124,13 @@ jobs:
           Push-Location installer
           npm ci
           npx tauri build --no-bundle
-          $makensis = Get-ChildItem "$env:LOCALAPPDATA\tauri" -Recurse -Filter "makensis.exe" | Select-Object -First 1 -ExpandProperty FullName
+          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
+          if (-not $makensis -and (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
+            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          }
+          if (-not $makensis -and (Test-Path "$env:LOCALAPPDATA\tauri")) {
+            $makensis = Get-ChildItem "$env:LOCALAPPDATA\tauri" -Recurse -Filter "makensis.exe" | Select-Object -First 1 -ExpandProperty FullName
+          }
           if (-not $makensis) { throw "makensis.exe not found" }
           & $makensis "package-setup.nsi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
