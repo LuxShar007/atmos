@@ -2,14 +2,15 @@
 
 CREATE TABLE IF NOT EXISTS peach_orders (
   order_id TEXT PRIMARY KEY,
-  amount_paise INTEGER NOT NULL,
-  currency TEXT NOT NULL,
+  paddle_transaction_id TEXT UNIQUE,
+  paddle_price_id TEXT,
+  amount TEXT,
+  currency TEXT,
   product TEXT NOT NULL,
   tier TEXT NOT NULL, -- PEACH_1_DEVICE | PEACH_3_DEVICES | PEACH_5_DEVICES
   max_devices INTEGER NOT NULL,
   email TEXT NOT NULL,
-  status TEXT NOT NULL, -- created | signature_verified | paid | failed
-  payment_id TEXT UNIQUE,
+  status TEXT NOT NULL, -- pending | fulfilled | failed
   keygen_license_id TEXT UNIQUE,
   delivery_status TEXT NOT NULL DEFAULT 'pending', -- pending | sent | failed
   created_at TEXT NOT NULL DEFAULT (datetime('now')),

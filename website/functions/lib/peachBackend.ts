@@ -1,4 +1,8 @@
 export type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
+export type PaddleEnvironment = "sandbox" | "production";
+
+export const MAX_PADDLE_WEBHOOK_AGE_SECS = 300;
+export const MAX_PADDLE_WEBHOOK_FUTURE_SKEW_SECS = 60;
 
 export const PEACH_TIERS: Record<
   PeachTierId,
@@ -28,16 +32,17 @@ export function isValidPeachTier(raw: string): raw is PeachTierId {
   return raw === "PEACH_1_DEVICE" || raw === "PEACH_3_DEVICES" || raw === "PEACH_5_DEVICES";
 }
 
-export interface PeachOrderRecord {
-  orderId: string;
-  amountPaise: number;
-  currency: string;
+export interface PeachPurchaseRecord {
+  purchaseId: string;
+  paddleTransactionId: string | null;
+  paddlePriceId: string | null;
+  amount: string | null;
+  currency: string | null;
   product: "atmos-peach";
   tier: PeachTierId;
   maxDevices: number;
   email: string;
-  status: "created" | "signature_verified" | "paid" | "failed";
-  paymentId: string | null;
+  status: "pending" | "fulfilled" | "failed";
   keygenLicenseId: string | null;
   deliveryStatus: "pending" | "sent" | "failed";
 }
@@ -59,23 +64,24 @@ export interface CustomerLicenseSummary {
 }
 
 export interface PeachStore {
-  createOrder(order: PeachOrderRecord): Promise<void>;
-  getOrder(orderId: string): Promise<PeachOrderRecord | null>;
-  updateOrder(orderId: string, patch: Partial<PeachOrderRecord>): Promise<void>;
+  createPurchase(purchase: PeachPurchaseRecord): Promise<void>;
+  getPurchase(purchaseId: string): Promise<PeachPurchaseRecord | null>;
+  getPurchaseByTransactionId(transactionId: string): Promise<PeachPurchaseRecord | null>;
+  updatePurchase(purchaseId: string, patch: Partial<PeachPurchaseRecord>): Promise<void>;
   hasWebhookEvent(eventId: string): Promise<boolean>;
   recordWebhookEvent(eventId: string, eventType: string): Promise<void>;
   saveManageToken(tokenHash: string, email: string, expiresAt: number): Promise<void>;
   getManageToken(tokenHash: string): Promise<{ email: string; expiresAt: number } | null>;
-  getPaidOrderByEmail(email: string): Promise<PeachOrderRecord | null>;
+  getFulfilledPurchaseByEmail(email: string): Promise<PeachPurchaseRecord | null>;
 }
 
-export interface RazorpayGateway {
-  createOrder(input: {
-    amountPaise: number;
-    currency: string;
-    receipt: string;
-    notes: Record<string, string>;
-  }): Promise<{ id: string; amount: number; currency: string }>;
+export interface PaddleGateway {
+  createTransaction(input: {
+    priceId: string;
+    email: string;
+    purchaseId: string;
+    tier: PeachTierId;
+  }): Promise<{ transactionId: string }>;
 }
 
 export interface KeygenAdminGateway {
@@ -83,8 +89,8 @@ export interface KeygenAdminGateway {
     email: string;
     tier: PeachTierId;
     maxDevices: number;
-    orderId: string;
-    paymentId: string;
+    purchaseId: string;
+    transactionId: string;
   }): Promise<{ licenseId: string; licenseKey: string }>;
   listLicenseDevices(licenseId: string): Promise<CustomerLicenseSummary>;
   deactivateDevice(licenseId: string, machineId: string): Promise<void>;
@@ -96,7 +102,7 @@ export interface EmailGateway {
     tier: PeachTierId;
     maxDevices: number;
     licenseKey: string;
-    orderId: string;
+    purchaseId: string;
   }): Promise<void>;
   sendManageLinkEmail(input: {
     to: string;
@@ -105,13 +111,13 @@ export interface EmailGateway {
 }
 
 export interface PeachEnv {
-  PEACH_1_DEVICE_PRICE_PAISE?: string;
-  PEACH_3_DEVICES_PRICE_PAISE?: string;
-  PEACH_5_DEVICES_PRICE_PAISE?: string;
-  PEACH_CURRENCY?: string;
-  RAZORPAY_KEY_ID?: string;
-  RAZORPAY_KEY_SECRET?: string;
-  RAZORPAY_WEBHOOK_SECRET?: string;
+  PADDLE_ENVIRONMENT?: string;
+  PADDLE_API_KEY?: string;
+  PADDLE_CLIENT_TOKEN?: string;
+  PADDLE_WEBHOOK_SECRET?: string;
+  PADDLE_PRICE_ID_PEACH_1_DEVICE?: string;
+  PADDLE_PRICE_ID_PEACH_3_DEVICES?: string;
+  PADDLE_PRICE_ID_PEACH_5_DEVICES?: string;
   KEYGEN_ACCOUNT_ID?: string;
   KEYGEN_ADMIN_TOKEN?: string;
   KEYGEN_POLICY_PEACH_1_DEVICE?: string;
@@ -154,82 +160,105 @@ export async function sha256Hex(message: string): Promise<string> {
     .join("");
 }
 
-export async function verifyRazorpayPaymentSignature(input: {
-  orderId: string;
-  paymentId: string;
-  signature: string;
-  secret: string;
-}): Promise<boolean> {
-  if (!input.orderId || !input.paymentId || !input.signature || !input.secret) {
-    return false;
-  }
-  const expected = await hmacSha256Hex(input.secret, `${input.orderId}|${input.paymentId}`);
-  return timingSafeEqualHex(expected, input.signature.trim().toLowerCase());
-}
-
-export async function verifyRazorpayWebhookSignature(input: {
+/**
+ * Verifies Paddle Billing `Paddle-Signature: ts=<unix>;h1=<hex>` over `${ts}:${rawBody}`
+ * with timestamp replay protection and constant-time comparison.
+ */
+export async function verifyPaddleWebhookSignature(input: {
   rawBody: string;
-  signature: string;
+  signatureHeader: string;
   webhookSecret: string;
-}): Promise<boolean> {
-  if (!input.rawBody || !input.signature || !input.webhookSecret) {
-    return false;
+  nowSecs?: number;
+}): Promise<{ ok: boolean; reason?: string }> {
+  if (!input.rawBody || !input.signatureHeader || !input.webhookSecret) {
+    return { ok: false, reason: "missing_signature_or_secret" };
   }
-  const expected = await hmacSha256Hex(input.webhookSecret, input.rawBody);
-  return timingSafeEqualHex(expected, input.signature.trim().toLowerCase());
+
+  let tsStr: string | null = null;
+  const h1List: string[] = [];
+  for (const part of input.signatureHeader.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    const k = part.slice(0, eq).trim();
+    const v = part.slice(eq + 1).trim();
+    if (k === "ts") tsStr = v;
+    if (k === "h1" && v) h1List.push(v.toLowerCase());
+  }
+
+  if (!tsStr || h1List.length === 0 || !/^\d+$/.test(tsStr)) {
+    return { ok: false, reason: "malformed_signature_header" };
+  }
+
+  const ts = Number(tsStr);
+  const now = input.nowSecs ?? Math.floor(Date.now() / 1000);
+  if (now - ts > MAX_PADDLE_WEBHOOK_AGE_SECS || ts - now > MAX_PADDLE_WEBHOOK_FUTURE_SKEW_SECS) {
+    return { ok: false, reason: "timestamp_outside_tolerance" };
+  }
+
+  const expected = await hmacSha256Hex(input.webhookSecret, `${tsStr}:${input.rawBody}`);
+  const matched = h1List.some((h1) => timingSafeEqualHex(expected, h1));
+  return matched ? { ok: true } : { ok: false, reason: "invalid_signature" };
 }
 
-function parsePositiveInt(raw: string | undefined): number | null {
-  if (!raw) return null;
-  const n = Number(raw);
-  return Number.isInteger(n) && n > 0 ? n : null;
+export function resolvePaddleEnvironment(env: PeachEnv): PaddleEnvironment {
+  return env.PADDLE_ENVIRONMENT === "production" ? "production" : "sandbox";
 }
 
-export function getTierPricePaise(env: PeachEnv, tier: PeachTierId): number | null {
-  switch (tier) {
-    case "PEACH_1_DEVICE":
-      return parsePositiveInt(env.PEACH_1_DEVICE_PRICE_PAISE);
-    case "PEACH_3_DEVICES":
-      return parsePositiveInt(env.PEACH_3_DEVICES_PRICE_PAISE);
-    case "PEACH_5_DEVICES":
-      return parsePositiveInt(env.PEACH_5_DEVICES_PRICE_PAISE);
-  }
+export function getPaddlePriceIdForTier(env: PeachEnv, tier: PeachTierId): string | null {
+  const raw =
+    tier === "PEACH_1_DEVICE"
+      ? env.PADDLE_PRICE_ID_PEACH_1_DEVICE
+      : tier === "PEACH_3_DEVICES"
+        ? env.PADDLE_PRICE_ID_PEACH_3_DEVICES
+        : env.PADDLE_PRICE_ID_PEACH_5_DEVICES;
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : null;
+}
+
+export function resolveTierFromPaddlePriceId(env: PeachEnv, priceId: string): PeachTierId | null {
+  const clean = priceId.trim();
+  if (!clean) return null;
+  if (env.PADDLE_PRICE_ID_PEACH_1_DEVICE?.trim() === clean) return "PEACH_1_DEVICE";
+  if (env.PADDLE_PRICE_ID_PEACH_3_DEVICES?.trim() === clean) return "PEACH_3_DEVICES";
+  if (env.PADDLE_PRICE_ID_PEACH_5_DEVICES?.trim() === clean) return "PEACH_5_DEVICES";
+  return null;
 }
 
 export function getPublicPeachConfig(env: PeachEnv) {
-  const currency = (env.PEACH_CURRENCY || "INR").toUpperCase();
+  const environment = resolvePaddleEnvironment(env);
+  const clientToken = env.PADDLE_CLIENT_TOKEN?.trim() || null;
   const tiers = (Object.keys(PEACH_TIERS) as PeachTierId[]).map((tierId) => {
     const meta = PEACH_TIERS[tierId];
-    const amountPaise = getTierPricePaise(env, tierId);
+    const priceId = getPaddlePriceIdForTier(env, tierId);
     return {
       tier: tierId,
       label: meta.label,
       maxDevices: meta.maxDevices,
       subtitle: meta.subtitle,
-      configured: Boolean(amountPaise && env.RAZORPAY_KEY_ID),
-      amountPaise,
+      configured: Boolean(priceId && clientToken),
+      priceId,
     };
   });
   return {
     edition: "Atmos Peach",
-    currency,
-    razorpayKeyId: env.RAZORPAY_KEY_ID || null,
+    environment,
+    paddleClientToken: clientToken,
     tiers,
   };
 }
 
-export async function createPeachOrder(
+export async function createPeachCheckout(
   env: PeachEnv,
   store: PeachStore,
-  razorpay: RazorpayGateway,
+  paddle: PaddleGateway,
   input: { email: string; tier: string },
 ): Promise<{
-  orderId: string;
+  purchaseId: string;
+  transactionId: string;
   tier: PeachTierId;
   maxDevices: number;
-  amountPaise: number;
-  currency: string;
-  razorpayKeyId: string;
+  environment: PaddleEnvironment;
+  paddleClientToken: string;
 }> {
   const cleanEmail = input.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -240,112 +269,85 @@ export async function createPeachOrder(
   }
   const tier = input.tier;
   const meta = PEACH_TIERS[tier];
-  const amountPaise = getTierPricePaise(env, tier);
-  const currency = (env.PEACH_CURRENCY || "INR").toUpperCase();
+  const priceId = getPaddlePriceIdForTier(env, tier);
+  const clientToken = env.PADDLE_CLIENT_TOKEN?.trim();
 
-  if (!amountPaise || !env.RAZORPAY_KEY_ID) {
-    throw new Error(`Pricing for ${meta.label} is not yet configured on the server.`);
+  if (!priceId || !clientToken) {
+    throw new Error(`Paddle price configuration for ${meta.label} is not yet set on the server.`);
   }
 
-  const receipt = `peach_${meta.maxDevices}d_${Date.now()}`;
-  const order = await razorpay.createOrder({
-    amountPaise,
-    currency,
-    receipt,
-    notes: {
-      product: "atmos-peach",
-      tier,
-      maxDevices: String(meta.maxDevices),
-      email: cleanEmail,
-    },
-  });
+  const rand = new Uint8Array(6);
+  crypto.getRandomValues(rand);
+  const suffix = Array.from(rand)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const purchaseId = `peach_${meta.maxDevices}d_${Date.now()}_${suffix}`;
 
-  await store.createOrder({
-    orderId: order.id,
-    amountPaise: order.amount,
-    currency: order.currency,
+  await store.createPurchase({
+    purchaseId,
+    paddleTransactionId: null,
+    paddlePriceId: priceId,
+    amount: null,
+    currency: null,
     product: "atmos-peach",
     tier,
     maxDevices: meta.maxDevices,
     email: cleanEmail,
-    status: "created",
-    paymentId: null,
+    status: "pending",
     keygenLicenseId: null,
     deliveryStatus: "pending",
   });
 
+  const tx = await paddle.createTransaction({
+    priceId,
+    email: cleanEmail,
+    purchaseId,
+    tier,
+  });
+
+  await store.updatePurchase(purchaseId, {
+    paddleTransactionId: tx.transactionId,
+  });
+
   return {
-    orderId: order.id,
+    purchaseId,
+    transactionId: tx.transactionId,
     tier,
     maxDevices: meta.maxDevices,
-    amountPaise: order.amount,
-    currency: order.currency,
-    razorpayKeyId: env.RAZORPAY_KEY_ID,
+    environment: resolvePaddleEnvironment(env),
+    paddleClientToken: clientToken,
   };
 }
 
-export async function verifyCheckoutPayment(
-  env: PeachEnv,
-  store: PeachStore,
-  input: { orderId: string; paymentId: string; signature: string },
-): Promise<{ verified: boolean; status: string }> {
-  const secret = env.RAZORPAY_KEY_SECRET ?? "";
-  const ok = await verifyRazorpayPaymentSignature({
-    orderId: input.orderId,
-    paymentId: input.paymentId,
-    signature: input.signature,
-    secret,
-  });
-  if (!ok) {
-    return { verified: false, status: "signature_mismatch" };
-  }
-  const existing = await store.getOrder(input.orderId);
-  if (!existing) {
-    return { verified: false, status: "order_not_found" };
-  }
-  if (existing.status === "created") {
-    await store.updateOrder(input.orderId, {
-      status: "signature_verified",
-      paymentId: input.paymentId,
-    });
-  }
-  return { verified: true, status: existing.status === "paid" ? "paid" : "awaiting_webhook" };
-}
-
-export async function handleRazorpayWebhook(
+export async function handlePaddleWebhook(
   env: PeachEnv,
   store: PeachStore,
   keygen: KeygenAdminGateway,
   mailer: EmailGateway,
-  input: { rawBody: string; signature: string; eventId: string },
+  input: { rawBody: string; signatureHeader: string; nowSecs?: number },
 ): Promise<{ status: number; outcome: string }> {
-  const webhookSecret = env.RAZORPAY_WEBHOOK_SECRET ?? "";
-  const sigValid = await verifyRazorpayWebhookSignature({
+  const webhookSecret = env.PADDLE_WEBHOOK_SECRET ?? "";
+  const sigCheck = await verifyPaddleWebhookSignature({
     rawBody: input.rawBody,
-    signature: input.signature,
+    signatureHeader: input.signatureHeader,
     webhookSecret,
+    nowSecs: input.nowSecs,
   });
-  if (!sigValid) {
-    return { status: 401, outcome: "invalid_webhook_signature" };
-  }
-
-  if (input.eventId && (await store.hasWebhookEvent(input.eventId))) {
-    return { status: 200, outcome: "duplicate_event_ignored" };
+  if (!sigCheck.ok) {
+    return { status: 401, outcome: sigCheck.reason ?? "invalid_webhook_signature" };
   }
 
   let payload: {
-    event?: string;
-    payload?: {
-      payment?: {
-        entity?: {
-          id?: string;
-          order_id?: string;
-          amount?: number;
-          currency?: string;
-          status?: string;
-          notes?: Record<string, string>;
-        };
-      };
+    event_id?: string;
+    event_type?: string;
+    data?: {
+      id?: string;
+      status?: string;
+      currency_code?: string;
+      customer?: { email?: string };
+      custom_data?: { purchase_id?: string; tier?: string };
+      details?: { totals?: { total?: string } };
+      items?: Array<{ price?: { id?: string }; quantity?: number }>;
     };
   };
   try {
@@ -354,70 +356,97 @@ export async function handleRazorpayWebhook(
     return { status: 400, outcome: "invalid_json" };
   }
 
-  const eventType = payload.event ?? "";
-  if (eventType !== "payment.captured" && eventType !== "order.paid") {
-    if (input.eventId) await store.recordWebhookEvent(input.eventId, eventType);
+  const eventId = payload.event_id?.trim() ?? "";
+  const eventType = payload.event_type?.trim() ?? "";
+  if (!eventId || !eventType) {
+    return { status: 400, outcome: "missing_event_metadata" };
+  }
+
+  if (await store.hasWebhookEvent(eventId)) {
+    return { status: 200, outcome: "duplicate_event_ignored" };
+  }
+
+  if (eventType === "transaction.payment_failed" || eventType === "transaction.canceled") {
+    const txId = payload.data?.id;
+    const purchaseId = payload.data?.custom_data?.purchase_id;
+    const purchase =
+      (purchaseId ? await store.getPurchase(purchaseId) : null) ??
+      (txId ? await store.getPurchaseByTransactionId(txId) : null);
+    if (purchase && purchase.status === "pending") {
+      await store.updatePurchase(purchase.purchaseId, { status: "failed" });
+    }
+    await store.recordWebhookEvent(eventId, eventType);
+    return { status: 200, outcome: "transaction_not_completed" };
+  }
+
+  if (eventType !== "transaction.completed") {
+    await store.recordWebhookEvent(eventId, eventType);
     return { status: 200, outcome: "ignored_event" };
   }
 
-  const payment = payload.payload?.payment?.entity;
-  if (!payment?.id || !payment.order_id) {
-    return { status: 400, outcome: "missing_payment_fields" };
+  const tx = payload.data;
+  if (!tx?.id || tx.status !== "completed") {
+    return { status: 200, outcome: "transaction_incomplete" };
   }
 
-  const order = await store.getOrder(payment.order_id);
-  if (!order) {
-    return { status: 404, outcome: "order_not_found" };
+  const priceId = tx.items?.[0]?.price?.id ?? "";
+  const authoritativeTier = resolveTierFromPaddlePriceId(env, priceId);
+  if (!authoritativeTier) {
+    return { status: 422, outcome: "unmapped_paddle_price_id" };
+  }
+  const tierMeta = PEACH_TIERS[authoritativeTier];
+
+  const purchaseId = tx.custom_data?.purchase_id ?? "";
+  const purchase =
+    (purchaseId ? await store.getPurchase(purchaseId) : null) ??
+    (await store.getPurchaseByTransactionId(tx.id));
+  if (!purchase) {
+    return { status: 404, outcome: "purchase_not_found" };
   }
 
-  if (payment.status !== "captured") {
-    await store.updateOrder(order.orderId, { status: "failed", paymentId: payment.id });
-    return { status: 200, outcome: "payment_not_captured" };
+  if (purchase.paddlePriceId && purchase.paddlePriceId !== priceId) {
+    return { status: 422, outcome: "price_id_mismatch" };
   }
 
-  if (
-    payment.amount !== order.amountPaise ||
-    (payment.currency ?? "").toUpperCase() !== order.currency
-  ) {
-    await store.updateOrder(order.orderId, { status: "failed", paymentId: payment.id });
-    return { status: 422, outcome: "amount_or_currency_mismatch" };
-  }
-
-  if (order.keygenLicenseId) {
-    if (input.eventId) await store.recordWebhookEvent(input.eventId, eventType);
+  if (purchase.keygenLicenseId) {
+    await store.recordWebhookEvent(eventId, eventType);
     return { status: 200, outcome: "license_already_issued" };
   }
 
+  // Provision Keygen license BEFORE marking purchase fulfilled so failures allow safe webhook retries
   const issued = await keygen.createPerpetualPeachLicense({
-    email: order.email,
-    tier: order.tier,
-    maxDevices: order.maxDevices,
-    orderId: order.orderId,
-    paymentId: payment.id,
+    email: purchase.email,
+    tier: authoritativeTier,
+    maxDevices: tierMeta.maxDevices,
+    purchaseId: purchase.purchaseId,
+    transactionId: tx.id,
   });
 
-  await store.updateOrder(order.orderId, {
-    status: "paid",
-    paymentId: payment.id,
+  await store.updatePurchase(purchase.purchaseId, {
+    status: "fulfilled",
+    paddleTransactionId: tx.id,
+    paddlePriceId: priceId,
+    tier: authoritativeTier,
+    maxDevices: tierMeta.maxDevices,
+    currency: tx.currency_code ?? null,
+    amount: tx.details?.totals?.total ?? null,
     keygenLicenseId: issued.licenseId,
   });
+  await store.recordWebhookEvent(eventId, eventType);
 
   try {
     await mailer.sendPeachLicenseEmail({
-      to: order.email,
-      tier: order.tier,
-      maxDevices: order.maxDevices,
+      to: purchase.email,
+      tier: authoritativeTier,
+      maxDevices: tierMeta.maxDevices,
       licenseKey: issued.licenseKey,
-      orderId: order.orderId,
+      purchaseId: purchase.purchaseId,
     });
-    await store.updateOrder(order.orderId, { deliveryStatus: "sent" });
+    await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "sent" });
   } catch {
-    await store.updateOrder(order.orderId, { deliveryStatus: "failed" });
+    await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "failed" });
   }
 
-  if (input.eventId) {
-    await store.recordWebhookEvent(input.eventId, eventType);
-  }
   return { status: 200, outcome: "license_issued" };
 }
 
@@ -428,8 +457,8 @@ export async function requestManageLink(
   email: string,
 ): Promise<{ ok: boolean }> {
   const cleanEmail = email.trim().toLowerCase();
-  const order = await store.getPaidOrderByEmail(cleanEmail);
-  if (!order?.keygenLicenseId) {
+  const purchase = await store.getFulfilledPurchaseByEmail(cleanEmail);
+  if (!purchase?.keygenLicenseId) {
     return { ok: true };
   }
   const bytes = new Uint8Array(24);
@@ -460,15 +489,15 @@ export async function resolveManageSession(
   if (!rec || rec.expiresAt < Math.floor(Date.now() / 1000)) {
     return null;
   }
-  const order = await store.getPaidOrderByEmail(rec.email);
-  if (!order?.keygenLicenseId) return null;
-  const license = await keygen.listLicenseDevices(order.keygenLicenseId);
+  const purchase = await store.getFulfilledPurchaseByEmail(rec.email);
+  if (!purchase?.keygenLicenseId) return null;
+  const license = await keygen.listLicenseDevices(purchase.keygenLicenseId);
   return {
     email: rec.email,
     license: {
       ...license,
-      tier: license.tier ?? order.tier,
-      maxDevices: license.maxDevices || order.maxDevices,
+      tier: license.tier ?? purchase.tier,
+      maxDevices: license.maxDevices || purchase.maxDevices,
     },
   };
 }

@@ -1,15 +1,19 @@
 import {
   D1PeachStore,
-  LiveRazorpayGateway,
+  LivePaddleGateway,
   type CloudflarePeachEnv,
 } from "../../lib/cloudflareAdapters";
-import { createPeachOrder } from "../../lib/peachBackend";
+import { createPeachCheckout, resolvePaddleEnvironment } from "../../lib/peachBackend";
 
 export async function onRequestPost(context: {
   request: Request;
   env: CloudflarePeachEnv;
 }): Promise<Response> {
-  if (!context.env.PEACH_DB || !context.env.RAZORPAY_KEY_ID || !context.env.RAZORPAY_KEY_SECRET) {
+  if (
+    !context.env.PEACH_DB ||
+    !context.env.PADDLE_API_KEY ||
+    !context.env.PADDLE_CLIENT_TOKEN
+  ) {
     return Response.json(
       { error: "Atmos Peach checkout is not configured on the server yet." },
       { status: 503 },
@@ -18,18 +22,18 @@ export async function onRequestPost(context: {
   try {
     const body = (await context.request.json()) as { email?: string; tier?: string };
     const store = new D1PeachStore(context.env.PEACH_DB);
-    const rzp = new LiveRazorpayGateway(
-      context.env.RAZORPAY_KEY_ID,
-      context.env.RAZORPAY_KEY_SECRET,
+    const paddle = new LivePaddleGateway(
+      context.env.PADDLE_API_KEY,
+      resolvePaddleEnvironment(context.env),
     );
-    const order = await createPeachOrder(context.env, store, rzp, {
+    const checkout = await createPeachCheckout(context.env, store, paddle, {
       email: body.email ?? "",
       tier: body.tier ?? "",
     });
-    return Response.json(order);
+    return Response.json(checkout);
   } catch (err) {
     return Response.json(
-      { error: err instanceof Error ? err.message : "Failed to create order." },
+      { error: err instanceof Error ? err.message : "Failed to create Paddle checkout." },
       { status: 400 },
     );
   }

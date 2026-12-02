@@ -19,4 +19,4 @@ Because Keygen enforces machine limits per **Policy**, Atmos Peach uses three pe
 
 ## 3. Backend Enforcement & Future Upgrades
 - All protected Tauri IPC commands in `src-tauri/src/commands/mod.rs` validate `state.license.require_entitlement(...)` independently of the React frontend.
-- `peach_orders` records `order_id`, `tier`, `max_devices`, and `keygen_license_id`, enabling future tier upgrades (e.g. `PEACH_1_DEVICE` → `PEACH_3_DEVICES` / `PEACH_5_DEVICES`) by updating the Keygen license policy/maxMachines without changing client code.
+- `peach_orders` records `order_id` (`purchaseId`), `paddle_transaction_id`, `paddle_price_id`, `tier`, `max_devices`, and `keygen_license_id`, enabling future tier upgrades (e.g. `PEACH_1_DEVICE` → `PEACH_3_DEVICES` / `PEACH_5_DEVICES`) by updating the Keygen license policy/maxMachines without changing client code.

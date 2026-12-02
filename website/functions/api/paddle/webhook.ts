@@ -4,7 +4,7 @@ import {
   ResendEmailGateway,
   type CloudflarePeachEnv,
 } from "../../lib/cloudflareAdapters";
-import { handleRazorpayWebhook } from "../../lib/peachBackend";
+import { handlePaddleWebhook } from "../../lib/peachBackend";
 
 export async function onRequestPost(context: {
   request: Request;
@@ -12,7 +12,7 @@ export async function onRequestPost(context: {
 }): Promise<Response> {
   if (
     !context.env.PEACH_DB ||
-    !context.env.RAZORPAY_WEBHOOK_SECRET ||
+    !context.env.PADDLE_WEBHOOK_SECRET ||
     !context.env.KEYGEN_ACCOUNT_ID ||
     !context.env.KEYGEN_ADMIN_TOKEN ||
     !context.env.KEYGEN_POLICY_PEACH_1_DEVICE ||
@@ -21,12 +21,11 @@ export async function onRequestPost(context: {
     !context.env.EMAIL_API_KEY ||
     !context.env.EMAIL_FROM
   ) {
-    return Response.json({ error: "Webhook processor not configured." }, { status: 503 });
+    return Response.json({ error: "Paddle webhook processor not configured." }, { status: 503 });
   }
 
   const rawBody = await context.request.text();
-  const signature = context.request.headers.get("x-razorpay-signature") ?? "";
-  const eventId = context.request.headers.get("x-razorpay-event-id") ?? "";
+  const signatureHeader = context.request.headers.get("paddle-signature") ?? "";
 
   const store = new D1PeachStore(context.env.PEACH_DB);
   const keygen = new LiveKeygenAdminGateway(
@@ -40,10 +39,9 @@ export async function onRequestPost(context: {
   );
   const mailer = new ResendEmailGateway(context.env.EMAIL_API_KEY, context.env.EMAIL_FROM);
 
-  const result = await handleRazorpayWebhook(context.env, store, keygen, mailer, {
+  const result = await handlePaddleWebhook(context.env, store, keygen, mailer, {
     rawBody,
-    signature,
-    eventId,
+    signatureHeader,
   });
   return Response.json({ outcome: result.outcome }, { status: result.status });
 }

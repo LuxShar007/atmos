@@ -4,11 +4,12 @@ import {
   type CustomerLicenseSummary,
   type EmailGateway,
   type KeygenAdminGateway,
+  type PaddleEnvironment,
+  type PaddleGateway,
   type PeachEnv,
-  type PeachOrderRecord,
+  type PeachPurchaseRecord,
   type PeachStore,
   type PeachTierId,
-  type RazorpayGateway,
 } from "./peachBackend";
 
 export interface D1DatabaseLike {
@@ -25,69 +26,98 @@ export interface CloudflarePeachEnv extends PeachEnv {
   PEACH_DB?: D1DatabaseLike;
 }
 
+function rowToPurchase(row: Record<string, unknown>): PeachPurchaseRecord {
+  const rawTier = String(row.tier ?? "PEACH_1_DEVICE");
+  const tier: PeachTierId = isValidPeachTier(rawTier) ? rawTier : "PEACH_1_DEVICE";
+  return {
+    purchaseId: String(row.order_id),
+    paddleTransactionId: row.paddle_transaction_id ? String(row.paddle_transaction_id) : null,
+    paddlePriceId: row.paddle_price_id ? String(row.paddle_price_id) : null,
+    amount: row.amount ? String(row.amount) : null,
+    currency: row.currency ? String(row.currency) : null,
+    product: "atmos-peach",
+    tier,
+    maxDevices: Number(row.max_devices ?? PEACH_TIERS[tier].maxDevices),
+    email: String(row.email),
+    status: String(row.status) as PeachPurchaseRecord["status"],
+    keygenLicenseId: row.keygen_license_id ? String(row.keygen_license_id) : null,
+    deliveryStatus: String(row.delivery_status) as PeachPurchaseRecord["deliveryStatus"],
+  };
+}
+
 export class D1PeachStore implements PeachStore {
   constructor(private db: D1DatabaseLike) {}
 
-  async createOrder(order: PeachOrderRecord): Promise<void> {
+  async createPurchase(purchase: PeachPurchaseRecord): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO peach_orders (order_id, amount_paise, currency, product, tier, max_devices, email, status, payment_id, keygen_license_id, delivery_status)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+        `INSERT INTO peach_orders (order_id, paddle_transaction_id, paddle_price_id, amount, currency, product, tier, max_devices, email, status, keygen_license_id, delivery_status)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
       )
       .bind(
-        order.orderId,
-        order.amountPaise,
-        order.currency,
-        order.product,
-        order.tier,
-        order.maxDevices,
-        order.email,
-        order.status,
-        order.paymentId,
-        order.keygenLicenseId,
-        order.deliveryStatus,
+        purchase.purchaseId,
+        purchase.paddleTransactionId,
+        purchase.paddlePriceId,
+        purchase.amount,
+        purchase.currency,
+        purchase.product,
+        purchase.tier,
+        purchase.maxDevices,
+        purchase.email,
+        purchase.status,
+        purchase.keygenLicenseId,
+        purchase.deliveryStatus,
       )
       .run();
   }
 
-  async getOrder(orderId: string): Promise<PeachOrderRecord | null> {
+  async getPurchase(purchaseId: string): Promise<PeachPurchaseRecord | null> {
     const row = await this.db
       .prepare(`SELECT * FROM peach_orders WHERE order_id = ?1`)
-      .bind(orderId)
+      .bind(purchaseId)
       .first<Record<string, unknown>>();
-    if (!row) return null;
-    const rawTier = String(row.tier ?? "PEACH_1_DEVICE");
-    const tier: PeachTierId = isValidPeachTier(rawTier) ? rawTier : "PEACH_1_DEVICE";
-    return {
-      orderId: String(row.order_id),
-      amountPaise: Number(row.amount_paise),
-      currency: String(row.currency),
-      product: "atmos-peach",
-      tier,
-      maxDevices: Number(row.max_devices ?? PEACH_TIERS[tier].maxDevices),
-      email: String(row.email),
-      status: String(row.status) as PeachOrderRecord["status"],
-      paymentId: row.payment_id ? String(row.payment_id) : null,
-      keygenLicenseId: row.keygen_license_id ? String(row.keygen_license_id) : null,
-      deliveryStatus: String(row.delivery_status) as PeachOrderRecord["deliveryStatus"],
-    };
+    return row ? rowToPurchase(row) : null;
   }
 
-  async updateOrder(orderId: string, patch: Partial<PeachOrderRecord>): Promise<void> {
-    const current = await this.getOrder(orderId);
+  async getPurchaseByTransactionId(transactionId: string): Promise<PeachPurchaseRecord | null> {
+    const row = await this.db
+      .prepare(`SELECT * FROM peach_orders WHERE paddle_transaction_id = ?1`)
+      .bind(transactionId)
+      .first<Record<string, unknown>>();
+    return row ? rowToPurchase(row) : null;
+  }
+
+  async updatePurchase(purchaseId: string, patch: Partial<PeachPurchaseRecord>): Promise<void> {
+    const current = await this.getPurchase(purchaseId);
     if (!current) return;
     await this.db
       .prepare(
         `UPDATE peach_orders
-         SET status = ?1, payment_id = ?2, keygen_license_id = ?3, delivery_status = ?4, updated_at = datetime('now')
-         WHERE order_id = ?5`,
+         SET status = ?1,
+             paddle_transaction_id = ?2,
+             paddle_price_id = ?3,
+             amount = ?4,
+             currency = ?5,
+             tier = ?6,
+             max_devices = ?7,
+             keygen_license_id = ?8,
+             delivery_status = ?9,
+             updated_at = datetime('now')
+         WHERE order_id = ?10`,
       )
       .bind(
         patch.status ?? current.status,
-        patch.paymentId !== undefined ? patch.paymentId : current.paymentId,
+        patch.paddleTransactionId !== undefined
+          ? patch.paddleTransactionId
+          : current.paddleTransactionId,
+        patch.paddlePriceId !== undefined ? patch.paddlePriceId : current.paddlePriceId,
+        patch.amount !== undefined ? patch.amount : current.amount,
+        patch.currency !== undefined ? patch.currency : current.currency,
+        patch.tier ?? current.tier,
+        patch.maxDevices ?? current.maxDevices,
         patch.keygenLicenseId !== undefined ? patch.keygenLicenseId : current.keygenLicenseId,
         patch.deliveryStatus ?? current.deliveryStatus,
-        orderId,
+        purchaseId,
       )
       .run();
   }
@@ -123,59 +153,57 @@ export class D1PeachStore implements PeachStore {
     return { email: row.email, expiresAt: Number(row.expires_at) };
   }
 
-  async getPaidOrderByEmail(email: string): Promise<PeachOrderRecord | null> {
+  async getFulfilledPurchaseByEmail(email: string): Promise<PeachPurchaseRecord | null> {
     const row = await this.db
       .prepare(
-        `SELECT * FROM peach_orders WHERE email = ?1 AND status = 'paid' AND keygen_license_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
+        `SELECT * FROM peach_orders WHERE email = ?1 AND status = 'fulfilled' AND keygen_license_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
       )
       .bind(email)
       .first<Record<string, unknown>>();
-    if (!row) return null;
-    const rawTier = String(row.tier ?? "PEACH_1_DEVICE");
-    const tier: PeachTierId = isValidPeachTier(rawTier) ? rawTier : "PEACH_1_DEVICE";
-    return {
-      orderId: String(row.order_id),
-      amountPaise: Number(row.amount_paise),
-      currency: String(row.currency),
-      product: "atmos-peach",
-      tier,
-      maxDevices: Number(row.max_devices ?? PEACH_TIERS[tier].maxDevices),
-      email: String(row.email),
-      status: "paid",
-      paymentId: row.payment_id ? String(row.payment_id) : null,
-      keygenLicenseId: row.keygen_license_id ? String(row.keygen_license_id) : null,
-      deliveryStatus: String(row.delivery_status) as PeachOrderRecord["deliveryStatus"],
-    };
+    return row ? rowToPurchase(row) : null;
   }
 }
 
-export class LiveRazorpayGateway implements RazorpayGateway {
-  constructor(private keyId: string, private keySecret: string) {}
+export class LivePaddleGateway implements PaddleGateway {
+  constructor(
+    private apiKey: string,
+    private environment: PaddleEnvironment,
+  ) {}
 
-  async createOrder(input: {
-    amountPaise: number;
-    currency: string;
-    receipt: string;
-    notes: Record<string, string>;
-  }): Promise<{ id: string; amount: number; currency: string }> {
-    const auth = btoa(`${this.keyId}:${this.keySecret}`);
-    const res = await fetch("https://api.razorpay.com/v1/orders", {
+  async createTransaction(input: {
+    priceId: string;
+    email: string;
+    purchaseId: string;
+    tier: PeachTierId;
+  }): Promise<{ transactionId: string }> {
+    const baseUrl =
+      this.environment === "production"
+        ? "https://api.paddle.com"
+        : "https://sandbox-api.paddle.com";
+    const res = await fetch(`${baseUrl}/transactions`, {
       method: "POST",
       headers: {
-        Authorization: `Basic ${auth}`,
+        Authorization: `Bearer ${this.apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        amount: input.amountPaise,
-        currency: input.currency,
-        receipt: input.receipt,
-        notes: input.notes,
+        collection_mode: "automatic",
+        items: [{ price_id: input.priceId, quantity: 1 }],
+        custom_data: {
+          purchase_id: input.purchaseId,
+          tier: input.tier,
+          customer_email: input.email,
+        },
       }),
     });
     if (!res.ok) {
-      throw new Error(`Razorpay order creation failed (${res.status}).`);
+      throw new Error(`Paddle transaction creation failed (${res.status}).`);
     }
-    return (await res.json()) as { id: string; amount: number; currency: string };
+    const json = (await res.json()) as { data?: { id?: string } };
+    if (!json.data?.id) {
+      throw new Error("Paddle transaction ID missing from API response.");
+    }
+    return { transactionId: json.data.id };
   }
 }
 
@@ -190,8 +218,8 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
     email: string;
     tier: PeachTierId;
     maxDevices: number;
-    orderId: string;
-    paymentId: string;
+    purchaseId: string;
+    transactionId: string;
   }): Promise<{ licenseId: string; licenseKey: string }> {
     const policyId = this.policies[input.tier];
     if (!policyId) {
@@ -216,8 +244,8 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
                 edition: "peach",
                 tier: input.tier,
                 maxDevices: input.maxDevices,
-                orderId: input.orderId,
-                paymentId: input.paymentId,
+                purchaseId: input.purchaseId,
+                paddleTransactionId: input.transactionId,
                 email: input.email,
               },
             },
@@ -318,7 +346,7 @@ export class ResendEmailGateway implements EmailGateway {
     tier: PeachTierId;
     maxDevices: number;
     licenseKey: string;
-    orderId: string;
+    purchaseId: string;
   }): Promise<void> {
     const tierMeta = PEACH_TIERS[input.tier];
     const res = await fetch("https://api.resend.com/emails", {
@@ -334,7 +362,7 @@ export class ResendEmailGateway implements EmailGateway {
         text: [
           `Thank you for purchasing ${tierMeta.label} (Lifetime license · ${tierMeta.subtitle}).`,
           "",
-          `Order ID: ${input.orderId}`,
+          `Purchase Reference: ${input.purchaseId}`,
           `License Key: ${input.licenseKey}`,
           "",
           "To activate:",

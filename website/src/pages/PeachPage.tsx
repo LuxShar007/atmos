@@ -10,13 +10,13 @@ interface PeachTierConfig {
   maxDevices: number;
   subtitle: string;
   configured: boolean;
-  amountPaise: number | null;
+  priceId: string | null;
 }
 
 interface PeachConfigResponse {
   edition: string;
-  currency: string;
-  razorpayKeyId: string | null;
+  environment: "sandbox" | "production";
+  paddleClientToken: string | null;
   tiers: PeachTierConfig[];
 }
 
@@ -24,11 +24,23 @@ interface PeachPageProps {
   onNavigate: (route: WebsiteRoute) => void;
 }
 
+interface PaddleCheckoutEvent {
+  name?: string;
+}
+
 declare global {
   interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => {
-      open: () => void;
-      on: (event: string, cb: (res: unknown) => void) => void;
+    Paddle?: {
+      Environment?: {
+        set: (env: "sandbox" | "production") => void;
+      };
+      Initialize: (options: {
+        token: string;
+        eventCallback?: (event: PaddleCheckoutEvent) => void;
+      }) => void;
+      Checkout: {
+        open: (options: { transactionId: string }) => void;
+      };
     };
   }
 }
@@ -40,7 +52,7 @@ const DEFAULT_TIERS: PeachTierConfig[] = [
     maxDevices: 1,
     subtitle: "One active Windows PC",
     configured: false,
-    amountPaise: null,
+    priceId: null,
   },
   {
     tier: "PEACH_3_DEVICES",
@@ -48,7 +60,7 @@ const DEFAULT_TIERS: PeachTierConfig[] = [
     maxDevices: 3,
     subtitle: "Up to three active Windows PCs",
     configured: false,
-    amountPaise: null,
+    priceId: null,
   },
   {
     tier: "PEACH_5_DEVICES",
@@ -56,31 +68,18 @@ const DEFAULT_TIERS: PeachTierConfig[] = [
     maxDevices: 5,
     subtitle: "Up to five active Windows PCs",
     configured: false,
-    amountPaise: null,
+    priceId: null,
   },
 ];
 
-function formatServerPrice(amountPaise: number | null, currency: string): string {
-  if (!amountPaise || amountPaise <= 0) return "Price pending";
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amountPaise / 100);
-  } catch {
-    return `${currency} ${(amountPaise / 100).toFixed(0)}`;
-  }
-}
-
-async function loadRazorpayScript(): Promise<boolean> {
+async function loadPaddleScript(): Promise<boolean> {
   if (typeof window === "undefined") return false;
-  if (window.Razorpay) return true;
+  if (window.Paddle) return true;
   return new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
     script.async = true;
-    script.onload = () => resolve(Boolean(window.Razorpay));
+    script.onload = () => resolve(Boolean(window.Paddle));
     script.onerror = () => resolve(false);
     document.body.appendChild(script);
   });
@@ -93,7 +92,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
   const [checkoutState, setCheckoutState] = useState<
     | { kind: "idle" }
     | { kind: "loading" }
-    | { kind: "success"; orderId: string; paymentId: string; tierLabel: string }
+    | { kind: "success"; purchaseId: string; transactionId: string; tierLabel: string }
     | { kind: "failed"; message: string }
   >({ kind: "idle" });
 
@@ -107,101 +106,82 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
   }, []);
 
   const tiers = config?.tiers?.length ? config.tiers : DEFAULT_TIERS;
-  const currency = config?.currency ?? "INR";
   const activeTier = tiers.find((t) => t.tier === selectedTier) ?? tiers[0]!;
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedEmail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setCheckoutState({ kind: "failed", message: "Enter a valid email address for license delivery." });
+      setCheckoutState({
+        kind: "failed",
+        message: "Enter a valid email address for license delivery.",
+      });
       return;
     }
 
     setCheckoutState({ kind: "loading" });
     try {
-      const orderRes = await fetch("/api/peach/order", {
+      const res = await fetch("/api/peach/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: trimmedEmail, tier: activeTier.tier }),
       });
-      const orderData = (await orderRes.json()) as {
-        orderId?: string;
-        tier?: PeachTierId;
-        amountPaise?: number;
-        currency?: string;
-        razorpayKeyId?: string;
+      const data = (await res.json()) as {
+        purchaseId?: string;
+        transactionId?: string;
+        environment?: "sandbox" | "production";
+        paddleClientToken?: string;
         error?: string;
       };
-      if (!orderRes.ok || !orderData.orderId || !orderData.razorpayKeyId) {
+      if (!res.ok || !data.transactionId || !data.paddleClientToken || !data.purchaseId) {
         setCheckoutState({
           kind: "failed",
-          message: orderData.error || "Checkout is currently unavailable.",
+          message: data.error || "Checkout is currently unavailable.",
         });
         return;
       }
 
-      const loaded = await loadRazorpayScript();
-      if (!loaded || !window.Razorpay) {
+      const loaded = await loadPaddleScript();
+      if (!loaded || !window.Paddle) {
         setCheckoutState({
           kind: "failed",
-          message: "Unable to load Razorpay Checkout.",
+          message: "Unable to load Paddle Checkout.",
         });
         return;
       }
 
-      const rzp = new window.Razorpay({
-        key: orderData.razorpayKeyId,
-        amount: orderData.amountPaise,
-        currency: orderData.currency,
-        name: "Atmos",
-        description: `${activeTier.label} — Lifetime License`,
-        order_id: orderData.orderId,
-        prefill: { email: trimmedEmail },
-        theme: { color: "#7C5CFF" },
-        handler: async (resp: {
-          razorpay_order_id?: string;
-          razorpay_payment_id?: string;
-          razorpay_signature?: string;
-        }) => {
-          const verifyRes = await fetch("/api/peach/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              orderId: resp.razorpay_order_id,
-              paymentId: resp.razorpay_payment_id,
-              signature: resp.razorpay_signature,
-            }),
-          });
-          const verifyData = (await verifyRes.json()) as { verified?: boolean };
-          if (verifyRes.ok && verifyData.verified) {
+      if (data.environment === "sandbox" && window.Paddle.Environment) {
+        window.Paddle.Environment.set("sandbox");
+      }
+
+      const purchaseId = data.purchaseId;
+      const transactionId = data.transactionId;
+      window.Paddle.Initialize({
+        token: data.paddleClientToken,
+        eventCallback: (event) => {
+          if (event.name === "checkout.completed") {
             setCheckoutState({
               kind: "success",
-              orderId: resp.razorpay_order_id ?? orderData.orderId!,
-              paymentId: resp.razorpay_payment_id ?? "",
+              purchaseId,
+              transactionId,
               tierLabel: activeTier.label,
             });
-          } else {
+          } else if (event.name === "checkout.closed") {
+            setCheckoutState((prev) =>
+              prev.kind === "loading"
+                ? { kind: "failed", message: "Checkout closed before payment completion." }
+                : prev,
+            );
+          } else if (event.name === "checkout.error") {
             setCheckoutState({
               kind: "failed",
-              message: "Payment signature verification failed. No license was issued.",
+              message: "Payment could not be completed. No license was issued.",
             });
           }
         },
-        modal: {
-          ondismiss: () => {
-            setCheckoutState((prev) =>
-              prev.kind === "loading"
-                ? { kind: "failed", message: "Checkout cancelled before payment completion." }
-                : prev,
-            );
-          },
-        },
       });
-      rzp.on("payment.failed", () => {
-        setCheckoutState({ kind: "failed", message: "Payment failed or was declined." });
-      });
-      rzp.open();
+
+      window.Paddle.Checkout.open({ transactionId });
     } catch (err) {
       setCheckoutState({
         kind: "failed",
@@ -268,7 +248,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
               <div>
                 <div className="text-base font-semibold text-white">{t.label}</div>
                 <div className="mt-1 text-xs text-[#B8A9FF]">
-                  {formatServerPrice(t.amountPaise, currency)} · One-time lifetime
+                  {t.configured ? "One-time lifetime" : "Price pending"}
                 </div>
                 <ul className="mt-5 space-y-2 text-xs text-white/80">
                   <li className="flex items-start gap-2">
@@ -294,7 +274,9 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
                     : "border border-white/15 bg-white/5 text-white hover:bg-white/10"
                 }`}
               >
-                {isSelected ? `Selected (${t.maxDevices} Device${t.maxDevices > 1 ? "s" : ""})` : `Select ${t.maxDevices} Device${t.maxDevices > 1 ? "s" : ""}`}
+                {isSelected
+                  ? `Selected (${t.maxDevices} Device${t.maxDevices > 1 ? "s" : ""})`
+                  : `Select ${t.maxDevices} Device${t.maxDevices > 1 ? "s" : ""}`}
               </button>
             </div>
           );
@@ -309,8 +291,8 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
               All Atmos Peach features included · {activeTier.subtitle}
             </div>
           </div>
-          <div className="text-sm font-semibold text-[#B8A9FF]">
-            {formatServerPrice(activeTier.amountPaise, currency)}
+          <div className="text-xs font-medium text-[#B8A9FF]">
+            {activeTier.configured ? "Paddle Checkout" : "Price pending"}
           </div>
         </div>
 
@@ -333,7 +315,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
               ? "Starting Checkout..."
               : activeTier.configured
                 ? `Buy ${activeTier.label}`
-                : "Pricing Configured at Launch"}
+                : "Price pending"}
           </button>
         </form>
 
@@ -341,12 +323,12 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           <div className="mt-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-xs text-emerald-100">
             <div className="flex items-center gap-2 font-semibold">
               <ShieldCheck className="h-4 w-4" />
-              Payment verified ({checkoutState.tierLabel}) — Order {checkoutState.orderId}
+              Payment submitted ({checkoutState.tierLabel}) — {checkoutState.purchaseId}
             </div>
             <p className="mt-1.5 text-emerald-100/85">
-              Once Razorpay webhook confirmation completes, your unique license key is emailed to{" "}
-              <strong>{email}</strong>. Open Atmos → Settings → License and paste your key to
-              activate.
+              Once Paddle confirms payment fulfilment via webhook, your unique Atmos Peach license
+              key will be delivered by email to <strong>{email}</strong>. Open Atmos → Settings →
+              License and paste your key to activate.
             </p>
           </div>
         )}

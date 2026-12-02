@@ -1,36 +1,42 @@
 import { describe, expect, it } from "vitest";
 import {
-  createPeachOrder,
+  createPeachCheckout,
   deactivateCustomerDevice,
   getPublicPeachConfig,
-  handleRazorpayWebhook,
+  handlePaddleWebhook,
   hmacSha256Hex,
   requestManageLink,
   resolveManageSession,
-  verifyCheckoutPayment,
+  resolveTierFromPaddlePriceId,
   type CustomerDevice,
   type EmailGateway,
   type KeygenAdminGateway,
+  type PaddleGateway,
   type PeachEnv,
-  type PeachOrderRecord,
+  type PeachPurchaseRecord,
   type PeachStore,
-  type RazorpayGateway,
 } from "../functions/lib/peachBackend";
 
 class InMemoryPeachStore implements PeachStore {
-  orders = new Map<string, PeachOrderRecord>();
+  purchases = new Map<string, PeachPurchaseRecord>();
   events = new Set<string>();
   tokens = new Map<string, { email: string; expiresAt: number }>();
 
-  async createOrder(order: PeachOrderRecord) {
-    this.orders.set(order.orderId, { ...order });
+  async createPurchase(purchase: PeachPurchaseRecord) {
+    this.purchases.set(purchase.purchaseId, { ...purchase });
   }
-  async getOrder(orderId: string) {
-    return this.orders.get(orderId) ?? null;
+  async getPurchase(purchaseId: string) {
+    return this.purchases.get(purchaseId) ?? null;
   }
-  async updateOrder(orderId: string, patch: Partial<PeachOrderRecord>) {
-    const cur = this.orders.get(orderId);
-    if (cur) this.orders.set(orderId, { ...cur, ...patch });
+  async getPurchaseByTransactionId(transactionId: string) {
+    for (const p of this.purchases.values()) {
+      if (p.paddleTransactionId === transactionId) return p;
+    }
+    return null;
+  }
+  async updatePurchase(purchaseId: string, patch: Partial<PeachPurchaseRecord>) {
+    const cur = this.purchases.get(purchaseId);
+    if (cur) this.purchases.set(purchaseId, { ...cur, ...patch });
   }
   async hasWebhookEvent(eventId: string) {
     return this.events.has(eventId);
@@ -44,46 +50,82 @@ class InMemoryPeachStore implements PeachStore {
   async getManageToken(tokenHash: string) {
     return this.tokens.get(tokenHash) ?? null;
   }
-  async getPaidOrderByEmail(email: string) {
-    for (const o of this.orders.values()) {
-      if (o.email === email && o.status === "paid" && o.keygenLicenseId) return o;
+  async getFulfilledPurchaseByEmail(email: string) {
+    for (const p of this.purchases.values()) {
+      if (p.email === email && p.status === "fulfilled" && p.keygenLicenseId) return p;
     }
     return null;
   }
 }
 
-describe("Atmos Peach 1, 3, and 5 device payment, webhook & device management backend", () => {
+async function signPaddleWebhook(secret: string, ts: number, rawBody: string): Promise<string> {
+  const h1 = await hmacSha256Hex(secret, `${ts}:${rawBody}`);
+  return `ts=${ts};h1=${h1}`;
+}
+
+describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
   const env: PeachEnv = {
-    PEACH_1_DEVICE_PRICE_PAISE: "99900",
-    PEACH_3_DEVICES_PRICE_PAISE: "199900",
-    PEACH_5_DEVICES_PRICE_PAISE: "299900",
-    PEACH_CURRENCY: "INR",
-    RAZORPAY_KEY_ID: "rzp_test_123",
-    RAZORPAY_KEY_SECRET: "rzp_secret_abc",
-    RAZORPAY_WEBHOOK_SECRET: "whsec_xyz",
+    PADDLE_ENVIRONMENT: "sandbox",
+    PADDLE_API_KEY: "pdl_sdbx_apikey_test",
+    PADDLE_CLIENT_TOKEN: "test_client_token_123",
+    PADDLE_WEBHOOK_SECRET: "pdl_ntfset_secret_xyz",
+    PADDLE_PRICE_ID_PEACH_1_DEVICE: "pri_peach_1_dev",
+    PADDLE_PRICE_ID_PEACH_3_DEVICES: "pri_peach_3_dev",
+    PADDLE_PRICE_ID_PEACH_5_DEVICES: "pri_peach_5_dev",
     PUBLIC_SITE_URL: "https://a5mos.vercel.app",
   };
 
-  it("exposes independent server-configured pricing for all three tiers", () => {
+  it("maps all three Paddle Price IDs to the correct tiers and handles missing price config", async () => {
     const cfg = getPublicPeachConfig(env);
-    expect(cfg.tiers.map((t) => [t.tier, t.maxDevices, t.amountPaise])).toEqual([
-      ["PEACH_1_DEVICE", 1, 99900],
-      ["PEACH_3_DEVICES", 3, 199900],
-      ["PEACH_5_DEVICES", 5, 299900],
+    expect(cfg.environment).toBe("sandbox");
+    expect(cfg.tiers.map((t) => [t.tier, t.maxDevices, t.priceId, t.configured])).toEqual([
+      ["PEACH_1_DEVICE", 1, "pri_peach_1_dev", true],
+      ["PEACH_3_DEVICES", 3, "pri_peach_3_dev", true],
+      ["PEACH_5_DEVICES", 5, "pri_peach_5_dev", true],
     ]);
 
-    const unconfigured = getPublicPeachConfig({});
-    expect(unconfigured.tiers.every((t) => !t.configured && t.amountPaise === null)).toBe(true);
-  });
+    expect(resolveTierFromPaddlePriceId(env, "pri_peach_1_dev")).toBe("PEACH_1_DEVICE");
+    expect(resolveTierFromPaddlePriceId(env, "pri_peach_3_dev")).toBe("PEACH_3_DEVICES");
+    expect(resolveTierFromPaddlePriceId(env, "pri_peach_5_dev")).toBe("PEACH_5_DEVICES");
+    expect(resolveTierFromPaddlePriceId(env, "pri_unknown")).toBeNull();
 
-  it("handles order -> signature check -> idempotent webhook -> email -> device management for 3-device tier", async () => {
+    const unconfigured = getPublicPeachConfig({});
+    expect(unconfigured.tiers.every((t) => !t.configured && t.priceId === null)).toBe(true);
+
     const store = new InMemoryPeachStore();
-    const razorpay: RazorpayGateway = {
-      async createOrder(input) {
-        return { id: "order_3dev_1", amount: input.amountPaise, currency: input.currency };
+    const paddle: PaddleGateway = {
+      async createTransaction() {
+        return { transactionId: "txn_unused" };
       },
     };
+    await expect(
+      createPeachCheckout({}, store, paddle, {
+        email: "buyer@example.com",
+        tier: "PEACH_1_DEVICE",
+      }),
+    ).rejects.toThrow(/not yet set/);
+
+    await expect(
+      createPeachCheckout(env, store, paddle, {
+        email: "buyer@example.com",
+        tier: "PEACH_99_DEVICES",
+      }),
+    ).rejects.toThrow(/Invalid Atmos Peach tier/);
+  });
+
+  it("creates Sandbox checkout, verifies Paddle-Signature + replay, enforces idempotency, and handles retries", async () => {
+    const store = new InMemoryPeachStore();
+    let txCounter = 0;
+    const paddle: PaddleGateway = {
+      async createTransaction() {
+        txCounter += 1;
+        return { transactionId: `txn_sdbx_${txCounter}` };
+      },
+    };
+
     let issuedCount = 0;
+    let shouldFailKeygen = false;
+    let shouldFailEmail = false;
     let lastIssuedTier = "";
     const devices: CustomerDevice[] = [
       {
@@ -96,6 +138,7 @@ describe("Atmos Peach 1, 3, and 5 device payment, webhook & device management ba
     ];
     const keygen: KeygenAdminGateway = {
       async createPerpetualPeachLicense(input) {
+        if (shouldFailKeygen) throw new Error("Keygen 503");
         issuedCount += 1;
         lastIssuedTier = `${input.tier}:${input.maxDevices}`;
         return { licenseId: `lic_${issuedCount}`, licenseKey: "PEACH-3DEV-MOCK-0001" };
@@ -117,6 +160,7 @@ describe("Atmos Peach 1, 3, and 5 device payment, webhook & device management ba
     const sentEmails: Array<{ to: string; body: string }> = [];
     const mailer: EmailGateway = {
       async sendPeachLicenseEmail(input) {
+        if (shouldFailEmail) throw new Error("SMTP timeout");
         sentEmails.push({ to: input.to, body: input.licenseKey });
       },
       async sendManageLinkEmail(input) {
@@ -124,74 +168,137 @@ describe("Atmos Peach 1, 3, and 5 device payment, webhook & device management ba
       },
     };
 
-    const created = await createPeachOrder(env, store, razorpay, {
+    const checkout = await createPeachCheckout(env, store, paddle, {
       email: "buyer@example.com",
       tier: "PEACH_3_DEVICES",
     });
-    expect(created.orderId).toBe("order_3dev_1");
-    expect(created.tier).toBe("PEACH_3_DEVICES");
-    expect(created.maxDevices).toBe(3);
-    expect(created.amountPaise).toBe(199900);
+    expect(checkout.environment).toBe("sandbox");
+    expect(checkout.transactionId).toBe("txn_sdbx_1");
+    expect(checkout.tier).toBe("PEACH_3_DEVICES");
 
-    const badSig = await verifyCheckoutPayment(env, store, {
-      orderId: "order_3dev_1",
-      paymentId: "pay_1",
-      signature: "deadbeef",
-    });
-    expect(badSig.verified).toBe(false);
-
-    const validPaySig = await hmacSha256Hex(env.RAZORPAY_KEY_SECRET!, "order_3dev_1|pay_1");
-    const goodSig = await verifyCheckoutPayment(env, store, {
-      orderId: "order_3dev_1",
-      paymentId: "pay_1",
-      signature: validPaySig,
-    });
-    expect(goodSig.verified).toBe(true);
-    expect(issuedCount).toBe(0);
-
-    const webhookBody = JSON.stringify({
-      event: "payment.captured",
-      payload: {
-        payment: {
-          entity: {
-            id: "pay_1",
-            order_id: "order_3dev_1",
-            amount: 199900,
-            currency: "INR",
-            status: "captured",
-          },
+    const now = 1_700_000_000;
+    const completedBody = JSON.stringify({
+      event_id: "evt_completed_1",
+      event_type: "transaction.completed",
+      data: {
+        id: "txn_sdbx_1",
+        status: "completed",
+        currency_code: "USD",
+        custom_data: {
+          purchase_id: checkout.purchaseId,
+          tier: "PEACH_5_DEVICES", // intentionally spoofed in custom_data; Price ID is authoritative
         },
+        details: { totals: { total: "1999" } },
+        items: [{ price: { id: "pri_peach_3_dev" }, quantity: 1 }],
       },
     });
-    const fakeWebhook = await handleRazorpayWebhook(env, store, keygen, mailer, {
-      rawBody: webhookBody,
-      signature: "bad_sig",
-      eventId: "evt_1",
+
+    // 1. Invalid signature rejected
+    const badSig = await handlePaddleWebhook(env, store, keygen, mailer, {
+      rawBody: completedBody,
+      signatureHeader: `ts=${now};h1=deadbeef`,
+      nowSecs: now,
     });
-    expect(fakeWebhook.status).toBe(401);
+    expect(badSig.status).toBe(401);
     expect(issuedCount).toBe(0);
 
-    const validWhSig = await hmacSha256Hex(env.RAZORPAY_WEBHOOK_SECRET!, webhookBody);
-    const whOk = await handleRazorpayWebhook(env, store, keygen, mailer, {
-      rawBody: webhookBody,
-      signature: validWhSig,
-      eventId: "evt_1",
+    // 2. Old timestamp / replay rejected
+    const staleSig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now - 600, completedBody);
+    const staleRes = await handlePaddleWebhook(env, store, keygen, mailer, {
+      rawBody: completedBody,
+      signatureHeader: staleSig,
+      nowSecs: now,
     });
-    expect(whOk).toEqual({ status: 200, outcome: "license_issued" });
+    expect(staleRes.status).toBe(401);
+    expect(staleRes.outcome).toBe("timestamp_outside_tolerance");
+
+    // 3. Incomplete transaction does not issue license
+    const incompleteBody = JSON.stringify({
+      event_id: "evt_incomplete_1",
+      event_type: "transaction.completed",
+      data: {
+        id: "txn_sdbx_1",
+        status: "ready",
+        items: [{ price: { id: "pri_peach_3_dev" }, quantity: 1 }],
+      },
+    });
+    const incompleteSig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, incompleteBody);
+    const incRes = await handlePaddleWebhook(env, store, keygen, mailer, {
+      rawBody: incompleteBody,
+      signatureHeader: incompleteSig,
+      nowSecs: now,
+    });
+    expect(incRes.outcome).toBe("transaction_incomplete");
+    expect(issuedCount).toBe(0);
+
+    // 4. Failed transaction does not issue license
+    const failedBody = JSON.stringify({
+      event_id: "evt_failed_1",
+      event_type: "transaction.payment_failed",
+      data: { id: "txn_sdbx_1", custom_data: { purchase_id: checkout.purchaseId } },
+    });
+    const failedSig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, failedBody);
+    const failedRes = await handlePaddleWebhook(env, store, keygen, mailer, {
+      rawBody: failedBody,
+      signatureHeader: failedSig,
+      nowSecs: now,
+    });
+    expect(failedRes.outcome).toBe("transaction_not_completed");
+    expect(issuedCount).toBe(0);
+
+    // 5. Keygen failure allows safe retry (does not mark fulfilled or record event_id)
+    shouldFailKeygen = true;
+    const validSig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, completedBody);
+    await expect(
+      handlePaddleWebhook(env, store, keygen, mailer, {
+        rawBody: completedBody,
+        signatureHeader: validSig,
+        nowSecs: now,
+      }),
+    ).rejects.toThrow(/Keygen 503/);
+    expect(issuedCount).toBe(0);
+    expect((await store.getPurchase(checkout.purchaseId))?.keygenLicenseId).toBeNull();
+
+    // 6. Retry succeeds even if email fails, and saves keygenLicenseId so duplicate transaction won't double-issue
+    shouldFailKeygen = false;
+    shouldFailEmail = true;
+    const retryRes = await handlePaddleWebhook(env, store, keygen, mailer, {
+      rawBody: completedBody,
+      signatureHeader: validSig,
+      nowSecs: now,
+    });
+    expect(retryRes).toEqual({ status: 200, outcome: "license_issued" });
     expect(issuedCount).toBe(1);
     expect(lastIssuedTier).toBe("PEACH_3_DEVICES:3");
-    expect(sentEmails[0]?.body).toBe("PEACH-3DEV-MOCK-0001");
+    expect((await store.getPurchase(checkout.purchaseId))?.deliveryStatus).toBe("failed");
 
-    const dupEvt = await handleRazorpayWebhook(env, store, keygen, mailer, {
-      rawBody: webhookBody,
-      signature: validWhSig,
-      eventId: "evt_1",
+    // 7. Duplicate event ID ignored
+    const dupEvt = await handlePaddleWebhook(env, store, keygen, mailer, {
+      rawBody: completedBody,
+      signatureHeader: validSig,
+      nowSecs: now,
     });
     expect(dupEvt.outcome).toBe("duplicate_event_ignored");
     expect(issuedCount).toBe(1);
 
+    // 8. Duplicate transaction with a new event_id does not issue a 2nd license
+    const dupTxBody = JSON.stringify({
+      ...JSON.parse(completedBody),
+      event_id: "evt_completed_retry_2",
+    });
+    const dupTxSig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, dupTxBody);
+    const dupTxRes = await handlePaddleWebhook(env, store, keygen, mailer, {
+      rawBody: dupTxBody,
+      signatureHeader: dupTxSig,
+      nowSecs: now,
+    });
+    expect(dupTxRes.outcome).toBe("license_already_issued");
+    expect(issuedCount).toBe(1);
+
+    // 9. Customer device management works
+    shouldFailEmail = false;
     await requestManageLink(env, store, mailer, "buyer@example.com");
-    const manageUrl = sentEmails[1]!.body;
+    const manageUrl = sentEmails[0]!.body;
     const token = new URL(manageUrl).searchParams.get("token")!;
     const session = await resolveManageSession(store, keygen, token);
     expect(session?.license.tier).toBe("PEACH_3_DEVICES");

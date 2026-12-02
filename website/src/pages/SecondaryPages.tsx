@@ -209,8 +209,8 @@ export function RefundsPage() {
         </p>
         <p>
           If Atmos Peach does not activate or function as expected on a supported Windows 10/11
-          device, contact support with your Razorpay order ID within 14 days of purchase for a
-          full refund (which deactivates the associated license key).
+          device, contact support with your Paddle transaction ID or purchase reference within 14
+          days of purchase for a full refund (which deactivates the associated license key).
         </p>
       </div>
     </div>
