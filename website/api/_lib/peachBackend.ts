@@ -43,7 +43,7 @@ export interface PeachPurchaseRecord {
   tier: PeachTierId;
   maxDevices: number;
   email: string;
-  status: "pending" | "fulfilled" | "failed";
+  status: "pending" | "processing" | "fulfilled" | "failed";
   keygenLicenseId: string | null;
   deliveryStatus: "pending" | "sent" | "failed";
 }
@@ -68,6 +68,7 @@ export interface PeachStore {
   createPurchase(purchase: PeachPurchaseRecord): Promise<void>;
   getPurchase(purchaseId: string): Promise<PeachPurchaseRecord | null>;
   getPurchaseByTransactionId(transactionId: string): Promise<PeachPurchaseRecord | null>;
+  claimPurchaseForFulfillment?(purchaseId: string, transactionId: string): Promise<boolean>;
   updatePurchase(purchaseId: string, patch: Partial<PeachPurchaseRecord>): Promise<void>;
   hasWebhookEvent(eventId: string): Promise<boolean>;
   recordWebhookEvent(eventId: string, eventType: string): Promise<void>;
@@ -438,14 +439,32 @@ export async function handlePaddleWebhook(
     return { status: 200, outcome: "license_already_issued" };
   }
 
+  if (store.claimPurchaseForFulfillment) {
+    const claimed = await store.claimPurchaseForFulfillment(purchase.purchaseId, tx.id);
+    if (!claimed) {
+      const latest = await store.getPurchase(purchase.purchaseId);
+      if (latest?.keygenLicenseId) {
+        await store.recordWebhookEvent(eventId, eventType);
+        return { status: 200, outcome: "license_already_issued" };
+      }
+      return { status: 409, outcome: "fulfillment_in_progress" };
+    }
+  }
+
   // Provision Keygen license BEFORE marking purchase fulfilled so failures allow safe webhook retries
-  const issued = await keygen.createPerpetualPeachLicense({
-    email: purchase.email,
-    tier: authoritativeTier,
-    maxDevices: tierMeta.maxDevices,
-    purchaseId: purchase.purchaseId,
-    transactionId: tx.id,
-  });
+  let issued: { licenseId: string; licenseKey: string };
+  try {
+    issued = await keygen.createPerpetualPeachLicense({
+      email: purchase.email,
+      tier: authoritativeTier,
+      maxDevices: tierMeta.maxDevices,
+      purchaseId: purchase.purchaseId,
+      transactionId: tx.id,
+    });
+  } catch (err) {
+    await store.updatePurchase(purchase.purchaseId, { status: "pending" });
+    throw err;
+  }
 
   const customerId = tx.customer_id ?? tx.customer?.id ?? null;
   if (customerId && store.upsertCustomer) {

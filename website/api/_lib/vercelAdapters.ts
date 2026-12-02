@@ -94,7 +94,7 @@ export class TursoPeachStore implements PeachStore {
     this.httpUrl = databaseUrl.replace(/^libsql:\/\//, "https://").replace(/\/+$/, "");
   }
 
-  private async query(sql: string, args: Array<string | number | null | undefined> = []) {
+  private async execute(sql: string, args: Array<string | number | null | undefined> = []) {
     const res = await fetch(`${this.httpUrl}/v2/pipeline`, {
       method: "POST",
       headers: {
@@ -120,6 +120,7 @@ export class TursoPeachStore implements PeachStore {
         error?: { message?: string };
         response?: {
           result?: {
+            affected_row_count?: number;
             cols?: Array<{ name: string }>;
             rows?: Array<Array<{ type: string; value?: string | null }>>;
           };
@@ -130,7 +131,11 @@ export class TursoPeachStore implements PeachStore {
     if (first?.type === "error") {
       throw new Error(first.error?.message || "Turso SQL error.");
     }
-    return parseTursoRows(first?.response?.result ?? {});
+    return first?.response?.result ?? {};
+  }
+
+  private async query(sql: string, args: Array<string | number | null | undefined> = []) {
+    return parseTursoRows(await this.execute(sql, args));
   }
 
   async createPurchase(purchase: PeachPurchaseRecord): Promise<void> {
@@ -168,6 +173,18 @@ export class TursoPeachStore implements PeachStore {
       [transactionId],
     );
     return rows[0] ? rowToPurchase(rows[0]) : null;
+  }
+
+  async claimPurchaseForFulfillment(purchaseId: string, transactionId: string): Promise<boolean> {
+    const result = await this.execute(
+      `UPDATE peach_orders
+       SET status = 'processing',
+           paddle_transaction_id = COALESCE(paddle_transaction_id, ?),
+           updated_at = datetime('now')
+       WHERE order_id = ? AND status IN ('pending', 'failed') AND keygen_license_id IS NULL`,
+      [transactionId, purchaseId],
+    );
+    return (result.affected_row_count ?? 0) === 1;
   }
 
   async updatePurchase(purchaseId: string, patch: Partial<PeachPurchaseRecord>): Promise<void> {

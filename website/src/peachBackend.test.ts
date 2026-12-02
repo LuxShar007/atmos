@@ -37,6 +37,18 @@ class InMemoryPeachStore implements PeachStore {
     }
     return null;
   }
+  async claimPurchaseForFulfillment(purchaseId: string, transactionId: string) {
+    const cur = this.purchases.get(purchaseId);
+    if (!cur || (cur.status !== "pending" && cur.status !== "failed") || cur.keygenLicenseId) {
+      return false;
+    }
+    this.purchases.set(purchaseId, {
+      ...cur,
+      status: "processing",
+      paddleTransactionId: cur.paddleTransactionId ?? transactionId,
+    });
+    return true;
+  }
   async updatePurchase(purchaseId: string, patch: Partial<PeachPurchaseRecord>) {
     const cur = this.purchases.get(purchaseId);
     if (cur) this.purchases.set(purchaseId, { ...cur, ...patch });
@@ -360,5 +372,47 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     );
     const portal = await createAuthenticatedPortalSession(store, paddle, token);
     expect(portal.url).toBe("https://sandbox-customer-portal.paddle.com/cpl_ctm_123");
+
+    // 11. Concurrent duplicate webhook deliveries only issue 1 license
+    const c2 = await createPeachCheckout(env, store, paddle, {
+      email: "concurrent@example.com",
+      tier: "PEACH_1_DEVICE",
+    });
+    const concurrentBody1 = JSON.stringify({
+      event_id: "evt_concurrent_1",
+      event_type: "transaction.completed",
+      data: {
+        id: c2.transactionId,
+        status: "completed",
+        currency_code: "INR",
+        customer_id: "ctm_conc",
+        custom_data: { purchase_id: c2.purchaseId, tier: "PEACH_1_DEVICE" },
+        details: { totals: { total: "14900" } },
+        items: [{ price: { id: "pri_peach_1_dev" }, quantity: 1 }],
+      },
+    });
+    const concurrentBody2 = JSON.stringify({
+      ...JSON.parse(concurrentBody1),
+      event_id: "evt_concurrent_2",
+    });
+    const [sig1, sig2] = await Promise.all([
+      signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, concurrentBody1),
+      signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, concurrentBody2),
+    ]);
+    const [res1, res2] = await Promise.all([
+      handlePaddleWebhook(env, store, keygen, mailer, {
+        rawBody: concurrentBody1,
+        signatureHeader: sig1,
+        nowSecs: now,
+      }),
+      handlePaddleWebhook(env, store, keygen, mailer, {
+        rawBody: concurrentBody2,
+        signatureHeader: sig2,
+        nowSecs: now,
+      }),
+    ]);
+    expect(issuedCount).toBe(2); // 1 from earlier + 1 from concurrent pair
+    expect([res1.status, res2.status].every((s) => s === 200 || s === 409)).toBe(true);
+    expect([res1.status, res2.status]).toContain(200);
   });
 });
