@@ -99,6 +99,7 @@ export interface KeygenAdminGateway {
   }): Promise<{ licenseId: string; licenseKey: string }>;
   listLicenseDevices(licenseId: string): Promise<CustomerLicenseSummary>;
   deactivateDevice(licenseId: string, machineId: string): Promise<void>;
+  getLicenseById?(licenseId: string): Promise<{ licenseId: string; licenseKey: string } | null>;
 }
 
 export interface EmailGateway {
@@ -435,6 +436,23 @@ export async function handlePaddleWebhook(
   }
 
   if (purchase.keygenLicenseId) {
+    if (purchase.deliveryStatus !== "sent" && keygen.getLicenseById) {
+      const existing = await keygen.getLicenseById(purchase.keygenLicenseId);
+      if (existing?.licenseKey) {
+        try {
+          await mailer.sendPeachLicenseEmail({
+            to: purchase.email,
+            tier: purchase.tier,
+            maxDevices: purchase.maxDevices,
+            licenseKey: existing.licenseKey,
+            purchaseId: purchase.purchaseId,
+          });
+          await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "sent" });
+        } catch {
+          await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "failed" });
+        }
+      }
+    }
     await store.recordWebhookEvent(eventId, eventType);
     return { status: 200, outcome: "license_already_issued" };
   }

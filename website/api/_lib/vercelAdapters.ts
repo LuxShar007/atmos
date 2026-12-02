@@ -357,6 +357,59 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
     private policies: Record<PeachTierId, string>,
   ) {}
 
+  private async findLicenseByTransactionId(
+    transactionId: string,
+  ): Promise<{ licenseId: string; licenseKey: string } | null> {
+    if (!transactionId) return null;
+    const res = await fetch(
+      `https://api.keygen.sh/v1/accounts/${this.accountId}/licenses?metadata[paddleTransactionId]=${encodeURIComponent(transactionId)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${this.adminToken}`,
+          Accept: "application/vnd.api+json",
+        },
+      },
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: Array<{
+        id?: string;
+        attributes?: { key?: string; metadata?: { paddleTransactionId?: string } };
+      }>;
+    };
+    const match = (json.data ?? []).find(
+      (item) =>
+        item.id &&
+        item.attributes?.key &&
+        item.attributes?.metadata?.paddleTransactionId === transactionId,
+    );
+    return match?.id && match.attributes?.key
+      ? { licenseId: match.id, licenseKey: match.attributes.key }
+      : null;
+  }
+
+  async getLicenseById(
+    licenseId: string,
+  ): Promise<{ licenseId: string; licenseKey: string } | null> {
+    if (!licenseId) return null;
+    const res = await fetch(
+      `https://api.keygen.sh/v1/accounts/${this.accountId}/licenses/${licenseId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${this.adminToken}`,
+          Accept: "application/vnd.api+json",
+        },
+      },
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: { id?: string; attributes?: { key?: string } };
+    };
+    return json.data?.id && json.data.attributes?.key
+      ? { licenseId: json.data.id, licenseKey: json.data.attributes.key }
+      : null;
+  }
+
   async createPerpetualPeachLicense(input: {
     email: string;
     tier: PeachTierId;
@@ -367,6 +420,10 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
     const policyId = this.policies[input.tier];
     if (!policyId) {
       throw new Error(`Keygen policy ID is not configured for tier ${input.tier}.`);
+    }
+    const existing = await this.findLicenseByTransactionId(input.transactionId);
+    if (existing) {
+      return existing;
     }
     const res = await fetch(
       `https://api.keygen.sh/v1/accounts/${this.accountId}/licenses`,
