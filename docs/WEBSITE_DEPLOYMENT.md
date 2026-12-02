@@ -1,29 +1,22 @@
-# Atmos — Website Deployment (Cloudflare Pages + Functions)
+# Atmos — Website Deployment (Vercel)
 
-The Atmos website lives in `website/` (React 19, TypeScript, Vite, Tailwind CSS v4) with Cloudflare Pages Functions in `website/functions/` for Atmos Peach Paddle Billing checkout, webhooks, and customer device management.
+The Atmos website lives in `website/` (React 19, TypeScript, Vite, Tailwind CSS v4) and is hosted on **Vercel** (`https://a5mos.vercel.app/`), with Vercel Serverless Functions in `website/api/` for Atmos Peach Paddle Billing checkout, webhooks, and customer device management.
 
-> **Important:** The legacy `https://a5mos.vercel.app/` Vercel deployment only serves static frontend files and returns `404` for `/api/paddle/webhook` and `/api/peach/*`. Deploy `website/` on **Cloudflare Pages** so `website/functions/` is active.
-
-## 1. Cloudflare Pages Build Settings
-
-In **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**:
+## 1. Vercel Project Settings
 
 | Setting | Value |
 | --- | --- |
 | **Source Repository** | `LuxShar007/atmos` |
-| **Production branch** | `main` *(or `feat/atmos-peach-edition` for Sandbox preview)* |
-| **Framework preset** | `Vite` |
-| **Root directory** | `website` |
-| **Build command** | `npm run build` *(or `npm ci && npm run build`)* |
-| **Build output directory** | `dist` |
-| **Node.js version** | `22` (`NODE_VERSION=22`) |
+| **Root Directory** | `website` |
+| **Framework Preset** | `Vite` |
+| **Build Command** | `npm run build` |
+| **Output Directory** | `dist` |
+| **Node.js Version** | `22.x` |
 
-## 2. D1 Database & Required Secrets
+`website/vercel.json` configures SPA rewrites (`/((?!api/).*) -> /index.html`), `/api/*` routing to `website/api/`, and strict Content Security Policy + HTTP security headers.
 
-1. Create a Cloudflare D1 database (e.g. `atmos-peach`), initialize it with `website/functions/schema.sql`, and bind it as `PEACH_DB` in Cloudflare Pages → Settings → Functions → D1 database bindings.
-2. Add the Paddle Sandbox, Keygen, and Resend secrets documented in `docs/PADDLE_SETUP.md`.
-3. Point your Paddle Sandbox notification destination to `https://<your-pages-domain>/api/paddle/webhook`.
+## 2. Database & Required Vercel Environment Variables
 
-## 3. SPA Routing & Release Integrity
-- `website/public/_redirects` (`/* /index.html 200`) handles direct navigation and refresh on `/features`, `/peach`, `/manage`, `/gallery`, `/download`, `/changelog`, `/docs`, `/privacy`, `/terms`, `/refunds`, and `/open-source`.
-- Only published non-draft, non-prerelease releases from `LuxShar007/atmos-releases` appear in the primary Download and Stable Changelog views.
+1. Create a **Turso** (libSQL/SQLite) database, apply `website/api/schema.sql`, and set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in Vercel Environment Variables.
+2. Add the Paddle Sandbox, Keygen, and Resend variables documented in `docs/PADDLE_SETUP.md`.
+3. Point your Paddle Sandbox notification destination to `https://a5mos.vercel.app/api/paddle/webhook`.

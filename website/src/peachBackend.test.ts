@@ -15,7 +15,7 @@ import {
   type PeachEnv,
   type PeachPurchaseRecord,
   type PeachStore,
-} from "../functions/lib/peachBackend";
+} from "../api/_lib/peachBackend";
 
 class InMemoryPeachStore implements PeachStore {
   purchases = new Map<string, PeachPurchaseRecord>();

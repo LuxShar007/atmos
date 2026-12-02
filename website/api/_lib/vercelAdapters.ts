@@ -12,49 +12,131 @@ import {
   type PeachTierId,
 } from "./peachBackend";
 
-export interface D1DatabaseLike {
-  prepare(sql: string): {
-    bind(...values: unknown[]): {
-      first<T = Record<string, unknown>>(): Promise<T | null>;
-      run(): Promise<{ success: boolean }>;
-      all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
-    };
+export interface VercelPeachEnv extends PeachEnv {
+  TURSO_DATABASE_URL?: string;
+  TURSO_AUTH_TOKEN?: string;
+}
+
+export function getEnvFromProcess(): VercelPeachEnv {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env ?? {};
+  return {
+    TURSO_DATABASE_URL: env.TURSO_DATABASE_URL,
+    TURSO_AUTH_TOKEN: env.TURSO_AUTH_TOKEN,
+    PADDLE_ENVIRONMENT: env.PADDLE_ENVIRONMENT,
+    PADDLE_API_KEY: env.PADDLE_API_KEY,
+    PADDLE_CLIENT_TOKEN: env.PADDLE_CLIENT_TOKEN,
+    PADDLE_WEBHOOK_SECRET: env.PADDLE_WEBHOOK_SECRET,
+    PADDLE_PRICE_ID_PEACH_1_DEVICE: env.PADDLE_PRICE_ID_PEACH_1_DEVICE,
+    PADDLE_PRICE_ID_PEACH_3_DEVICES: env.PADDLE_PRICE_ID_PEACH_3_DEVICES,
+    PADDLE_PRICE_ID_PEACH_5_DEVICES: env.PADDLE_PRICE_ID_PEACH_5_DEVICES,
+    KEYGEN_ACCOUNT_ID: env.KEYGEN_ACCOUNT_ID,
+    KEYGEN_ADMIN_TOKEN: env.KEYGEN_ADMIN_TOKEN,
+    KEYGEN_POLICY_PEACH_1_DEVICE: env.KEYGEN_POLICY_PEACH_1_DEVICE,
+    KEYGEN_POLICY_PEACH_3_DEVICES: env.KEYGEN_POLICY_PEACH_3_DEVICES,
+    KEYGEN_POLICY_PEACH_5_DEVICES: env.KEYGEN_POLICY_PEACH_5_DEVICES,
+    EMAIL_API_KEY: env.EMAIL_API_KEY,
+    EMAIL_FROM: env.EMAIL_FROM,
+    PUBLIC_SITE_URL: env.PUBLIC_SITE_URL,
   };
 }
 
-export interface CloudflarePeachEnv extends PeachEnv {
-  PEACH_DB?: D1DatabaseLike;
+type TursoArg =
+  | { type: "null" }
+  | { type: "text"; value: string }
+  | { type: "integer"; value: string };
+
+function toTursoArg(v: string | number | null | undefined): TursoArg {
+  if (v === null || v === undefined) return { type: "null" };
+  if (typeof v === "number") return { type: "integer", value: String(Math.trunc(v)) };
+  return { type: "text", value: String(v) };
 }
 
-function rowToPurchase(row: Record<string, unknown>): PeachPurchaseRecord {
-  const rawTier = String(row.tier ?? "PEACH_1_DEVICE");
+function parseTursoRows(result: {
+  cols?: Array<{ name: string }>;
+  rows?: Array<Array<{ type: string; value?: string | null }>>;
+}): Array<Record<string, string | null>> {
+  const cols = (result.cols ?? []).map((c) => c.name);
+  return (result.rows ?? []).map((row) => {
+    const obj: Record<string, string | null> = {};
+    cols.forEach((col, idx) => {
+      const cell = row[idx];
+      obj[col] = !cell || cell.type === "null" ? null : (cell.value ?? null);
+    });
+    return obj;
+  });
+}
+
+function rowToPurchase(row: Record<string, string | null>): PeachPurchaseRecord {
+  const rawTier = row.tier ?? "PEACH_1_DEVICE";
   const tier: PeachTierId = isValidPeachTier(rawTier) ? rawTier : "PEACH_1_DEVICE";
   return {
-    purchaseId: String(row.order_id),
-    paddleTransactionId: row.paddle_transaction_id ? String(row.paddle_transaction_id) : null,
-    paddlePriceId: row.paddle_price_id ? String(row.paddle_price_id) : null,
-    amount: row.amount ? String(row.amount) : null,
-    currency: row.currency ? String(row.currency) : null,
+    purchaseId: row.order_id ?? "",
+    paddleTransactionId: row.paddle_transaction_id ?? null,
+    paddlePriceId: row.paddle_price_id ?? null,
+    amount: row.amount ?? null,
+    currency: row.currency ?? null,
     product: "atmos-peach",
     tier,
     maxDevices: Number(row.max_devices ?? PEACH_TIERS[tier].maxDevices),
-    email: String(row.email),
-    status: String(row.status) as PeachPurchaseRecord["status"],
-    keygenLicenseId: row.keygen_license_id ? String(row.keygen_license_id) : null,
-    deliveryStatus: String(row.delivery_status) as PeachPurchaseRecord["deliveryStatus"],
+    email: row.email ?? "",
+    status: (row.status ?? "pending") as PeachPurchaseRecord["status"],
+    keygenLicenseId: row.keygen_license_id ?? null,
+    deliveryStatus: (row.delivery_status ?? "pending") as PeachPurchaseRecord["deliveryStatus"],
   };
 }
 
-export class D1PeachStore implements PeachStore {
-  constructor(private db: D1DatabaseLike) {}
+export class TursoPeachStore implements PeachStore {
+  private httpUrl: string;
+
+  constructor(databaseUrl: string, private authToken: string) {
+    this.httpUrl = databaseUrl.replace(/^libsql:\/\//, "https://").replace(/\/+$/, "");
+  }
+
+  private async query(sql: string, args: Array<string | number | null | undefined> = []) {
+    const res = await fetch(`${this.httpUrl}/v2/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.authToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        requests: [
+          {
+            type: "execute",
+            stmt: { sql, args: args.map(toTursoArg) },
+          },
+          { type: "close" },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`Turso database request failed (${res.status}).`);
+    }
+    const data = (await res.json()) as {
+      results?: Array<{
+        type?: string;
+        error?: { message?: string };
+        response?: {
+          result?: {
+            cols?: Array<{ name: string }>;
+            rows?: Array<Array<{ type: string; value?: string | null }>>;
+          };
+        };
+      }>;
+    };
+    const first = data.results?.[0];
+    if (first?.type === "error") {
+      throw new Error(first.error?.message || "Turso SQL error.");
+    }
+    return parseTursoRows(first?.response?.result ?? {});
+  }
 
   async createPurchase(purchase: PeachPurchaseRecord): Promise<void> {
-    await this.db
-      .prepare(
-        `INSERT INTO peach_orders (order_id, paddle_transaction_id, paddle_price_id, amount, currency, product, tier, max_devices, email, status, keygen_license_id, delivery_status)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
-      )
-      .bind(
+    await this.query(
+      `INSERT INTO peach_orders (order_id, paddle_transaction_id, paddle_price_id, amount, currency, product, tier, max_devices, email, status, keygen_license_id, delivery_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         purchase.purchaseId,
         purchase.paddleTransactionId,
         purchase.paddlePriceId,
@@ -67,45 +149,42 @@ export class D1PeachStore implements PeachStore {
         purchase.status,
         purchase.keygenLicenseId,
         purchase.deliveryStatus,
-      )
-      .run();
+      ],
+    );
   }
 
   async getPurchase(purchaseId: string): Promise<PeachPurchaseRecord | null> {
-    const row = await this.db
-      .prepare(`SELECT * FROM peach_orders WHERE order_id = ?1`)
-      .bind(purchaseId)
-      .first<Record<string, unknown>>();
-    return row ? rowToPurchase(row) : null;
+    const rows = await this.query(`SELECT * FROM peach_orders WHERE order_id = ? LIMIT 1`, [
+      purchaseId,
+    ]);
+    return rows[0] ? rowToPurchase(rows[0]) : null;
   }
 
   async getPurchaseByTransactionId(transactionId: string): Promise<PeachPurchaseRecord | null> {
-    const row = await this.db
-      .prepare(`SELECT * FROM peach_orders WHERE paddle_transaction_id = ?1`)
-      .bind(transactionId)
-      .first<Record<string, unknown>>();
-    return row ? rowToPurchase(row) : null;
+    const rows = await this.query(
+      `SELECT * FROM peach_orders WHERE paddle_transaction_id = ? LIMIT 1`,
+      [transactionId],
+    );
+    return rows[0] ? rowToPurchase(rows[0]) : null;
   }
 
   async updatePurchase(purchaseId: string, patch: Partial<PeachPurchaseRecord>): Promise<void> {
     const current = await this.getPurchase(purchaseId);
     if (!current) return;
-    await this.db
-      .prepare(
-        `UPDATE peach_orders
-         SET status = ?1,
-             paddle_transaction_id = ?2,
-             paddle_price_id = ?3,
-             amount = ?4,
-             currency = ?5,
-             tier = ?6,
-             max_devices = ?7,
-             keygen_license_id = ?8,
-             delivery_status = ?9,
-             updated_at = datetime('now')
-         WHERE order_id = ?10`,
-      )
-      .bind(
+    await this.query(
+      `UPDATE peach_orders
+       SET status = ?,
+           paddle_transaction_id = ?,
+           paddle_price_id = ?,
+           amount = ?,
+           currency = ?,
+           tier = ?,
+           max_devices = ?,
+           keygen_license_id = ?,
+           delivery_status = ?,
+           updated_at = datetime('now')
+       WHERE order_id = ?`,
+      [
         patch.status ?? current.status,
         patch.paddleTransactionId !== undefined
           ? patch.paddleTransactionId
@@ -118,49 +197,47 @@ export class D1PeachStore implements PeachStore {
         patch.keygenLicenseId !== undefined ? patch.keygenLicenseId : current.keygenLicenseId,
         patch.deliveryStatus ?? current.deliveryStatus,
         purchaseId,
-      )
-      .run();
+      ],
+    );
   }
 
   async hasWebhookEvent(eventId: string): Promise<boolean> {
-    const row = await this.db
-      .prepare(`SELECT event_id FROM webhook_events WHERE event_id = ?1`)
-      .bind(eventId)
-      .first();
-    return Boolean(row);
+    const rows = await this.query(`SELECT event_id FROM webhook_events WHERE event_id = ? LIMIT 1`, [
+      eventId,
+    ]);
+    return rows.length > 0;
   }
 
   async recordWebhookEvent(eventId: string, eventType: string): Promise<void> {
-    await this.db
-      .prepare(`INSERT OR IGNORE INTO webhook_events (event_id, event_type) VALUES (?1, ?2)`)
-      .bind(eventId, eventType)
-      .run();
+    await this.query(`INSERT OR IGNORE INTO webhook_events (event_id, event_type) VALUES (?, ?)`, [
+      eventId,
+      eventType,
+    ]);
   }
 
   async saveManageToken(tokenHash: string, email: string, expiresAt: number): Promise<void> {
-    await this.db
-      .prepare(`INSERT INTO manage_tokens (token_hash, email, expires_at) VALUES (?1, ?2, ?3)`)
-      .bind(tokenHash, email, expiresAt)
-      .run();
+    await this.query(`INSERT INTO manage_tokens (token_hash, email, expires_at) VALUES (?, ?, ?)`, [
+      tokenHash,
+      email,
+      expiresAt,
+    ]);
   }
 
   async getManageToken(tokenHash: string): Promise<{ email: string; expiresAt: number } | null> {
-    const row = await this.db
-      .prepare(`SELECT email, expires_at FROM manage_tokens WHERE token_hash = ?1`)
-      .bind(tokenHash)
-      .first<{ email: string; expires_at: number }>();
-    if (!row) return null;
-    return { email: row.email, expiresAt: Number(row.expires_at) };
+    const rows = await this.query(
+      `SELECT email, expires_at FROM manage_tokens WHERE token_hash = ? LIMIT 1`,
+      [tokenHash],
+    );
+    if (!rows[0] || !rows[0].email) return null;
+    return { email: rows[0].email, expiresAt: Number(rows[0].expires_at ?? 0) };
   }
 
   async getFulfilledPurchaseByEmail(email: string): Promise<PeachPurchaseRecord | null> {
-    const row = await this.db
-      .prepare(
-        `SELECT * FROM peach_orders WHERE email = ?1 AND status = 'fulfilled' AND keygen_license_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
-      )
-      .bind(email)
-      .first<Record<string, unknown>>();
-    return row ? rowToPurchase(row) : null;
+    const rows = await this.query(
+      `SELECT * FROM peach_orders WHERE email = ? AND status = 'fulfilled' AND keygen_license_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
+      [email],
+    );
+    return rows[0] ? rowToPurchase(rows[0]) : null;
   }
 }
 
