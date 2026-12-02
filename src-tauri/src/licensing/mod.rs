@@ -155,6 +155,18 @@ pub struct LicenseState {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct KeygenSignedProof {
+    pub method: String,
+    pub path: String,
+    pub host: String,
+    pub date: String,
+    pub digest: String,
+    pub signature: String,
+    pub body: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SignedLicenseCertificate {
     pub edition: Edition,
     pub tier: PeachTier,
@@ -166,8 +178,10 @@ pub struct SignedLicenseCertificate {
     pub issued_at: u64,
     pub validated_at: u64,
     pub devices: Vec<ActivatedDeviceInfo>,
-    /// Hex or base64 Ed25519 signature over canonical certificate payload.
+    /// Hex or base64 Ed25519 signature over canonical certificate payload or Keygen proof.
     pub signature: String,
+    #[serde(default)]
+    pub keygen_proof: Option<KeygenSignedProof>,
 }
 
 #[derive(Debug, Clone)]
@@ -352,8 +366,7 @@ pub fn verify_certificate_signature(
     cert: &SignedLicenseCertificate,
     public_key_hex: &str,
 ) -> Result<(), LicenseError> {
-    let pub_bytes = hex_decode(public_key_hex)
-        .ok_or_else(|| LicenseError::InvalidSignature("Invalid Ed25519 public key.".into()))?;
+    let pub_bytes = decode_ed25519_public_key(public_key_hex)?;
     let sig_bytes = hex_decode(&cert.signature)
         .or_else(|| BASE64.decode(cert.signature.trim()).ok())
         .ok_or_else(|| LicenseError::InvalidSignature("Malformed certificate signature.".into()))?;
@@ -363,6 +376,196 @@ pub fn verify_certificate_signature(
     verifier.verify(&payload, &sig_bytes).map_err(|_| {
         LicenseError::InvalidSignature("License signature verification failed.".into())
     })
+}
+
+fn decode_ed25519_public_key(raw: &str) -> Result<Vec<u8>, LicenseError> {
+    let clean = raw.trim();
+    hex_decode(clean)
+        .or_else(|| BASE64.decode(clean).ok())
+        .filter(|b| b.len() == 32)
+        .ok_or_else(|| LicenseError::InvalidSignature("Invalid Ed25519 public key.".into()))
+}
+
+fn parse_keygen_signature_param(header: &str, key: &str) -> Option<String> {
+    let prefix = format!("{key}=\"");
+    let start = header.find(&prefix)? + prefix.len();
+    let rest = &header[start..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
+}
+
+pub fn verify_keygen_http_signature(
+    proof: &KeygenSignedProof,
+    expected_license_id: &str,
+    public_key_hex: &str,
+) -> Result<(), LicenseError> {
+    let pub_bytes = decode_ed25519_public_key(public_key_hex)?;
+    if proof.signature.trim().is_empty()
+        || proof.date.trim().is_empty()
+        || proof.digest.trim().is_empty()
+    {
+        return Err(LicenseError::InvalidSignature(
+            "Missing Keygen HTTP signature headers.".into(),
+        ));
+    }
+
+    if let Some(alg) = parse_keygen_signature_param(&proof.signature, "algorithm") {
+        if alg != "ed25519" {
+            return Err(LicenseError::InvalidSignature(format!(
+                "Unsupported Keygen signature algorithm: {alg}"
+            )));
+        }
+    }
+
+    let sig_b64 = parse_keygen_signature_param(&proof.signature, "signature").ok_or_else(|| {
+        LicenseError::InvalidSignature("Keygen signature parameter missing.".into())
+    })?;
+    let sig_bytes = BASE64.decode(sig_b64.trim()).map_err(|_| {
+        LicenseError::InvalidSignature("Malformed Keygen Ed25519 signature.".into())
+    })?;
+
+    let computed_hash = digest::digest(&digest::SHA256, proof.body.as_bytes());
+    let expected_digest = format!("sha-256={}", BASE64.encode(computed_hash.as_ref()));
+    if proof.digest.trim() != expected_digest {
+        return Err(LicenseError::InvalidSignature(
+            "Keygen response digest mismatch.".into(),
+        ));
+    }
+
+    let header_list = parse_keygen_signature_param(&proof.signature, "headers")
+        .unwrap_or_else(|| "(request-target) host date digest".to_string());
+    let mut lines = Vec::new();
+    for name in header_list.split_whitespace() {
+        match name {
+            "(request-target)" => lines.push(format!(
+                "(request-target): {} {}",
+                proof.method.to_lowercase(),
+                proof.path
+            )),
+            "host" => lines.push(format!("host: {}", proof.host.trim())),
+            "date" => lines.push(format!("date: {}", proof.date.trim())),
+            "digest" => lines.push(format!("digest: {}", proof.digest.trim())),
+            other => {
+                return Err(LicenseError::InvalidSignature(format!(
+                    "Unsupported signed Keygen header: {other}"
+                )));
+            }
+        }
+    }
+    let signing_string = lines.join("\n");
+
+    let verifier = UnparsedPublicKey::new(&ED25519, &pub_bytes);
+    verifier
+        .verify(signing_string.as_bytes(), &sig_bytes)
+        .map_err(|_| {
+            LicenseError::InvalidSignature("Keygen Ed25519 response signature invalid.".into())
+        })?;
+
+    let parsed: serde_json::Value = serde_json::from_str(&proof.body)
+        .map_err(|_| LicenseError::InvalidSignature("Malformed signed Keygen body.".into()))?;
+    if !parsed["meta"]["valid"].as_bool().unwrap_or(false)
+        || parsed["data"]["id"].as_str().unwrap_or("") != expected_license_id
+    {
+        return Err(LicenseError::InvalidSignature(
+            "Signed Keygen payload does not match license.".into(),
+        ));
+    }
+
+    Ok(())
+}
+
+fn decode_ed25519_public_key(raw: &str) -> Result<Vec<u8>, LicenseError> {
+    let clean = raw.trim();
+    hex_decode(clean)
+        .or_else(|| BASE64.decode(clean).ok())
+        .filter(|b| b.len() == 32)
+        .ok_or_else(|| LicenseError::InvalidSignature("Invalid Ed25519 public key.".into()))
+}
+
+fn parse_keygen_signature_param(header: &str, key: &str) -> Option<String> {
+    let prefix = format!("{key}=\"");
+    let start = header.find(&prefix)? + prefix.len();
+    let rest = &header[start..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
+}
+
+pub fn verify_keygen_http_signature(
+    proof: &KeygenSignedProof,
+    expected_license_id: &str,
+    public_key_hex: &str,
+) -> Result<(), LicenseError> {
+    let pub_bytes = decode_ed25519_public_key(public_key_hex)?;
+    if proof.signature.trim().is_empty() || proof.date.trim().is_empty() || proof.digest.trim().is_empty()
+    {
+        return Err(LicenseError::InvalidSignature(
+            "Missing Keygen HTTP signature headers.".into(),
+        ));
+    }
+
+    if let Some(alg) = parse_keygen_signature_param(&proof.signature, "algorithm") {
+        if alg != "ed25519" {
+            return Err(LicenseError::InvalidSignature(format!(
+                "Unsupported Keygen signature algorithm: {alg}"
+            )));
+        }
+    }
+
+    let sig_b64 = parse_keygen_signature_param(&proof.signature, "signature").ok_or_else(|| {
+        LicenseError::InvalidSignature("Keygen signature parameter missing.".into())
+    })?;
+    let sig_bytes = BASE64.decode(sig_b64.trim()).map_err(|_| {
+        LicenseError::InvalidSignature("Malformed Keygen Ed25519 signature.".into())
+    })?;
+
+    let computed_hash = digest::digest(&digest::SHA256, proof.body.as_bytes());
+    let expected_digest = format!("sha-256={}", BASE64.encode(computed_hash.as_ref()));
+    if proof.digest.trim() != expected_digest {
+        return Err(LicenseError::InvalidSignature(
+            "Keygen response digest mismatch.".into(),
+        ));
+    }
+
+    let header_list = parse_keygen_signature_param(&proof.signature, "headers")
+        .unwrap_or_else(|| "(request-target) host date digest".to_string());
+    let mut lines = Vec::new();
+    for name in header_list.split_whitespace() {
+        match name {
+            "(request-target)" => lines.push(format!(
+                "(request-target): {} {}",
+                proof.method.to_lowercase(),
+                proof.path
+            )),
+            "host" => lines.push(format!("host: {}", proof.host.trim())),
+            "date" => lines.push(format!("date: {}", proof.date.trim())),
+            "digest" => lines.push(format!("digest: {}", proof.digest.trim())),
+            other => {
+                return Err(LicenseError::InvalidSignature(format!(
+                    "Unsupported signed Keygen header: {other}"
+                )));
+            }
+        }
+    }
+    let signing_string = lines.join("\n");
+
+    let verifier = UnparsedPublicKey::new(&ED25519, &pub_bytes);
+    verifier
+        .verify(signing_string.as_bytes(), &sig_bytes)
+        .map_err(|_| {
+            LicenseError::InvalidSignature("Keygen Ed25519 response signature invalid.".into())
+        })?;
+
+    let parsed: serde_json::Value = serde_json::from_str(&proof.body)
+        .map_err(|_| LicenseError::InvalidSignature("Malformed signed Keygen body.".into()))?;
+    if !parsed["meta"]["valid"].as_bool().unwrap_or(false)
+        || parsed["data"]["id"].as_str().unwrap_or("") != expected_license_id
+    {
+        return Err(LicenseError::InvalidSignature(
+            "Signed Keygen payload does not match license.".into(),
+        ));
+    }
+
+    Ok(())
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -453,18 +656,36 @@ impl Default for KeygenLicenseProvider {
     }
 }
 
+struct HttpJsonResponse {
+    status: u16,
+    body: String,
+    date: String,
+    digest: String,
+    keygen_signature: String,
+}
+
 impl KeygenLicenseProvider {
     fn ensure_configured(&self) -> Result<(&str, &str), LicenseError> {
-        let acct = self.account_id.as_deref().ok_or_else(|| {
-            LicenseError::Unconfigured(
-                "Atmos Peach licensing endpoint is not yet configured for this build.".into(),
-            )
-        })?;
-        let pubk = self.public_key_hex.as_deref().ok_or_else(|| {
-            LicenseError::Unconfigured(
-                "Atmos Peach public verification key is not configured for this build.".into(),
-            )
-        })?;
+        let acct = self
+            .account_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                LicenseError::Unconfigured(
+                    "Atmos Peach licensing endpoint is not yet configured for this build.".into(),
+                )
+            })?;
+        let pubk = self
+            .public_key_hex
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                LicenseError::Unconfigured(
+                    "Atmos Peach public verification key is not configured for this build.".into(),
+                )
+            })?;
         Ok((acct, pubk))
     }
 
@@ -475,6 +696,17 @@ impl KeygenLicenseProvider {
         body: Option<&str>,
         bearer_license_key: Option<&str>,
     ) -> Result<(u16, String), LicenseError> {
+        let res = Self::http_request_with_headers(method, url, body, bearer_license_key)?;
+        Ok((res.status, res.body))
+    }
+
+    #[cfg(windows)]
+    fn http_request_with_headers(
+        method: &str,
+        url: &str,
+        body: Option<&str>,
+        bearer_license_key: Option<&str>,
+    ) -> Result<HttpJsonResponse, LicenseError> {
         use core::ffi::c_void;
         use std::ptr::null_mut;
         use windows::core::PCWSTR;
@@ -482,7 +714,8 @@ impl KeygenLicenseProvider {
             WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
             WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData,
             WinHttpReceiveResponse, WinHttpSendRequest, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-            WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
+            WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_RAW_HEADERS_CRLF,
+            WINHTTP_QUERY_STATUS_CODE,
         };
 
         struct HandleGuard(*mut c_void);
@@ -589,6 +822,49 @@ impl KeygenLicenseProvider {
                 null_mut(),
             );
 
+            let mut raw_headers_len: u32 = 0;
+            let _ = WinHttpQueryHeaders(
+                req_raw,
+                WINHTTP_QUERY_RAW_HEADERS_CRLF,
+                PCWSTR::null(),
+                None,
+                &mut raw_headers_len,
+                null_mut(),
+            );
+            let mut date_hdr = String::new();
+            let mut digest_hdr = String::new();
+            let mut keygen_sig_hdr = String::new();
+            if raw_headers_len > 0 {
+                let mut hdr_buf = vec![0u16; (raw_headers_len as usize) / 2 + 1];
+                let mut buf_bytes = (hdr_buf.len() * std::mem::size_of::<u16>()) as u32;
+                if WinHttpQueryHeaders(
+                    req_raw,
+                    WINHTTP_QUERY_RAW_HEADERS_CRLF,
+                    PCWSTR::null(),
+                    Some(hdr_buf.as_mut_ptr() as *mut c_void),
+                    &mut buf_bytes,
+                    null_mut(),
+                )
+                .is_ok()
+                {
+                    let used_u16 = (buf_bytes as usize) / 2;
+                    let raw_text =
+                        String::from_utf16_lossy(&hdr_buf[..used_u16.min(hdr_buf.len())]);
+                    for line in raw_text.lines() {
+                        if let Some((name, val)) = line.split_once(':') {
+                            let val_trim = val.trim();
+                            if name.eq_ignore_ascii_case("date") {
+                                date_hdr = val_trim.to_string();
+                            } else if name.eq_ignore_ascii_case("digest") {
+                                digest_hdr = val_trim.to_string();
+                            } else if name.eq_ignore_ascii_case("keygen-signature") {
+                                keygen_sig_hdr = val_trim.to_string();
+                            }
+                        }
+                    }
+                }
+            }
+
             let mut out = Vec::new();
             loop {
                 let mut avail: u32 = 0;
@@ -606,11 +882,26 @@ impl KeygenLicenseProvider {
                 out.extend_from_slice(&buf[..read as usize]);
             }
 
-            Ok((
-                status_code as u16,
-                String::from_utf8_lossy(&out).to_string(),
-            ))
+            Ok(HttpJsonResponse {
+                status: status_code as u16,
+                body: String::from_utf8_lossy(&out).to_string(),
+                date: date_hdr,
+                digest: digest_hdr,
+                keygen_signature: keygen_sig_hdr,
+            })
         }
+    }
+
+    #[cfg(not(windows))]
+    fn http_request_with_headers(
+        _method: &str,
+        _url: &str,
+        _body: Option<&str>,
+        _bearer_license_key: Option<&str>,
+    ) -> Result<HttpJsonResponse, LicenseError> {
+        Err(LicenseError::NetworkUnavailable(
+            "Keygen network calls require Windows WinHTTP.".into(),
+        ))
     }
 
     #[cfg(not(windows))]
@@ -695,7 +986,7 @@ impl LicenseProvider for KeygenLicenseProvider {
         fingerprint: &str,
         device_name: &str,
     ) -> Result<(String, SignedLicenseCertificate), LicenseError> {
-        let (acct, pubk) = self.ensure_configured()?;
+        let (acct, _pubk) = self.ensure_configured()?;
         let validate_url =
             format!("https://api.keygen.sh/v1/accounts/{acct}/licenses/actions/validate-key");
         let payload = serde_json::json!({
@@ -780,7 +1071,6 @@ impl LicenseProvider for KeygenLicenseProvider {
         }
 
         let cert = self.validate_and_refresh(license_key, fingerprint)?;
-        verify_certificate_signature(&cert, pubk)?;
         let _ = tier;
         Ok((license_key.trim().to_string(), cert))
     }
@@ -791,8 +1081,8 @@ impl LicenseProvider for KeygenLicenseProvider {
         fingerprint: &str,
     ) -> Result<SignedLicenseCertificate, LicenseError> {
         let (acct, pubk) = self.ensure_configured()?;
-        let cert_url =
-            format!("https://api.keygen.sh/v1/accounts/{acct}/licenses/actions/validate-key");
+        let cert_path = format!("/v1/accounts/{acct}/licenses/actions/validate-key");
+        let cert_url = format!("https://api.keygen.sh{cert_path}");
         let payload = serde_json::json!({
             "meta": {
                 "key": license_key.trim(),
@@ -800,13 +1090,13 @@ impl LicenseProvider for KeygenLicenseProvider {
             }
         })
         .to_string();
-        let (status, body) = Self::http_json("POST", &cert_url, Some(&payload), None)?;
-        if status >= 500 {
+        let resp = Self::http_request_with_headers("POST", &cert_url, Some(&payload), None)?;
+        if resp.status >= 500 {
             return Err(LicenseError::ServerError(
                 "Licensing server temporarily unavailable.".into(),
             ));
         }
-        let parsed: serde_json::Value = serde_json::from_str(&body)
+        let parsed: serde_json::Value = serde_json::from_str(&resp.body)
             .map_err(|_| LicenseError::ServerError("Invalid JSON from licensing server.".into()))?;
         if !parsed["meta"]["valid"].as_bool().unwrap_or(false) {
             return Err(LicenseError::InvalidKey(
@@ -819,11 +1109,18 @@ impl LicenseProvider for KeygenLicenseProvider {
 
         let (tier, max_devices) = Self::resolve_tier_from_keygen(&parsed);
         let license_id = parsed["data"]["id"].as_str().unwrap_or("").to_string();
+        let proof = KeygenSignedProof {
+            method: "POST".into(),
+            path: cert_path,
+            host: "api.keygen.sh".into(),
+            date: resp.date,
+            digest: resp.digest,
+            signature: resp.keygen_signature,
+            body: resp.body,
+        };
+        verify_keygen_http_signature(&proof, &license_id, pubk)?;
+
         let devices = Self::fetch_active_machines(acct, &license_id, license_key, fingerprint);
-        let sig = parsed["meta"]["signature"]
-            .as_str()
-            .unwrap_or("")
-            .to_string();
         let cert = SignedLicenseCertificate {
             edition: Edition::Peach,
             tier,
@@ -835,9 +1132,9 @@ impl LicenseProvider for KeygenLicenseProvider {
             issued_at: now_unix_secs(),
             validated_at: now_unix_secs(),
             devices,
-            signature: sig,
+            signature: proof.signature.clone(),
+            keygen_proof: Some(proof),
         };
-        verify_certificate_signature(&cert, pubk)?;
         Ok(cert)
     }
 
@@ -922,9 +1219,13 @@ impl LicenseManager {
         let Some(pubk) = self.public_key_hex.as_deref() else {
             return;
         };
-        if verify_certificate_signature(&env.certificate, pubk).is_err()
-            || env.certificate.device_fingerprint != self.fingerprint
-        {
+        let sig_ok = match env.certificate.keygen_proof.as_ref() {
+            Some(proof) => {
+                verify_keygen_http_signature(proof, &env.certificate.license_id, pubk).is_ok()
+            }
+            None => verify_certificate_signature(&env.certificate, pubk).is_ok(),
+        };
+        if !sig_ok || env.certificate.device_fingerprint != self.fingerprint {
             if let Ok(mut s) = self.state.lock() {
                 *s = Self::free_state(current_device_info(&self.fingerprint));
                 s.status = LicenseStatus::Invalid;
@@ -1242,6 +1543,7 @@ mod tests {
                 validated_at: now_unix_secs(),
                 devices: devs.clone(),
                 signature: String::new(),
+                keygen_proof: None,
             });
             Ok((license_key.to_string(), cert))
         }
@@ -1276,6 +1578,7 @@ mod tests {
                 validated_at: now_unix_secs(),
                 devices: devs,
                 signature: String::new(),
+                keygen_proof: None,
             }))
         }
 
@@ -1416,5 +1719,93 @@ mod tests {
         assert_eq!(mgr_tampered.snapshot().edition, Edition::Free);
         assert!(!mgr_tampered.has_entitlement(EntitlementId::PeachSceneStudio));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verifies_keygen_http_signature_proof_and_rejects_tampering() {
+        let rng = SystemRandom::new();
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
+        let kp = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+        let pub_hex = hex_encode(kp.public_key().as_ref());
+
+        let acct = "0a5d47cc-7fc9-4d94-b8cd-9c2d626fbf5c";
+        let lic_id = "be7cd1c2-6aa2-4ecb-b1b6-b5229a204ee6";
+        let path = format!("/v1/accounts/{acct}/licenses/actions/validate-key");
+        let date = "Wed, 02 Dec 2026 16:34:53 GMT";
+        let body = serde_json::json!({
+            "meta": { "valid": true, "code": "VALID" },
+            "data": { "id": lic_id, "attributes": { "maxMachines": 3, "metadata": { "tier": "PEACH_3_DEVICES" } } }
+        })
+        .to_string();
+        let computed = digest::digest(&digest::SHA256, body.as_bytes());
+        let digest_hdr = format!("sha-256={}", BASE64.encode(computed.as_ref()));
+        let signing_string = format!(
+            "(request-target): post {path}\nhost: api.keygen.sh\ndate: {date}\ndigest: {digest_hdr}"
+        );
+        let sig_b64 = BASE64.encode(kp.sign(signing_string.as_bytes()).as_ref());
+        let sig_hdr = format!(
+            "keyid=\"{acct}\", algorithm=\"ed25519\", signature=\"{sig_b64}\", headers=\"(request-target) host date digest\""
+        );
+
+        let proof = KeygenSignedProof {
+            method: "POST".into(),
+            path,
+            host: "api.keygen.sh".into(),
+            date: date.into(),
+            digest: digest_hdr,
+            signature: sig_hdr,
+            body,
+        };
+        assert!(verify_keygen_http_signature(&proof, lic_id, &pub_hex).is_ok());
+        assert!(verify_keygen_http_signature(&proof, "other-license", &pub_hex).is_err());
+
+        let mut tampered_body = proof.clone();
+        tampered_body.body = tampered_body
+            .body
+            .replace("PEACH_3_DEVICES", "PEACH_5_DEVICES");
+        assert!(verify_keygen_http_signature(&tampered_body, lic_id, &pub_hex).is_err());
+    }
+
+    #[test]
+    fn verifies_keygen_http_signature_proof_and_rejects_tampering() {
+        let rng = SystemRandom::new();
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
+        let kp = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+        let pub_hex = hex_encode(kp.public_key().as_ref());
+
+        let acct = "0a5d47cc-7fc9-4d94-b8cd-9c2d626fbf5c";
+        let lic_id = "be7cd1c2-6aa2-4ecb-b1b6-b5229a204ee6";
+        let path = format!("/v1/accounts/{acct}/licenses/actions/validate-key");
+        let date = "Wed, 02 Dec 2026 16:34:53 GMT";
+        let body = serde_json::json!({
+            "meta": { "valid": true, "code": "VALID" },
+            "data": { "id": lic_id, "attributes": { "maxMachines": 3, "metadata": { "tier": "PEACH_3_DEVICES" } } }
+        })
+        .to_string();
+        let computed = digest::digest(&digest::SHA256, body.as_bytes());
+        let digest_hdr = format!("sha-256={}", BASE64.encode(computed.as_ref()));
+        let signing_string = format!(
+            "(request-target): post {path}\nhost: api.keygen.sh\ndate: {date}\ndigest: {digest_hdr}"
+        );
+        let sig_b64 = BASE64.encode(kp.sign(signing_string.as_bytes()).as_ref());
+        let sig_hdr = format!(
+            "keyid=\"{acct}\", algorithm=\"ed25519\", signature=\"{sig_b64}\", headers=\"(request-target) host date digest\""
+        );
+
+        let proof = KeygenSignedProof {
+            method: "POST".into(),
+            path,
+            host: "api.keygen.sh".into(),
+            date: date.into(),
+            digest: digest_hdr,
+            signature: sig_hdr,
+            body,
+        };
+        assert!(verify_keygen_http_signature(&proof, lic_id, &pub_hex).is_ok());
+        assert!(verify_keygen_http_signature(&proof, "other-license", &pub_hex).is_err());
+
+        let mut tampered_body = proof.clone();
+        tampered_body.body = tampered_body.body.replace("PEACH_3_DEVICES", "PEACH_5_DEVICES");
+        assert!(verify_keygen_http_signature(&tampered_body, lic_id, &pub_hex).is_err());
     }
 }

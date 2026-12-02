@@ -157,6 +157,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          ATMOS_KEYGEN_ACCOUNT_ID: ${{ vars.ATMOS_KEYGEN_ACCOUNT_ID || secrets.ATMOS_KEYGEN_ACCOUNT_ID || '0a5d47cc-7fc9-4d94-b8cd-9c2d626fbf5c' }}
+          ATMOS_KEYGEN_PUBLIC_KEY: ${{ vars.ATMOS_KEYGEN_PUBLIC_KEY || secrets.ATMOS_KEYGEN_PUBLIC_KEY }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Atmos ${{ github.ref_name }}"

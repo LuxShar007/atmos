@@ -72,7 +72,10 @@ impl AppState {
         let audio_engine = WindowsAudioEngine::new(on_audio, on_pulse);
         let license = LicenseManager::new(
             license_path,
-            KEYGEN_PUBLIC_KEY_HEX.map(String::from),
+            KEYGEN_PUBLIC_KEY_HEX
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from),
             Box::new(KeygenLicenseProvider::default()),
         );
 
