@@ -89,6 +89,22 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     expect(resolveTierFromPaddlePriceId(env, "pri_peach_5_dev")).toBe("PEACH_5_DEVICES");
     expect(resolveTierFromPaddlePriceId(env, "pri_unknown")).toBeNull();
 
+    const realSandboxEnv: PeachEnv = {
+      PADDLE_ENVIRONMENT: "sandbox",
+      PADDLE_PRICE_ID_PEACH_1_DEVICE: "pri_01m8v0kpvm78whf0w0e9fskxz5",
+      PADDLE_PRICE_ID_PEACH_3_DEVICES: "pri_01m8v0mt43qvweg1hpvbb4e1jq",
+      PADDLE_PRICE_ID_PEACH_5_DEVICES: "pri_01m8v0nsw5z7nanzqdza0kyd4j",
+    };
+    expect(resolveTierFromPaddlePriceId(realSandboxEnv, "pri_01m8v0kpvm78whf0w0e9fskxz5")).toBe(
+      "PEACH_1_DEVICE",
+    );
+    expect(resolveTierFromPaddlePriceId(realSandboxEnv, "pri_01m8v0mt43qvweg1hpvbb4e1jq")).toBe(
+      "PEACH_3_DEVICES",
+    );
+    expect(resolveTierFromPaddlePriceId(realSandboxEnv, "pri_01m8v0nsw5z7nanzqdza0kyd4j")).toBe(
+      "PEACH_5_DEVICES",
+    );
+
     const unconfigured = getPublicPeachConfig({});
     expect(unconfigured.tiers.every((t) => !t.configured && t.priceId === null)).toBe(true);
 
