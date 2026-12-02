@@ -8,6 +8,7 @@ import type { ReleaseMetadataStatus } from "@/services/releaseService";
 
 interface DownloadPageProps {
   release: PublishedReleaseInfo;
+  prerelease?: PublishedReleaseInfo | null;
   metadataStatus: ReleaseMetadataStatus;
   metadataError: string | null;
   onRefreshMetadata: () => void;
@@ -15,6 +16,7 @@ interface DownloadPageProps {
 
 export function DownloadPage({
   release,
+  prerelease = null,
   metadataStatus,
   metadataError,
   onRefreshMetadata,
@@ -80,6 +82,73 @@ export function DownloadPage({
           className="rounded-2xl border border-white/12 bg-white/[0.03] px-4 py-3 text-xs text-white/75"
         >
           {metadataError}
+        </div>
+      )}
+
+      {prerelease && (
+        <div className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-500/10 via-[#0E0E13] to-[#0E0E13] p-6 sm:p-7">
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium tracking-wider text-amber-300 uppercase">
+                  Preview / Release Candidate · {prerelease.tag}
+                </span>
+                <span className="rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                  Prerelease
+                </span>
+              </div>
+              <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
+                Atmos v{prerelease.version} (Test Build)
+              </h2>
+              <p className="mt-1.5 text-xs text-white/65">
+                {prerelease.architecture} · {prerelease.installerFormat} · {prerelease.installerSizeLabel} ·
+                Published {prerelease.publishedDate}
+              </p>
+              <p className="mt-2.5 text-xs leading-relaxed text-amber-100/80">
+                Warning: This is a pre-release test build for validating upcoming features and
+                Atmos Peach licensing. Beta updates (<code className="text-amber-200">latest-beta.json</code>)
+                are separate from stable releases.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+              {prerelease.installerAvailable && prerelease.installerUrl ? (
+                <a
+                  href={prerelease.installerUrl}
+                  download={INSTALLER_FILENAME}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-5 py-2.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/25"
+                >
+                  <Download className="h-4 w-4" />
+                  Download Test Build ({prerelease.tag})
+                </a>
+              ) : (
+                <span className="inline-flex items-center justify-center rounded-xl border border-white/12 bg-white/5 px-4 py-2.5 text-xs font-medium text-white/60">
+                  Test installer unavailable
+                </span>
+              )}
+              <div className="flex items-center gap-4 text-[11px] font-medium text-white/65">
+                {prerelease.checksumsAvailable && prerelease.checksumsUrl && (
+                  <a
+                    href={prerelease.checksumsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-white hover:underline"
+                  >
+                    SHA256SUMS.txt
+                  </a>
+                )}
+                <a
+                  href={prerelease.releaseUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 hover:text-white"
+                >
+                  Release Page ({prerelease.tag})
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

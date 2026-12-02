@@ -64,6 +64,7 @@ export function App() {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [release, setRelease] = useState<PublishedReleaseInfo>(STABLE_FALLBACK_RELEASE);
+  const [prerelease, setPrerelease] = useState<PublishedReleaseInfo | null>(null);
   const [stableChangelog, setStableChangelog] = useState<ChangelogEntry[]>(CHANGELOG);
   const [betaChangelog, setBetaChangelog] = useState<ChangelogEntry[]>([]);
   const [metadataStatus, setMetadataStatus] = useState<ReleaseMetadataStatus>("loading");
@@ -73,6 +74,7 @@ export function App() {
     setMetadataStatus("loading");
     const res = await fetchLatestStableRelease(force);
     setRelease(res.release);
+    setPrerelease(res.prerelease);
     setStableChangelog(res.stableChangelog);
     setBetaChangelog(res.betaChangelog);
     setMetadataStatus(res.status);
@@ -219,6 +221,7 @@ export function App() {
               {route === "download" && (
                 <DownloadPage
                   release={release}
+                  prerelease={prerelease}
                   metadataStatus={metadataStatus}
                   metadataError={metadataError}
                   onRefreshMetadata={() => void loadMetadata(true)}
