@@ -6,6 +6,7 @@ export function extractYouTubeVideoId(rawUrl: string): string | null {
 
   try {
     const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
     const host = url.hostname.toLowerCase().replace(/^www\./, "");
     let candidate: string | null = null;
 
