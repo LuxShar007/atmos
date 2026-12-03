@@ -151,6 +151,8 @@ pub struct AppSettings {
     #[serde(default = "default_showcase_mode")]
     pub wallpaper_showcase_mode: String,
     #[serde(default)]
+    pub wallpaper_youtube_video_url: String,
+    #[serde(default)]
     pub launch_on_startup: bool,
     #[serde(default)]
     pub wallpaper_edit_mode: bool,
@@ -188,6 +190,7 @@ impl Default for AppSettings {
             app_font_family: default_app_font(),
             auto_edge_light_on_playback: false,
             wallpaper_showcase_mode: default_showcase_mode(),
+            wallpaper_youtube_video_url: String::new(),
             launch_on_startup: false,
             wallpaper_edit_mode: false,
         }
@@ -226,6 +229,7 @@ pub struct AppSettingsPatch {
     pub app_font_family: Option<String>,
     pub auto_edge_light_on_playback: Option<bool>,
     pub wallpaper_showcase_mode: Option<String>,
+    pub wallpaper_youtube_video_url: Option<String>,
     pub launch_on_startup: Option<bool>,
     pub wallpaper_edit_mode: Option<bool>,
 }
