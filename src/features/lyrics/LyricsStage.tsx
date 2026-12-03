@@ -172,6 +172,17 @@ export function LyricsStage({
           const isCurrent = adjustedMs >= word.startMs && adjustedMs <= word.endMs;
           const hasStarted = adjustedMs >= word.startMs;
 
+          // Reveal lyric words strictly in playback order. Keep sung words in the line,
+          // but remove every not-yet-started word from both the visual stage and effects.
+          el.style.visibility = hasStarted ? "visible" : "hidden";
+          if (!hasStarted) {
+            el.style.opacity = "0";
+            el.style.transform = "none";
+            el.style.filter = "";
+            el.style.textShadow = "";
+            continue;
+          }
+
           el.style.setProperty("--w-fill", `${(clampedFill * 100).toFixed(2)}%`);
 
           if (reducedMotion) {
@@ -453,6 +464,9 @@ export function LyricsStage({
             const points: Array<{ x: number; y: number; active: boolean; current: boolean }> = [];
             for (let wIdx = 0; wIdx < activeLine.words.length; wIdx += 1) {
               const word = activeLine.words[wIdx]!;
+              // Constellation geometry contains only words already sung; never draw a
+              // teaser node or edge toward a future word.
+              if (adjustedMs < word.startMs) continue;
               const el = wordRefs.current.get(`${activeLine.id}:${wIdx}`);
               if (!el) continue;
               const r = el.getBoundingClientRect();
@@ -575,12 +589,6 @@ export function LyricsStage({
       : activeIndex >= 0
         ? parsed.lines[activeIndex]
         : parsed.lines[0];
-    const nextLine: LyricLine | undefined = waitingForVocal
-      ? parsed.lines[activeIndex < 0 ? 0 : activeIndex + 1]
-      : activeIndex >= 0
-        ? parsed.lines[activeIndex + 1]
-        : parsed.lines[1];
-
     const safePosX = Math.max(8, Math.min(92, posX));
     const safePosY = Math.max(12, Math.min(88, posY));
     const safeScale = Math.max(0.6, Math.min(2.4, scaleMultiplier));
@@ -671,6 +679,7 @@ export function LyricsStage({
                           if (el) wordRefs.current.set(key, el);
                           else wordRefs.current.delete(key);
                         }}
+                        style={{ opacity: 0, visibility: "hidden", transition: "opacity 180ms ease" }}
                         className={cn(
                           "will-change-transform",
                           motionPreset === "lens-fisheye"
@@ -699,11 +708,6 @@ export function LyricsStage({
             </div>
           )}
 
-          {nextLine && (
-            <div className="mt-8 max-w-3xl text-[20px] font-medium text-white/30 blur-[0.4px] transition-all duration-500">
-              {nextLine.text}
-            </div>
-          )}
         </div>
         </div>
       </div>
