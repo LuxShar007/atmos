@@ -654,6 +654,7 @@ export function LyricsStage({
           {activeLine && (
             <div
               key={activeLine.id}
+              data-lyrics-drag-surface="true"
               style={{ fontSize: `clamp(${40 * safeScale}px, ${4 * safeScale}vw, ${52 * safeScale}px)` }}
               className="text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
             >
