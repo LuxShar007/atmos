@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Activity, Maximize2, Minimize2, Pause, Play } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
+import { PeachNotice } from "@/components/PeachNotice";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { getSceneDescriptor, SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
+import { FREE_SCENES, isSceneUnlocked } from "@/lib/entitlements";
 import { isDesktopRuntime } from "@/services/tauriBridge";
 import type { AppSnapshot, MediaCommandAction, SceneId } from "@/types/contracts";
 
@@ -117,40 +119,94 @@ export function AtmospherePage({
       </GlassSurface>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <GlassSurface className="lg:col-span-8 p-5">
-          <div className="mb-3 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
-            Scenes
+        <GlassSurface className="lg:col-span-8 space-y-5 p-5">
+          <div>
+            <div className="mb-2.5 flex items-center justify-between">
+              <span className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                Free Scenes
+              </span>
+              <span className="rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[var(--atmos-text-secondary)]">
+                Included
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {SCENE_CATALOG.filter((s) => FREE_SCENES.has(s.id)).map((scene) => {
+                const selected = scene.id === snapshot.scene.activeSceneId;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    onClick={() => onSelectScene(scene.id)}
+                    className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
+                      selected
+                        ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.16)]"
+                        : "border-[var(--atmos-border-subtle)] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      {scene.palette.slice(1).map((hex) => (
+                        <span
+                          key={hex}
+                          style={{ backgroundColor: hex }}
+                          className="h-2.5 w-2.5 rounded-full border border-white/15"
+                        />
+                      ))}
+                    </div>
+                    <div className="mt-3 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                      {scene.name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {SCENE_CATALOG.map((scene) => {
-              const selected = scene.id === snapshot.scene.activeSceneId;
-              return (
-                <button
-                  key={scene.id}
-                  type="button"
-                  onClick={() => onSelectScene(scene.id)}
-                  className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
-                    selected
-                      ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.16)]"
-                      : "border-[var(--atmos-border-subtle)] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    {scene.palette.slice(1).map((hex) => (
-                      <span
-                        key={hex}
-                        style={{ backgroundColor: hex }}
-                        className="h-2.5 w-2.5 rounded-full border border-white/15"
-                      />
-                    ))}
-                  </div>
-                  <div className="mt-3 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
-                    {scene.name}
-                  </div>
-                </button>
-              );
-            })}
+
+          <div className="border-t border-white/[0.08] pt-4">
+            <div className="mb-2.5 flex items-center justify-between">
+              <span className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                Atmos Peach Scenes
+              </span>
+              <span className="rounded-full border border-amber-300/35 bg-amber-400/12 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                {isSceneUnlocked(snapshot, "aurora") ? "Peach Unlocked" : "Atmos Peach"}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {SCENE_CATALOG.filter((s) => !FREE_SCENES.has(s.id)).map((scene) => {
+                const selected = scene.id === snapshot.scene.activeSceneId;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    onClick={() => onSelectScene(scene.id)}
+                    className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
+                      selected
+                        ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.16)]"
+                        : "border-[var(--atmos-border-subtle)] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        {scene.palette.slice(1).map((hex) => (
+                          <span
+                            key={hex}
+                            style={{ backgroundColor: hex }}
+                            className="h-2.5 w-2.5 rounded-full border border-white/15"
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[10px] font-medium text-amber-200/80">Peach</span>
+                    </div>
+                    <div className="mt-3 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                      {scene.name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+          {!isSceneUnlocked(snapshot, "aurora") && (
+            <PeachNotice feature="Aurora & Pulse scenes" />
+          )}
         </GlassSurface>
 
         <GlassSurface className="lg:col-span-4 space-y-5 p-5">

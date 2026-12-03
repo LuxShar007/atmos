@@ -1,7 +1,7 @@
 {
   "name": "atmos-desktop",
   "private": true,
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Atmos desktop experience engine (provisional product name) built with Tauri 2, Rust, React, and TypeScript.",
   "license": "MPL-2.0",
   "type": "module",
@@ -19,12 +19,12 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "lucide-react": "^1.85.0",
     "motion": "^14.14.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@vercel/analytics": "^2.0.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

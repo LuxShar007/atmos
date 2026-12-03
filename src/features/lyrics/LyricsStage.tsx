@@ -7,7 +7,7 @@ import type { LyricsMotionPreset } from "@/types/contracts";
 import type { LyricsClockAnchor } from "@/hooks/useLyricsEngine";
 
 export type LyricsSizeScale = "compact" | "standard" | "stage";
-export type LyricsAlignment = "left" | "center";
+export type LyricsAlignment = "left" | "center" | "right";
 
 interface LyricsStageProps {
   parsed: ParsedLyrics;
@@ -24,6 +24,10 @@ interface LyricsStageProps {
   suspended?: boolean;
   fullscreen?: boolean;
   desktopOneByOne?: boolean;
+  starNodeSpacing?: number;
+  scaleMultiplier?: number;
+  posX?: number;
+  posY?: number;
 }
 
 const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }> = {
@@ -47,6 +51,10 @@ export function LyricsStage({
   suspended = false,
   fullscreen = false,
   desktopOneByOne = false,
+  starNodeSpacing = 1.0,
+  scaleMultiplier = 1.0,
+  posX = 50,
+  posY = 50,
 }: LyricsStageProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const starCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -92,7 +100,7 @@ export function LyricsStage({
         stageEl.style.setProperty("--beat-bass", bass.toFixed(3));
         stageEl.style.setProperty("--beat-mid", mid.toFixed(3));
         stageEl.style.setProperty("--line-progress", evalState.lineProgress.toFixed(3));
-        if (desktopOneByOne && !reducedMotion) {
+        if (desktopOneByOne && !reducedMotion && motionPreset !== "lens-fisheye") {
           const t = nowMs / 1000;
           const mult =
             motionPreset === "orbit-drift" ||
@@ -105,6 +113,8 @@ export function LyricsStage({
           const sy = (Math.cos(t * 0.37) * 34 * mult * motionIntensity).toFixed(1);
           const srot = (Math.sin(t * 0.31) * 1.4 * mult).toFixed(2);
           stageEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) rotate(${srot}deg)`;
+        } else if (stageEl.style.transform && motionPreset === "lens-fisheye") {
+          stageEl.style.transform = "";
         }
       }
 
@@ -119,6 +129,36 @@ export function LyricsStage({
       if (activeLine && parsed.synced) {
         const adjustedMs = playbackMs + parsed.offsetMs;
         const timeSec = nowMs / 1000;
+        const spacing = Math.max(0.6, Math.min(2.6, starNodeSpacing));
+
+        // Continuous monotonic focal index across words & inter-word gaps so lens-fisheye glides smoothly bottom-to-top
+        let currentWordIdx = 0;
+        const wordCount = activeLine.words.length;
+        for (let i = 0; i < wordCount; i += 1) {
+          if (adjustedMs >= activeLine.words[i]!.startMs) {
+            currentWordIdx = i;
+          } else {
+            break;
+          }
+        }
+        let fisheyeCursor = currentWordIdx;
+        if (wordCount > 0) {
+          const curWord = activeLine.words[currentWordIdx]!;
+          const nextWord = activeLine.words[currentWordIdx + 1];
+          const wordSpan = Math.max(90, curWord.endMs - curWord.startMs);
+          if (adjustedMs < curWord.startMs) {
+            fisheyeCursor = 0;
+          } else if (nextWord) {
+            const totalStep = Math.max(110, nextWord.startMs - curWord.startMs);
+            const rawP = Math.max(0, Math.min(1, (adjustedMs - curWord.startMs) / totalStep));
+            const easeOut = rawP < 0.55 ? rawP * 0.25 : 0.1375 + ((rawP - 0.55) / 0.45) * 0.8625;
+            fisheyeCursor = currentWordIdx + easeOut;
+          } else {
+            const pEnd = Math.max(0, Math.min(1, (adjustedMs - curWord.startMs) / wordSpan));
+            fisheyeCursor = currentWordIdx + pEnd * 0.22;
+          }
+        }
+        const fisheyeCenterIdx = Math.round(fisheyeCursor);
 
         for (let wIdx = 0; wIdx < activeLine.words.length; wIdx += 1) {
           const word = activeLine.words[wIdx]!;
@@ -151,53 +191,111 @@ export function LyricsStage({
             if (el.style.filter) el.style.filter = "";
           }
 
-          if (motionPreset === "spring-wave") {
+          if (motionPreset === "fluid-focus") {
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
-            const continuous = Math.sin(timeSec * 3.8 + wIdx * 0.65) * 2.2 * motionIntensity;
-            const yOffset = (-crest * 7 * motionIntensity + continuous).toFixed(2);
-            const scale = (1 + crest * 0.08 * motionIntensity + bass * 0.04).toFixed(3);
-            el.style.transform = `translate3d(0, ${yOffset}px, 0) scale(${scale})`;
-            el.style.opacity = hasStarted ? "1" : "0.62";
-          } else if (motionPreset === "karaoke-glide") {
-            const lift = (isCurrent ? -2.5 * Math.sin(fill * Math.PI) * motionIntensity : 0).toFixed(2);
-            el.style.transform = `translate3d(0, ${lift}px, 0)`;
-            el.style.opacity = "1";
-          } else if (motionPreset === "pulse-kinetic") {
-            const wordPop = isCurrent ? Math.sin(fill * Math.PI) * 0.07 : 0;
-            const beatScale = 1 + bass * 0.14 * motionIntensity + wordPop;
-            const yShift = (-(bass * 5 + mid * 2) * motionIntensity).toFixed(2);
-            el.style.transform = `translate3d(0, ${yShift}px, 0) scale(${beatScale.toFixed(3)})`;
+            const push = (wIdx - currentWordIdx) * 4.5 * (isCurrent ? 0 : crest > 0 ? 1 : 0.35);
+            const focusScale = isCurrent
+              ? 1.16 + crest * 0.08 * motionIntensity + bass * 0.04
+              : hasStarted
+                ? 0.94
+                : 0.88;
+            const yShift = isCurrent ? -6 * motionIntensity : 0;
+            el.style.transform = `translate3d(${push.toFixed(1)}px, ${yShift.toFixed(2)}px, 0) scale(${focusScale.toFixed(3)})`;
+            el.style.filter = isCurrent
+              ? "drop-shadow(0 6px 20px rgba(var(--atmos-accent-rgb), 0.7))"
+              : !hasStarted
+                ? "blur(1.1px)"
+                : "";
+            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.78" : "0.42";
+          } else if (motionPreset === "spring-wave") {
+            const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
+            const wavePhase = timeSec * 4.2 - wIdx * 0.72;
+            const continuous = Math.sin(wavePhase) * 9.5 * motionIntensity;
+            const yOffset = (-crest * 16 * motionIntensity + continuous).toFixed(2);
+            const rot = (Math.cos(wavePhase) * 4.8 * motionIntensity).toFixed(2);
+            const scale = (1 + crest * 0.22 * motionIntensity + bass * 0.05).toFixed(3);
+            el.style.transform = `translate3d(0, ${yOffset}px, 0) rotate(${rot}deg) scale(${scale})`;
             el.style.opacity = hasStarted ? "1" : "0.52";
+          } else if (motionPreset === "karaoke-glide") {
+            const glideX = hasStarted ? 0 : 14 * motionIntensity;
+            const arcY = isCurrent ? -10 * Math.sin(fill * Math.PI) * motionIntensity : 0;
+            const scale = isCurrent ? 1.12 + Math.sin(fill * Math.PI) * 0.06 : hasStarted ? 1 : 0.94;
+            el.style.transform = `translate3d(${glideX.toFixed(1)}px, ${arcY.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+            el.style.filter = isCurrent
+              ? "drop-shadow(0 0 14px rgba(var(--atmos-highlight-rgb), 0.75))"
+              : "";
+            el.style.opacity = hasStarted ? "1" : "0.48";
+          } else if (motionPreset === "pulse-kinetic") {
+            const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
+            const beatScale = 1 + bass * 0.26 * motionIntensity + crest * 0.24 * motionIntensity;
+            const tilt = (wIdx % 2 === 0 ? -1 : 1) * (2.5 + bass * 4.5) * motionIntensity;
+            const spread = (wIdx - currentWordIdx) * bass * 7 * motionIntensity;
+            const yShift = (-(bass * 12 + crest * 8 + mid * 4) * motionIntensity).toFixed(2);
+            el.style.transform = `translate3d(${spread.toFixed(1)}px, ${yShift}px, 0) rotate(${tilt.toFixed(2)}deg) scale(${beatScale.toFixed(3)})`;
+            el.style.opacity = hasStarted ? "1" : "0.42";
+          } else if (motionPreset === "cinematic-3d") {
+            const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
+            const zPush = isCurrent
+              ? 65 * crest * motionIntensity
+              : hasStarted
+                ? -10
+                : -34 * motionIntensity;
+            const rotX = isCurrent ? 0 : hasStarted ? 12 : -26;
+            const rotY = (wIdx - currentWordIdx) * -5.5 * motionIntensity;
+            const scale = isCurrent ? 1.18 + crest * 0.1 : hasStarted ? 0.96 : 0.86;
+            el.style.transform = `perspective(720px) translate3d(0, ${isCurrent ? (-4 * crest).toFixed(1) : "0"}px, ${zPush.toFixed(1)}px) rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.8" : "0.34";
+          } else if (motionPreset === "spotlight-stage") {
+            const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
+            const spread = (wIdx - currentWordIdx) * 8 * motionIntensity;
+            const scale = isCurrent
+              ? 1.28 + crest * 0.14 * motionIntensity
+              : 0.78;
+            el.style.transform = `translate3d(${spread.toFixed(1)}px, ${isCurrent ? -6 : 2}px, 0) scale(${scale.toFixed(3)})`;
+            el.style.filter = isCurrent
+              ? "drop-shadow(0 0 24px rgba(255,255,255,0.85)) drop-shadow(0 0 36px rgba(var(--atmos-accent-rgb), 0.75))"
+              : "blur(1.4px)";
+            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.34" : "0.22";
           } else if (motionPreset === "typewriter-reveal") {
-            el.style.opacity = hasStarted ? (isCurrent ? "1" : "0.94") : "0.14";
-            const snapY = hasStarted ? "0px" : "6px";
-            el.style.transform = `translate3d(0, ${snapY}, 0)`;
+            const stampPop = isCurrent ? Math.max(0, 1 - fill * 3.2) : 0;
+            el.style.opacity = hasStarted ? (isCurrent ? "1" : "0.94") : "0.04";
+            const snapY = hasStarted ? (-stampPop * 10 * motionIntensity).toFixed(1) : "-14";
+            const scale = hasStarted ? (1 + stampPop * 0.22).toFixed(3) : "0.75";
+            el.style.transform = `translate3d(0, ${snapY}px, 0) scale(${scale})`;
           } else if (motionPreset === "ambient-drift") {
-            const floatY = (Math.sin(timeSec * 1.4 + wIdx * 0.5) * 3.5 * motionIntensity).toFixed(2);
-            const letterGlow = 1 + Math.sin(timeSec * 1.8 + wIdx) * 0.015;
-            el.style.transform = `translate3d(0, ${floatY}px, 0) scale(${letterGlow.toFixed(3)})`;
-            el.style.opacity = hasStarted ? "1" : "0.68";
+            const phaseA = timeSec * 1.15 + wIdx * 0.85;
+            const floatX = (Math.cos(phaseA * 0.9) * 14 * motionIntensity).toFixed(2);
+            const floatY = (Math.sin(phaseA * 1.3) * 15 * motionIntensity).toFixed(2);
+            const tilt = (Math.sin(phaseA * 0.7) * 4.2 * motionIntensity).toFixed(2);
+            const letterGlow = 1 + (isCurrent ? 0.1 : Math.sin(timeSec * 1.8 + wIdx) * 0.04);
+            el.style.transform = `translate3d(${floatX}px, ${floatY}px, 0) rotate(${tilt}deg) scale(${letterGlow.toFixed(3)})`;
+            el.style.opacity = hasStarted ? "1" : "0.52";
           } else if (motionPreset === "paper-comic") {
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
-            const baseTilt = wIdx % 2 === 0 ? -2.4 : 2.1;
-            const tilt = (baseTilt + (wIdx % 3 === 0 ? 1.8 : -1.8) * crest * motionIntensity).toFixed(2);
-            const popScale = (1 + crest * 0.14 * motionIntensity + bass * 0.05).toFixed(3);
-            const jumpY = (-crest * 6.5 * motionIntensity).toFixed(2);
+            const baseTilt = wIdx % 2 === 0 ? -4.2 : 3.8;
+            const tilt = (baseTilt + (wIdx % 3 === 0 ? 3.2 : -3.2) * crest * motionIntensity).toFixed(2);
+            const popScale = (1 + crest * 0.24 * motionIntensity + bass * 0.08).toFixed(3);
+            const jumpY = (-crest * 12 * motionIntensity).toFixed(2);
             el.style.transform = `translate3d(0, ${jumpY}px, 0) rotate(${tilt}deg) scale(${popScale})`;
-            el.style.opacity = hasStarted ? "1" : "0.24";
+            el.style.opacity = hasStarted ? "1" : "0.18";
           } else if (motionPreset === "star-nodes") {
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
             const stageW = wrapperRef.current?.clientWidth ?? 640;
             const stageH = wrapperRef.current?.clientHeight ?? 360;
-            const maxSpreadX = Math.min(180, stageW * 0.2);
-            const maxSpreadY = Math.min(82, stageH * 0.18);
+            const totalWords = Math.max(1, activeLine.words.length - 1);
+            const normX = activeLine.words.length > 1 ? wIdx / totalWords - 0.5 : 0;
+            const maxSpreadX = Math.min(stageW * 0.42, 185 * spacing);
+            const maxSpreadY = Math.min(stageH * 0.36, 95 * spacing);
             const seed = wIdx * 2.31 + activeLine.startMs * 0.0017;
-            const spreadX = Math.sin(seed) * maxSpreadX * motionIntensity;
-            const spreadY = Math.cos(seed * 1.43 + 0.7) * maxSpreadY * motionIntensity;
-            const driftX = (spreadX + Math.sin(timeSec * 1.3 + wIdx * 1.1) * 4.0 * motionIntensity).toFixed(2);
+            const spreadX =
+              (normX * maxSpreadX * 0.85 + Math.sin(seed) * maxSpreadX * 0.42) * motionIntensity;
+            const zigzagY = (wIdx % 2 === 0 ? -1 : 1) * maxSpreadY * 0.48 * spacing;
+            const spreadY =
+              (zigzagY + Math.cos(seed * 1.43 + 0.7) * maxSpreadY * 0.52) * motionIntensity;
+            const driftX = (spreadX + Math.sin(timeSec * 1.3 + wIdx * 1.1) * 3.5 * motionIntensity).toFixed(2);
             const driftY = (
               spreadY +
-              Math.cos(timeSec * 1.15 + wIdx * 0.9) * 3.5 * motionIntensity -
+              Math.cos(timeSec * 1.15 + wIdx * 0.9) * 3.0 * motionIntensity -
               crest * 5.0 * motionIntensity
             ).toFixed(2);
             const scale = isCurrent
@@ -212,32 +310,24 @@ export function LyricsStage({
               : "";
             el.style.opacity = isCurrent ? "1" : hasStarted ? "0.74" : "0.14";
           } else if (motionPreset === "cloud-drift") {
-            const cloudY = (
-              Math.sin(timeSec * 1.15 + wIdx * 0.6) *
-              5.2 *
-              motionIntensity
-            ).toFixed(2);
-            const cloudX = (
-              Math.cos(timeSec * 0.75 + wIdx * 0.4) *
-              2.6 *
-              motionIntensity
-            ).toFixed(2);
-            el.style.transform = `translate3d(${cloudX}px, ${cloudY}px, 0) scale(${(
-              1 + (isCurrent ? 0.04 * Math.sin(fill * Math.PI) : 0)
-            ).toFixed(3)})`;
-            el.style.opacity = hasStarted ? "1" : "0.52";
+            const p = timeSec * 0.95 + wIdx * 0.65;
+            const cloudY = (Math.sin(p) * 14 * motionIntensity - (isCurrent ? 6 : 0)).toFixed(2);
+            const cloudX = (Math.cos(p * 0.72) * 16 * motionIntensity).toFixed(2);
+            const blurPx = hasStarted ? (isCurrent ? 0 : 1.1) : 3.4;
+            const cloudScale = 0.9 + (isCurrent ? 0.22 : Math.sin(p) * 0.06);
+            el.style.transform = `translate3d(${cloudX}px, ${cloudY}px, 0) scale(${cloudScale.toFixed(3)})`;
+            el.style.filter = blurPx > 0.2 ? `blur(${blurPx.toFixed(1)}px)` : "";
+            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.72" : "0.32";
           } else if (motionPreset === "wind-sweep") {
-            const windSweepX = hasStarted
-              ? (Math.sin(timeSec * 2.2 + wIdx * 0.45) * 2.5 * motionIntensity).toFixed(2)
-              : (16 * motionIntensity).toFixed(2);
+            const gust = hasStarted ? (isCurrent ? (1 - fill) * 12 : 0) : 38 * motionIntensity;
+            const windSweepX = (gust + Math.sin(timeSec * 2.5 + wIdx * 0.45) * 4 * motionIntensity).toFixed(2);
             const windLiftY = (
-              Math.cos(timeSec * 2.6 + wIdx * 0.5) *
-              2.2 *
-              motionIntensity
+              (hasStarted ? -3 : 6) +
+              Math.cos(timeSec * 2.8 + wIdx * 0.5) * 6 * motionIntensity
             ).toFixed(2);
-            const skew = hasStarted ? (-4 * (1 - fill) * motionIntensity).toFixed(2) : "-8.5";
+            const skew = hasStarted ? (-9 * (1 - fill) * motionIntensity).toFixed(2) : "-18.0";
             el.style.transform = `translate3d(${windSweepX}px, ${windLiftY}px, 0) skewX(${skew}deg)`;
-            el.style.opacity = hasStarted ? "1" : "0.3";
+            el.style.opacity = hasStarted ? "1" : "0.22";
           } else if (motionPreset === "orbit-drift") {
             const ox = (Math.cos(timeSec * 1.35 + wIdx * 0.9) * 10 * motionIntensity).toFixed(2);
             const oy = (Math.sin(timeSec * 1.75 + wIdx * 0.75) * 9 * motionIntensity).toFixed(2);
@@ -307,28 +397,32 @@ export function LyricsStage({
             el.style.textShadow = "";
             el.style.opacity = hasStarted ? (0.45 + fill * 0.55).toFixed(2) : "0.28";
           } else if (motionPreset === "lens-fisheye") {
-            const currentIdx = Math.max(
-              0,
-              activeLine.words.findIndex((w) => adjustedMs >= w.startMs && adjustedMs <= w.endMs),
-            );
-            const dist = wIdx - currentIdx;
+            const dist = wIdx - fisheyeCursor;
             const absDist = Math.abs(dist);
-            const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
-            const barrelScale = isCurrent
-              ? 1.46 + crest * 0.24 + bass * 0.12
-              : Math.max(0.58, 1.0 - absDist * 0.16);
-            const barrelY = isCurrent
-              ? -crest * 4 * motionIntensity
-              : Math.sign(dist) * Math.pow(absDist, 1.15) * 3.5 * motionIntensity;
-            const trail = isCurrent ? (1 - fill) * 7 * motionIntensity : absDist * 1.4;
-            el.style.transform = `translate3d(0, ${barrelY.toFixed(2)}px, 0) scale(${barrelScale.toFixed(3)})`;
+            const isFocal = wIdx === fisheyeCenterIdx || absDist < 0.48;
+            const focalProximity = Math.max(0, 1 - absDist / 1.15);
+            const stepY =
+              (desktopOneByOne ? 74 : sizeScale === "stage" ? 64 : 52) *
+              Math.max(0.75, motionIntensity);
+            const lensCurveY = Math.sign(dist) * Math.pow(absDist, 0.84) * stepY;
+            const barrelScale =
+              0.54 + Math.pow(focalProximity, 1.45) * (1.1 + bass * 0.16 * motionIntensity);
+            const barrelArcX =
+              Math.sign(dist) *
+              Math.sin(Math.min(1.5, absDist) * 0.9) *
+              (alignment === "left" ? 18 : alignment === "right" ? -18 : 0);
+            const lensTilt = dist * (alignment === "left" ? 4.2 : alignment === "right" ? -4.2 : 0);
+            el.style.transform = `translate3d(calc(-50% + ${barrelArcX.toFixed(1)}px), calc(-50% + ${lensCurveY.toFixed(2)}px), 0) rotate(${lensTilt.toFixed(1)}deg) scale(${barrelScale.toFixed(3)})`;
             el.style.textShadow = "";
-            el.style.filter = isCurrent
-              ? trail > 0.6
-                ? `drop-shadow(0 ${(-trail).toFixed(1)}px 0 rgba(255,255,255,0.34)) drop-shadow(0 ${trail.toFixed(1)}px 0 rgba(184,169,255,0.36))`
-                : "drop-shadow(0 0 16px rgba(255,255,255,0.5))"
-              : `blur(${Math.min(2.6, absDist * 0.85).toFixed(2)}px)`;
-            el.style.opacity = isCurrent ? "1" : hasStarted ? "0.48" : "0.32";
+            el.style.filter = isFocal
+              ? "drop-shadow(0 0 22px rgba(255,255,255,0.88)) drop-shadow(0 0 36px rgba(var(--atmos-accent-rgb), 0.72))"
+              : `blur(${Math.min(4.2, absDist * 1.15).toFixed(2)}px)`;
+            el.style.opacity =
+              absDist > 2.45
+                ? "0"
+                : isFocal
+                  ? "1"
+                  : Math.max(0.14, 0.74 - absDist * 0.26).toFixed(2);
           } else {
             const subtleLift = (isCurrent ? -1.5 * motionIntensity : 0).toFixed(2);
             el.style.transform = `translate3d(0, ${subtleLift}px, 0)`;
@@ -446,6 +540,9 @@ export function LyricsStage({
     getPlaybackMs,
     beatReactive,
     motionIntensity,
+    sizeScale,
+    alignment,
+    starNodeSpacing,
     reducedMotion,
     suspended,
     desktopOneByOne,
@@ -484,10 +581,14 @@ export function LyricsStage({
         ? parsed.lines[activeIndex + 1]
         : parsed.lines[1];
 
+    const safePosX = Math.max(8, Math.min(92, posX));
+    const safePosY = Math.max(12, Math.min(88, posY));
+    const safeScale = Math.max(0.6, Math.min(2.4, scaleMultiplier));
+
     return (
       <div
         ref={wrapperRef}
-        className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-12 text-center"
+        className="relative h-full w-full overflow-hidden"
       >
         <LyricsEffectLayer
           motionPreset={motionPreset}
@@ -503,8 +604,31 @@ export function LyricsStage({
           />
         )}
         <div
+          style={{
+            left: `${safePosX}%`,
+            top: `${safePosY}%`,
+            transform: `translate(-${safePosX}%, -${safePosY}%) scale(${safeScale.toFixed(3)})`,
+            transformOrigin: `${safePosX}% ${safePosY}%`,
+          }}
+          className={cn(
+            "absolute z-10 w-max max-w-[min(90vw,70rem)] px-6",
+            alignment === "left"
+              ? "text-left"
+              : alignment === "right"
+                ? "text-right"
+                : "text-center",
+          )}
+        >
+        <div
           ref={stageRef}
-          className="relative z-10 flex max-w-5xl flex-col items-center justify-center will-change-transform"
+          className={cn(
+            "flex flex-col justify-center will-change-transform",
+            alignment === "left"
+              ? "items-start"
+              : alignment === "right"
+                ? "items-end"
+                : "items-center",
+          )}
         >
           {(inInterlude || waitingForVocal) && (
             <div ref={interludeRef} className="mb-6 flex items-center gap-3.5">
@@ -524,33 +648,46 @@ export function LyricsStage({
               className="text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
             >
               {parsed.synced && activeIndex >= 0 ? (
-                <p
-                  className={cn(
-                    "m-0 leading-[1.2]",
-                    motionPreset === "paper-comic" && "atmos-lyric-paper-comic",
+                <div className="relative">
+                  {motionPreset === "lens-fisheye" && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-1/2 top-1/2 z-0 h-[132px] w-[min(78vw,460px)] -translate-x-1/2 -translate-y-1/2 rounded-[999px] border border-white/15 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.12)_0%,rgba(var(--atmos-accent-rgb),0.08)_46%,transparent_76%)] shadow-[0_0_54px_rgba(var(--atmos-accent-rgb),0.22),inset_0_1px_18px_rgba(255,255,255,0.14)]"
+                    />
                   )}
-                >
-                  {activeLine.words.map((word, wIdx) => (
-                    <span
-                      key={`${activeLine.id}-dk-${wIdx}`}
-                      ref={(el) => {
-                        const key = `${activeLine.id}:${wIdx}`;
-                        if (el) wordRefs.current.set(key, el);
-                        else wordRefs.current.delete(key);
-                      }}
-                      className={cn(
-                        "inline-block will-change-transform whitespace-pre-wrap",
-                        motionPreset === "paper-comic"
-                          ? "atmos-lyric-paper-word"
-                          : wordSweep
-                            ? "atmos-lyric-word-sweep"
-                            : "atmos-lyric-word-lit",
-                      )}
-                    >
-                      {word.text}
-                    </span>
-                  ))}
-                </p>
+                  <p
+                    className={cn(
+                      "relative z-10 m-0 leading-[1.2]",
+                      motionPreset === "paper-comic" && "atmos-lyric-paper-comic",
+                      motionPreset === "lens-fisheye" &&
+                        "h-[340px] w-[min(82vw,520px)] overflow-visible sm:h-[380px]",
+                    )}
+                  >
+                    {activeLine.words.map((word, wIdx) => (
+                      <span
+                        key={`${activeLine.id}-dk-${wIdx}`}
+                        ref={(el) => {
+                          const key = `${activeLine.id}:${wIdx}`;
+                          if (el) wordRefs.current.set(key, el);
+                          else wordRefs.current.delete(key);
+                        }}
+                        className={cn(
+                          "will-change-transform",
+                          motionPreset === "lens-fisheye"
+                            ? "absolute left-1/2 top-1/2 whitespace-nowrap text-center"
+                            : "inline-block whitespace-pre-wrap",
+                          motionPreset === "paper-comic"
+                            ? "atmos-lyric-paper-word"
+                            : wordSweep
+                              ? "atmos-lyric-word-sweep"
+                              : "atmos-lyric-word-lit",
+                        )}
+                      >
+                        {motionPreset === "lens-fisheye" ? word.text.trim() : word.text}
+                      </span>
+                    ))}
+                  </p>
+                </div>
               ) : (
                 <p className="m-0">{activeLine.text}</p>
               )}
@@ -568,6 +705,7 @@ export function LyricsStage({
             </div>
           )}
         </div>
+        </div>
       </div>
     );
   }
@@ -582,6 +720,8 @@ export function LyricsStage({
         wordRefs={wordRefs}
         wordSweep={wordSweep}
         sizeScale={sizeScale}
+        alignment={alignment}
+        scaleMultiplier={scaleMultiplier}
         reducedMotion={reducedMotion}
         fullscreen={fullscreen}
       />
@@ -618,7 +758,11 @@ export function LyricsStage({
         }}
         className={cn(
           "relative z-10 h-full w-full overflow-y-auto px-6 py-24 scroll-smooth",
-          alignment === "center" ? "text-center" : "text-left",
+          alignment === "center"
+            ? "text-center"
+            : alignment === "right"
+              ? "text-right"
+              : "text-left",
         )}
       >
       {inInterlude && (
@@ -626,7 +770,11 @@ export function LyricsStage({
           ref={interludeRef}
           className={cn(
             "mb-6 flex items-center gap-2.5",
-            alignment === "center" ? "justify-center" : "justify-start",
+            alignment === "center"
+              ? "justify-center"
+              : alignment === "right"
+                ? "justify-end"
+                : "justify-start",
           )}
         >
           {[0, 1, 2].map((dot) => (
@@ -641,14 +789,16 @@ export function LyricsStage({
 
       <div
         className="space-y-6 transition-transform duration-300 ease-out"
-        style={
-          motionPreset === "cinematic-3d" && !reducedMotion
+        style={{
+          fontSize:
+            scaleMultiplier !== 1 ? `${(scaleMultiplier * 100).toFixed(0)}%` : undefined,
+          ...(motionPreset === "cinematic-3d" && !reducedMotion
             ? {
                 transformStyle: "preserve-3d",
                 transform: `rotateY(${(parallax.x * 4.5).toFixed(2)}deg) rotateX(${(-parallax.y * 3.5).toFixed(2)}deg)`,
               }
-            : undefined
-        }
+            : {}),
+        }}
       >
         {parsed.lines.map((line, index) => {
           const distance = activeIndex >= 0 ? Math.abs(index - activeIndex) : 0;
@@ -697,33 +847,46 @@ export function LyricsStage({
               )}
             >
               {isActive && parsed.synced ? (
-                <p
-                  className={cn(
-                    "m-0 leading-[1.22]",
-                    motionPreset === "paper-comic" && "atmos-lyric-paper-comic",
+                <div className="relative">
+                  {motionPreset === "lens-fisheye" && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-1/2 top-1/2 z-0 h-[104px] w-[min(90%,380px)] -translate-x-1/2 -translate-y-1/2 rounded-[999px] border border-white/15 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.1)_0%,rgba(var(--atmos-accent-rgb),0.06)_50%,transparent_76%)] shadow-[0_0_38px_rgba(var(--atmos-accent-rgb),0.18)]"
+                    />
                   )}
-                >
-                  {line.words.map((word, wIdx) => (
-                    <span
-                      key={`${line.id}-w-${wIdx}`}
-                      ref={(el) => {
-                        const key = `${line.id}:${wIdx}`;
-                        if (el) wordRefs.current.set(key, el);
-                        else wordRefs.current.delete(key);
-                      }}
-                      className={cn(
-                        "inline-block will-change-transform whitespace-pre-wrap",
-                        motionPreset === "paper-comic"
-                          ? "atmos-lyric-paper-word"
-                          : wordSweep
-                            ? "atmos-lyric-word-sweep"
-                            : "atmos-lyric-word-lit",
-                      )}
-                    >
-                      {word.text}
-                    </span>
-                  ))}
-                </p>
+                  <p
+                    className={cn(
+                      "relative z-10 m-0 leading-[1.22]",
+                      motionPreset === "paper-comic" && "atmos-lyric-paper-comic",
+                      motionPreset === "lens-fisheye" &&
+                        "mx-auto h-[260px] w-full overflow-visible",
+                    )}
+                  >
+                    {line.words.map((word, wIdx) => (
+                      <span
+                        key={`${line.id}-w-${wIdx}`}
+                        ref={(el) => {
+                          const key = `${line.id}:${wIdx}`;
+                          if (el) wordRefs.current.set(key, el);
+                          else wordRefs.current.delete(key);
+                        }}
+                        className={cn(
+                          "will-change-transform",
+                          motionPreset === "lens-fisheye"
+                            ? "absolute left-1/2 top-1/2 whitespace-nowrap text-center"
+                            : "inline-block whitespace-pre-wrap",
+                          motionPreset === "paper-comic"
+                            ? "atmos-lyric-paper-word"
+                            : wordSweep
+                              ? "atmos-lyric-word-sweep"
+                              : "atmos-lyric-word-lit",
+                        )}
+                      >
+                        {motionPreset === "lens-fisheye" ? word.text.trim() : word.text}
+                      </span>
+                    ))}
+                  </p>
+                </div>
               ) : (
                 <p className="m-0 text-white/90">{line.text}</p>
               )}
@@ -755,6 +918,8 @@ function SpotlightView({
   wordRefs,
   wordSweep,
   sizeScale,
+  alignment,
+  scaleMultiplier,
   reducedMotion,
   fullscreen,
 }: {
@@ -765,6 +930,8 @@ function SpotlightView({
   wordRefs: React.MutableRefObject<Map<string, HTMLSpanElement>>;
   wordSweep: boolean;
   sizeScale: LyricsSizeScale;
+  alignment: LyricsAlignment;
+  scaleMultiplier: number;
   reducedMotion: boolean;
   fullscreen: boolean;
 }) {
@@ -782,8 +949,16 @@ function SpotlightView({
 
   return (
     <div
+      style={{
+        transform: scaleMultiplier !== 1 ? `scale(${scaleMultiplier.toFixed(3)})` : undefined,
+      }}
       className={cn(
-        "flex flex-col items-center justify-center px-8 text-center",
+        "flex flex-col justify-center px-8",
+        alignment === "left"
+          ? "items-start text-left"
+          : alignment === "right"
+            ? "items-end text-right"
+            : "items-center text-center",
         fullscreen ? "h-full max-w-4xl mx-auto" : "h-[430px]",
       )}
     >

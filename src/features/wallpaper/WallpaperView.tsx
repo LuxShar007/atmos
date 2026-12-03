@@ -70,7 +70,6 @@ export function WallpaperView() {
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
-  const visibleWidgets = widgets.filter((w) => w.visible && w.kind !== "lyrics-sync");
   const effectiveShowcase =
     settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
       ? settings.wallpaperShowcaseMode
@@ -78,6 +77,9 @@ export function WallpaperView() {
         ? "lyrics"
         : "none";
   const showLyricsStage = effectiveShowcase === "lyrics" && parsed !== null;
+  const visibleWidgets = widgets.filter(
+    (w) => w.visible && !(showLyricsStage && w.kind === "lyrics-sync"),
+  );
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#09090B] select-none">
@@ -97,11 +99,13 @@ export function WallpaperView() {
         />
       </div>
 
-      {/* Optional Oil Paint / Crumpled Paper Cover Art Wallpaper (separate option) */}
+      {/* GPU Cover Art Background Modes (Fitted, Moving, Animated Canvas, Impasto Oil Paint, Crumpled) */}
       {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
         <CoverArtWallpaperEffect
           artworkDataUrl={snapshot.media.artworkDataUrl}
           styleMode={settings.wallpaperCoverStyle}
+          reducedMotion={settings.reducedMotion}
+          suspended={suspended}
         />
       ) : (
         snapshot.media.artworkDataUrl &&
@@ -122,8 +126,40 @@ export function WallpaperView() {
           }`}
         >
           {settings.wallpaperEditMode && (
-            <div className="atmos-glass fixed top-5 left-6 z-40 flex items-center gap-3 rounded-xl px-3.5 py-2 text-[12px] text-white">
-              <span>Drag widgets to arrange</span>
+            <div className="atmos-glass fixed top-5 left-6 z-40 flex flex-wrap items-center gap-3 rounded-xl px-3.5 py-2 text-[12px] text-white">
+              <span>Drag widgets & lyrics to arrange</span>
+              {showLyricsStage && (
+                <div className="flex items-center gap-1.5 border-l border-white/15 pl-3">
+                  <span className="text-[11px] text-white/70">Lyrics Size</span>
+                  <button
+                    type="button"
+                    aria-label="Decrease lyrics size"
+                    onClick={() =>
+                      void updateSettings({
+                        lyricsScale: Math.max(0.6, Number(((settings.lyricsScale ?? 1.0) - 0.1).toFixed(2))),
+                      })
+                    }
+                    className="cursor-pointer rounded bg-white/10 px-2 py-0.5 text-[11px] font-semibold hover:bg-white/20"
+                  >
+                    -
+                  </button>
+                  <span className="w-10 text-center font-mono text-[11px] tabular-nums">
+                    {Math.round((settings.lyricsScale ?? 1.0) * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase lyrics size"
+                    onClick={() =>
+                      void updateSettings({
+                        lyricsScale: Math.min(2.4, Number(((settings.lyricsScale ?? 1.0) + 0.1).toFixed(2))),
+                      })
+                    }
+                    className="cursor-pointer rounded bg-white/10 px-2 py-0.5 text-[11px] font-semibold hover:bg-white/20"
+                  >
+                    +
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => void updateSettings({ wallpaperEditMode: false })}
@@ -176,9 +212,10 @@ export function WallpaperView() {
                 }}
                 style={{
                   position: "absolute",
-                  left: `${Math.min(72, (widget.x / 680) * 100)}%`,
-                  top: `${Math.min(78, (widget.y / 480) * 100)}%`,
+                  left: `${Math.max(2, Math.min(82, (widget.x / 680) * 100))}%`,
+                  top: `${Math.max(2, Math.min(82, (widget.y / 480) * 100))}%`,
                   width: `${widget.width}px`,
+                  maxWidth: "calc(100vw - 40px)",
                   height: `${widget.height}px`,
                 }}
                 className={
@@ -222,13 +259,51 @@ export function WallpaperView() {
             wordSweep
             beatReactive={pulse.status === "active"}
             motionIntensity={scene.intensity}
+            starNodeSpacing={settings.lyricsStarNodeSpacing ?? 1.0}
+            scaleMultiplier={settings.lyricsScale ?? 1.0}
+            posX={settings.lyricsPosX ?? 50}
+            posY={settings.lyricsPosY ?? 50}
             sizeScale="stage"
-            alignment="center"
+            alignment={settings.lyricsAlignment ?? "center"}
             reducedMotion={settings.reducedMotion}
             suspended={suspended}
             fullscreen
             desktopOneByOne
           />
+          {settings.wallpaperEditMode && (
+            <div
+              onPointerDown={(e) => {
+                const startX = e.clientX;
+                const startY = e.clientY;
+                const origX = settings.lyricsPosX ?? 50;
+                const origY = settings.lyricsPosY ?? 50;
+                const handle = e.currentTarget;
+                const onMove = (mv: PointerEvent) => {
+                  const nx = Math.max(8, Math.min(92, origX + ((mv.clientX - startX) / window.innerWidth) * 100));
+                  const ny = Math.max(12, Math.min(88, origY + ((mv.clientY - startY) / window.innerHeight) * 100));
+                  handle.style.left = `${nx}%`;
+                  handle.style.top = `${ny}%`;
+                };
+                const onUp = (up: PointerEvent) => {
+                  window.removeEventListener("pointermove", onMove);
+                  window.removeEventListener("pointerup", onUp);
+                  const nx = Math.round(Math.max(8, Math.min(92, origX + ((up.clientX - startX) / window.innerWidth) * 100)));
+                  const ny = Math.round(Math.max(12, Math.min(88, origY + ((up.clientY - startY) / window.innerHeight) * 100)));
+                  void updateSettings({ lyricsPosX: nx, lyricsPosY: ny });
+                };
+                window.addEventListener("pointermove", onMove);
+                window.addEventListener("pointerup", onUp);
+              }}
+              style={{
+                left: `${Math.max(8, Math.min(92, settings.lyricsPosX ?? 50))}%`,
+                top: `${Math.max(12, Math.min(88, settings.lyricsPosY ?? 50))}%`,
+                transform: "translate(-50%, -50%)",
+              }}
+              className="pointer-events-auto fixed z-30 cursor-grab rounded-xl border border-dashed border-[var(--atmos-accent)] bg-black/45 px-3 py-1.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-md active:cursor-grabbing"
+            >
+              Drag Lyrics ({Math.round(settings.lyricsPosX ?? 50)}%, {Math.round(settings.lyricsPosY ?? 50)}%)
+            </div>
+          )}
         </motion.div>
       )}
 

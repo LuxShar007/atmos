@@ -5,6 +5,7 @@ import type {
   AppSnapshot,
   AtmosTheme,
   AudioFeatures,
+  LicenseState,
   MediaCommandAction,
   MediaState,
   MonitorInfo,
@@ -39,6 +40,54 @@ export async function getInitialSnapshot(): Promise<AppSnapshot> {
     return createBrowserPreviewSnapshot();
   }
   return invoke<AppSnapshot>("get_app_snapshot");
+}
+
+export async function getLicenseState(): Promise<LicenseState> {
+  if (!isDesktopRuntime()) {
+    return {
+      edition: "free",
+      tier: null,
+      status: "free",
+      licenseKeyMasked: null,
+      entitlements: [],
+      activatedDevicesCount: 0,
+      maxDevices: 0,
+      currentDevice: {
+        id: "preview",
+        name: "Browser Preview",
+        fingerprintShort: "preview",
+        platform: "Windows",
+        isCurrent: true,
+        activatedAt: "",
+      },
+      devices: [],
+      offlineGraceRemainingDays: null,
+      lastValidatedAt: null,
+      lastError: null,
+    };
+  }
+  return invoke<LicenseState>("get_license_state");
+}
+
+export async function activatePeachLicense(licenseKey: string): Promise<LicenseState> {
+  if (!isDesktopRuntime()) {
+    throw new Error("License activation is available in the installed Windows desktop app.");
+  }
+  return invoke<LicenseState>("activate_peach_license", { licenseKey });
+}
+
+export async function deactivatePeachDevice(machineId?: string): Promise<LicenseState> {
+  if (!isDesktopRuntime()) {
+    return getLicenseState();
+  }
+  return invoke<LicenseState>("deactivate_peach_device", { machineId: machineId ?? null });
+}
+
+export async function revalidatePeachLicense(): Promise<LicenseState> {
+  if (!isDesktopRuntime()) {
+    return getLicenseState();
+  }
+  return invoke<LicenseState>("revalidate_peach_license");
 }
 
 export async function setActiveScene(sceneId: SceneId): Promise<SceneConfig> {
@@ -588,12 +637,12 @@ function defaultWidgets(): WidgetConfig[] {
       id: "w-now-playing",
       kind: "now-playing",
       title: "Now Playing",
-      visible: true,
-      x: 24,
-      y: 24,
-      width: 310,
-      height: 112,
-      opacity: 0.86,
+      visible: false,
+      x: 20,
+      y: 20,
+      width: 312,
+      height: 124,
+      opacity: 0.88,
       customText: null,
       useThemeAccent: true,
     },
@@ -601,12 +650,12 @@ function defaultWidgets(): WidgetConfig[] {
       id: "w-album-artwork",
       kind: "album-artwork",
       title: "Album Artwork",
-      visible: true,
-      x: 24,
-      y: 152,
-      width: 160,
-      height: 160,
-      opacity: 0.9,
+      visible: false,
+      x: 20,
+      y: 158,
+      width: 150,
+      height: 150,
+      opacity: 0.92,
       customText: null,
       useThemeAccent: true,
     },
@@ -614,12 +663,12 @@ function defaultWidgets(): WidgetConfig[] {
       id: "w-ambient-clock",
       kind: "ambient-clock",
       title: "Ambient Clock",
-      visible: true,
-      x: 356,
-      y: 24,
-      width: 220,
-      height: 112,
-      opacity: 0.84,
+      visible: false,
+      x: 348,
+      y: 20,
+      width: 312,
+      height: 124,
+      opacity: 0.86,
       customText: null,
       useThemeAccent: false,
     },
@@ -628,11 +677,11 @@ function defaultWidgets(): WidgetConfig[] {
       kind: "focus-timer",
       title: "Focus Timer",
       visible: false,
-      x: 356,
-      y: 152,
-      width: 220,
-      height: 140,
-      opacity: 0.85,
+      x: 184,
+      y: 158,
+      width: 148,
+      height: 150,
+      opacity: 0.88,
       customText: "25",
       useThemeAccent: true,
     },
@@ -640,12 +689,12 @@ function defaultWidgets(): WidgetConfig[] {
       id: "w-audio-waveform",
       kind: "audio-waveform",
       title: "Audio Waveform",
-      visible: true,
-      x: 200,
-      y: 152,
-      width: 376,
-      height: 120,
-      opacity: 0.85,
+      visible: false,
+      x: 348,
+      y: 158,
+      width: 312,
+      height: 150,
+      opacity: 0.88,
       customText: null,
       useThemeAccent: true,
     },
@@ -653,12 +702,12 @@ function defaultWidgets(): WidgetConfig[] {
       id: "w-scene-switcher",
       kind: "scene-switcher",
       title: "Scene Switcher",
-      visible: true,
-      x: 24,
-      y: 332,
-      width: 310,
-      height: 96,
-      opacity: 0.82,
+      visible: false,
+      x: 20,
+      y: 322,
+      width: 312,
+      height: 112,
+      opacity: 0.84,
       customText: null,
       useThemeAccent: true,
     },
@@ -667,11 +716,11 @@ function defaultWidgets(): WidgetConfig[] {
       kind: "personal-quote",
       title: "Personal Quote",
       visible: false,
-      x: 356,
-      y: 312,
-      width: 240,
-      height: 116,
-      opacity: 0.82,
+      x: 348,
+      y: 322,
+      width: 312,
+      height: 112,
+      opacity: 0.84,
       customText: "Quiet clarity beats constant noise.",
       useThemeAccent: false,
     },
@@ -680,11 +729,11 @@ function defaultWidgets(): WidgetConfig[] {
       kind: "lyrics-sync",
       title: "Synced Lyrics",
       visible: false,
-      x: 200,
-      y: 286,
-      width: 376,
-      height: 140,
-      opacity: 0.86,
+      x: 184,
+      y: 322,
+      width: 312,
+      height: 124,
+      opacity: 0.88,
       customText: null,
       useThemeAccent: true,
     },
@@ -709,9 +758,14 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     autoModeOnPlayback: false,
     lyricsOnlineLookup: false,
     lyricsMotionPreset: "fluid-focus",
+    lyricsStarNodeSpacing: 1.0,
+    lyricsScale: 1.0,
+    lyricsPosX: 50,
+    lyricsPosY: 50,
+    lyricsAlignment: "center",
     desktopWallpaperEnabled: false,
     wallpaperShowLyrics: false,
-    wallpaperShowWidgets: true,
+    wallpaperShowWidgets: false,
     companionClickThrough: false,
     screenEdgeLight: "off",
     companionMiniDot: false,

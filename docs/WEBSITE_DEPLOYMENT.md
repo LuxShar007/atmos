@@ -1,28 +1,22 @@
-# Atmos — Website Deployment (Cloudflare Pages)
+# Atmos — Website Deployment (Vercel)
 
-The Atmos website lives in `website/` (React 19, TypeScript, Vite, Tailwind CSS v4) and fetches live published stable releases and changelogs from `LuxShar007/atmos-releases`.
+The Atmos website lives in `website/` (React 19, TypeScript, Vite, Tailwind CSS v4) and is hosted on **Vercel** (`https://a5mos.vercel.app/`), with Vercel Serverless Functions in `website/api/` for Atmos Peach Paddle Billing checkout, webhooks, and customer device management.
 
-## 1. Cloudflare Pages Build Settings
-
-In **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**:
+## 1. Vercel Project Settings
 
 | Setting | Value |
 | --- | --- |
 | **Source Repository** | `LuxShar007/atmos` |
-| **Production branch** | `main` |
-| **Framework preset** | `Vite` |
-| **Root directory** | `website` |
-| **Build command** | `npm run build` *(or `npm ci && npm run build`)* |
-| **Build output directory** | `dist` |
-| **Node.js version** | `22` (`NODE_VERSION=22`) |
+| **Root Directory** | `website` |
+| **Framework Preset** | `Vite` |
+| **Build Command** | `npm run build` |
+| **Output Directory** | `dist` |
+| **Node.js Version** | `22.x` |
 
-> Do **not** deploy using `wrangler` Workers commands. `website/` is a static Vite SPA.
+`website/vercel.json` configures SPA rewrites (`/((?!api/).*) -> /index.html`), `/api/*` routing to `website/api/`, and strict Content Security Policy + HTTP security headers.
 
-## 2. Optional Environment Variables
-- `VITE_GITHUB_OWNER` (default: `LuxShar007`)
-- `VITE_GITHUB_REPO` (default: `atmos`)
-- `VITE_RELEASES_REPO` (default: `atmos-releases`)
+## 2. Database & Required Vercel Environment Variables
 
-## 3. SPA Routing & Release Integrity
-- `website/public/_redirects` (`/* /index.html 200`) handles direct navigation and refresh on `/features`, `/gallery`, `/download`, `/changelog`, `/docs`, `/privacy`, and `/open-source`.
-- Only published non-draft, non-prerelease releases from `LuxShar007/atmos-releases` appear in the primary Download and Stable Changelog views; missing assets render an explicit unavailable state rather than broken fallback links.
+1. Create a **Turso** (libSQL/SQLite) database, apply `website/api/schema.sql`, and set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in Vercel Environment Variables.
+2. Add the Paddle Sandbox, Keygen, and Resend variables documented in `docs/PADDLE_SETUP.md`.
+3. Point your Paddle Sandbox notification destination to `https://a5mos.vercel.app/api/paddle/webhook`.

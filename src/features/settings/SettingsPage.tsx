@@ -4,6 +4,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { MediaSessionsPanel } from "@/features/media/MediaSessionsPanel";
+import { LicenseSection } from "@/features/settings/LicenseSection";
 import { useHardwareCapabilities } from "@/hooks/useHardwareCapabilities";
 import { resolveQualitySettings, type HardwareCapabilities } from "@/lib/hardwareCapabilities";
 import { updaterService, useUpdaterState } from "@/services/updaterService";
@@ -181,6 +182,7 @@ export function SettingsPage({
             System
           </div>
 
+          <SettingRow label="Publisher" value="A5mos Studio" />
           <SettingRow label="Version" value={runtime.appVersion} />
           <SettingRow label="Renderer" value={formatRendererLabel(capabilities)} />
           <SettingRow
@@ -217,6 +219,8 @@ export function SettingsPage({
           </div>
         </GlassSurface>
       </div>
+
+      <LicenseSection license={snapshot.license} />
 
       <MediaSessionsPanel
         media={snapshot.media}

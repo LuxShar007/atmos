@@ -5,8 +5,8 @@ import { Analytics } from "@vercel/analytics/react";
 import { SignatureIntro } from "@/components/SignatureIntro";
 import {
   CHANGELOG,
-  REPO_URL,
   STABLE_FALLBACK_RELEASE,
+  STUDIO_NAME,
   type ChangelogEntry,
   type PublishedReleaseInfo,
 } from "@/config/release";
@@ -14,11 +14,16 @@ import { DownloadPage } from "@/pages/DownloadPage";
 import { FeaturesPage } from "@/pages/FeaturesPage";
 import { GalleryPage } from "@/pages/GalleryPage";
 import { HomePage, type WebsiteRoute } from "@/pages/HomePage";
+import { ManageLicensePage } from "@/pages/ManageLicensePage";
+import { PeachPage } from "@/pages/PeachPage";
 import {
   ChangelogPage,
+  ContactPage,
   DocumentationPage,
-  OpenSourcePage,
   PrivacyPage,
+  RefundsPage,
+  TermsPage,
+  WelcomePage,
 } from "@/pages/SecondaryPages";
 import {
   fetchLatestStableRelease,
@@ -27,6 +32,7 @@ import {
 
 const NAV_ITEMS: Array<{ id: WebsiteRoute; label: string; path: string }> = [
   { id: "features", label: "Features", path: "/features" },
+  { id: "peach", label: "Editions", path: "/peach" },
   { id: "gallery", label: "Gallery", path: "/gallery" },
   { id: "changelog", label: "Changelog", path: "/changelog" },
   { id: "docs", label: "Documentation", path: "/docs" },
@@ -35,12 +41,17 @@ const NAV_ITEMS: Array<{ id: WebsiteRoute; label: string; path: string }> = [
 const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
   { id: "home", path: "/" },
   { id: "features", path: "/features" },
+  { id: "peach", path: "/peach" },
+  { id: "manage", path: "/manage" },
+  { id: "welcome", path: "/welcome" },
   { id: "gallery", path: "/gallery" },
   { id: "download", path: "/download" },
   { id: "changelog", path: "/changelog" },
   { id: "docs", path: "/docs" },
   { id: "privacy", path: "/privacy" },
-  { id: "opensource", path: "/open-source" },
+  { id: "terms", path: "/terms" },
+  { id: "refunds", path: "/refunds" },
+  { id: "contact", path: "/contact" },
 ];
 
 function routeFromPathname(pathname: string): WebsiteRoute {
@@ -54,6 +65,7 @@ export function App() {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [release, setRelease] = useState<PublishedReleaseInfo>(STABLE_FALLBACK_RELEASE);
+  const [prerelease, setPrerelease] = useState<PublishedReleaseInfo | null>(null);
   const [stableChangelog, setStableChangelog] = useState<ChangelogEntry[]>(CHANGELOG);
   const [betaChangelog, setBetaChangelog] = useState<ChangelogEntry[]>([]);
   const [metadataStatus, setMetadataStatus] = useState<ReleaseMetadataStatus>("loading");
@@ -63,6 +75,7 @@ export function App() {
     setMetadataStatus("loading");
     const res = await fetchLatestStableRelease(force);
     setRelease(res.release);
+    setPrerelease(res.prerelease);
     setStableChangelog(res.stableChangelog);
     setBetaChangelog(res.betaChangelog);
     setMetadataStatus(res.status);
@@ -172,8 +185,11 @@ export function App() {
                     { id: "home" as const, label: "Home" },
                     ...NAV_ITEMS,
                     { id: "download" as const, label: "Download" },
+                    { id: "manage" as const, label: "Manage Devices" },
+                    { id: "terms" as const, label: "Terms" },
                     { id: "privacy" as const, label: "Privacy" },
-                    { id: "opensource" as const, label: "Open Source" },
+                    { id: "refunds" as const, label: "Refunds" },
+                    { id: "contact" as const, label: "Contact" },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -204,10 +220,14 @@ export function App() {
             >
               {route === "home" && <HomePage release={release} onNavigate={navigate} />}
               {route === "features" && <FeaturesPage />}
+              {route === "peach" && <PeachPage onNavigate={navigate} />}
+              {route === "manage" && <ManageLicensePage />}
+              {route === "welcome" && <WelcomePage onNavigate={navigate} />}
               {route === "gallery" && <GalleryPage />}
               {route === "download" && (
                 <DownloadPage
                   release={release}
+                  prerelease={prerelease}
                   metadataStatus={metadataStatus}
                   metadataError={metadataError}
                   onRefreshMetadata={() => void loadMetadata(true)}
@@ -218,36 +238,43 @@ export function App() {
               )}
               {route === "docs" && <DocumentationPage />}
               {route === "privacy" && <PrivacyPage />}
-              {route === "opensource" && <OpenSourcePage />}
+              {route === "terms" && <TermsPage />}
+              {route === "refunds" && <RefundsPage />}
+              {route === "contact" && <ContactPage onNavigate={navigate} />}
             </motion.div>
           </AnimatePresence>
         </main>
 
         <footer className="border-t border-white/8 py-8">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-white/55 sm:flex-row sm:px-6">
-            <span>Atmos · MPL-2.0 Open Source</span>
+            <span>Atmos · {STUDIO_NAME}</span>
             <div className="flex flex-wrap items-center gap-5">
+              <button type="button" onClick={() => navigate("download")} className="hover:text-white">
+                Releases &amp; Checksums
+              </button>
+              <button type="button" onClick={() => navigate("peach")} className="hover:text-white">
+                Atmos Peach
+              </button>
+              <button type="button" onClick={() => navigate("manage")} className="hover:text-white">
+                Manage License
+              </button>
+              <button type="button" onClick={() => navigate("terms")} className="hover:text-white">
+                Terms
+              </button>
               <button type="button" onClick={() => navigate("privacy")} className="hover:text-white">
                 Privacy
               </button>
-              <button
-                type="button"
-                onClick={() => navigate("opensource")}
-                className="hover:text-white"
-              >
-                Open Source
+              <button type="button" onClick={() => navigate("refunds")} className="hover:text-white">
+                Refunds
               </button>
-              <button type="button" onClick={() => navigate("docs")} className="hover:text-white">
-                Documentation
+              <button type="button" onClick={() => navigate("contact")} className="hover:text-white">
+                Contact
               </button>
-              <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:text-white">
-                GitHub
-              </a>
             </div>
           </div>
         </footer>
       </div>
-    </MotionConfig>
+      </MotionConfig>
     </>
   );
 }

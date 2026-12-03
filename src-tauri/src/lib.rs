@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod commands;
 pub mod events;
+pub mod licensing;
 pub mod lyrics;
 pub mod media;
 pub mod platform;
@@ -88,6 +89,7 @@ pub fn run() {
 
             let state = AppState::new(
                 store,
+                licensing::default_license_storage_path(&data_dir),
                 Arc::new(move |media| events::emit_media(&app_handle_media, &media)),
                 Arc::new(move |features| events::emit_audio_features(&app_handle_audio, &features)),
                 Arc::new(move |pulse| events::emit_pulse_state(&app_handle_pulse, &pulse)),
@@ -262,6 +264,10 @@ pub fn run() {
             commands::update_lyrics_offset,
             commands::delete_track_lyrics,
             commands::list_saved_lyrics,
+            commands::get_license_state,
+            commands::activate_peach_license,
+            commands::deactivate_peach_device,
+            commands::revalidate_peach_license,
         ]);
 
     let app = builder

@@ -1,6 +1,6 @@
 [package]
 name = "atmos-desktop"
-version = "0.1.1"
+version = "1.0.0"
 description = "Atmos desktop experience engine (provisional product name)"
 authors = ["Project Atmos Contributors"]
 license = "MPL-2.0"
@@ -16,6 +16,7 @@ tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 base64 = "0.23.1"
+ring = "0.17.14"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 rustfft = "6.4.1"
 serde = { version = "1.0", features = ["derive"] }
@@ -37,6 +38,7 @@ windows = { version = "0.62.2", features = [
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Networking_WinHttp",
+  "Win32_Security_Cryptography",
   "Win32_System_Com",
   "Win32_System_Threading",
   "Win32_UI_Input_KeyboardAndMouse",

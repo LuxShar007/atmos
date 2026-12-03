@@ -1,7 +1,7 @@
 {
   "name": "atmos-website",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@paddle/paddle-js": "^1.6.6",
     "@vercel/analytics": "^2.0.1",
     "lucide-react": "^1.85.0",
     "motion": "^14.14.0",

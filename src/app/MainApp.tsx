@@ -22,6 +22,7 @@ import { UpdateModal } from "@/components/UpdateModal";
 import { HomePage } from "@/features/home/HomePage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
+import { getEdition } from "@/lib/entitlements";
 import { updaterService } from "@/services/updaterService";
 
 const CommandPalette = lazy(async () => {
@@ -162,13 +163,15 @@ export function MainApp() {
         />
       </Suspense>
 
-      {/* Live atmospheric ambient layer refracted through frosted glass panels */}
+      {/* Live atmospheric ambient layer without expensive full-screen double backdrop-blur */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <SceneCanvas
           sceneId={snapshot.scene.activeSceneId}
-          intensity={snapshot.scene.intensity}
+          intensity={snapshot.scene.intensity * 0.72}
           speed={snapshot.scene.speed ?? 1.0}
-          qualityProfile={snapshot.settings.qualityProfile}
+          qualityProfile={
+            snapshot.settings.qualityProfile === "high-performance" ? "balanced" : "power-saver"
+          }
           reducedMotion={reducedMotion}
           accentHex={activeTheme?.colors.accent}
           highlightHex={activeTheme?.colors.highlight}
@@ -176,13 +179,13 @@ export function MainApp() {
             snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
           }
           pulseActive={snapshot.pulse.status === "active"}
-          suspended={windowSuspended}
-          globalPointerInteractive
+          suspended={windowSuspended || activeTab === "home"}
         />
         <div
-          className="absolute inset-0 backdrop-blur-[18px]"
+          className="absolute inset-0"
           style={{
-            background: "color-mix(in srgb, var(--atmos-surface) 36%, transparent)",
+            background:
+              "radial-gradient(circle at 28% 12%, color-mix(in srgb, var(--atmos-surface) 38%, transparent), color-mix(in srgb, var(--atmos-bg) 78%, transparent) 72%)",
           }}
         />
       </div>
@@ -192,9 +195,9 @@ export function MainApp() {
         onMouseDown={handleTitleBarDrag}
         className="relative z-20 flex h-9 shrink-0 items-center justify-between border-b border-white/[0.08] px-4 select-none"
         style={{
-          background: "color-mix(in srgb, var(--atmos-surface) calc(var(--atmos-glass-opacity) * 74%), transparent)",
-          backdropFilter: "blur(calc(var(--atmos-blur-radius) + 6px)) saturate(185%)",
-          WebkitBackdropFilter: "blur(calc(var(--atmos-blur-radius) + 6px)) saturate(185%)",
+          background: "color-mix(in srgb, var(--atmos-surface) calc(var(--atmos-glass-opacity) * 82%), transparent)",
+          backdropFilter: "blur(10px) saturate(135%)",
+          WebkitBackdropFilter: "blur(10px) saturate(135%)",
         }}
       >
         <div className="flex items-center gap-2">
@@ -239,19 +242,34 @@ export function MainApp() {
       </header>
 
       <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
-      {/* Navigation Sidebar */}
+      {/* Navigation Sidebar (Compact Icon Rail on square 680x660 window, expands on wide screens) */}
       <motion.aside
         initial={reducedMotion ? false : { opacity: 0, x: -12 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="atmos-glass-sidebar relative z-10 flex w-56 shrink-0 flex-col justify-between px-3.5 py-5"
+        className="atmos-glass-sidebar relative z-10 flex w-16 lg:w-52 shrink-0 flex-col justify-between px-2 py-4 lg:px-3.5 lg:py-5"
       >
-        <div className="space-y-6">
-          <div className="flex items-center gap-3 px-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[radial-gradient(circle_at_35%_30%,rgba(184,169,255,0.38),rgba(124,92,255,0.14))] shadow-[var(--atmos-shadow-glow)]">
-              <span className="h-2 w-2 rounded-full bg-white shadow-[0_0_10px_rgba(184,169,255,0.9)]" />
+        <div className="space-y-5">
+          <div className="flex items-center justify-center lg:justify-between gap-2 lg:px-2">
+            <div className="flex items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[radial-gradient(circle_at_35%_30%,rgba(184,169,255,0.38),rgba(124,92,255,0.14))] shadow-[var(--atmos-shadow-glow)]">
+                <span className="h-2 w-2 rounded-full bg-white shadow-[0_0_10px_rgba(184,169,255,0.9)]" />
+              </div>
+              <span className="hidden lg:inline text-[15px] font-semibold tracking-tight text-white">Atmos</span>
             </div>
-            <span className="text-[15px] font-semibold tracking-tight text-white">Atmos</span>
+            <button
+              type="button"
+              onClick={() => setActiveTab("settings")}
+              title={getEdition(snapshot) === "peach" ? "Atmos Peach Active · v1.0.0" : "Atmos Free · v1.0.0"}
+              className={cn(
+                "hidden lg:inline-flex cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide border transition-colors",
+                getEdition(snapshot) === "peach"
+                  ? "border-amber-300/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25"
+                  : "border-white/12 bg-white/[0.05] text-[var(--atmos-text-secondary)] hover:text-white",
+              )}
+            >
+              {getEdition(snapshot) === "peach" ? "Peach · 1.0" : "1.0.0"}
+            </button>
           </div>
 
           <nav aria-label="Primary" className="space-y-1">
@@ -262,9 +280,11 @@ export function MainApp() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-label={item.label}
+                  title={item.label}
                   onClick={() => setActiveTab(item.id)}
                   className={cn(
-                    "atmos-accent-ring relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors",
+                    "atmos-accent-ring relative flex w-full cursor-pointer items-center justify-center lg:justify-start gap-3 rounded-xl px-2.5 py-2.5 lg:px-3 lg:py-2 text-[13px] font-medium transition-colors",
                     isActive
                       ? "text-white"
                       : "text-[var(--atmos-text-secondary)] hover:bg-white/[0.03] hover:text-white",
@@ -279,11 +299,11 @@ export function MainApp() {
                   )}
                   <Icon
                     className={cn(
-                      "relative z-10 h-4 w-4",
+                      "relative z-10 h-4 w-4 shrink-0",
                       isActive ? "text-[var(--atmos-highlight)]" : "text-current",
                     )}
                   />
-                  <span className="relative z-10">{item.label}</span>
+                  <span className="relative z-10 hidden lg:inline">{item.label}</span>
                 </button>
               );
             })}
@@ -291,21 +311,23 @@ export function MainApp() {
         </div>
 
         {/* Desktop Wallpaper & Companion Overlay Shortcuts */}
-        <div className="space-y-2">
+        <div className="space-y-1.5 lg:space-y-2">
           <button
             type="button"
+            title="Home Display"
+            aria-label="Home Display"
             onClick={() => void toggleWallpaper()}
-            className="atmos-accent-ring flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-3 py-2.5 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
+            className="atmos-accent-ring flex w-full cursor-pointer items-center justify-center lg:justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2 lg:px-3 py-2.5 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
           >
             <div className="flex items-center gap-2.5">
-              <Monitor className="h-4 w-4 text-[var(--atmos-highlight)]" />
-              <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
+              <Monitor className="h-4 w-4 shrink-0 text-[var(--atmos-highlight)]" />
+              <span className="hidden lg:inline text-[12px] font-medium text-[var(--atmos-text-primary)]">
                 Home Display
               </span>
             </div>
             <span
               className={cn(
-                "h-2 w-2 rounded-full",
+                "hidden lg:inline h-2 w-2 rounded-full",
                 snapshot.settings.desktopWallpaperEnabled ? "bg-emerald-400" : "bg-white/20",
               )}
             />
@@ -313,18 +335,20 @@ export function MainApp() {
 
           <button
             type="button"
+            title="Atmos Orb"
+            aria-label="Atmos Orb"
             onClick={() => void toggleCompanion()}
-            className="atmos-accent-ring flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-3 py-2.5 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
+            className="atmos-accent-ring flex w-full cursor-pointer items-center justify-center lg:justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2 lg:px-3 py-2.5 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
           >
             <div className="flex items-center gap-2.5">
-              <AppWindow className="h-4 w-4 text-[var(--atmos-highlight)]" />
-              <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
+              <AppWindow className="h-4 w-4 shrink-0 text-[var(--atmos-highlight)]" />
+              <span className="hidden lg:inline text-[12px] font-medium text-[var(--atmos-text-primary)]">
                 Atmos Orb
               </span>
             </div>
             <span
               className={cn(
-                "h-2 w-2 rounded-full",
+                "hidden lg:inline h-2 w-2 rounded-full",
                 snapshot.settings.companionVisible ? "bg-emerald-400" : "bg-white/20",
               )}
             />
@@ -332,12 +356,14 @@ export function MainApp() {
 
           <button
             type="button"
+            title="Lock Screen"
+            aria-label="Lock Screen"
             onClick={() => void toggleLockscreen(true)}
-            className="atmos-accent-ring flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-3 py-2.5 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
+            className="atmos-accent-ring flex w-full cursor-pointer items-center justify-center lg:justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2 lg:px-3 py-2.5 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
           >
             <div className="flex items-center gap-2.5">
-              <Lock className="h-4 w-4 text-[var(--atmos-highlight)]" />
-              <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
+              <Lock className="h-4 w-4 shrink-0 text-[var(--atmos-highlight)]" />
+              <span className="hidden lg:inline text-[12px] font-medium text-[var(--atmos-text-primary)]">
                 Lock Screen
               </span>
             </div>
@@ -346,7 +372,7 @@ export function MainApp() {
       </motion.aside>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 overflow-y-auto px-7 py-6">
+      <main className="relative z-10 flex-1 overflow-y-auto px-4 py-4 lg:px-7 lg:py-6">
         {error && (
           <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-[12px] text-amber-200">
             <span>{error}</span>
@@ -364,9 +390,9 @@ export function MainApp() {
         <Suspense fallback={null}>
         <motion.div
           key={activeTab}
-          initial={reducedMotion ? false : { opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reducedMotion ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
+          initial={reducedMotion ? false : { opacity: 0.6 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: reducedMotion ? 0 : 0.08 }}
         >
             {activeTab === "home" && (
               <HomePage
@@ -403,6 +429,8 @@ export function MainApp() {
                 snapshot={snapshot}
                 onUpdateSettings={updateSettings}
                 onControlMedia={controlMedia}
+                onSaveWidget={saveWidget}
+                onSelectScene={(id) => void setScene(id)}
               />
             )}
             {activeTab === "widgets" && (

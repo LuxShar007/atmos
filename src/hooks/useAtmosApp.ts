@@ -55,25 +55,34 @@ export function useAtmosApp(): UseAtmosAppResult {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync active theme tokens to CSS variables whenever theme selection changes
+  const activeThemeId = snapshot?.settings.activeThemeId ?? null;
+  const appFontFamily = snapshot?.settings.appFontFamily;
+  const extractedPaletteKey = snapshot?.scene.albumArtTint
+    ? (snapshot.scene.extractedPalette ?? []).join(",")
+    : "";
+  const bassGain = snapshot?.pulse.config.bassGain;
+  const midGain = snapshot?.pulse.config.midGain;
+  const highGain = snapshot?.pulse.config.highGain;
+
+  // Sync active theme tokens to CSS variables only when theme, palette, or font actually changes
   useEffect(() => {
-    if (!snapshot) return;
+    if (!snapshot || !activeThemeId) return;
     const activeTheme =
-      snapshot.themes.find((t) => t.theme.id === snapshot.settings.activeThemeId)?.theme ??
-      snapshot.themes[0]?.theme;
+      snapshot.themes.find((t) => t.theme.id === activeThemeId)?.theme ?? snapshot.themes[0]?.theme;
     if (activeTheme) {
       applyThemeCssVariables(
         activeTheme,
         snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null,
-        snapshot.settings.appFontFamily,
+        appFontFamily,
       );
     }
-    setPulseBandGains({
-      bassGain: snapshot.pulse.config.bassGain,
-      midGain: snapshot.pulse.config.midGain,
-      highGain: snapshot.pulse.config.highGain,
-    });
-  }, [snapshot]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeThemeId, extractedPaletteKey, appFontFamily]);
+
+  useEffect(() => {
+    if (bassGain === undefined && midGain === undefined && highGain === undefined) return;
+    setPulseBandGains({ bassGain, midGain, highGain });
+  }, [bassGain, midGain, highGain]);
 
   // Extract palette from real album artwork when enabled
   const artworkDataUrl = snapshot?.media.artworkDataUrl ?? null;
@@ -176,6 +185,19 @@ export function useAtmosApp(): UseAtmosAppResult {
 
   const updateSceneOptions = useCallback(
     async (patch: { intensity?: number; speed?: number; albumArtTint?: boolean }) => {
+      setSnapshot((prev) =>
+        prev
+          ? {
+              ...prev,
+              scene: {
+                ...prev.scene,
+                ...patch,
+                extractedPalette:
+                  patch.albumArtTint === false ? null : prev.scene.extractedPalette,
+              },
+            }
+          : prev,
+      );
       await wrap(async () => {
         const scene = await bridge.updateSceneConfig({
           ...patch,
@@ -229,6 +251,9 @@ export function useAtmosApp(): UseAtmosAppResult {
 
   const updatePulse = useCallback(
     async (patch: Partial<PulseConfig>) => {
+      setSnapshot((prev) =>
+        prev ? { ...prev, pulse: { ...prev.pulse, config: { ...prev.pulse.config, ...patch } } } : prev,
+      );
       await wrap(async () => {
         const pulse = await bridge.updatePulseConfig(patch);
         setSnapshot((prev) => (prev ? { ...prev, pulse } : prev));
@@ -246,6 +271,14 @@ export function useAtmosApp(): UseAtmosAppResult {
 
   const saveWidget = useCallback(
     async (widget: WidgetConfig) => {
+      setSnapshot((prev) =>
+        prev
+          ? {
+              ...prev,
+              widgets: prev.widgets.map((w) => (w.id === widget.id ? widget : w)),
+            }
+          : prev,
+      );
       await wrap(async () => {
         const widgets = await bridge.saveWidgetConfig(widget);
         setSnapshot((prev) => (prev ? { ...prev, widgets } : prev));
@@ -299,10 +332,17 @@ export function useAtmosApp(): UseAtmosAppResult {
     return bridge.exportAtmosThemeFile(themeId);
   }, []);
 
+  const settingsSeqRef = useRef(0);
+
   const updateSettings = useCallback(
     async (patch: Partial<AppSettings>) => {
+      const seq = ++settingsSeqRef.current;
+      setSnapshot((prev) =>
+        prev ? { ...prev, settings: { ...prev.settings, ...patch } } : prev,
+      );
       await wrap(async () => {
         const settings = await bridge.updateAppSettings(patch);
+        if (seq !== settingsSeqRef.current) return;
         setSnapshot((prev) => (prev ? { ...prev, settings } : prev));
       });
     },

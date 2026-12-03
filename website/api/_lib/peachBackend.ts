@@ -1,0 +1,652 @@
+export type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
+export type PaddleEnvironment = "sandbox" | "production";
+
+export class PaddleApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string | null,
+    public readonly detail: string,
+    public readonly requestId: string | null = null,
+    public readonly fieldErrors: Array<{ field?: string; message?: string }> = [],
+  ) {
+    super(detail);
+    this.name = "PaddleApiError";
+  }
+}
+
+export const MAX_PADDLE_WEBHOOK_AGE_SECS = 300;
+export const MAX_PADDLE_WEBHOOK_FUTURE_SKEW_SECS = 60;
+
+export const PEACH_TIERS: Record<
+  PeachTierId,
+  { id: PeachTierId; label: string; maxDevices: 1 | 3 | 5; subtitle: string }
+> = {
+  PEACH_1_DEVICE: {
+    id: "PEACH_1_DEVICE",
+    label: "Atmos Peach — 1 Device",
+    maxDevices: 1,
+    subtitle: "One active Windows PC",
+  },
+  PEACH_3_DEVICES: {
+    id: "PEACH_3_DEVICES",
+    label: "Atmos Peach — 3 Devices",
+    maxDevices: 3,
+    subtitle: "Up to three active Windows PCs",
+  },
+  PEACH_5_DEVICES: {
+    id: "PEACH_5_DEVICES",
+    label: "Atmos Peach — 5 Devices",
+    maxDevices: 5,
+    subtitle: "Up to five active Windows PCs",
+  },
+};
+
+export function isValidPeachTier(raw: string): raw is PeachTierId {
+  return raw === "PEACH_1_DEVICE" || raw === "PEACH_3_DEVICES" || raw === "PEACH_5_DEVICES";
+}
+
+export interface PeachPurchaseRecord {
+  purchaseId: string;
+  paddleTransactionId: string | null;
+  paddleCustomerId?: string | null;
+  paddlePriceId: string | null;
+  amount: string | null;
+  currency: string | null;
+  product: "atmos-peach";
+  tier: PeachTierId;
+  maxDevices: number;
+  email: string;
+  status: "pending" | "processing" | "fulfilled" | "failed";
+  keygenLicenseId: string | null;
+  deliveryStatus: "pending" | "sent" | "failed";
+}
+
+export interface CustomerDevice {
+  id: string;
+  name: string;
+  fingerprintShort: string;
+  platform: string;
+  activatedAt: string;
+}
+
+export interface CustomerLicenseSummary {
+  licenseId: string;
+  tier: PeachTierId | null;
+  licenseKeyMasked: string;
+  maxDevices: number;
+  devices: CustomerDevice[];
+}
+
+export interface PeachStore {
+  createPurchase(purchase: PeachPurchaseRecord): Promise<void>;
+  getPurchase(purchaseId: string): Promise<PeachPurchaseRecord | null>;
+  getPurchaseByTransactionId(transactionId: string): Promise<PeachPurchaseRecord | null>;
+  claimPurchaseForFulfillment?(purchaseId: string, transactionId: string): Promise<boolean>;
+  updatePurchase(purchaseId: string, patch: Partial<PeachPurchaseRecord>): Promise<void>;
+  hasWebhookEvent(eventId: string): Promise<boolean>;
+  recordWebhookEvent(eventId: string, eventType: string): Promise<void>;
+  saveManageToken(tokenHash: string, email: string, expiresAt: number): Promise<void>;
+  getManageToken(tokenHash: string): Promise<{ email: string; expiresAt: number } | null>;
+  getFulfilledPurchaseByEmail(email: string): Promise<PeachPurchaseRecord | null>;
+  upsertCustomer?(customerId: string, email: string): Promise<void>;
+  getCustomerByEmail?(email: string): Promise<{ customerId: string; email: string } | null>;
+}
+
+export interface PaddleGateway {
+  createTransaction(input: {
+    priceId: string;
+    email: string;
+    purchaseId: string;
+    tier: PeachTierId;
+  }): Promise<{ transactionId: string }>;
+  createCustomerPortalSession?(customerId: string): Promise<{ url: string }>;
+}
+
+export interface KeygenAdminGateway {
+  createPerpetualPeachLicense(input: {
+    email: string;
+    tier: PeachTierId;
+    maxDevices: number;
+    purchaseId: string;
+    transactionId: string;
+  }): Promise<{ licenseId: string; licenseKey: string }>;
+  listLicenseDevices(licenseId: string): Promise<CustomerLicenseSummary>;
+  deactivateDevice(licenseId: string, machineId: string): Promise<void>;
+  getLicenseById?(licenseId: string): Promise<{ licenseId: string; licenseKey: string } | null>;
+}
+
+export interface EmailGateway {
+  sendPeachLicenseEmail(input: {
+    to: string;
+    tier: PeachTierId;
+    maxDevices: number;
+    licenseKey: string;
+    purchaseId: string;
+  }): Promise<void>;
+  sendManageLinkEmail(input: {
+    to: string;
+    manageUrl: string;
+  }): Promise<void>;
+}
+
+export interface PeachEnv {
+  PADDLE_ENVIRONMENT?: string;
+  PADDLE_API_KEY?: string;
+  PADDLE_CLIENT_TOKEN?: string;
+  PADDLE_WEBHOOK_SECRET?: string;
+  PADDLE_PRICE_ID_PEACH_1_DEVICE?: string;
+  PADDLE_PRICE_ID_PEACH_3_DEVICES?: string;
+  PADDLE_PRICE_ID_PEACH_5_DEVICES?: string;
+  KEYGEN_ACCOUNT_ID?: string;
+  KEYGEN_ADMIN_TOKEN?: string;
+  KEYGEN_POLICY_PEACH_1_DEVICE?: string;
+  KEYGEN_POLICY_PEACH_3_DEVICES?: string;
+  KEYGEN_POLICY_PEACH_5_DEVICES?: string;
+  EMAIL_API_KEY?: string;
+  EMAIL_FROM?: string;
+  PUBLIC_SITE_URL?: string;
+}
+
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function sha256Hex(message: string): Promise<string> {
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest("SHA-256", enc.encode(message));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Verifies Paddle Billing `Paddle-Signature: ts=<unix>;h1=<hex>` over `${ts}:${rawBody}`
+ * with timestamp replay protection and constant-time comparison.
+ */
+export async function verifyPaddleWebhookSignature(input: {
+  rawBody: string;
+  signatureHeader: string;
+  webhookSecret: string;
+  nowSecs?: number;
+}): Promise<{ ok: boolean; reason?: string }> {
+  if (!input.rawBody || !input.signatureHeader || !input.webhookSecret) {
+    return { ok: false, reason: "missing_signature_or_secret" };
+  }
+
+  let tsStr: string | null = null;
+  const h1List: string[] = [];
+  for (const part of input.signatureHeader.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    const k = part.slice(0, eq).trim();
+    const v = part.slice(eq + 1).trim();
+    if (k === "ts") tsStr = v;
+    if (k === "h1" && v) h1List.push(v.toLowerCase());
+  }
+
+  if (!tsStr || h1List.length === 0 || !/^\d+$/.test(tsStr)) {
+    return { ok: false, reason: "malformed_signature_header" };
+  }
+
+  const ts = Number(tsStr);
+  const now = input.nowSecs ?? Math.floor(Date.now() / 1000);
+  if (now - ts > MAX_PADDLE_WEBHOOK_AGE_SECS || ts - now > MAX_PADDLE_WEBHOOK_FUTURE_SKEW_SECS) {
+    return { ok: false, reason: "timestamp_outside_tolerance" };
+  }
+
+  const expected = await hmacSha256Hex(input.webhookSecret, `${tsStr}:${input.rawBody}`);
+  const matched = h1List.some((h1) => timingSafeEqualHex(expected, h1));
+  return matched ? { ok: true } : { ok: false, reason: "invalid_signature" };
+}
+
+export function resolvePaddleEnvironment(env: PeachEnv): PaddleEnvironment {
+  const raw = env.PADDLE_ENVIRONMENT?.trim().toLowerCase();
+  if (raw === "sandbox" || raw === "production") {
+    return raw;
+  }
+  throw new Error("PADDLE_ENVIRONMENT must be explicitly set to 'sandbox' or 'production'.");
+}
+
+export function getPublicPaddleEnvironment(env: PeachEnv): PaddleEnvironment | null {
+  const raw = env.PADDLE_ENVIRONMENT?.trim().toLowerCase();
+  return raw === "sandbox" || raw === "production" ? raw : null;
+}
+
+export function getPaddlePriceIdForTier(env: PeachEnv, tier: PeachTierId): string | null {
+  const raw =
+    tier === "PEACH_1_DEVICE"
+      ? env.PADDLE_PRICE_ID_PEACH_1_DEVICE
+      : tier === "PEACH_3_DEVICES"
+        ? env.PADDLE_PRICE_ID_PEACH_3_DEVICES
+        : env.PADDLE_PRICE_ID_PEACH_5_DEVICES;
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : null;
+}
+
+export function resolveTierFromPaddlePriceId(env: PeachEnv, priceId: string): PeachTierId | null {
+  const clean = priceId.trim();
+  if (!clean) return null;
+  if (env.PADDLE_PRICE_ID_PEACH_1_DEVICE?.trim() === clean) return "PEACH_1_DEVICE";
+  if (env.PADDLE_PRICE_ID_PEACH_3_DEVICES?.trim() === clean) return "PEACH_3_DEVICES";
+  if (env.PADDLE_PRICE_ID_PEACH_5_DEVICES?.trim() === clean) return "PEACH_5_DEVICES";
+  return null;
+}
+
+export function getPublicPeachConfig(env: PeachEnv) {
+  const environment = getPublicPaddleEnvironment(env);
+  const clientToken = env.PADDLE_CLIENT_TOKEN?.trim() || null;
+  const deliveryConfigured = Boolean(env.EMAIL_API_KEY?.trim() && env.EMAIL_FROM?.trim());
+  const deliveryReadyForEnv = environment === "sandbox" || deliveryConfigured;
+  const tiers = (Object.keys(PEACH_TIERS) as PeachTierId[]).map((tierId) => {
+    const meta = PEACH_TIERS[tierId];
+    const priceId = getPaddlePriceIdForTier(env, tierId);
+    return {
+      tier: tierId,
+      label: meta.label,
+      maxDevices: meta.maxDevices,
+      subtitle: meta.subtitle,
+      configured: Boolean(environment && priceId && clientToken && deliveryReadyForEnv),
+      priceId,
+    };
+  });
+  return {
+    edition: "Atmos Peach",
+    environment,
+    paddleClientToken: clientToken,
+    deliveryConfigured,
+    checkoutEnabled: Boolean(environment && clientToken && deliveryReadyForEnv && tiers.every((t) => t.configured)),
+    tiers,
+  };
+}
+
+export async function createPeachCheckout(
+  env: PeachEnv,
+  store: PeachStore,
+  paddle: PaddleGateway,
+  input: { email: string; tier: string },
+): Promise<{
+  purchaseId: string;
+  transactionId: string;
+  tier: PeachTierId;
+  maxDevices: number;
+  environment: PaddleEnvironment;
+  paddleClientToken: string;
+}> {
+  const cleanEmail = input.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error("A valid email address is required for license delivery.");
+  }
+  if (!isValidPeachTier(input.tier)) {
+    throw new Error("Invalid Atmos Peach tier selected.");
+  }
+  const tier = input.tier;
+  const meta = PEACH_TIERS[tier];
+  const priceId = getPaddlePriceIdForTier(env, tier);
+  const clientToken = env.PADDLE_CLIENT_TOKEN?.trim();
+
+  if (!priceId || !clientToken) {
+    throw new Error(`Paddle price configuration for ${meta.label} is not yet set on the server.`);
+  }
+
+  const rand = new Uint8Array(6);
+  crypto.getRandomValues(rand);
+  const suffix = Array.from(rand)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const purchaseId = `peach_${meta.maxDevices}d_${Date.now()}_${suffix}`;
+
+  await store.createPurchase({
+    purchaseId,
+    paddleTransactionId: null,
+    paddlePriceId: priceId,
+    amount: null,
+    currency: null,
+    product: "atmos-peach",
+    tier,
+    maxDevices: meta.maxDevices,
+    email: cleanEmail,
+    status: "pending",
+    keygenLicenseId: null,
+    deliveryStatus: "pending",
+  });
+
+  let tx: { transactionId: string };
+  try {
+    tx = await paddle.createTransaction({
+      priceId,
+      email: cleanEmail,
+      purchaseId,
+      tier,
+    });
+  } catch (err) {
+    await store.updatePurchase(purchaseId, { status: "failed" });
+    throw err;
+  }
+
+  await store.updatePurchase(purchaseId, {
+    paddleTransactionId: tx.transactionId,
+  });
+
+  return {
+    purchaseId,
+    transactionId: tx.transactionId,
+    tier,
+    maxDevices: meta.maxDevices,
+    environment: resolvePaddleEnvironment(env),
+    paddleClientToken: clientToken,
+  };
+}
+
+export async function handlePaddleWebhook(
+  env: PeachEnv,
+  store: PeachStore,
+  keygen: KeygenAdminGateway,
+  mailer: EmailGateway | null,
+  input: { rawBody: string; signatureHeader: string; nowSecs?: number },
+): Promise<{ status: number; outcome: string }> {
+  const paddleEnv = getPublicPaddleEnvironment(env);
+  if (!paddleEnv) {
+    return { status: 503, outcome: "paddle_environment_not_configured" };
+  }
+  if (paddleEnv === "production" && !mailer) {
+    return { status: 503, outcome: "production_email_not_configured" };
+  }
+
+  const webhookSecret = env.PADDLE_WEBHOOK_SECRET ?? "";
+  const sigCheck = await verifyPaddleWebhookSignature({
+    rawBody: input.rawBody,
+    signatureHeader: input.signatureHeader,
+    webhookSecret,
+    nowSecs: input.nowSecs,
+  });
+  if (!sigCheck.ok) {
+    return { status: 401, outcome: sigCheck.reason ?? "invalid_webhook_signature" };
+  }
+
+  let payload: {
+    event_id?: string;
+    event_type?: string;
+    data?: {
+      id?: string;
+      status?: string;
+      currency_code?: string;
+      customer_id?: string;
+      email?: string;
+      customer?: { id?: string; email?: string };
+      custom_data?: { purchase_id?: string; tier?: string };
+      details?: { totals?: { total?: string } };
+      items?: Array<{ price?: { id?: string }; quantity?: number }>;
+    };
+  };
+  try {
+    payload = JSON.parse(input.rawBody);
+  } catch {
+    return { status: 400, outcome: "invalid_json" };
+  }
+
+  const eventId = payload.event_id?.trim() ?? "";
+  const eventType = payload.event_type?.trim() ?? "";
+  if (!eventId || !eventType) {
+    return { status: 400, outcome: "missing_event_metadata" };
+  }
+
+  if (await store.hasWebhookEvent(eventId)) {
+    return { status: 200, outcome: "duplicate_event_ignored" };
+  }
+
+  if (eventType === "customer.created" || eventType === "customer.updated") {
+    const custId = payload.data?.id?.trim();
+    const custEmail = payload.data?.email?.trim().toLowerCase();
+    if (custId && custEmail && store.upsertCustomer) {
+      await store.upsertCustomer(custId, custEmail);
+    }
+    await store.recordWebhookEvent(eventId, eventType);
+    return { status: 200, outcome: "customer_synced" };
+  }
+
+  if (eventType === "transaction.payment_failed" || eventType === "transaction.canceled") {
+    const txId = payload.data?.id;
+    const purchaseId = payload.data?.custom_data?.purchase_id;
+    const purchase =
+      (purchaseId ? await store.getPurchase(purchaseId) : null) ??
+      (txId ? await store.getPurchaseByTransactionId(txId) : null);
+    if (purchase && purchase.status === "pending") {
+      await store.updatePurchase(purchase.purchaseId, { status: "failed" });
+    }
+    await store.recordWebhookEvent(eventId, eventType);
+    return { status: 200, outcome: "transaction_not_completed" };
+  }
+
+  if (eventType !== "transaction.completed") {
+    await store.recordWebhookEvent(eventId, eventType);
+    return { status: 200, outcome: "ignored_event" };
+  }
+
+  const tx = payload.data;
+  if (!tx?.id || tx.status !== "completed") {
+    return { status: 200, outcome: "transaction_incomplete" };
+  }
+
+  const priceId = tx.items?.[0]?.price?.id ?? "";
+  const authoritativeTier = resolveTierFromPaddlePriceId(env, priceId);
+  if (!authoritativeTier) {
+    return { status: 422, outcome: "unmapped_paddle_price_id" };
+  }
+  const tierMeta = PEACH_TIERS[authoritativeTier];
+
+  const purchaseId = tx.custom_data?.purchase_id ?? "";
+  const purchase =
+    (purchaseId ? await store.getPurchase(purchaseId) : null) ??
+    (await store.getPurchaseByTransactionId(tx.id));
+  if (!purchase) {
+    return { status: 404, outcome: "purchase_not_found" };
+  }
+
+  if (purchase.paddlePriceId && purchase.paddlePriceId !== priceId) {
+    return { status: 422, outcome: "price_id_mismatch" };
+  }
+
+  if (purchase.keygenLicenseId) {
+    if (mailer && purchase.deliveryStatus !== "sent" && keygen.getLicenseById) {
+      const existing = await keygen.getLicenseById(purchase.keygenLicenseId);
+      if (existing?.licenseKey) {
+        try {
+          await mailer.sendPeachLicenseEmail({
+            to: purchase.email,
+            tier: purchase.tier,
+            maxDevices: purchase.maxDevices,
+            licenseKey: existing.licenseKey,
+            purchaseId: purchase.purchaseId,
+          });
+          await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "sent" });
+        } catch {
+          await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "failed" });
+        }
+      }
+    }
+    await store.recordWebhookEvent(eventId, eventType);
+    return { status: 200, outcome: "license_already_issued" };
+  }
+
+  if (store.claimPurchaseForFulfillment) {
+    const claimed = await store.claimPurchaseForFulfillment(purchase.purchaseId, tx.id);
+    if (!claimed) {
+      const latest = await store.getPurchase(purchase.purchaseId);
+      if (latest?.keygenLicenseId) {
+        await store.recordWebhookEvent(eventId, eventType);
+        return { status: 200, outcome: "license_already_issued" };
+      }
+      return { status: 409, outcome: "fulfillment_in_progress" };
+    }
+  }
+
+  // Provision Keygen license BEFORE marking purchase fulfilled so failures allow safe webhook retries
+  let issued: { licenseId: string; licenseKey: string };
+  try {
+    issued = await keygen.createPerpetualPeachLicense({
+      email: purchase.email,
+      tier: authoritativeTier,
+      maxDevices: tierMeta.maxDevices,
+      purchaseId: purchase.purchaseId,
+      transactionId: tx.id,
+    });
+  } catch (err) {
+    await store.updatePurchase(purchase.purchaseId, { status: "pending" });
+    throw err;
+  }
+
+  const customerId = tx.customer_id ?? tx.customer?.id ?? null;
+  if (customerId && store.upsertCustomer) {
+    await store.upsertCustomer(customerId, purchase.email);
+  }
+
+  await store.updatePurchase(purchase.purchaseId, {
+    status: "fulfilled",
+    paddleTransactionId: tx.id,
+    paddleCustomerId: customerId,
+    paddlePriceId: priceId,
+    tier: authoritativeTier,
+    maxDevices: tierMeta.maxDevices,
+    currency: tx.currency_code ?? null,
+    amount: tx.details?.totals?.total ?? null,
+    keygenLicenseId: issued.licenseId,
+    ...(mailer ? {} : { deliveryStatus: "pending" }),
+  });
+  await store.recordWebhookEvent(eventId, eventType);
+
+  if (!mailer) {
+    return { status: 200, outcome: "license_issued_email_pending" };
+  }
+
+  try {
+    await mailer.sendPeachLicenseEmail({
+      to: purchase.email,
+      tier: authoritativeTier,
+      maxDevices: tierMeta.maxDevices,
+      licenseKey: issued.licenseKey,
+      purchaseId: purchase.purchaseId,
+    });
+    await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "sent" });
+  } catch {
+    await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "failed" });
+  }
+
+  return { status: 200, outcome: "license_issued" };
+}
+
+export async function requestManageLink(
+  env: PeachEnv,
+  store: PeachStore,
+  mailer: EmailGateway,
+  email: string,
+): Promise<{ ok: boolean }> {
+  const cleanEmail = email.trim().toLowerCase();
+  const purchase = await store.getFulfilledPurchaseByEmail(cleanEmail);
+  if (!purchase?.keygenLicenseId) {
+    return { ok: true };
+  }
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  const token = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = Math.floor(Date.now() / 1000) + 1800;
+  await store.saveManageToken(tokenHash, cleanEmail, expiresAt);
+
+  const siteUrl = (env.PUBLIC_SITE_URL || "https://a5mos.vercel.app").replace(/\/+$/, "");
+  await mailer.sendManageLinkEmail({
+    to: cleanEmail,
+    manageUrl: `${siteUrl}/manage?token=${token}`,
+  });
+  return { ok: true };
+}
+
+export async function resolveManageSession(
+  store: PeachStore,
+  keygen: KeygenAdminGateway,
+  token: string,
+): Promise<{ email: string; license: CustomerLicenseSummary } | null> {
+  if (!token) return null;
+  const tokenHash = await sha256Hex(token.trim());
+  const rec = await store.getManageToken(tokenHash);
+  if (!rec || rec.expiresAt < Math.floor(Date.now() / 1000)) {
+    return null;
+  }
+  const purchase = await store.getFulfilledPurchaseByEmail(rec.email);
+  if (!purchase?.keygenLicenseId) return null;
+  const license = await keygen.listLicenseDevices(purchase.keygenLicenseId);
+  return {
+    email: rec.email,
+    license: {
+      ...license,
+      tier: license.tier ?? purchase.tier,
+      maxDevices: license.maxDevices || purchase.maxDevices,
+    },
+  };
+}
+
+export async function deactivateCustomerDevice(
+  store: PeachStore,
+  keygen: KeygenAdminGateway,
+  token: string,
+  machineId: string,
+): Promise<{ ok: boolean; license?: CustomerLicenseSummary }> {
+  const session = await resolveManageSession(store, keygen, token);
+  if (!session) return { ok: false };
+  await keygen.deactivateDevice(session.license.licenseId, machineId);
+  const updated = await keygen.listLicenseDevices(session.license.licenseId);
+  return {
+    ok: true,
+    license: {
+      ...updated,
+      tier: updated.tier ?? session.license.tier,
+      maxDevices: updated.maxDevices || session.license.maxDevices,
+    },
+  };
+}
+
+export async function createAuthenticatedPortalSession(
+  store: PeachStore,
+  paddle: PaddleGateway,
+  token: string,
+): Promise<{ url: string }> {
+  if (!token) {
+    throw new Error("Authentication token is required.");
+  }
+  const tokenHash = await sha256Hex(token.trim());
+  const rec = await store.getManageToken(tokenHash);
+  if (!rec || rec.expiresAt < Math.floor(Date.now() / 1000)) {
+    throw new Error("Invalid or expired management session.");
+  }
+  const purchase = await store.getFulfilledPurchaseByEmail(rec.email);
+  const cust = store.getCustomerByEmail ? await store.getCustomerByEmail(rec.email) : null;
+  const customerId = cust?.customerId ?? purchase?.paddleCustomerId;
+  if (!customerId) {
+    throw new Error("No Paddle customer record found for this account yet.");
+  }
+  if (!paddle.createCustomerPortalSession) {
+    throw new Error("Customer portal is not supported by the active payment adapter.");
+  }
+  return paddle.createCustomerPortalSession(customerId);
+}

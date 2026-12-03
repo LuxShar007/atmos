@@ -12,6 +12,7 @@ export type ReleaseMetadataStatus = "loading" | "live" | "unavailable";
 export interface ReleaseMetadataResult {
   status: ReleaseMetadataStatus;
   release: PublishedReleaseInfo;
+  prerelease: PublishedReleaseInfo | null;
   stableChangelog: ChangelogEntry[];
   betaChangelog: ChangelogEntry[];
   errorMessage: string | null;
@@ -60,16 +61,20 @@ function isTrustedAssetUrl(url: string | undefined): boolean {
 
 export function parseGitHubReleasePayload(
   payload: GitHubReleasePayload,
+  allowPrerelease = false,
 ): PublishedReleaseInfo | null {
   if (!payload || typeof payload !== "object") return null;
-  if (!payload.tag_name || payload.draft || payload.prerelease) {
+  if (!payload.tag_name || payload.draft || (!allowPrerelease && payload.prerelease)) {
     return null;
   }
 
   const assets = Array.isArray(payload.assets) ? payload.assets : [];
   const installer = assets.find((a) => a.name === INSTALLER_FILENAME);
   const checksums = assets.find((a) => a.name === "SHA256SUMS.txt");
-  const updaterManifest = assets.find((a) => a.name === "latest.json");
+  const manifestName = payload.prerelease ? "latest-beta.json" : "latest.json";
+  const updaterManifest =
+    assets.find((a) => a.name === manifestName) ??
+    assets.find((a) => a.name === "latest.json");
 
   const installerAvailable = Boolean(
     installer && isTrustedAssetUrl(installer.browser_download_url) && installer.size > 0,
@@ -102,12 +107,14 @@ export function parseGitHubReleasePayload(
 
 export function parseReleasesList(payloads: unknown): {
   latestStable: PublishedReleaseInfo | null;
+  latestPrerelease: PublishedReleaseInfo | null;
   stableChangelog: ChangelogEntry[];
   betaChangelog: ChangelogEntry[];
 } {
   if (!Array.isArray(payloads)) {
     return {
       latestStable: null,
+      latestPrerelease: null,
       stableChangelog: CHANGELOG,
       betaChangelog: [],
     };
@@ -123,6 +130,8 @@ export function parseReleasesList(payloads: unknown): {
 
   const latestStable =
     stablePayloads.length > 0 ? parseGitHubReleasePayload(stablePayloads[0]!) : null;
+  const latestPrerelease =
+    betaPayloads.length > 0 ? parseGitHubReleasePayload(betaPayloads[0]!, true) : null;
 
   const toEntry = (
     p: GitHubReleasePayload,
@@ -136,6 +145,7 @@ export function parseReleasesList(payloads: unknown): {
 
   return {
     latestStable,
+    latestPrerelease,
     stableChangelog:
       stablePayloads.length > 0
         ? stablePayloads.map((p) => toEntry(p, "Stable"))
@@ -176,18 +186,29 @@ export async function fetchLatestStableRelease(
       throw new Error(`HTTP ${res.status}`);
     }
     const rawList: unknown = await res.json();
-    const { latestStable, stableChangelog, betaChangelog } = parseReleasesList(rawList);
-    if (!latestStable) {
-      throw new Error("No published stable release found");
+    const { latestStable, latestPrerelease, stableChangelog, betaChangelog } =
+      parseReleasesList(rawList);
+    if (!latestStable && !latestPrerelease) {
+      throw new Error("No published release found");
     }
+
+    const stableRelease: PublishedReleaseInfo = latestStable ?? {
+      ...STABLE_FALLBACK_RELEASE,
+      installerAvailable: false,
+      installerUrl: null,
+      checksumsAvailable: false,
+      checksumsUrl: null,
+      installerSizeLabel: "Unavailable",
+    };
 
     const result: ReleaseMetadataResult = {
       status: "live",
-      release: latestStable,
+      release: stableRelease,
+      prerelease: latestPrerelease,
       stableChangelog,
       betaChangelog,
       errorMessage:
-        !latestStable.installerAvailable
+        latestStable && !latestStable.installerAvailable
           ? `Published release ${latestStable.tag} is missing ${INSTALLER_FILENAME}.`
           : null,
     };
@@ -214,6 +235,7 @@ export async function fetchLatestStableRelease(
         installerSizeLabel: "Unavailable",
       },
       stableChangelog: CHANGELOG,
+      prerelease: null,
       betaChangelog: [],
       errorMessage: `Live release metadata unavailable (${message}).`,
     };

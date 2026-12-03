@@ -10,10 +10,12 @@ import {
   Upload,
 } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
+import { PeachNotice } from "@/components/PeachNotice";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { hasEntitlement } from "@/lib/entitlements";
 import { applyThemeCssVariables, validateAtmosThemeJson } from "@/lib/themeValidator";
 import type {
   AppSnapshot,
@@ -321,13 +323,16 @@ export function StudioPage({
 
               <button
                 type="button"
-                disabled={importText.trim().length === 0}
+                disabled={importText.trim().length === 0 || !hasEntitlement(snapshot, "peach.theme_studio")}
                 onClick={() => void handleImportSubmit()}
                 className="cursor-pointer rounded-xl bg-[var(--atmos-accent)] px-4 py-1.5 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Import
               </button>
             </div>
+            {!hasEntitlement(snapshot, "peach.theme_studio") && (
+              <PeachNotice feature="Theme import & export" />
+            )}
           </GlassSurface>
         </div>
       </div>
