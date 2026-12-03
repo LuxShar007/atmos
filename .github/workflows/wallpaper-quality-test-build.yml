@@ -1,0 +1,72 @@
+name: Atmos 1.0.0 Wallpaper Quality Test Build
+
+on:
+  push:
+    branches:
+      - fix/wallpaper-media-widget-quality
+
+permissions:
+  contents: write
+
+jobs:
+  build-test-installer:
+    name: Build unsigned Windows wallpaper quality test installer
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout wallpaper, widget, lyrics and video fixes
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable (MSVC)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Install desktop dependencies
+        run: npm ci
+
+      - name: Create test prerelease tag for this exact source commit
+        shell: pwsh
+        run: |
+          $tag = "v1.0.0-test.3"
+          $existing = git ls-remote --tags origin "refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect remote tags." }
+          if ($existing) { throw "Refusing to overwrite existing test tag $tag." }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag $tag $env:GITHUB_SHA
+          git push origin "refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to push the test prerelease tag." }
+          Write-Output "Created $tag at $env:GITHUB_SHA"
+
+      - name: Build and publish Atmos wallpaper quality test prerelease (Authenticode omitted)
+        uses: tauri-apps/tauri-action@fce9c6108b31ea247710505d3aaaa893ee6768d4 # v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          ATMOS_KEYGEN_ACCOUNT_ID: ${{ vars.ATMOS_KEYGEN_ACCOUNT_ID || secrets.ATMOS_KEYGEN_ACCOUNT_ID || '0a5d47cc-7fc9-4d94-b8cd-9c2d626fbf5c' }}
+          ATMOS_KEYGEN_PUBLIC_KEY: ${{ vars.ATMOS_KEYGEN_PUBLIC_KEY || secrets.ATMOS_KEYGEN_PUBLIC_KEY }}
+        with:
+          tagName: v1.0.0-test.3
+          releaseName: Atmos 1.0.0 Wallpaper Quality Test Build
+          releaseBody: |
+            **TEST BUILD — NOT A PRODUCTION RELEASE**
+
+            Includes:
+            - Lyrics scale using font metrics instead of GPU layer scaling; direct lyric drag in edit mode with no persistent drag badge.
+            - Desktop widget controls receive pointer input; enabling desktop widgets turns on starter Free widgets.
+            - Fit, Move and Atmos Canvas preserve the full artwork aspect ratio without zoom-cropping; GPU backing store supports up to 2x device pixel ratio and a 3840px longest edge.
+            - Windows media artwork ceiling increased to 8 MiB and artwork cached by track to reduce repeated transfers.
+            - Optional official YouTube music video/visualizer embed; user supplies the YouTube link. The official player is muted and loops the full video while the native music player remains the audio source.
+
+            The installer is not Authenticode-signed. Windows SmartScreen may show an unknown-publisher warning.
+            Atmos Peach checkout and customer license delivery are not enabled for this test build.
+            Do not treat this prerelease as a production updater or stable release.
+          releaseDraft: false
+          prerelease: true
+          args: --bundles nsis
