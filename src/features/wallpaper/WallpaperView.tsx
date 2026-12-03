@@ -123,7 +123,7 @@ export function WallpaperView() {
       {settings.wallpaperShowWidgets && (
         <div className="pointer-events-none absolute inset-0 z-20 p-8">
           {settings.wallpaperEditMode && (
-            <div className="atmos-glass fixed top-5 left-6 z-40 flex flex-wrap items-center gap-3 rounded-xl px-3.5 py-2 text-[12px] text-white">
+            <div className="atmos-glass pointer-events-auto fixed top-5 left-6 z-40 flex flex-wrap items-center gap-3 rounded-xl px-3.5 py-2 text-[12px] text-white">
               <span>Drag widgets or lyric text to reposition</span>
               {showLyricsStage && (
                 <div className="flex items-center gap-1.5 border-l border-white/15 pl-3">
