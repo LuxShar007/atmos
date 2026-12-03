@@ -32,7 +32,7 @@ jobs:
       - name: Create test prerelease tag for this exact source commit
         shell: pwsh
         run: |
-          $tag = "v1.0.0-test.3"
+          $tag = "v1.0.0-test.4"
           $existing = git ls-remote --tags origin "refs/tags/$tag"
           if ($LASTEXITCODE -ne 0) { throw "Could not inspect remote tags." }
           if ($existing) { throw "Refusing to overwrite existing test tag $tag." }
@@ -52,7 +52,7 @@ jobs:
           ATMOS_KEYGEN_ACCOUNT_ID: ${{ vars.ATMOS_KEYGEN_ACCOUNT_ID || secrets.ATMOS_KEYGEN_ACCOUNT_ID || '0a5d47cc-7fc9-4d94-b8cd-9c2d626fbf5c' }}
           ATMOS_KEYGEN_PUBLIC_KEY: ${{ vars.ATMOS_KEYGEN_PUBLIC_KEY || secrets.ATMOS_KEYGEN_PUBLIC_KEY }}
         with:
-          tagName: v1.0.0-test.3
+          tagName: v1.0.0-test.4
           releaseName: Atmos 1.0.0 Wallpaper Quality Test Build
           releaseBody: |
             **TEST BUILD — NOT A PRODUCTION RELEASE**
