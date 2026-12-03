@@ -226,7 +226,7 @@ export type WallpaperCoverStyle =
   | "oil-paint"
   | "crumpled-paper";
 
-export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl";
+export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "video";
 
 export type AppFontStyle =
   | "sf-pro"
@@ -267,6 +267,7 @@ export interface AppSettings {
   appFontFamily: AppFontStyle;
   autoEdgeLightOnPlayback: boolean;
   wallpaperShowcaseMode: WallpaperShowcaseMode;
+  wallpaperYoutubeVideoUrl: string;
   launchOnStartup: boolean;
   wallpaperEditMode: boolean;
 }
