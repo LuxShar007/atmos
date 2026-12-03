@@ -5,6 +5,7 @@ import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
+import { YouTubeVideoShowcase } from "@/features/wallpaper/YouTubeVideoShowcase";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
@@ -118,16 +119,12 @@ export function WallpaperView() {
         )
       )}
 
-      {/* Animated Desktop Widgets Overlay */}
+      {/* Widget layer itself is transparent to input; each widget opts into pointer input. */}
       {settings.wallpaperShowWidgets && (
-        <div
-          className={`absolute inset-0 p-8 ${
-            settings.wallpaperEditMode ? "pointer-events-auto" : "pointer-events-none"
-          }`}
-        >
+        <div className="pointer-events-none absolute inset-0 z-20 p-8">
           {settings.wallpaperEditMode && (
-            <div className="atmos-glass fixed top-5 left-6 z-40 flex flex-wrap items-center gap-3 rounded-xl px-3.5 py-2 text-[12px] text-white">
-              <span>Drag widgets & lyrics to arrange</span>
+            <div className="atmos-glass pointer-events-auto fixed top-5 left-6 z-40 flex flex-wrap items-center gap-3 rounded-xl px-3.5 py-2 text-[12px] text-white">
+              <span>Drag widgets or lyric text to reposition</span>
               {showLyricsStage && (
                 <div className="flex items-center gap-1.5 border-l border-white/15 pl-3">
                   <span className="text-[11px] text-white/70">Lyrics Size</span>
@@ -220,8 +217,8 @@ export function WallpaperView() {
                 }}
                 className={
                   settings.wallpaperEditMode
-                    ? "cursor-grab active:cursor-grabbing rounded-2xl ring-2 ring-[var(--atmos-accent)]"
-                    : undefined
+                    ? "pointer-events-auto cursor-grab active:cursor-grabbing rounded-2xl ring-2 ring-[var(--atmos-accent)]"
+                    : "pointer-events-auto"
                 }
               >
                 <WidgetRenderer
@@ -248,7 +245,32 @@ export function WallpaperView() {
           initial={settings.reducedMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: settings.reducedMotion ? 0 : 0.45 }}
-          className="pointer-events-none absolute inset-0 z-10"
+          className={`absolute inset-0 z-10 ${settings.wallpaperEditMode ? "pointer-events-auto cursor-grab" : "pointer-events-none"}`}
+          onPointerDown={(e) => {
+            if (!settings.wallpaperEditMode) return;
+            const target = e.target as HTMLElement;
+            if (!target.closest("[data-lyrics-drag-surface='true']")) return;
+            if (target.closest("button, a, input, textarea, select")) return;
+            e.preventDefault();
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const originalX = settings.lyricsPosX ?? 50;
+            const originalY = settings.lyricsPosY ?? 50;
+            const layer = e.currentTarget;
+            const onMove = (moveEvent: PointerEvent) => {
+              layer.style.transform = `translate3d(${moveEvent.clientX - startX}px, ${moveEvent.clientY - startY}px, 0)`;
+            };
+            const onUp = (upEvent: PointerEvent) => {
+              window.removeEventListener("pointermove", onMove);
+              window.removeEventListener("pointerup", onUp);
+              layer.style.transform = "";
+              const nextX = Math.round(Math.max(8, Math.min(92, originalX + ((upEvent.clientX - startX) / window.innerWidth) * 100)));
+              const nextY = Math.round(Math.max(12, Math.min(88, originalY + ((upEvent.clientY - startY) / window.innerHeight) * 100)));
+              void updateSettings({ lyricsPosX: nextX, lyricsPosY: nextY });
+            };
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", onUp);
+          }}
         >
           <LyricsStage
             parsed={parsed}
@@ -270,41 +292,15 @@ export function WallpaperView() {
             fullscreen
             desktopOneByOne
           />
-          {settings.wallpaperEditMode && (
-            <div
-              onPointerDown={(e) => {
-                const startX = e.clientX;
-                const startY = e.clientY;
-                const origX = settings.lyricsPosX ?? 50;
-                const origY = settings.lyricsPosY ?? 50;
-                const handle = e.currentTarget;
-                const onMove = (mv: PointerEvent) => {
-                  const nx = Math.max(8, Math.min(92, origX + ((mv.clientX - startX) / window.innerWidth) * 100));
-                  const ny = Math.max(12, Math.min(88, origY + ((mv.clientY - startY) / window.innerHeight) * 100));
-                  handle.style.left = `${nx}%`;
-                  handle.style.top = `${ny}%`;
-                };
-                const onUp = (up: PointerEvent) => {
-                  window.removeEventListener("pointermove", onMove);
-                  window.removeEventListener("pointerup", onUp);
-                  const nx = Math.round(Math.max(8, Math.min(92, origX + ((up.clientX - startX) / window.innerWidth) * 100)));
-                  const ny = Math.round(Math.max(12, Math.min(88, origY + ((up.clientY - startY) / window.innerHeight) * 100)));
-                  void updateSettings({ lyricsPosX: nx, lyricsPosY: ny });
-                };
-                window.addEventListener("pointermove", onMove);
-                window.addEventListener("pointerup", onUp);
-              }}
-              style={{
-                left: `${Math.max(8, Math.min(92, settings.lyricsPosX ?? 50))}%`,
-                top: `${Math.max(12, Math.min(88, settings.lyricsPosY ?? 50))}%`,
-                transform: "translate(-50%, -50%)",
-              }}
-              className="pointer-events-auto fixed z-30 cursor-grab rounded-xl border border-dashed border-[var(--atmos-accent)] bg-black/45 px-3 py-1.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-md active:cursor-grabbing"
-            >
-              Drag Lyrics ({Math.round(settings.lyricsPosX ?? 50)}%, {Math.round(settings.lyricsPosY ?? 50)}%)
-            </div>
-          )}
         </motion.div>
+      )}
+
+      {/* Embedded official music video / visualizer. Audio remains with the native media player. */}
+      {effectiveShowcase === "video" && (
+        <YouTubeVideoShowcase
+          videoUrl={settings.wallpaperYoutubeVideoUrl}
+          suspended={suspended}
+        />
       )}
 
       {/* Cover Art or Spinning Vinyl Desktop Showcase */}

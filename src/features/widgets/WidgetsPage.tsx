@@ -9,6 +9,7 @@ import { FREE_WIDGETS } from "@/lib/entitlements";
 import { setFocusTimerDurationMinutes } from "@/lib/focusTimerStore";
 import { clamp } from "@/lib/formatters";
 import { listMonitors } from "@/services/tauriBridge";
+import { extractYouTubeVideoId } from "@/lib/youtube";
 import type {
   AppSettings,
   MediaCommandAction,
@@ -92,12 +93,18 @@ export function WidgetsPage({
 }: WidgetsPageProps) {
   const [selectedId, setSelectedId] = useState<string>(widgets[0]?.id ?? "w-now-playing");
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [youtubeVideoUrl, setYoutubeVideoUrl] = useState(settings.wallpaperYoutubeVideoUrl ?? "");
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0] ?? null;
+  const youtubeVideoId = extractYouTubeVideoId(youtubeVideoUrl);
 
   useEffect(() => {
     void listMonitors().then(setMonitors).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    setYoutubeVideoUrl(settings.wallpaperYoutubeVideoUrl ?? "");
+  }, [settings.wallpaperYoutubeVideoUrl]);
 
   const handleDragStart = (widget: WidgetConfig, e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -197,6 +204,28 @@ export function WidgetsPage({
     );
   };
 
+  const setDesktopWidgets = async (enabled: boolean) => {
+    if (!enabled) {
+      await onUpdateSettings({ wallpaperShowWidgets: false });
+      return;
+    }
+
+    const hasVisibleFreeWidget = widgets.some((widget) => widget.visible && FREE_WIDGETS.has(widget.kind));
+    if (!hasVisibleFreeWidget) {
+      const starterKinds = new Set<WidgetKind>(["now-playing", "album-artwork", "ambient-clock"]);
+      await Promise.all(
+        widgets
+          .filter((widget) => starterKinds.has(widget.kind) && FREE_WIDGETS.has(widget.kind))
+          .map((widget) => onSaveWidget({ ...widget, visible: true })),
+      );
+    }
+
+    await onUpdateSettings({ wallpaperShowWidgets: true });
+    if (!settings.desktopWallpaperEnabled) {
+      await onToggleWallpaper(true);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <SectionHeader
@@ -239,9 +268,7 @@ export function WidgetsPage({
             </span>
             <button
               type="button"
-              onClick={() =>
-                void onUpdateSettings({ wallpaperShowWidgets: !settings.wallpaperShowWidgets })
-              }
+              onClick={() => void setDesktopWidgets(!settings.wallpaperShowWidgets)}
               className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                 settings.wallpaperShowWidgets
                   ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
@@ -575,12 +602,7 @@ export function WidgetsPage({
             <ToggleSwitch
               label="Show widgets"
               checked={settings.wallpaperShowWidgets}
-              onChange={(wallpaperShowWidgets) => {
-                void onUpdateSettings({ wallpaperShowWidgets });
-                if (wallpaperShowWidgets && !settings.desktopWallpaperEnabled) {
-                  void onToggleWallpaper(true);
-                }
-              }}
+              onChange={(wallpaperShowWidgets) => void setDesktopWidgets(wallpaperShowWidgets)}
             />
             <ToggleSwitch
               label="Show lyrics"
@@ -604,13 +626,14 @@ export function WidgetsPage({
               <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
                 Showcase
               </div>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-5 gap-1">
                 {(
                   [
                     { id: "none", label: "Off" },
                     { id: "lyrics", label: "Lyrics" },
                     { id: "cover-art", label: "Cover" },
                     { id: "vinyl", label: "Vinyl" },
+                    { id: "video", label: "Video" },
                   ] as ReadonlyArray<{ id: WallpaperShowcaseMode; label: string }>
                 ).map((opt) => {
                   const activeMode =
@@ -640,6 +663,68 @@ export function WidgetsPage({
                   );
                 })}
               </div>
+            </div>
+            <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+              <label className="block space-y-1.5">
+                <span className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
+                  Official music video or visualizer
+                </span>
+                <input
+                  type="url"
+                  value={youtubeVideoUrl}
+                  onChange={(event) => setYoutubeVideoUrl(event.target.value)}
+                  placeholder="Paste a YouTube video link"
+                  className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={!youtubeVideoId}
+                  onClick={async () => {
+                    await onUpdateSettings({
+                      wallpaperYoutubeVideoUrl: youtubeVideoUrl.trim(),
+                      wallpaperShowcaseMode: "video",
+                      wallpaperShowLyrics: false,
+                    });
+                    if (!settings.desktopWallpaperEnabled) await onToggleWallpaper(true);
+                  }}
+                  className="cursor-pointer rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.18)] px-3 py-1.5 text-[11px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Save &amp; show video
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setYoutubeVideoUrl("");
+                    await onUpdateSettings({
+                      wallpaperYoutubeVideoUrl: "",
+                      wallpaperShowcaseMode: settings.wallpaperShowcaseMode === "video" ? "none" : settings.wallpaperShowcaseMode,
+                    });
+                  }}
+                  className="cursor-pointer rounded-lg border border-[var(--atmos-border-subtle)] px-3 py-1.5 text-[11px] text-[var(--atmos-text-secondary)] hover:text-white"
+                >
+                  Clear link
+                </button>
+              </div>
+              <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
+                The official YouTube player stays visible with its controls. Atmos mutes the embedded video so your music player remains the audio source, and loops the full video. YouTube does not provide custom 5–15 second excerpt loops.
+              </p>
+              {media.activeSession && (
+                <a
+                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${media.activeSession.artist} ${media.activeSession.title} official music video`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex text-[11px] font-medium text-[var(--atmos-highlight)] underline underline-offset-2"
+                >
+                  Search current song on YouTube
+                </a>
+              )}
+              {youtubeVideoUrl.trim().length > 0 && !youtubeVideoId && (
+                <p className="text-[10px] text-amber-200/90">
+                  Enter a valid YouTube watch, youtu.be, Shorts, or embed link.
+                </p>
+              )}
             </div>
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between text-[12px] font-medium text-[var(--atmos-text-secondary)]">
@@ -675,16 +760,19 @@ export function WidgetsPage({
               <div className="flex items-center justify-between text-[12px] font-medium text-[var(--atmos-text-secondary)]">
                 <span>Cover Art Wallpaper</span>
                 <span className="text-[10px] font-medium text-[var(--atmos-highlight)]">
-                  GPU Shader
+                  Full artwork · GPU
                 </span>
               </div>
+              <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
+                Fit, Move and Alive preserve the full source cover instead of zoom-cropping it. Sharpness is limited by the artwork supplied by your music player.
+              </p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
                     { id: "none", label: "Off" },
-                    { id: "default-cover", label: "Fit Cover" },
-                    { id: "moving-cover", label: "Moving" },
-                    { id: "animated-cover", label: "Animated" },
+                    { id: "default-cover", label: "Fit" },
+                    { id: "moving-cover", label: "Move" },
+                    { id: "animated-cover", label: "Alive" },
                     { id: "oil-paint", label: "Oil Paint" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>

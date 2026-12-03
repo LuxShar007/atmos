@@ -774,6 +774,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     appFontFamily: "sf-pro",
     autoEdgeLightOnPlayback: false,
     wallpaperShowcaseMode: "none",
+    wallpaperYoutubeVideoUrl: "",
     launchOnStartup: false,
     wallpaperEditMode: false,
   };

@@ -596,6 +596,7 @@ export function LyricsStage({
     return (
       <div
         ref={wrapperRef}
+        data-lyrics-stage="true"
         className="relative h-full w-full overflow-hidden"
       >
         <LyricsEffectLayer
@@ -615,7 +616,7 @@ export function LyricsStage({
           style={{
             left: `${safePosX}%`,
             top: `${safePosY}%`,
-            transform: `translate(-${safePosX}%, -${safePosY}%) scale(${safeScale.toFixed(3)})`,
+            transform: `translate(-${safePosX}%, -${safePosY}%)`,
             transformOrigin: `${safePosX}% ${safePosY}%`,
           }}
           className={cn(
@@ -653,6 +654,8 @@ export function LyricsStage({
           {activeLine && (
             <div
               key={activeLine.id}
+              data-lyrics-drag-surface="true"
+              style={{ fontSize: `clamp(${40 * safeScale}px, ${4 * safeScale}vw, ${52 * safeScale}px)` }}
               className="text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
             >
               {parsed.synced && activeIndex >= 0 ? (
@@ -701,7 +704,10 @@ export function LyricsStage({
                 <p className="m-0">{activeLine.text}</p>
               )}
               {activeLine.translation && (
-                <p className="mt-3 text-[18px] font-medium text-[var(--atmos-highlight)]/90">
+                <p
+                  style={{ fontSize: `${18 * safeScale}px` }}
+                  className="mt-3 font-medium text-[var(--atmos-highlight)]/90"
+                >
                   {activeLine.translation}
                 </p>
               )}
