@@ -197,6 +197,28 @@ export function WidgetsPage({
     );
   };
 
+  const setDesktopWidgets = async (enabled: boolean) => {
+    if (!enabled) {
+      await onUpdateSettings({ wallpaperShowWidgets: false });
+      return;
+    }
+
+    const hasVisibleFreeWidget = widgets.some((widget) => widget.visible && FREE_WIDGETS.has(widget.kind));
+    if (!hasVisibleFreeWidget) {
+      const starterKinds = new Set<WidgetKind>(["now-playing", "album-artwork", "ambient-clock"]);
+      await Promise.all(
+        widgets
+          .filter((widget) => starterKinds.has(widget.kind) && FREE_WIDGETS.has(widget.kind))
+          .map((widget) => onSaveWidget({ ...widget, visible: true })),
+      );
+    }
+
+    await onUpdateSettings({ wallpaperShowWidgets: true });
+    if (!settings.desktopWallpaperEnabled) {
+      await onToggleWallpaper(true);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <SectionHeader
@@ -239,9 +261,7 @@ export function WidgetsPage({
             </span>
             <button
               type="button"
-              onClick={() =>
-                void onUpdateSettings({ wallpaperShowWidgets: !settings.wallpaperShowWidgets })
-              }
+              onClick={() => void setDesktopWidgets(!settings.wallpaperShowWidgets)}
               className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                 settings.wallpaperShowWidgets
                   ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
@@ -575,12 +595,7 @@ export function WidgetsPage({
             <ToggleSwitch
               label="Show widgets"
               checked={settings.wallpaperShowWidgets}
-              onChange={(wallpaperShowWidgets) => {
-                void onUpdateSettings({ wallpaperShowWidgets });
-                if (wallpaperShowWidgets && !settings.desktopWallpaperEnabled) {
-                  void onToggleWallpaper(true);
-                }
-              }}
+              onChange={(wallpaperShowWidgets) => void setDesktopWidgets(wallpaperShowWidgets)}
             />
             <ToggleSwitch
               label="Show lyrics"
