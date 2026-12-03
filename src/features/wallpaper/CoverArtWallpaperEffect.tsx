@@ -176,38 +176,35 @@ void main() {
   vec2 px = 1.0 / max(vec2(64.0), u_res);
 
   if (u_mode == 0) {
-    // 0: Exact desktop-fitted album cover + ambient edge aura
-    vec2 bgUv = fitCoverUv(texUv, u_res, u_imgSize);
-    vec3 bgAura = sampleBlurred(bgUv, 0.045) * 0.42;
-    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.78 + u_bass * 0.015);
+    // 0: True contain. Keep the source cover at its original aspect ratio;
+    // never enlarge/crop it to fill the desktop. Empty space stays atmospheric.
+    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.96);
     vec2 boxUv = clamp(contained.xy, 0.002, 0.998);
     vec3 front = texture(u_tex, boxUv).rgb;
-    float mask = 1.0 - smoothstep(-0.004, 0.008, contained.z);
-    // Subtle frosted bezel hairline around album art
-    float rim = (1.0 - smoothstep(0.0, 0.005, abs(contained.z))) * 0.28;
-    vec3 col = mix(bgAura, front, mask) + vec3(1.0) * rim;
-    outColor = vec4(col, 0.92);
+    float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
+    vec3 backdrop = vec3(0.018, 0.019, 0.029);
+    float rim = (1.0 - smoothstep(0.0, 0.004, abs(contained.z))) * 0.18;
+    outColor = vec4(mix(backdrop, front, mask) + vec3(1.0) * rim, 1.0);
     return;
   }
 
   if (u_mode == 1) {
-    // 1: Moving cinematic Ken Burns + depth sway
-    float zoom = 1.12 + sin(u_time * 0.22) * 0.045 + u_bass * 0.04;
-    vec2 pan = vec2(sin(u_time * 0.18), cos(u_time * 0.14)) * 0.032;
-    vec2 uvCentered = (texUv - 0.5) / zoom + 0.5 + pan;
-    vec2 covUv = fitCoverUv(uvCentered, u_res, u_imgSize);
-    float edgeBlur = smoothstep(0.32, 0.78, length(texUv - 0.5)) * 0.014;
-    vec3 col = edgeBlur > 0.002
-      ? mix(texture(u_tex, clamp(covUv, 0.002, 0.998)).rgb, sampleBlurred(covUv, edgeBlur), 0.45)
-      : texture(u_tex, clamp(covUv, 0.002, 0.998)).rgb;
-    float vig = 1.0 - smoothstep(0.45, 0.95, length(v_uv - 0.5)) * 0.35;
-    outColor = vec4(col * vig, 0.94);
+    // 1: Gentle pan with the full cover kept inside the frame.
+    // Motion is intentionally small so no edge of the source artwork is cropped.
+    vec2 pan = vec2(sin(u_time * 0.18), cos(u_time * 0.14)) * 0.006;
+    vec4 contained = fitContainUv(texUv - pan, u_res, u_imgSize, 0.96);
+    vec3 front = texture(u_tex, clamp(contained.xy, 0.002, 0.998)).rgb;
+    float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
+    vec3 backdrop = vec3(0.018, 0.019, 0.029);
+    outColor = vec4(mix(backdrop, front, mask), 1.0);
     return;
   }
 
   if (u_mode == 2) {
-    // 2: Apple Music / Spotify Living Canvas optical advection shader
-    vec2 baseUv = fitCoverUv((texUv - 0.5) / (1.06 + u_bass * 0.045) + 0.5, u_res, u_imgSize);
+    // 2: Atmos Canvas. Keep the whole album cover contained; animate its
+    // internal light/texture only, without zooming or cutting off the artwork.
+    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.96);
+    vec2 baseUv = clamp(contained.xy, 0.002, 0.998);
     float gx = luma(texture(u_tex, clamp(baseUv + vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb)
              - luma(texture(u_tex, clamp(baseUv - vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb);
     float gy = luma(texture(u_tex, clamp(baseUv + vec2(0.0, px.y * 3.0), 0.002, 0.998)).rgb)
@@ -230,10 +227,11 @@ void main() {
 
     // Subtle iridescent ambient sheen sweep & vignette for depth
     float sweep = pow(max(0.0, sin((v_uv.x + v_uv.y) * 2.4 - u_time * 0.65) * 0.5 + 0.5), 4.0);
-    vec3 aura = sampleBlurred(baseUv, 0.035);
-    alive = mix(alive, alive + aura * 0.24, sweep * (0.28 + u_bass * 0.35));
-    float vig = 1.0 - smoothstep(0.42, 0.95, length(v_uv - 0.5)) * 0.32;
-    outColor = vec4(clamp(alive * vig, 0.0, 1.0), 0.96);
+    vec3 aura = sampleBlurred(baseUv, 0.012);
+    alive = mix(alive, alive + aura * 0.14, sweep * (0.18 + u_bass * 0.22));
+    float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
+    vec3 backdrop = vec3(0.018, 0.019, 0.029);
+    outColor = vec4(mix(backdrop, clamp(alive, 0.0, 1.0), mask), 1.0);
     return;
   }
 
@@ -370,13 +368,23 @@ export function CoverArtWallpaperEffect({
       const parent = canvas.parentElement;
       const w = parent?.clientWidth || window.innerWidth || 1280;
       const h = parent?.clientHeight || window.innerHeight || 720;
-      const dpr = styleMode === "oil-paint" ? Math.min(1.0, 1440 / Math.max(1, w)) : Math.min(window.devicePixelRatio || 1, 1.25);
+      const deviceDpr = window.devicePixelRatio || 1;
+      // Crisp output on high-density displays, with a 3840px maximum backing-store edge.
+      const pixelBudgetDpr = 3840 / Math.max(1, w, h);
+      const dpr = styleMode === "oil-paint"
+        ? Math.min(deviceDpr, 1.0, 1440 / Math.max(1, w))
+        : Math.min(deviceDpr, 2.0, pixelBudgetDpr);
       canvas.width = Math.max(1, Math.floor(w * dpr));
       canvas.height = Math.max(1, Math.floor(h * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
     resize();
     window.addEventListener("resize", resize);
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" && canvas.parentElement
+        ? new ResizeObserver(resize)
+        : null;
+    if (canvas.parentElement) resizeObserver?.observe(canvas.parentElement);
 
     const startMs = performance.now();
     let smoothBass = 0;
@@ -431,6 +439,7 @@ export function CoverArtWallpaperEffect({
       window.clearTimeout(startId);
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
+      resizeObserver?.disconnect();
       gl.deleteTexture(tex);
       gl.deleteBuffer(vbo);
       gl.deleteProgram(program);
@@ -452,7 +461,7 @@ export function CoverArtWallpaperEffect({
           className={
             styleMode === "default-cover"
               ? "h-full w-full object-contain"
-              : "h-full w-full scale-105 object-cover"
+              : "h-full w-full object-contain"
           }
         />
       </div>
