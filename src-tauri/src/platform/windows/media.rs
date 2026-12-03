@@ -5,7 +5,7 @@ use crate::media::{
 use base64::Engine;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::core::HSTRING;
 use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::{
@@ -16,7 +16,39 @@ use windows::Media::Control::{
 use windows::Storage::Streams::DataReader;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 
-const MAX_ARTWORK_BYTES: usize = 512 * 1024; // 512 KB cap for thumbnail IPC safety
+const MAX_ARTWORK_BYTES: usize = 8 * 1024 * 1024; // 8 MiB cap; artwork is cached and emitted only when changed
+
+#[derive(Default)]
+struct ArtworkCache {
+    track_key: String,
+    artwork_data_url: Option<String>,
+    last_attempt: Option<Instant>,
+}
+
+impl ArtworkCache {
+    fn load_for_track(
+        &mut self,
+        track_key: &str,
+        session: &GlobalSystemMediaTransportControlsSession,
+    ) -> Option<String> {
+        if self.track_key != track_key {
+            self.track_key = track_key.to_string();
+            self.artwork_data_url = None;
+            self.last_attempt = None;
+        }
+
+        let retry_due = self
+            .last_attempt
+            .map(|last| last.elapsed() >= Duration::from_secs(10))
+            .unwrap_or(true);
+        if self.artwork_data_url.is_none() && retry_due {
+            self.last_attempt = Some(Instant::now());
+            self.artwork_data_url = read_artwork(session);
+        }
+
+        self.artwork_data_url.clone()
+    }
+}
 
 enum WorkerMsg {
     Refresh {
@@ -172,8 +204,9 @@ fn run_worker_loop(
     }));
 
     let mut preferred_id: Option<String> = None;
+    let mut artwork_cache = ArtworkCache::default();
 
-    let initial_state = read_manager_snapshot(&manager, preferred_id.as_deref());
+    let initial_state = read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
     if let Ok(mut guard) = latest.lock() {
         *guard = initial_state.clone();
     }
@@ -185,7 +218,7 @@ fn run_worker_loop(
                 if preferred.is_some() {
                     preferred_id = preferred;
                 }
-                let state = read_manager_snapshot(&manager, preferred_id.as_deref());
+                let state = read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
                 if let Ok(mut guard) = latest.lock() {
                     *guard = state.clone();
                 }
@@ -195,8 +228,17 @@ fn run_worker_loop(
                 on_change(state);
             }
             WorkerMsg::PollTick => {
-                let state = read_manager_snapshot(&manager, preferred_id.as_deref());
+                let state = read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
+                let mut event_state = state.clone();
                 let changed = if let Ok(mut guard) = latest.lock() {
+                    let track_key = |s: &MediaState| {
+                        s.active_session.as_ref().map(|a| {
+                            format!("{}::{}::{}::{}", a.app_id, a.title, a.artist, a.album)
+                        })
+                    };
+                    let track_changed = track_key(&guard) != track_key(&state);
+                    let artwork_changed =
+                        guard.artwork_data_url.is_some() != state.artwork_data_url.is_some();
                     let sig = |s: &MediaState| {
                         (
                             s.active_session.as_ref().map(|a| a.title.clone()),
@@ -206,17 +248,23 @@ fn run_worker_loop(
                             s.duration_secs.map(|d| d.round() as i64),
                             s.playback_rate.map(|r| (r * 100.0).round() as i64),
                             s.sessions.len(),
+                            s.artwork_data_url.is_some(),
                         )
                     };
                     let prev_sig = sig(&guard);
                     let next_sig = sig(&state);
+                    if !track_changed && !artwork_changed {
+                        // Keep the image in the worker snapshot, but don't serialize the
+                        // multi-megabyte data URL on every 350ms timeline update.
+                        event_state.artwork_data_url = None;
+                    }
                     *guard = state.clone();
                     prev_sig != next_sig
                 } else {
                     false
                 };
                 if changed {
-                    on_change(state);
+                    on_change(event_state);
                 }
             }
             WorkerMsg::Command {
@@ -228,7 +276,7 @@ fn run_worker_loop(
                     preferred_id = preferred_session_id;
                 }
                 let res = execute_command(&manager, action, preferred_id.as_deref());
-                let state = read_manager_snapshot(&manager, preferred_id.as_deref());
+                let state = read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
                 if let Ok(mut guard) = latest.lock() {
                     *guard = state.clone();
                 }
@@ -291,6 +339,7 @@ fn resolve_target_session(
 fn read_manager_snapshot(
     manager: &GlobalSystemMediaTransportControlsSessionManager,
     preferred_session_id: Option<&str>,
+    artwork_cache: &mut ArtworkCache,
 ) -> MediaState {
     let current_app = manager
         .GetCurrentSession()
@@ -389,7 +438,11 @@ fn read_manager_snapshot(
         .as_ref()
         .is_some_and(|s| s.playback_status == PlaybackStatus::Playing);
     let (position_secs, duration_secs) = read_timeline(&chosen_session, is_playing, playback_rate);
-    let artwork_data_url = read_artwork(&chosen_session);
+    let track_key = active_info
+        .as_ref()
+        .map(|info| format!("{}::{}::{}::{}::{}", chosen_id, info.app_id, info.title, info.artist, info.album))
+        .unwrap_or_else(|| chosen_id.clone());
+    let artwork_data_url = artwork_cache.load_for_track(&track_key, &chosen_session);
 
     MediaState {
         availability: crate::media::MediaAvailability::Available,
