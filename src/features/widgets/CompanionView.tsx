@@ -26,7 +26,8 @@ import {
   type SleepTimerState,
 } from "@/lib/sleepTimerStore";
 import { isDesktopRuntime, showMainWindow } from "@/services/tauriBridge";
-import type { ScreenEdgeLightMode, WallpaperShowcaseMode } from "@/types/contracts";
+import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
+import type { ScreenEdgeLightMode, WallpaperCoverStyle, WallpaperShowcaseMode } from "@/types/contracts";
 
 export function CompanionView() {
   const {
@@ -246,11 +247,11 @@ export function CompanionView() {
                 : { type: "spring", stiffness: 320, damping: 28, mass: 0.85 }
             }
             style={{
-              backgroundColor: `rgba(14, 17, 24, ${glassAlpha})`,
-              backdropFilter: "blur(28px) saturate(185%)",
-              WebkitBackdropFilter: "blur(28px) saturate(185%)",
+              background: `linear-gradient(150deg, rgba(255, 255, 255, 0.12) 0%, rgba(12, 16, 26, ${(glassAlpha * 0.42).toFixed(2)}) 100%)`,
+              backdropFilter: "blur(14px) saturate(150%) brightness(1.06)",
+              WebkitBackdropFilter: "blur(14px) saturate(150%) brightness(1.06)",
             }}
-            className="mt-2.5 w-[364px] space-y-3 rounded-2xl border border-white/[0.16] p-3.5 shadow-[0_24px_56px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]"
+            className="mt-2.5 w-[386px] space-y-2.5 rounded-2xl border border-white/25 p-3.5 shadow-[0_24px_56px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.36)]"
           >
             {/* Now Playing + Media Controls (drag cover art to screen to enable desktop lyrics) */}
             <div className="flex items-center justify-between gap-2.5">
@@ -342,6 +343,109 @@ export function CompanionView() {
                   </button>
                 );
               })}
+            </div>
+
+            {/* Desktop Cover Art Shader Mode Quick Switcher */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-medium text-white/65">
+                <span>Cover Background</span>
+                <span className="text-white/80">
+                  {snapshot.settings.wallpaperCoverStyle === "animated-cover"
+                    ? "Animated"
+                    : snapshot.settings.wallpaperCoverStyle === "moving-cover"
+                      ? "Moving"
+                      : snapshot.settings.wallpaperCoverStyle === "oil-paint"
+                        ? "Oil Paint"
+                        : snapshot.settings.wallpaperCoverStyle === "default-cover"
+                          ? "Fit Cover"
+                          : "Off"}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1">
+                {(
+                  [
+                    { id: "none", label: "Off" },
+                    { id: "default-cover", label: "Fit" },
+                    { id: "moving-cover", label: "Move" },
+                    { id: "animated-cover", label: "Alive" },
+                    { id: "oil-paint", label: "Oil" },
+                  ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
+                ).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      void updateSettings({ wallpaperCoverStyle: c.id });
+                      if (c.id !== "none" && !snapshot.settings.desktopWallpaperEnabled) {
+                        void toggleWallpaper(true);
+                      }
+                    }}
+                    className={`cursor-pointer rounded-lg border py-1 text-[10px] font-medium transition-colors ${
+                      (snapshot.settings.wallpaperCoverStyle ?? "none") === c.id
+                        ? "border-white/40 bg-white/[0.2] text-white"
+                        : "border-white/10 bg-white/[0.04] text-white/65 hover:text-white"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Quick Lyrics Size / Alignment / Effect + Desktop Widgets inside Orb */}
+            <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[10px]">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !snapshot.settings.wallpaperShowWidgets;
+                  void updateSettings({ wallpaperShowWidgets: next });
+                  if (next && !snapshot.settings.desktopWallpaperEnabled) void toggleWallpaper(true);
+                }}
+                className={`cursor-pointer rounded-md px-2 py-0.5 font-medium ${
+                  snapshot.settings.wallpaperShowWidgets ? "bg-emerald-400/25 text-emerald-100" : "text-white/65 hover:text-white"
+                }`}
+              >
+                Widgets {snapshot.settings.wallpaperShowWidgets ? "On" : "Off"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void updateSettings({
+                    lyricsScale: Math.max(0.6, Number(((snapshot.settings.lyricsScale ?? 1.0) - 0.15).toFixed(2))),
+                  })
+                }
+                className="cursor-pointer rounded bg-white/10 px-1.5 py-0.5 font-semibold text-white hover:bg-white/20"
+                title="Smaller screen lyrics"
+              >
+                A-
+              </button>
+              <span className="font-mono text-white/80">
+                {Math.round((snapshot.settings.lyricsScale ?? 1.0) * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  void updateSettings({
+                    lyricsScale: Math.min(2.4, Number(((snapshot.settings.lyricsScale ?? 1.0) + 0.15).toFixed(2))),
+                  })
+                }
+                className="cursor-pointer rounded bg-white/10 px-1.5 py-0.5 font-semibold text-white hover:bg-white/20"
+                title="Larger screen lyrics"
+              >
+                A+
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const idx = LYRICS_MOTION_PRESETS.findIndex((p) => p.id === snapshot.settings.lyricsMotionPreset);
+                  const next = LYRICS_MOTION_PRESETS[(idx + 1) % LYRICS_MOTION_PRESETS.length]!;
+                  void updateSettings({ lyricsMotionPreset: next.id });
+                }}
+                className="cursor-pointer truncate max-w-[92px] rounded-md bg-white/10 px-2 py-0.5 font-medium text-white hover:bg-white/20"
+                title="Cycle Lyrics Motion Effect"
+              >
+                {LYRICS_MOTION_PRESETS.find((p) => p.id === snapshot.settings.lyricsMotionPreset)?.label ?? "Effect"}
+              </button>
             </div>
 
             {/* Wallpaper, Edge Light, Showcase, Lock Screen, Sleep & Open Atmos */}

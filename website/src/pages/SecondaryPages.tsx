@@ -1,5 +1,5 @@
-import { Code2, ExternalLink } from "lucide-react";
-import { RELEASES_URL, REPO_SLUG, REPO_URL, type ChangelogEntry } from "@/config/release";
+import { ExternalLink, KeyRound, Mail } from "lucide-react";
+import { RELEASES_URL, STUDIO_NAME, type ChangelogEntry } from "@/config/release";
 
 interface ChangelogPageProps {
   stableEntries: ChangelogEntry[];
@@ -141,37 +141,55 @@ export function PrivacyPage() {
   );
 }
 
-export function OpenSourcePage() {
+export function ContactPage({ onNavigate }: { onNavigate?: (route: "manage" | "refunds" | "terms") => void }) {
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-white">Open Source</h1>
-
-      <div className="rounded-2xl border border-white/8 bg-[#111115] p-6">
-        <p className="text-sm leading-relaxed text-white/70">
-          Atmos is open-source software licensed under the{" "}
-          <strong className="text-white">Mozilla Public License 2.0 (MPL-2.0)</strong>. Source
-          code, issue tracking, release workflows, and third-party notices are maintained on
-          GitHub.
+      <h1 className="text-3xl font-semibold tracking-tight text-white">Contact &amp; Support</h1>
+      <div className="space-y-4 rounded-2xl border border-white/8 bg-[#111115] p-6 text-sm leading-relaxed text-white/70">
+        <p>
+          <strong className="text-white">{STUDIO_NAME}</strong> provides direct licensing and desktop
+          support for Atmos and Atmos Peach on Windows 10 and Windows 11.
         </p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
-          >
-            <Code2 className="h-4 w-4" />
-            {REPO_SLUG}
-          </a>
-          <a
-            href={RELEASES_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/5 px-4 py-2.5 text-sm font-medium text-white/85 transition hover:bg-white/10"
-          >
-            Releases
-            <ExternalLink className="h-4 w-4" />
-          </a>
+        <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="flex items-center gap-2 font-semibold text-white">
+              <KeyRound className="h-4 w-4 text-[#B8A9FF]" />
+              Device &amp; Key Recovery
+            </div>
+            <p className="mt-1.5 text-xs text-white/65">
+              Deactivate a previous Windows PC, check active slots, or open your Paddle billing
+              receipt portal anytime.
+            </p>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate("manage")}
+                className="mt-3 rounded-lg bg-[#7C5CFF] px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110"
+              >
+                Manage License
+              </button>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="flex items-center gap-2 font-semibold text-white">
+              <Mail className="h-4 w-4 text-[#B8A9FF]" />
+              Refunds &amp; Release Verification
+            </div>
+            <p className="mt-1.5 text-xs text-white/65">
+              Include your Paddle transaction ID when requesting a 14-day refund or release support.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3 text-xs font-medium text-[#B8A9FF]">
+              {onNavigate && (
+                <button type="button" onClick={() => onNavigate("refunds")} className="hover:underline">
+                  Refund Policy
+                </button>
+              )}
+              <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">
+                Release Archive <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </div>

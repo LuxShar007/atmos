@@ -69,8 +69,8 @@ export function AtmosIntroOverlay({ reducedMotion }: AtmosIntroOverlayProps) {
 
   useEffect(() => {
     if (reducedMotion) return;
-    const morphTimer = window.setTimeout(() => setPhase("morph"), 4800);
-    const doneTimer = window.setTimeout(() => setPhase("done"), 6150);
+    const morphTimer = window.setTimeout(() => setPhase("morph"), 750);
+    const doneTimer = window.setTimeout(() => setPhase("done"), 1350);
     return () => {
       window.clearTimeout(morphTimer);
       window.clearTimeout(doneTimer);
@@ -84,8 +84,8 @@ export function AtmosIntroOverlay({ reducedMotion }: AtmosIntroOverlayProps) {
           key="atmos-intro"
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/95 backdrop-blur-2xl"
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#09090B]/92"
         >
           <div className="relative flex h-40 w-[380px] items-center justify-center">
             {/* Phase 1: Slow Letter-by-Letter Hand-Signed Autograph of "Atmos" */}

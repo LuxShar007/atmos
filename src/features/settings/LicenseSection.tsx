@@ -121,25 +121,42 @@ export function LicenseSection({ license: initialLicense, onLicenseUpdated }: Li
               <div className="mt-0.5 text-[12px] text-[var(--atmos-text-secondary)]">
                 Free forever.
               </div>
+              <ul className="mt-2 space-y-1 text-[11px] text-[var(--atmos-text-secondary)]">
+                <li>• Drift, Still &amp; Focus ambient scenes</li>
+                <li>• Core desktop widgets &amp; focus timer</li>
+                <li>• Synced lyrics stage, fonts &amp; placement</li>
+              </ul>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3.5">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3.5">
               <div>
-                <div className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
-                  Atmos Peach
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                    Atmos Peach
+                  </span>
+                  <span className="rounded-full border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                    v1.0.0
+                  </span>
                 </div>
                 <div className="mt-0.5 text-[12px] text-[var(--atmos-text-secondary)]">
                   Lifetime license · 1, 3, or 5 Windows devices.
                 </div>
+                <ul className="mt-2 space-y-1 text-[11px] text-[var(--atmos-text-secondary)]">
+                  <li>• Aurora &amp; Pulse GPU reactive scenes</li>
+                  <li>• Volumetric Beat-Orbit perimeter light</li>
+                  <li>• Multi-monitor, EQ bands, Pro widgets &amp; Theme Studio</li>
+                </ul>
               </div>
-              <a
-                href={PEACH_EXPLORE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-xl bg-[var(--atmos-accent)] px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:brightness-110"
-              >
-                Explore Atmos Peach
-              </a>
+              <div>
+                <a
+                  href={PEACH_EXPLORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block rounded-xl bg-[var(--atmos-accent)] px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:brightness-110"
+                >
+                  Explore Atmos Peach
+                </a>
+              </div>
             </div>
           </div>
 

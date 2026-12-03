@@ -549,4 +549,31 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     expect(retry.transactionId).toBe("txn_retry_ok");
     expect((await store.getPurchase(retry.purchaseId))?.status).toBe("pending");
   });
+
+  it("blocks production checkout in public config when transactional email delivery is unconfigured", () => {
+    const prodWithoutEmail = getPublicPeachConfig({
+      PADDLE_ENVIRONMENT: "production",
+      PADDLE_CLIENT_TOKEN: "live_client_token_123",
+      PADDLE_PRICE_ID_PEACH_1_DEVICE: "pri_live_1",
+      PADDLE_PRICE_ID_PEACH_3_DEVICES: "pri_live_3",
+      PADDLE_PRICE_ID_PEACH_5_DEVICES: "pri_live_5",
+    });
+    expect(prodWithoutEmail.environment).toBe("production");
+    expect(prodWithoutEmail.deliveryConfigured).toBe(false);
+    expect(prodWithoutEmail.checkoutEnabled).toBe(false);
+    expect(prodWithoutEmail.tiers.every((t) => !t.configured)).toBe(true);
+
+    const prodWithEmail = getPublicPeachConfig({
+      PADDLE_ENVIRONMENT: "production",
+      PADDLE_CLIENT_TOKEN: "live_client_token_123",
+      PADDLE_PRICE_ID_PEACH_1_DEVICE: "pri_live_1",
+      PADDLE_PRICE_ID_PEACH_3_DEVICES: "pri_live_3",
+      PADDLE_PRICE_ID_PEACH_5_DEVICES: "pri_live_5",
+      EMAIL_API_KEY: "re_live_123",
+      EMAIL_FROM: "Atmos <licenses@a5mos.example>",
+    });
+    expect(prodWithEmail.deliveryConfigured).toBe(true);
+    expect(prodWithEmail.checkoutEnabled).toBe(true);
+    expect(prodWithEmail.tiers.every((t) => t.configured)).toBe(true);
+  });
 });

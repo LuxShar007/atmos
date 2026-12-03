@@ -277,6 +277,26 @@ impl AppState {
                 guard.lyrics_star_node_spacing = spacing.clamp(0.6, 2.6);
             }
         }
+        if let Some(scale) = patch.lyrics_scale {
+            if scale.is_finite() {
+                guard.lyrics_scale = scale.clamp(0.6, 2.4);
+            }
+        }
+        if let Some(pos_x) = patch.lyrics_pos_x {
+            if pos_x.is_finite() {
+                guard.lyrics_pos_x = pos_x.clamp(8.0, 92.0);
+            }
+        }
+        if let Some(pos_y) = patch.lyrics_pos_y {
+            if pos_y.is_finite() {
+                guard.lyrics_pos_y = pos_y.clamp(12.0, 88.0);
+            }
+        }
+        if let Some(align) = patch.lyrics_alignment {
+            if matches!(align.as_str(), "left" | "center" | "right") {
+                guard.lyrics_alignment = align;
+            }
+        }
         if let Some(wp) = patch.desktop_wallpaper_enabled {
             guard.desktop_wallpaper_enabled = wp;
         }
@@ -303,7 +323,12 @@ impl AppState {
         if let Some(cover_style) = patch.wallpaper_cover_style {
             if matches!(
                 cover_style.as_str(),
-                "none" | "oil-paint" | "crumpled-paper"
+                "none"
+                    | "default-cover"
+                    | "moving-cover"
+                    | "animated-cover"
+                    | "oil-paint"
+                    | "crumpled-paper"
             ) {
                 guard.wallpaper_cover_style = cover_style;
             }

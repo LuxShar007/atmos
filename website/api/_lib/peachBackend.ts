@@ -255,6 +255,8 @@ export function resolveTierFromPaddlePriceId(env: PeachEnv, priceId: string): Pe
 export function getPublicPeachConfig(env: PeachEnv) {
   const environment = getPublicPaddleEnvironment(env);
   const clientToken = env.PADDLE_CLIENT_TOKEN?.trim() || null;
+  const deliveryConfigured = Boolean(env.EMAIL_API_KEY?.trim() && env.EMAIL_FROM?.trim());
+  const deliveryReadyForEnv = environment === "sandbox" || deliveryConfigured;
   const tiers = (Object.keys(PEACH_TIERS) as PeachTierId[]).map((tierId) => {
     const meta = PEACH_TIERS[tierId];
     const priceId = getPaddlePriceIdForTier(env, tierId);
@@ -263,7 +265,7 @@ export function getPublicPeachConfig(env: PeachEnv) {
       label: meta.label,
       maxDevices: meta.maxDevices,
       subtitle: meta.subtitle,
-      configured: Boolean(environment && priceId && clientToken),
+      configured: Boolean(environment && priceId && clientToken && deliveryReadyForEnv),
       priceId,
     };
   });
@@ -271,6 +273,8 @@ export function getPublicPeachConfig(env: PeachEnv) {
     edition: "Atmos Peach",
     environment,
     paddleClientToken: clientToken,
+    deliveryConfigured,
+    checkoutEnabled: Boolean(environment && clientToken && deliveryReadyForEnv && tiers.every((t) => t.configured)),
     tiers,
   };
 }

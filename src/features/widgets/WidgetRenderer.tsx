@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Disc3, Music2, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import {
+  Disc3,
+  Music2,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  Timer,
+} from "lucide-react";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
 import { formatDurationSeconds, formatFriendlyAppName } from "@/lib/formatters";
 import { getLatestAudioFeatures, subscribeAudioFeatures } from "@/lib/audioFeatureBus";
@@ -13,7 +22,6 @@ import { evaluateLyricsAtTime } from "@/lib/lrcParser";
 import { SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
 import { cn } from "@/lib/utils";
 import type {
-  AudioFeatures,
   LyricsMotionPreset,
   MediaCommandAction,
   MediaState,
@@ -48,21 +56,27 @@ export function WidgetRenderer({
   motionPreset = "fluid-focus",
 }: WidgetRendererProps) {
   const accentBorder = widget.useThemeAccent
-    ? "border-[rgba(var(--atmos-accent-rgb),0.4)]"
-    : "border-white/[0.12]";
+    ? "border-[rgba(var(--atmos-accent-rgb),0.45)]"
+    : "border-white/[0.24]";
+  const tintAlpha = Math.max(0.04, Math.min(0.42, (widget.opacity - 0.25) * 0.48));
 
   return (
     <div
       style={{
-        backgroundColor: `color-mix(in srgb, var(--atmos-surface) ${Math.round(widget.opacity * 82)}%, transparent)`,
-        backdropFilter: "blur(var(--atmos-blur-radius)) saturate(170%)",
-        WebkitBackdropFilter: "blur(var(--atmos-blur-radius)) saturate(170%)",
+        background: `linear-gradient(140deg, rgba(255, 255, 255, ${(tintAlpha * 0.35 + 0.05).toFixed(3)}) 0%, rgba(16, 18, 28, ${tintAlpha.toFixed(3)}) 100%)`,
+        backdropFilter: "blur(11px) saturate(145%) brightness(1.06)",
+        WebkitBackdropFilter: "blur(11px) saturate(145%) brightness(1.06)",
       }}
       className={cn(
-        "flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.14)]",
+        "relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.35),inset_0_0_0_1px_rgba(255,255,255,0.06)]",
         accentBorder,
       )}
     >
+      {/* Subtle VisionOS-style top specular sheen */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
+      />
       {widget.kind === "now-playing" && (
         <NowPlayingContent
           media={media}
@@ -120,48 +134,163 @@ function NowPlayingContent({
   styleMode: string;
 }) {
   const session = media.activeSession;
+  const isPlaying = session?.playbackStatus === "playing";
+  const basePos = media.positionSecs ?? 0;
+  const duration = media.durationSecs ?? 0;
+  const [tickDelta, setTickDelta] = useState(0);
+
+  useEffect(() => {
+    const resetTimer = window.setTimeout(() => setTickDelta(0), 0);
+    if (!isPlaying) {
+      return () => window.clearTimeout(resetTimer);
+    }
+    const id = window.setInterval(() => {
+      setTickDelta((prev) => prev + 1);
+    }, 1000);
+    return () => {
+      window.clearTimeout(resetTimer);
+      window.clearInterval(id);
+    };
+  }, [isPlaying, basePos, session?.sessionId]);
+
   if (!session) {
     return (
-      <div className="flex h-full items-center gap-2.5 text-[12px] text-[var(--atmos-text-secondary)]">
-        <Disc3 className="h-4 w-4 shrink-0 text-[var(--atmos-text-muted)]" />
-        <span>{media.availability === "unsupported" ? "Unavailable" : "No media playing"}</span>
+      <div className="flex h-full items-center gap-3 text-[12px] text-[var(--atmos-text-secondary)]">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
+          <Disc3 className="h-5 w-5 text-[var(--atmos-text-muted)]" />
+        </div>
+        <div>
+          <div className="font-medium text-white/80">Standby</div>
+          <div className="text-[11px] text-[var(--atmos-text-muted)]">
+            {media.availability === "unsupported" ? "Unavailable" : "Play any music or media"}
+          </div>
+        </div>
       </div>
     );
   }
 
-  const isPlaying = session.playbackStatus === "playing";
   const showArtwork = styleMode !== "compact";
-  const artSize = styleMode === "art-focus" ? "h-16 w-16" : "h-14 w-14";
-  return (
-    <div className="flex h-full items-center gap-3">
-      {showArtwork &&
-        (media.artworkDataUrl ? (
-          <img
-            src={media.artworkDataUrl}
-            alt={session.album || session.title}
-            className={`${artSize} shrink-0 rounded-xl border border-white/10 object-cover`}
-          />
-        ) : (
-          <div
-            className={`flex ${artSize} shrink-0 items-center justify-center rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.04] text-[var(--atmos-highlight)]`}
-          >
-            <Disc3 className="h-6 w-6" />
+  const artSize = styleMode === "art-focus" ? "h-16 w-16" : styleMode === "apple-pill" ? "h-11 w-11" : "h-14 w-14";
+  const livePos = duration > 0 ? Math.min(duration, basePos + tickDelta) : media.positionSecs;
+  const progressPct =
+    duration > 0 && livePos !== null ? Math.max(0, Math.min(100, (livePos / duration) * 100)) : 0;
+
+  if (styleMode === "apple-pill") {
+    return (
+      <div className="relative flex h-full items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {media.artworkDataUrl ? (
+            <img
+              src={media.artworkDataUrl}
+              alt={session.album || session.title}
+              className="h-11 w-11 shrink-0 rounded-full border border-white/25 object-cover shadow"
+            />
+          ) : (
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
+              <Disc3 className="h-5 w-5" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <div className="truncate text-[13px] font-semibold text-white">{session.title || "Untitled"}</div>
+            <div className="truncate text-[11px] text-white/70">{session.artist || formatFriendlyAppName(session.appId)}</div>
           </div>
-        ))}
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-semibold text-[var(--atmos-text-primary)]">
-          {session.title || "Untitled"}
         </div>
-        <div className="truncate text-[11px] text-[var(--atmos-text-secondary)]">
-          {session.artist || formatFriendlyAppName(session.appId)}
+        <div className="flex shrink-0 items-center gap-1">
+          {(isPlaying ? media.capabilities.canPause : media.capabilities.canPlay) && (
+            <button
+              type="button"
+              aria-label={isPlaying ? "Pause" : "Play"}
+              onClick={() => onControlMedia(isPlaying ? "pause" : "play")}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-black shadow hover:scale-105 transition-transform"
+            >
+              {isPlaying ? <Pause className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />}
+            </button>
+          )}
+          {media.capabilities.canNext && (
+            <button
+              type="button"
+              aria-label="Next track"
+              onClick={() => onControlMedia("next")}
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+            >
+              <SkipForward className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
-        <div className="mt-2 flex items-center gap-1.5">
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex h-full flex-col justify-between gap-2">
+      {media.artworkDataUrl && (
+        <img
+          src={media.artworkDataUrl}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-6 h-[160%] w-[160%] object-cover opacity-20 blur-2xl"
+        />
+      )}
+
+      <div className="relative z-10 flex items-center gap-3">
+        {showArtwork &&
+          (media.artworkDataUrl ? (
+            <img
+              src={media.artworkDataUrl}
+              alt={session.album || session.title}
+              className={`${artSize} shrink-0 rounded-xl border border-white/15 object-cover shadow-[0_8px_18px_rgba(0,0,0,0.45)]`}
+            />
+          ) : (
+            <div
+              className={`flex ${artSize} shrink-0 items-center justify-center rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.05] text-[var(--atmos-highlight)]`}
+            >
+              <Disc3 className="h-6 w-6" />
+            </div>
+          ))}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-[var(--atmos-highlight)]">
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                isPlaying ? "animate-pulse bg-emerald-400" : "bg-white/30",
+              )}
+            />
+            <span className="truncate">{formatFriendlyAppName(session.appId)}</span>
+          </div>
+          <div className="mt-0.5 truncate text-[13px] font-semibold text-white">
+            {session.title || "Untitled"}
+          </div>
+          <div className="truncate text-[11px] text-[var(--atmos-text-secondary)]">
+            {session.artist || session.album || "Unknown Artist"}
+          </div>
+        </div>
+      </div>
+
+      <div className="relative z-10 space-y-1.5">
+        {duration > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[9px] tabular-nums text-[var(--atmos-text-muted)]">
+              {formatDurationSeconds(livePos)}
+            </span>
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/12">
+              <div
+                style={{ width: `${progressPct.toFixed(1)}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-[var(--atmos-accent)] to-[var(--atmos-highlight)] transition-[width] duration-300"
+              />
+            </div>
+            <span className="font-mono text-[9px] tabular-nums text-[var(--atmos-text-muted)]">
+              {formatDurationSeconds(duration)}
+            </span>
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5">
           {media.capabilities.canPrevious && (
             <button
               type="button"
               aria-label="Previous track"
               onClick={() => onControlMedia("previous")}
-              className="rounded-lg p-1 text-[var(--atmos-text-secondary)] transition-colors hover:bg-white/[0.08] hover:text-white"
+              className="cursor-pointer rounded-lg border border-white/10 bg-white/[0.04] p-1 text-[var(--atmos-text-secondary)] transition-colors hover:bg-white/[0.12] hover:text-white"
             >
               <SkipBack className="h-3.5 w-3.5" />
             </button>
@@ -171,7 +300,7 @@ function NowPlayingContent({
               type="button"
               aria-label={isPlaying ? "Pause" : "Play"}
               onClick={() => onControlMedia(isPlaying ? "pause" : "play")}
-              className="rounded-lg bg-[rgba(var(--atmos-accent-rgb),0.22)] p-1.5 text-[var(--atmos-highlight)] transition-colors hover:bg-[rgba(var(--atmos-accent-rgb),0.36)]"
+              className="cursor-pointer rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.26)] p-1.5 text-white transition-colors hover:bg-[rgba(var(--atmos-accent-rgb),0.4)]"
             >
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             </button>
@@ -181,16 +310,13 @@ function NowPlayingContent({
               type="button"
               aria-label="Next track"
               onClick={() => onControlMedia("next")}
-              className="rounded-lg p-1 text-[var(--atmos-text-secondary)] transition-colors hover:bg-white/[0.08] hover:text-white"
+              className="cursor-pointer rounded-lg border border-white/10 bg-white/[0.04] p-1 text-[var(--atmos-text-secondary)] transition-colors hover:bg-white/[0.12] hover:text-white"
             >
               <SkipForward className="h-3.5 w-3.5" />
             </button>
           )}
-          {!compact && media.durationSecs !== null && (
-            <span className="ml-auto font-mono text-[10px] tabular-nums text-[var(--atmos-text-muted)]">
-              {formatDurationSeconds(media.positionSecs)} /{" "}
-              {formatDurationSeconds(media.durationSecs)}
-            </span>
+          {!compact && duration === 0 && (
+            <span className="ml-auto text-[10px] text-[var(--atmos-text-muted)]">Live Audio</span>
           )}
         </div>
       </div>
@@ -202,7 +328,9 @@ function AlbumArtworkContent({ media, styleMode }: { media: MediaState; styleMod
   if (!media.artworkDataUrl) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-        <Disc3 className="h-6 w-6 text-[var(--atmos-text-muted)]" />
+        <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]">
+          <Disc3 className="h-6 w-6 text-[var(--atmos-text-muted)]" />
+        </div>
         <span className="text-[11px] text-[var(--atmos-text-secondary)]">No artwork</span>
       </div>
     );
@@ -210,15 +338,40 @@ function AlbumArtworkContent({ media, styleMode }: { media: MediaState; styleMod
   if (styleMode === "vinyl") {
     const playing = media.activeSession?.playbackStatus === "playing";
     return (
-      <div className="flex h-full w-full items-center justify-center">
+      <div className="relative flex h-full w-full items-center justify-center">
+        {/* Articulated Metallic Stylus Tonearm */}
+        <div
+          aria-hidden="true"
+          style={{
+            transform: playing ? "rotate(16deg)" : "rotate(-10deg)",
+          }}
+          className="pointer-events-none absolute top-1 right-1 z-20 h-14 w-3 origin-top transition-transform duration-500 ease-out"
+        >
+          <div className="mx-auto h-2.5 w-2.5 rounded-full border border-white/30 bg-white/40 shadow" />
+          <div className="mx-auto h-10 w-0.5 bg-gradient-to-b from-white/75 to-white/35" />
+          <div className="mx-auto h-2 w-1.5 rounded-sm bg-[var(--atmos-highlight)] shadow-[0_0_8px_rgba(var(--atmos-highlight-rgb),0.8)]" />
+        </div>
+
         <div
           style={{ animationPlayState: playing ? "running" : "paused" }}
-          className="atmos-vinyl-disc atmos-vinyl-spin flex aspect-square h-full max-h-full items-center justify-center rounded-full border border-white/15 p-5"
+          className="atmos-vinyl-disc atmos-vinyl-spin relative flex aspect-square h-full max-h-full items-center justify-center rounded-full border border-white/20 p-4 shadow-[0_12px_28px_rgba(0,0,0,0.65)]"
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-full"
+            style={{
+              background:
+                "conic-gradient(from 40deg, transparent 0%, rgba(255,255,255,0.14) 18%, transparent 38%, rgba(255,255,255,0.1) 62%, transparent 85%)",
+            }}
+          />
           <img
             src={media.artworkDataUrl}
             alt={media.activeSession?.album ?? "Album artwork"}
-            className="h-full w-full rounded-full object-cover ring-2 ring-black/70"
+            className="h-full w-full rounded-full object-cover ring-2 ring-black/80"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute h-2.5 w-2.5 rounded-full border border-white/35 bg-[#09090D] shadow-inner"
           />
         </div>
       </div>
@@ -227,8 +380,8 @@ function AlbumArtworkContent({ media, styleMode }: { media: MediaState; styleMod
   return (
     <div
       className={cn(
-        "relative h-full w-full overflow-hidden",
-        styleMode === "bleed" ? "rounded-none" : "rounded-xl",
+        "relative h-full w-full overflow-hidden shadow-lg",
+        styleMode === "bleed" ? "rounded-lg" : "rounded-xl border border-white/15",
       )}
     >
       <img
@@ -236,6 +389,15 @@ function AlbumArtworkContent({ media, styleMode }: { media: MediaState; styleMod
         alt={media.activeSession?.album ?? "Album artwork"}
         className="h-full w-full object-cover"
       />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/50 via-transparent to-white/15"
+      />
+      {media.activeSession?.title && (
+        <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 truncate rounded-lg bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white/95 backdrop-blur-sm">
+          {media.activeSession.title}
+        </div>
+      )}
     </div>
   );
 }
@@ -248,21 +410,54 @@ function AmbientClockContent({ styleMode }: { styleMode: string }) {
     return () => window.clearInterval(id);
   }, []);
 
-  const timeText = now.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: styleMode === "seconds" ? "2-digit" : undefined,
-    hour12: styleMode === "12h",
-  });
+  const hours24 = now.getHours();
+  const displayHour = styleMode === "12h" ? hours24 % 12 || 12 : hours24;
+  const hh = String(displayHour).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const ss = String(now.getSeconds()).padStart(2, "0");
+  const period = hours24 >= 12 ? "PM" : "AM";
+  const secPct = (now.getSeconds() / 59) * 100;
+  const colonBright = now.getSeconds() % 2 === 0;
   const dateText = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 
   return (
-    <div className="flex h-full flex-col justify-center">
-      <div className="font-mono text-[26px] leading-none font-semibold tracking-tight tabular-nums text-[var(--atmos-text-primary)]">
-        {timeText}
+    <div className="flex h-full flex-col justify-between">
+      <div className="flex items-center justify-between text-[10px] font-medium text-[var(--atmos-text-secondary)]">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--atmos-accent)]" />
+          {styleMode === "minimal" ? "Time" : dateText}
+        </span>
+        {styleMode === "12h" && (
+          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--atmos-highlight)]">
+            {period}
+          </span>
+        )}
       </div>
+
+      <div className="flex items-baseline gap-0.5 font-mono text-[32px] leading-none font-semibold tracking-tight tabular-nums text-white">
+        {styleMode === "macos-lock" ? (
+          <div className="w-full text-center font-sans text-[40px] leading-none font-extralight tracking-[-0.04em] text-white/95 drop-shadow-[0_4px_16px_rgba(0,0,0,0.4)]">
+            {hh}:{mm}
+          </div>
+        ) : (
+          <>
+            <span>{hh}</span>
+            <span className={colonBright ? "opacity-100" : "opacity-35"}>:</span>
+            <span>{mm}</span>
+            {styleMode === "seconds" && (
+              <span className="ml-1 text-[16px] text-[var(--atmos-highlight)]">:{ss}</span>
+            )}
+          </>
+        )}
+      </div>
+
       {styleMode !== "minimal" && (
-        <div className="mt-1.5 text-[11px] text-[var(--atmos-text-secondary)]">{dateText}</div>
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+          <div
+            style={{ width: `${secPct.toFixed(1)}%` }}
+            className="h-full rounded-full bg-gradient-to-r from-[var(--atmos-accent)] to-[var(--atmos-highlight)] transition-[width] duration-300"
+          />
+        </div>
       )}
     </div>
   );
@@ -276,19 +471,25 @@ function FocusTimerContent({ defaultMinutes }: { defaultMinutes: string | null }
   }, []);
 
   const configuredMins = Math.max(1, Math.min(90, Number(defaultMinutes) || 25));
+  const totalSecs = Math.max(60, timer.durationSecs || configuredMins * 60);
+  const progress = Math.max(0, Math.min(1, timer.remainingSecs / totalSecs));
+  const radius = 20;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - progress);
 
   return (
-    <div className="flex h-full flex-col justify-between">
+    <div className="flex h-full flex-col justify-between gap-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-[var(--atmos-text-secondary)]">
-          {timer.completed ? "Complete" : "Focus"}
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+          <Timer className="h-3 w-3 text-[var(--atmos-highlight)]" />
+          {timer.completed ? "Complete" : timer.running ? "Focusing" : "Focus"}
         </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
             aria-label={timer.running ? "Pause focus timer" : "Start focus timer"}
             onClick={toggleFocusTimer}
-            className="cursor-pointer rounded-md bg-[rgba(var(--atmos-accent-rgb),0.24)] p-1 text-[var(--atmos-highlight)] hover:bg-[rgba(var(--atmos-accent-rgb),0.38)]"
+            className="cursor-pointer rounded-md bg-[rgba(var(--atmos-accent-rgb),0.26)] p-1 text-white hover:bg-[rgba(var(--atmos-accent-rgb),0.4)]"
           >
             {timer.running ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
           </button>
@@ -302,17 +503,62 @@ function FocusTimerContent({ defaultMinutes }: { defaultMinutes: string | null }
           </button>
         </div>
       </div>
-      <div
-        className={cn(
-          "font-mono text-[26px] leading-none font-semibold tabular-nums",
-          timer.completed ? "text-emerald-300" : "text-[var(--atmos-text-primary)]",
-        )}
-      >
-        {formatDurationSeconds(timer.remainingSecs)}
+
+      <div className="flex items-center gap-3">
+        <svg viewBox="0 0 48 48" className="h-11 w-11 shrink-0 -rotate-90">
+          <circle
+            cx="24"
+            cy="24"
+            r={radius}
+            fill="none"
+            stroke="rgba(255,255,255,0.12)"
+            strokeWidth="3.5"
+          />
+          <circle
+            cx="24"
+            cy="24"
+            r={radius}
+            fill="none"
+            stroke={timer.completed ? "#34D399" : "var(--atmos-accent)"}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+          />
+        </svg>
+        <div className="min-w-0">
+          <div
+            className={cn(
+              "font-mono text-[24px] leading-none font-semibold tabular-nums",
+              timer.completed ? "text-emerald-300" : "text-white",
+            )}
+          >
+            {formatDurationSeconds(timer.remainingSecs)}
+          </div>
+          <div className="mt-1 text-[10px] text-[var(--atmos-text-muted)]">
+            {configuredMins}m goal
+          </div>
+        </div>
       </div>
     </div>
   );
 }
+
+interface SpectrumState {
+  bars: number[];
+  peaks: number[];
+  bass: number;
+  mid: number;
+  high: number;
+}
+
+const EMPTY_SPECTRUM: SpectrumState = {
+  bars: new Array<number>(24).fill(6),
+  peaks: new Array<number>(24).fill(8),
+  bass: 0,
+  mid: 0,
+  high: 0,
+};
 
 function AudioWaveformContent({
   pulse,
@@ -323,52 +569,118 @@ function AudioWaveformContent({
   suspended?: boolean;
   styleMode: string;
 }) {
-  const [audioFeatures, setAudioFeatures] = useState<AudioFeatures | null>(() =>
-    getLatestAudioFeatures(),
-  );
+  const [spectrum, setSpectrum] = useState<SpectrumState>(EMPTY_SPECTRUM);
 
   useEffect(() => {
     if (pulse.status !== "active" || suspended) {
       return;
     }
     let lastUpdateMs = 0;
-    return subscribeAudioFeatures((features) => {
+    const syncInitial = window.setTimeout(() => {
+      const f = getLatestAudioFeatures();
+      if (!f) return;
+      const bars = f.waveform.slice(0, 24).map((s) => Math.max(8, Math.min(96, Math.abs(s) * 210)));
+      setSpectrum({ bars, peaks: bars, bass: f.bass, mid: f.mid, high: f.high });
+    }, 0);
+
+    const unsub = subscribeAudioFeatures((features) => {
       const now = performance.now();
-      if (now - lastUpdateMs < 80) return;
+      if (now - lastUpdateMs < 65 || !features) return;
       lastUpdateMs = now;
-      setAudioFeatures(features);
+      const samples = features.waveform.slice(0, 24);
+      setSpectrum((prev) => {
+        const nextBars = new Array<number>(24);
+        const nextPeaks = new Array<number>(24);
+        for (let i = 0; i < 24; i += 1) {
+          const sample = Math.abs(samples[i] ?? 0);
+          const bandWeight =
+            i < 7 ? 0.6 + features.bass * 0.85 : i < 16 ? 0.6 + features.mid * 0.75 : 0.6 + features.high * 0.85;
+          const target = Math.max(8, Math.min(96, sample * 190 * bandWeight));
+          const prevVal = prev.bars[i] ?? 8;
+          const smooth = prevVal * 0.38 + target * 0.62;
+          nextBars[i] = smooth;
+          nextPeaks[i] = Math.max(smooth, (prev.peaks[i] ?? 8) - 2.6);
+        }
+        return {
+          bars: nextBars,
+          peaks: nextPeaks,
+          bass: features.bass,
+          mid: features.mid,
+          high: features.high,
+        };
+      });
     });
+
+    return () => {
+      window.clearTimeout(syncInitial);
+      unsub();
+    };
   }, [pulse.status, suspended]);
 
-  const active = pulse.status === "active" && audioFeatures !== null;
-  const bars = active ? audioFeatures.waveform.slice(0, 24) : new Array<number>(24).fill(0);
+  const active = pulse.status === "active";
 
   return (
-    <div className="flex h-full flex-col justify-between">
-      <div className="flex items-center justify-between text-[11px] text-[var(--atmos-text-secondary)]">
-        <span>Audio</span>
-        <span>
-          {pulse.status === "active" ? "Active" : pulse.status === "disabled" ? "Off" : "Unavailable"}
+    <div className="flex h-full flex-col justify-between gap-2">
+      <div className="flex items-center justify-between text-[10px] text-[var(--atmos-text-secondary)]">
+        <span className="inline-flex items-center gap-1.5 font-medium text-white/90">
+          <span
+            className={cn(
+              "h-1.5 w-1.5 rounded-full",
+              active ? "animate-pulse bg-emerald-400" : "bg-white/25",
+            )}
+          />
+          Spectrum
         </span>
+        <div className="flex items-center gap-1.5 font-mono text-[9px] tabular-nums">
+          {active ? (
+            <>
+              <span className="text-[var(--atmos-highlight)]">
+                B {Math.round(spectrum.bass * 100)}
+              </span>
+              <span>M {Math.round(spectrum.mid * 100)}</span>
+              <span>H {Math.round(spectrum.high * 100)}</span>
+            </>
+          ) : (
+            <span className="text-[var(--atmos-text-muted)]">
+              {pulse.status === "disabled" ? "Pulse Off" : "Unavailable"}
+            </span>
+          )}
+        </div>
       </div>
+
       <div
         className={cn(
-          "flex h-12 gap-1 pt-2",
+          "relative flex h-14 flex-1 gap-1 pt-1",
           styleMode === "mirror" ? "items-center" : "items-end",
         )}
       >
-        {bars.map((sample, idx) => {
-          const heightPct = active ? Math.max(8, Math.min(100, Math.abs(sample) * 180)) : 6;
+        {spectrum.bars.map((heightPct, idx) => {
+          const val = active ? heightPct : 7;
+          const peak = active ? Math.max(val, spectrum.peaks[idx] ?? val) : 7;
           return (
-            <div
-              key={idx}
-              style={{ height: `${heightPct}%` }}
-              className={cn(
-                "flex-1 transition-[height] duration-75",
-                styleMode === "dots" ? "max-h-2 rounded-full" : "rounded-full",
-                active ? "bg-[var(--atmos-accent)]" : "bg-white/10",
+            <div key={idx} className="relative flex h-full flex-1 flex-col justify-end">
+              {active && styleMode === "bars" && (
+                <div
+                  style={{ bottom: `${Math.min(98, peak).toFixed(0)}%` }}
+                  className="pointer-events-none absolute inset-x-0 h-[2px] rounded-full bg-white/85 shadow-[0_0_6px_rgba(var(--atmos-highlight-rgb),0.9)]"
+                />
               )}
-            />
+              <div
+                style={{
+                  height: styleMode === "dots" ? undefined : `${val.toFixed(1)}%`,
+                  marginBottom:
+                    styleMode === "dots" ? `${Math.min(72, val * 0.7).toFixed(1)}%` : undefined,
+                  background: active
+                    ? "linear-gradient(to top, var(--atmos-accent), var(--atmos-highlight))"
+                    : "rgba(255,255,255,0.12)",
+                }}
+                className={cn(
+                  "w-full transition-[height] duration-75",
+                  styleMode === "dots" ? "h-1.5 rounded-full" : "rounded-full",
+                  styleMode === "mirror" && "my-auto",
+                )}
+              />
+            </div>
           );
         })}
       </div>
@@ -394,19 +706,28 @@ function SceneSwitcherContent({
     >
       {SCENE_CATALOG.map((scene) => {
         const active = scene.id === activeSceneId;
+        const c1 = scene.palette[1] ?? "#7C5CFF";
+        const c2 = scene.palette[2] ?? "#B8A9FF";
         return (
           <button
             key={scene.id}
             type="button"
             onClick={() => onSelectScene(scene.id)}
             className={cn(
-              "cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors",
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition-colors",
               active
-                ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-[var(--atmos-highlight)]"
-                : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white",
+                ? "border-[rgba(var(--atmos-accent-rgb),0.65)] bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white shadow-[0_0_12px_rgba(var(--atmos-accent-rgb),0.3)]"
+                : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:bg-white/[0.08] hover:text-white",
             )}
           >
-            {scene.name}
+            <span
+              aria-hidden="true"
+              style={{
+                background: `linear-gradient(135deg, ${c1}, ${c2})`,
+              }}
+              className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/25"
+            />
+            <span>{scene.name}</span>
           </button>
         );
       })}
@@ -416,9 +737,13 @@ function SceneSwitcherContent({
 
 function PersonalQuoteContent({ quote }: { quote: string | null }) {
   return (
-    <div className="flex h-full items-center">
-      <p className="line-clamp-3 text-[13px] leading-relaxed font-medium text-[var(--atmos-text-primary)]">
-        {quote && quote.trim().length > 0 ? quote : "Quiet clarity"}
+    <div className="relative flex h-full items-center gap-3">
+      <div
+        aria-hidden="true"
+        className="h-10 w-1 shrink-0 rounded-full bg-gradient-to-b from-[var(--atmos-highlight)] to-[var(--atmos-accent)]"
+      />
+      <p className="line-clamp-3 text-[13px] leading-relaxed font-medium text-white/95">
+        {quote && quote.trim().length > 0 ? quote : "Quiet clarity beats constant noise."}
       </p>
     </div>
   );

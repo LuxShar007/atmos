@@ -120,8 +120,11 @@ export function LockScreenView() {
               beatReactive={true}
               motionIntensity={1.0}
               starNodeSpacing={settings.lyricsStarNodeSpacing ?? 1.0}
+              scaleMultiplier={settings.lyricsScale ?? 1.0}
+              posX={settings.lyricsPosX ?? 50}
+              posY={settings.lyricsPosY ?? 50}
               sizeScale="stage"
-              alignment="center"
+              alignment={settings.lyricsAlignment ?? "center"}
               reducedMotion={settings.reducedMotion}
               suspended={windowSuspended}
               fullscreen={true}

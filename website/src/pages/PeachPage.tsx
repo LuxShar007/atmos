@@ -50,6 +50,8 @@ interface PeachConfigResponse {
   edition: string;
   environment: "sandbox" | "production" | null;
   paddleClientToken: string | null;
+  deliveryConfigured?: boolean;
+  checkoutEnabled?: boolean;
   countryCode: string | null;
   tiers: PeachTierConfig[];
 }
@@ -149,6 +151,9 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
   });
 
   const activeTier = tiers.find((t) => t.tier === selectedTier) ?? tiers[0]!;
+  const deliveryBlocked =
+    config?.environment === "production" && config.deliveryConfigured === false;
+  const canCheckout = activeTier.configured && !deliveryBlocked;
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -251,15 +256,21 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
 
         {tiers.map((t) => {
           const isSelected = t.tier === activeTier.tier;
+          const isRecommended = t.tier === "PEACH_3_DEVICES";
           return (
             <div
               key={t.tier}
-              className={`flex flex-col justify-between rounded-3xl border p-6 transition ${
+              className={`relative flex flex-col justify-between rounded-3xl border p-6 transition ${
                 isSelected
                   ? "border-[#7C5CFF]/60 bg-gradient-to-b from-[#7C5CFF]/14 to-[#0E0E13] shadow-[0_24px_60px_-24px_rgba(124,92,255,0.45)]"
-                  : "border-white/10 bg-[#0E0E13]/85 hover:border-white/20"
+                  : "border-white/10 bg-[#0E0E13]/85 hover:-translate-y-0.5 hover:border-white/20"
               }`}
             >
+              {isRecommended && (
+                <span className="absolute -top-2.5 right-5 rounded-full border border-[#B8A9FF]/40 bg-[#7C5CFF] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
+                  Most Popular
+                </span>
+              )}
               <div>
                 <div className="text-base font-semibold text-white">{t.name}</div>
                 <div className="mt-1 text-xs text-[#B8A9FF]">
@@ -267,7 +278,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
                     ? `${t.formattedTotal} · One-time lifetime`
                     : t.configured
                       ? "One-time lifetime"
-                      : "Price pending"}
+                      : "Unavailable"}
                 </div>
                 <ul className="mt-5 space-y-2 text-xs text-white/80">
                   {t.features.map((feat) => (
@@ -319,16 +330,24 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           />
           <button
             type="submit"
-            disabled={!activeTier.configured || checkoutState.kind === "loading"}
+            disabled={!canCheckout || checkoutState.kind === "loading"}
             className="rounded-xl bg-[#7C5CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {checkoutState.kind === "loading"
               ? "Opening Checkout..."
-              : activeTier.configured
+              : canCheckout
                 ? `Buy ${activeTier.name}`
-                : "Price pending"}
+                : deliveryBlocked
+                  ? "Checkout paused (delivery setup pending)"
+                  : "Checkout unavailable"}
           </button>
         </form>
+
+        {deliveryBlocked && (
+          <div className="mt-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-100">
+            Live purchases are temporarily disabled until verified email license delivery is active in Production.
+          </div>
+        )}
 
         {checkoutState.kind === "failed" && (
           <div className="mt-4 rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-200">
@@ -355,6 +374,29 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
             <button type="button" onClick={() => onNavigate("privacy")} className="hover:text-white">
               Privacy
             </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Atmos Peach FAQ */}
+      <div className="atmos-stage rounded-3xl p-6 sm:p-7">
+        <h2 className="text-lg font-semibold text-white">Atmos Peach FAQ</h2>
+        <div className="mt-4 grid grid-cols-1 gap-4 text-xs leading-relaxed text-white/70 md:grid-cols-2">
+          <div>
+            <div className="font-semibold text-white">Do all 3 tiers include the same features?</div>
+            <div>Yes. Every tier unlocks Aurora &amp; Pulse scenes, Beat-Orbit edge light, EQ bands, multi-monitor, advanced widgets, and Theme Studio. Only the active PC limit differs (1, 3, or 5).</div>
+          </div>
+          <div>
+            <div className="font-semibold text-white">How do I receive &amp; activate my key?</div>
+            <div>After payment settles, your key is emailed to the address entered above. Paste it in Atmos → Settings → License → Activate.</div>
+          </div>
+          <div>
+            <div className="font-semibold text-white">What if I switch or reinstall my Windows PC?</div>
+            <div>You can deactivate your old device inside Atmos or on the Manage License page and activate your replacement PC anytime.</div>
+          </div>
+          <div>
+            <div className="font-semibold text-white">What is the refund policy?</div>
+            <div>Full 14-day refund if Atmos Peach fails to activate or run on a supported Windows 10/11 PC.</div>
           </div>
         </div>
       </div>

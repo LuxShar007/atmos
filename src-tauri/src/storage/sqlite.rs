@@ -71,8 +71,16 @@ fn default_star_node_spacing() -> f64 {
     1.0
 }
 
-fn default_true() -> bool {
-    true
+fn default_lyrics_scale() -> f64 {
+    1.0
+}
+
+fn default_lyrics_pos() -> f64 {
+    50.0
+}
+
+fn default_lyrics_alignment() -> String {
+    "center".into()
 }
 
 fn default_edge_light() -> String {
@@ -112,11 +120,19 @@ pub struct AppSettings {
     pub lyrics_motion_preset: String,
     #[serde(default = "default_star_node_spacing")]
     pub lyrics_star_node_spacing: f64,
+    #[serde(default = "default_lyrics_scale")]
+    pub lyrics_scale: f64,
+    #[serde(default = "default_lyrics_pos")]
+    pub lyrics_pos_x: f64,
+    #[serde(default = "default_lyrics_pos")]
+    pub lyrics_pos_y: f64,
+    #[serde(default = "default_lyrics_alignment")]
+    pub lyrics_alignment: String,
     #[serde(default)]
     pub desktop_wallpaper_enabled: bool,
     #[serde(default)]
     pub wallpaper_show_lyrics: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub wallpaper_show_widgets: bool,
     #[serde(default)]
     pub companion_click_through: bool,
@@ -157,9 +173,13 @@ impl Default for AppSettings {
             lyrics_online_lookup: false,
             lyrics_motion_preset: default_lyrics_motion(),
             lyrics_star_node_spacing: default_star_node_spacing(),
+            lyrics_scale: default_lyrics_scale(),
+            lyrics_pos_x: default_lyrics_pos(),
+            lyrics_pos_y: default_lyrics_pos(),
+            lyrics_alignment: default_lyrics_alignment(),
             desktop_wallpaper_enabled: false,
             wallpaper_show_lyrics: false,
-            wallpaper_show_widgets: true,
+            wallpaper_show_widgets: false,
             companion_click_through: false,
             screen_edge_light: default_edge_light(),
             companion_mini_dot: false,
@@ -191,6 +211,10 @@ pub struct AppSettingsPatch {
     pub lyrics_online_lookup: Option<bool>,
     pub lyrics_motion_preset: Option<String>,
     pub lyrics_star_node_spacing: Option<f64>,
+    pub lyrics_scale: Option<f64>,
+    pub lyrics_pos_x: Option<f64>,
+    pub lyrics_pos_y: Option<f64>,
+    pub lyrics_alignment: Option<String>,
     pub desktop_wallpaper_enabled: Option<bool>,
     pub wallpaper_show_lyrics: Option<bool>,
     pub wallpaper_show_widgets: Option<bool>,

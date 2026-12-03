@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { ArrowRight, Code2, Download } from "lucide-react";
+import { ArrowRight, Check, Download, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  CONTRIBUTING_URL,
   INSTALLER_FILENAME,
-  ISSUES_URL,
-  REPO_URL,
+  STUDIO_NAME,
   type PublishedReleaseInfo,
 } from "@/config/release";
 
@@ -22,7 +20,7 @@ export type WebsiteRoute =
   | "privacy"
   | "terms"
   | "refunds"
-  | "opensource";
+  | "contact";
 
 interface HomePageProps {
   release: PublishedReleaseInfo;
@@ -85,9 +83,11 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
     <div className="space-y-28 pb-12">
       {/* 1. Cinematic Hero */}
       <section className="relative pt-8 sm:pt-14">
-        <div
+        <motion.div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-12 left-1/2 -z-10 h-96 w-[min(94vw,860px)] -translate-x-1/2 rounded-full opacity-75 blur-[130px]"
+          animate={{ scale: [1, 1.06, 1], opacity: [0.68, 0.92, 0.68] }}
+          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+          className="pointer-events-none absolute -top-12 left-1/2 -z-10 h-96 w-[min(94vw,860px)] -translate-x-1/2 rounded-full blur-[130px]"
           style={{
             background: "radial-gradient(circle, rgba(124,92,255,0.28), rgba(54,209,183,0.08) 65%, transparent)",
           }}
@@ -100,14 +100,14 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           className="mx-auto max-w-4xl text-center"
         >
           <p className="text-xs font-medium tracking-[0.26em] text-[#B8A9FF] uppercase">
-            Atmos · Windows x64 · v{release.version}
+            Atmos · {STUDIO_NAME} · Windows x64 · v{release.version}
           </p>
           <h1 className="mt-5 bg-gradient-to-b from-white via-white to-white/60 bg-clip-text text-5xl font-semibold tracking-[-0.035em] text-transparent sm:text-7xl">
             Your desktop, in tune with your world.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/65 sm:text-lg">
-            Real-time WebGL2 scenes, local WASAPI audio reactivity, synced lyrics, and a translucent
-            floating companion for Windows.
+            Real-time WebGL2 atmospheric scenes, GPU animated &amp; oil-paint cover wallpapers,
+            synced lyrics, transparent glass widgets, and the Crystal Orb for Windows.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
@@ -130,15 +130,14 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
                 Download Details
               </button>
             )}
-            <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-5 py-3.5 text-sm font-medium text-white/85 transition hover:border-white/25 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            <button
+              type="button"
+              onClick={() => onNavigate("peach")}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/14 bg-white/[0.04] px-5 py-3.5 text-sm font-medium text-white/90 transition hover:border-[#B8A9FF]/50 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              <Code2 className="h-4 w-4" />
-              GitHub
-            </a>
+              <Sparkles className="h-4 w-4 text-[#B8A9FF]" />
+              Explore Atmos Peach
+            </button>
           </div>
         </motion.div>
 
@@ -170,7 +169,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             })}
           </div>
 
-          <div className="atmos-stage overflow-hidden rounded-3xl p-2 sm:p-3">
+          <div className="atmos-stage overflow-hidden rounded-3xl p-2 transition-transform duration-300 hover:-translate-y-0.5 sm:p-3">
             <AnimatePresence mode="wait">
               <motion.img
                 key={surface.id}
@@ -386,26 +385,114 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </div>
       </motion.section>
 
-      {/* 7. Community & Download Action */}
+      {/* 7. Atmos Peach Premium Edition Preview */}
+      <motion.section
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        className="atmos-stage rounded-3xl p-7 sm:p-10"
+      >
+        <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
+          <div className="max-w-xl space-y-3">
+            <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
+              Atmos Peach · One-Time Lifetime License
+            </div>
+            <h2 className="text-3xl font-semibold tracking-tight text-white">
+              Unlock the full Atmos studio.
+            </h2>
+            <p className="text-sm leading-relaxed text-white/65">
+              Start free with Atmos Free forever, or upgrade once to Atmos Peach for Aurora &amp;
+              Pulse scenes, Volumetric Beat-Orbit edge lighting, multi-monitor wallpapers, Bass/Mid/High
+              EQ, advanced widgets, and full Theme Studio import/export.
+            </p>
+            <div className="grid grid-cols-1 gap-2 pt-2 text-xs text-white/80 sm:grid-cols-2">
+              {[
+                "One-time payment — no subscription",
+                "Same 6 Peach features on every tier",
+                "₹149 (1 PC) · ₹299 (3 PCs) · ₹449 (5 PCs)",
+                "Deactivate & transfer PCs anytime",
+              ].map((pt) => (
+                <div key={pt} className="flex items-center gap-2">
+                  <Check className="h-3.5 w-3.5 shrink-0 text-[#36D1B7]" />
+                  <span>{pt}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col">
+            <button
+              type="button"
+              onClick={() => onNavigate("peach")}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C5CFF] px-6 py-3 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.75)] transition hover:brightness-110"
+            >
+              <Sparkles className="h-4 w-4" />
+              View Atmos Peach Plans
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate("manage")}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/14 bg-white/[0.04] px-5 py-2.5 text-xs font-medium text-white/85 hover:bg-white/[0.08]"
+            >
+              Manage Existing License
+            </button>
+          </div>
+        </div>
+      </motion.section>
+
+      {/* 8. System Requirements & FAQ */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="atmos-stage rounded-3xl p-6 sm:p-7">
+          <h2 className="text-xl font-semibold text-white">System Requirements</h2>
+          <ul className="mt-4 space-y-2 text-sm text-white/70">
+            {release.requirements.map((req) => (
+              <li key={req} className="flex items-start gap-2.5">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#7C5CFF]" />
+                <span>{req}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="atmos-stage rounded-3xl p-6 sm:p-7">
+          <h2 className="text-xl font-semibold text-white">Frequently Asked</h2>
+          <div className="mt-4 space-y-3 text-xs leading-relaxed text-white/70">
+            <div>
+              <div className="font-semibold text-white">Is Atmos Peach a subscription?</div>
+              <div>No. Every Atmos Peach plan is a one-time lifetime purchase.</div>
+            </div>
+            <div>
+              <div className="font-semibold text-white">Can I move my license to a new PC?</div>
+              <div>Yes. Deactivate an old PC in Settings or Manage License to free up a slot.</div>
+            </div>
+            <div>
+              <div className="font-semibold text-white">Will upgrading preserve my settings?</div>
+              <div>Yes. Atmos 1.0 installs over previous versions without losing themes or lyrics.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 9. Final Download & Studio Action */}
       <section className="atmos-stage flex flex-col items-start justify-between gap-6 rounded-3xl p-8 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-2xl font-semibold text-white">Atmos v{release.version} for Windows</h2>
           <p className="mt-1.5 text-sm text-white/65">
-            {release.architecture} · {release.installerSizeLabel} · MPL-2.0 Open Source
+            {release.architecture} · {release.installerSizeLabel} · {STUDIO_NAME}
           </p>
           <div className="mt-4 flex flex-wrap gap-4 text-xs font-medium text-[#B8A9FF]">
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:underline">
-              Repository
-            </a>
-            <a href={CONTRIBUTING_URL} target="_blank" rel="noreferrer" className="hover:underline">
-              Contributing
-            </a>
             <button type="button" onClick={() => onNavigate("docs")} className="hover:underline">
               Documentation
             </button>
-            <a href={ISSUES_URL} target="_blank" rel="noreferrer" className="hover:underline">
-              Issues
-            </a>
+            <button type="button" onClick={() => onNavigate("changelog")} className="hover:underline">
+              Release Notes
+            </button>
+            <button type="button" onClick={() => onNavigate("contact")} className="hover:underline">
+              Contact &amp; Support
+            </button>
+            <button type="button" onClick={() => onNavigate("terms")} className="hover:underline">
+              Terms
+            </button>
           </div>
         </div>
 
@@ -415,7 +502,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             onClick={() => onNavigate("download")}
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 py-2.5 text-xs font-medium text-white/85 hover:bg-white/10"
           >
-            Checksums & Notes
+            Checksums &amp; Notes
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
           {release.installerAvailable && release.installerUrl && (

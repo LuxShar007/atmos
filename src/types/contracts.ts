@@ -148,6 +148,8 @@ export type WidgetKind =
   | "personal-quote"
   | "lyrics-sync";
 
+export type LyricsAlignmentMode = "left" | "center" | "right";
+
 export type LyricsMotionPreset =
   | "fluid-focus"
   | "karaoke-glide"
@@ -216,7 +218,13 @@ export type QualityProfile = "auto" | "power-saver" | "balanced" | "high-perform
 
 export type ScreenEdgeLightMode = "off" | "steady" | "beat-orbit";
 
-export type WallpaperCoverStyle = "none" | "oil-paint" | "crumpled-paper";
+export type WallpaperCoverStyle =
+  | "none"
+  | "default-cover"
+  | "moving-cover"
+  | "animated-cover"
+  | "oil-paint"
+  | "crumpled-paper";
 
 export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl";
 
@@ -244,6 +252,10 @@ export interface AppSettings {
   lyricsOnlineLookup: boolean;
   lyricsMotionPreset: LyricsMotionPreset;
   lyricsStarNodeSpacing?: number;
+  lyricsScale?: number;
+  lyricsPosX?: number;
+  lyricsPosY?: number;
+  lyricsAlignment?: LyricsAlignmentMode;
   desktopWallpaperEnabled: boolean;
   wallpaperShowLyrics: boolean;
   wallpaperShowWidgets: boolean;

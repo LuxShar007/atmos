@@ -4,8 +4,8 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { SignatureIntro } from "@/components/SignatureIntro";
 import {
   CHANGELOG,
-  REPO_URL,
   STABLE_FALLBACK_RELEASE,
+  STUDIO_NAME,
   type ChangelogEntry,
   type PublishedReleaseInfo,
 } from "@/config/release";
@@ -17,8 +17,8 @@ import { ManageLicensePage } from "@/pages/ManageLicensePage";
 import { PeachPage } from "@/pages/PeachPage";
 import {
   ChangelogPage,
+  ContactPage,
   DocumentationPage,
-  OpenSourcePage,
   PrivacyPage,
   RefundsPage,
   TermsPage,
@@ -50,7 +50,7 @@ const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
   { id: "privacy", path: "/privacy" },
   { id: "terms", path: "/terms" },
   { id: "refunds", path: "/refunds" },
-  { id: "opensource", path: "/open-source" },
+  { id: "contact", path: "/contact" },
 ];
 
 function routeFromPathname(pathname: string): WebsiteRoute {
@@ -182,8 +182,11 @@ export function App() {
                     { id: "home" as const, label: "Home" },
                     ...NAV_ITEMS,
                     { id: "download" as const, label: "Download" },
+                    { id: "manage" as const, label: "Manage Devices" },
+                    { id: "terms" as const, label: "Terms" },
                     { id: "privacy" as const, label: "Privacy" },
-                    { id: "opensource" as const, label: "Open Source" },
+                    { id: "refunds" as const, label: "Refunds" },
+                    { id: "contact" as const, label: "Contact" },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -234,31 +237,36 @@ export function App() {
               {route === "privacy" && <PrivacyPage />}
               {route === "terms" && <TermsPage />}
               {route === "refunds" && <RefundsPage />}
-              {route === "opensource" && <OpenSourcePage />}
+              {route === "contact" && <ContactPage onNavigate={navigate} />}
             </motion.div>
           </AnimatePresence>
         </main>
 
         <footer className="border-t border-white/8 py-8">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-white/55 sm:flex-row sm:px-6">
-            <span>Atmos · MPL-2.0 Open Source</span>
+            <span>Atmos · {STUDIO_NAME}</span>
             <div className="flex flex-wrap items-center gap-5">
+              <button type="button" onClick={() => navigate("download")} className="hover:text-white">
+                Releases &amp; Checksums
+              </button>
+              <button type="button" onClick={() => navigate("peach")} className="hover:text-white">
+                Atmos Peach
+              </button>
+              <button type="button" onClick={() => navigate("manage")} className="hover:text-white">
+                Manage License
+              </button>
+              <button type="button" onClick={() => navigate("terms")} className="hover:text-white">
+                Terms
+              </button>
               <button type="button" onClick={() => navigate("privacy")} className="hover:text-white">
                 Privacy
               </button>
-              <button
-                type="button"
-                onClick={() => navigate("opensource")}
-                className="hover:text-white"
-              >
-                Open Source
+              <button type="button" onClick={() => navigate("refunds")} className="hover:text-white">
+                Refunds
               </button>
-              <button type="button" onClick={() => navigate("docs")} className="hover:text-white">
-                Documentation
+              <button type="button" onClick={() => navigate("contact")} className="hover:text-white">
+                Contact
               </button>
-              <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:text-white">
-                GitHub
-              </a>
             </div>
           </div>
         </footer>

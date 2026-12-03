@@ -182,6 +182,7 @@ export function SettingsPage({
             System
           </div>
 
+          <SettingRow label="Publisher" value="A5mos Studio" />
           <SettingRow label="Version" value={runtime.appVersion} />
           <SettingRow label="Renderer" value={formatRendererLabel(capabilities)} />
           <SettingRow

@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   AlignCenter,
   AlignLeft,
+  AlignRight,
   Clock,
   Disc3,
   Globe,
   Maximize2,
   Minimize2,
+  Move,
   Music2,
   Pause,
   Play,
@@ -27,6 +29,8 @@ import {
   type LyricsSizeScale,
 } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
+import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
 import { formatFriendlyAppName } from "@/lib/formatters";
@@ -37,15 +41,25 @@ import type {
   AppSnapshot,
   LyricsMotionPreset,
   MediaCommandAction,
+  SceneId,
+  WidgetConfig,
 } from "@/types/contracts";
 
 interface LyricsPageProps {
   snapshot: AppSnapshot;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onControlMedia: (action: MediaCommandAction) => Promise<void>;
+  onSaveWidget?: (widget: WidgetConfig) => Promise<void>;
+  onSelectScene?: (sceneId: SceneId) => void;
 }
 
-export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: LyricsPageProps) {
+export function LyricsPage({
+  snapshot,
+  onUpdateSettings,
+  onControlMedia,
+  onSaveWidget,
+  onSelectScene,
+}: LyricsPageProps) {
   const { media, settings } = snapshot;
   const session = media.activeSession;
   const isPlaying = session?.playbackStatus === "playing";
@@ -75,8 +89,14 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
   const [starNodeSpacing, setStarNodeSpacing] = useState<number>(
     settings.lyricsStarNodeSpacing ?? 1.0,
   );
+  const [lyricsScale, setLyricsScale] = useState<number>(settings.lyricsScale ?? 1.0);
+  const [lyricsPosX, setLyricsPosX] = useState<number>(settings.lyricsPosX ?? 50);
+  const [lyricsPosY, setLyricsPosY] = useState<number>(settings.lyricsPosY ?? 50);
   const [sizeScale, setSizeScale] = useState<LyricsSizeScale>("standard");
-  const [alignment, setAlignment] = useState<LyricsAlignment>("center");
+  const [alignment, setAlignment] = useState<LyricsAlignment>(
+    settings.lyricsAlignment ?? "center",
+  );
+  const padRef = useRef<HTMLDivElement | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
 
   // Importer & Tap-to-Sync Studio
@@ -266,6 +286,18 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
               valueLabel={`${Math.round(motionIntensity * 100)}%`}
               onChange={setMotionIntensity}
             />
+            <SliderControl
+              label="Lyrics Scale"
+              value={lyricsScale}
+              min={0.6}
+              max={2.4}
+              step={0.05}
+              valueLabel={`${Math.round(lyricsScale * 100)}%`}
+              onChange={(val) => {
+                setLyricsScale(val);
+                void onUpdateSettings({ lyricsScale: val });
+              }}
+            />
             {motionPreset === "star-nodes" && (
               <SliderControl
                 label="Star Node Distance"
@@ -300,7 +332,10 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
             <button
               type="button"
               aria-label="Align left"
-              onClick={() => setAlignment("left")}
+              onClick={() => {
+                setAlignment("left");
+                void onUpdateSettings({ lyricsAlignment: "left" });
+              }}
               className={`cursor-pointer rounded-lg border p-1.5 ${
                 alignment === "left"
                   ? "border-[rgba(var(--atmos-accent-rgb),0.6)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
@@ -312,7 +347,10 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
             <button
               type="button"
               aria-label="Align center"
-              onClick={() => setAlignment("center")}
+              onClick={() => {
+                setAlignment("center");
+                void onUpdateSettings({ lyricsAlignment: "center" });
+              }}
               className={`cursor-pointer rounded-lg border p-1.5 ${
                 alignment === "center"
                   ? "border-[rgba(var(--atmos-accent-rgb),0.6)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
@@ -321,6 +359,212 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
             >
               <AlignCenter className="h-3.5 w-3.5" />
             </button>
+            <button
+              type="button"
+              aria-label="Align right"
+              onClick={() => {
+                setAlignment("right");
+                void onUpdateSettings({ lyricsAlignment: "right" });
+              }}
+              className={`cursor-pointer rounded-lg border p-1.5 ${
+                alignment === "right"
+                  ? "border-[rgba(var(--atmos-accent-rgb),0.6)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                  : "border-white/10 text-[var(--atmos-text-secondary)]"
+              }`}
+            >
+              <AlignRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Interactive Desktop Screen Position & Layout Pad */}
+        <div className="grid grid-cols-1 items-center gap-4 border-t border-white/[0.08] pt-4 md:grid-cols-12">
+          <div className="md:col-span-5 space-y-1.5">
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--atmos-text-primary)]">
+                <Move className="h-3.5 w-3.5 text-[var(--atmos-highlight)]" />
+                On-Screen Lyrics Placement
+              </span>
+              <span className="font-mono text-[11px] text-[var(--atmos-text-secondary)]">
+                X {Math.round(lyricsPosX)}% · Y {Math.round(lyricsPosY)}%
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1 pt-1">
+              {[
+                { label: "Top-L", x: 18, y: 20, align: "left" as const },
+                { label: "Top", x: 50, y: 20, align: "center" as const },
+                { label: "Top-R", x: 82, y: 20, align: "right" as const },
+                { label: "Mid-L", x: 18, y: 50, align: "left" as const },
+                { label: "Center", x: 50, y: 50, align: "center" as const },
+                { label: "Mid-R", x: 82, y: 50, align: "right" as const },
+                { label: "Bot-L", x: 18, y: 80, align: "left" as const },
+                { label: "Bottom", x: 50, y: 80, align: "center" as const },
+                { label: "Bot-R", x: 82, y: 80, align: "right" as const },
+              ].map((anchor) => {
+                const isMatch =
+                  Math.abs(lyricsPosX - anchor.x) < 4 && Math.abs(lyricsPosY - anchor.y) < 4;
+                return (
+                  <button
+                    key={anchor.label}
+                    type="button"
+                    onClick={() => {
+                      setLyricsPosX(anchor.x);
+                      setLyricsPosY(anchor.y);
+                      setAlignment(anchor.align);
+                      void onUpdateSettings({
+                        lyricsPosX: anchor.x,
+                        lyricsPosY: anchor.y,
+                        lyricsAlignment: anchor.align,
+                      });
+                    }}
+                    className={`cursor-pointer rounded-lg border py-1 text-[10px] font-medium transition-colors ${
+                      isMatch
+                        ? "border-[rgba(var(--atmos-accent-rgb),0.6)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                        : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                    }`}
+                  >
+                    {anchor.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-2">
+              <SliderControl
+                label="Horizontal X"
+                value={lyricsPosX}
+                min={8}
+                max={92}
+                step={1}
+                valueLabel={`${Math.round(lyricsPosX)}%`}
+                onChange={(val) => {
+                  setLyricsPosX(val);
+                  void onUpdateSettings({ lyricsPosX: val });
+                }}
+              />
+              <SliderControl
+                label="Vertical Y"
+                value={lyricsPosY}
+                min={12}
+                max={88}
+                step={1}
+                valueLabel={`${Math.round(lyricsPosY)}%`}
+                onChange={(val) => {
+                  setLyricsPosY(val);
+                  void onUpdateSettings({ lyricsPosY: val });
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setLyricsPosX(50);
+                setLyricsPosY(50);
+                setLyricsScale(1.0);
+                setAlignment("center");
+                void onUpdateSettings({
+                  lyricsPosX: 50,
+                  lyricsPosY: 50,
+                  lyricsScale: 1.0,
+                  lyricsAlignment: "center",
+                });
+              }}
+              className="mt-1 cursor-pointer rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-[var(--atmos-text-secondary)] hover:text-white"
+            >
+              Reset Position &amp; Scale
+            </button>
+          </div>
+
+          <div className="md:col-span-7 space-y-3">
+            <div
+              ref={padRef}
+              role="slider"
+              aria-label="Screen lyrics placement pad"
+              aria-valuetext={`X ${Math.round(lyricsPosX)}%, Y ${Math.round(lyricsPosY)}%`}
+              tabIndex={0}
+              onPointerDown={(e) => {
+                const updateFromEvent = (clientX: number, clientY: number) => {
+                  const rect = padRef.current?.getBoundingClientRect();
+                  if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+                  const nx = Math.round(
+                    Math.max(8, Math.min(92, ((clientX - rect.left) / rect.width) * 100)),
+                  );
+                  const ny = Math.round(
+                    Math.max(12, Math.min(88, ((clientY - rect.top) / rect.height) * 100)),
+                  );
+                  setLyricsPosX(nx);
+                  setLyricsPosY(ny);
+                  return { nx, ny };
+                };
+                const initial = updateFromEvent(e.clientX, e.clientY);
+                let latest = initial;
+                const onMove = (mv: PointerEvent) => {
+                  latest = updateFromEvent(mv.clientX, mv.clientY) ?? latest;
+                };
+                const onUp = () => {
+                  window.removeEventListener("pointermove", onMove);
+                  window.removeEventListener("pointerup", onUp);
+                  if (latest) {
+                    void onUpdateSettings({ lyricsPosX: latest.nx, lyricsPosY: latest.ny });
+                  }
+                };
+                window.addEventListener("pointermove", onMove);
+                window.addEventListener("pointerup", onUp);
+              }}
+              className="relative h-24 w-full cursor-crosshair overflow-hidden rounded-xl border border-white/12 bg-[radial-gradient(circle_at_50%_50%,rgba(var(--atmos-accent-rgb),0.12),rgba(0,0,0,0.45))]"
+            >
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-white/10" />
+              <div className="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-white/10" />
+              <div
+                style={{
+                  left: `${lyricsPosX}%`,
+                  top: `${lyricsPosY}%`,
+                  transform: `translate(-${lyricsPosX}%, -${lyricsPosY}%)`,
+                }}
+                className="pointer-events-none absolute flex items-center gap-1.5 rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.26)] px-2.5 py-1 text-[10px] font-semibold text-white shadow-[0_0_16px_rgba(var(--atmos-accent-rgb),0.45)]"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                Lyrics ({Math.round(lyricsScale * 100)}%)
+              </div>
+            </div>
+
+            {onSaveWidget && (
+              <div className="rounded-xl border border-white/10 bg-white/[0.025] p-2.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-medium text-white/85">Screen Glass Widgets alongside Lyrics</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void onUpdateSettings({ wallpaperShowWidgets: !settings.wallpaperShowWidgets })
+                    }
+                    className={`cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                      settings.wallpaperShowWidgets
+                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                        : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
+                    }`}
+                  >
+                    {settings.wallpaperShowWidgets ? "Widgets Shown" : "Widgets Hidden"}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {snapshot.widgets
+                    .filter((w) => w.kind !== "lyrics-sync")
+                    .map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => void onSaveWidget({ ...w, visible: !w.visible })}
+                        className={`cursor-pointer rounded-lg border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                          w.visible
+                            ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                            : "border-white/10 bg-white/[0.02] text-[var(--atmos-text-secondary)] hover:text-white"
+                        }`}
+                      >
+                        {w.title}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </GlassSurface>
@@ -421,6 +665,9 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
               beatReactive={beatReactive}
               motionIntensity={motionIntensity}
               starNodeSpacing={starNodeSpacing}
+              scaleMultiplier={lyricsScale}
+              posX={lyricsPosX}
+              posY={lyricsPosY}
               sizeScale={sizeScale}
               alignment={alignment}
               reducedMotion={settings.reducedMotion}
@@ -578,7 +825,44 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
             />
           </div>
 
-          <div className="relative z-10 flex h-full w-full flex-col bg-black/30 backdrop-blur-md">
+          <CoverArtWallpaperEffect
+            artworkDataUrl={media.artworkDataUrl}
+            styleMode={settings.wallpaperCoverStyle ?? "none"}
+            reducedMotion={settings.reducedMotion}
+            suspended={windowSuspended}
+          />
+
+          <div className="relative z-10 flex h-full w-full flex-col bg-black/20">
+            {settings.wallpaperShowWidgets &&
+              snapshot.widgets
+                .filter((w) => w.visible && w.kind !== "lyrics-sync")
+                .map((widget) => (
+                  <div
+                    key={widget.id}
+                    style={{
+                      position: "fixed",
+                      left: `${Math.max(2, Math.min(82, (widget.x / 680) * 100))}%`,
+                      top: `${Math.max(2, Math.min(82, (widget.y / 480) * 100))}%`,
+                      width: `${widget.width}px`,
+                      maxWidth: "calc(100vw - 40px)",
+                      height: `${widget.height}px`,
+                      zIndex: 25,
+                    }}
+                  >
+                    <WidgetRenderer
+                      widget={widget}
+                      media={media}
+                      pulse={snapshot.pulse}
+                      activeSceneId={snapshot.scene.activeSceneId}
+                      onSelectScene={(id) => onSelectScene?.(id)}
+                      onControlMedia={(action) => void onControlMedia(action)}
+                      compact
+                      suspended={windowSuspended}
+                      reducedMotion={settings.reducedMotion}
+                      motionPreset={motionPreset}
+                    />
+                  </div>
+                ))}
             {parsed ? (
               <LyricsStage
                 parsed={parsed}
@@ -590,8 +874,12 @@ export function LyricsPage({ snapshot, onUpdateSettings, onControlMedia }: Lyric
                 beatReactive={beatReactive}
                 motionIntensity={motionIntensity}
                 starNodeSpacing={starNodeSpacing}
+                scaleMultiplier={lyricsScale}
+                posX={lyricsPosX}
+                posY={lyricsPosY}
                 sizeScale="stage"
                 alignment={alignment}
+                desktopOneByOne
                 reducedMotion={settings.reducedMotion}
                 suspended={windowSuspended}
                 fullscreen

@@ -1,12 +1,8 @@
 export const GITHUB_OWNER = import.meta.env.VITE_GITHUB_OWNER || "LuxShar007";
-export const GITHUB_REPO = import.meta.env.VITE_GITHUB_REPO || "atmos";
 export const RELEASES_REPO = import.meta.env.VITE_RELEASES_REPO || "atmos-releases";
 
-export const REPO_SLUG = `${GITHUB_OWNER}/${GITHUB_REPO}`;
 export const RELEASES_REPO_SLUG = `${GITHUB_OWNER}/${RELEASES_REPO}`;
-export const REPO_URL = `https://github.com/${REPO_SLUG}`;
-export const ISSUES_URL = `${REPO_URL}/issues`;
-export const CONTRIBUTING_URL = `${REPO_URL}/blob/main/docs/CONTRIBUTING.md`;
+export const STUDIO_NAME = "A5mos Studio";
 export const RELEASES_URL = `https://github.com/${RELEASES_REPO_SLUG}/releases`;
 export const LATEST_RELEASE_URL = `${RELEASES_URL}/latest`;
 export const INSTALLER_FILENAME = "Atmos-Setup.exe";
@@ -34,9 +30,9 @@ export interface PublishedReleaseInfo {
 }
 
 export const STABLE_FALLBACK_RELEASE: PublishedReleaseInfo = {
-  version: "0.1.0",
-  tag: "v0.1.0",
-  publishedDate: "2026-12-01",
+  version: "1.0.0",
+  tag: "v1.0.0",
+  publishedDate: "2026-12-03",
   architecture: "Windows x86_64 (64-bit)",
   installerFormat: "Atmos Setup (.exe)",
   installerSizeBytes: 13_406_960,
@@ -56,10 +52,10 @@ export const STABLE_FALLBACK_RELEASE: PublishedReleaseInfo = {
   ],
   notes: [
     "5 real-time WebGL2/Canvas 2D atmospheric scenes (Drift, Aurora, Still, Pulse, Focus)",
-    "Opt-in Windows WASAPI loopback audio reactivity with Bass, Mid, and High sensitivity controls",
-    "Windows GSMTC media integration with local .lrc playback, offset editor, and 21 lyrics motion presets",
-    "Floating Atmos Orb companion, desktop widgets, Home Display stage (HWND_BOTTOM), and Theme Studio",
-    "Signed in-app updates via Tauri v2 updater",
+    "GPU Cover Art Wallpaper shaders (Fit Cover, Moving, Apple Music Animated Canvas, Impasto Oil Paint, Crumpled)",
+    "Opt-in Windows WASAPI loopback audio reactivity & Volumetric Screen Edge Light",
+    "Windows GSMTC media integration, 21 synced .lrc lyrics motion presets, and full screen placement/scale controls",
+    "Transparent liquid glass widgets, compact Crystal Orb controller, and Atmos Peach lifetime licensing",
   ],
 };
 
@@ -71,6 +67,17 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.0.0",
+    date: "2026-12-03",
+    channel: "Stable",
+    highlights: [
+      "Official Atmos 1.0 release by A5mos Studio with Atmos Peach lifetime edition.",
+      "Compact 680x660 adaptive window shell and crystal-clear see-through Atmos Orb controls.",
+      "WebGL2 Cover Art Wallpaper shaders including Animated Canvas and 3D Impasto Oil Paint.",
+      "Optical vertical Fisheye Lens, distinct 21 lyrics presets, customizable scale/alignment/placement, and upgraded liquid glass widgets.",
+    ],
+  },
   {
     version: "0.1.0",
     date: "2026-12-01",

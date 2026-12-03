@@ -17,12 +17,12 @@ export function GlassSurface({
   return (
     <div
       className={cn(
-        "rounded-2xl transition-all duration-200",
+        "rounded-2xl transition-[border-color,background-color] duration-150",
         elevated
-          ? "backdrop-blur-2xl backdrop-saturate-150 bg-[color-mix(in_srgb,var(--atmos-surface-elevated)_74%,transparent)] border border-[var(--atmos-border-strong)] shadow-[0_22px_54px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.16)]"
+          ? "backdrop-blur-md backdrop-saturate-125 bg-[color-mix(in_srgb,var(--atmos-surface-elevated)_84%,transparent)] border border-[var(--atmos-border-strong)] shadow-[0_18px_42px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.14)]"
           : "atmos-glass",
         interactive &&
-          "hover:border-[rgba(var(--atmos-accent-rgb),0.48)] hover:shadow-[0_24px_56px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.2)]",
+          "hover:border-[rgba(var(--atmos-accent-rgb),0.48)]",
         className,
       )}
       {...rest}

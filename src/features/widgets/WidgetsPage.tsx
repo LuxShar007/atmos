@@ -5,6 +5,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
+import { FREE_WIDGETS } from "@/lib/entitlements";
 import { setFocusTimerDurationMinutes } from "@/lib/focusTimerStore";
 import { clamp } from "@/lib/formatters";
 import { listMonitors } from "@/services/tauriBridge";
@@ -29,6 +30,7 @@ const WIDGET_SUB_OPTIONS: Partial<
     { id: "standard", label: "Standard" },
     { id: "compact", label: "Compact" },
     { id: "art-focus", label: "Art Focus" },
+    { id: "apple-pill", label: "Apple Pill" },
   ],
   "album-artwork": [
     { id: "card", label: "Card" },
@@ -40,6 +42,7 @@ const WIDGET_SUB_OPTIONS: Partial<
     { id: "12h", label: "12-Hour" },
     { id: "seconds", label: "Seconds" },
     { id: "minimal", label: "Minimal" },
+    { id: "macos-lock", label: "macOS" },
   ],
   "audio-waveform": [
     { id: "bars", label: "Bars" },
@@ -230,16 +233,40 @@ export function WidgetsPage({
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <GlassSurface className="xl:col-span-8 p-4">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
               Layout
             </span>
+            <button
+              type="button"
+              onClick={() =>
+                void onUpdateSettings({ wallpaperShowWidgets: !settings.wallpaperShowWidgets })
+              }
+              className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                settings.wallpaperShowWidgets
+                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                  : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
+              }`}
+            >
+              Desktop Widgets: {settings.wallpaperShowWidgets ? "On" : "Off"}
+            </button>
           </div>
 
           <div
             ref={canvasRef}
             className="relative h-[470px] w-full overflow-hidden rounded-xl border border-[var(--atmos-border-subtle)] bg-[radial-gradient(circle_at_25%_20%,rgba(124,92,255,0.12),transparent_48%),#070709]"
           >
+            {widgets.every((w) => !w.visible) && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
+                <LayoutGrid className="h-6 w-6 text-[var(--atmos-text-muted)]" />
+                <div className="text-[13px] font-medium text-[var(--atmos-text-primary)]">
+                  Widgets are off by default
+                </div>
+                <p className="max-w-xs text-[11px] text-[var(--atmos-text-secondary)]">
+                  Toggle any widget component on the right to preview, resize, and drag it onto your layout.
+                </p>
+              </div>
+            )}
             {widgets
               .filter((w) => w.visible)
               .map((widget) => (
@@ -286,44 +313,102 @@ export function WidgetsPage({
         </GlassSurface>
 
         <div className="space-y-4 xl:col-span-4">
-          <GlassSurface className="p-4">
-            <div className="mb-3 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
-              Components
+          <GlassSurface className="space-y-3 p-4">
+            <div>
+              <div className="mb-2 flex items-center justify-between text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                <span>Components</span>
+                <span className="text-[10px] font-medium text-[var(--atmos-text-secondary)]">
+                  Free &amp; Peach
+                </span>
+              </div>
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-text-muted)]">
+                Atmos Free
+              </div>
+              <div className="space-y-1.5">
+                {widgets
+                  .filter((w) => FREE_WIDGETS.has(w.kind))
+                  .map((widget) => {
+                    const active = selected?.id === widget.id;
+                    return (
+                      <div
+                        key={widget.id}
+                        className={`flex items-center justify-between rounded-xl border px-3 py-2 transition-colors ${
+                          active
+                            ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.12)]"
+                            : "border-[var(--atmos-border-subtle)] bg-white/[0.02]"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(widget.id)}
+                          className="flex-1 cursor-pointer text-left text-[12px] font-medium text-[var(--atmos-text-primary)]"
+                        >
+                          {widget.title}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Toggle ${widget.title}`}
+                          onClick={() => void onSaveWidget({ ...widget, visible: !widget.visible })}
+                          className="cursor-pointer rounded-lg p-1 text-[var(--atmos-text-secondary)] hover:bg-white/[0.08] hover:text-white"
+                        >
+                          {widget.visible ? (
+                            <Eye className="h-3.5 w-3.5 text-[var(--atmos-highlight)]" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+              </div>
             </div>
-            <div className="space-y-1.5">
-              {widgets.map((widget) => {
-                const active = selected?.id === widget.id;
-                return (
-                  <div
-                    key={widget.id}
-                    className={`flex items-center justify-between rounded-xl border px-3 py-2 transition-colors ${
-                      active
-                        ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.12)]"
-                        : "border-[var(--atmos-border-subtle)] bg-white/[0.02]"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(widget.id)}
-                      className="flex-1 cursor-pointer text-left text-[12px] font-medium text-[var(--atmos-text-primary)]"
-                    >
-                      {widget.title}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Toggle ${widget.title}`}
-                      onClick={() => void onSaveWidget({ ...widget, visible: !widget.visible })}
-                      className="cursor-pointer rounded-lg p-1 text-[var(--atmos-text-secondary)] hover:bg-white/[0.08] hover:text-white"
-                    >
-                      {widget.visible ? (
-                        <Eye className="h-3.5 w-3.5 text-[var(--atmos-highlight)]" />
-                      ) : (
-                        <EyeOff className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
+
+            <div className="border-t border-white/[0.08] pt-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-200/85">
+                  Atmos Peach
+                </span>
+                <span className="rounded-full border border-amber-300/35 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-semibold text-amber-200">
+                  Peach
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {widgets
+                  .filter((w) => !FREE_WIDGETS.has(w.kind))
+                  .map((widget) => {
+                    const active = selected?.id === widget.id;
+                    return (
+                      <div
+                        key={widget.id}
+                        className={`flex items-center justify-between rounded-xl border px-3 py-2 transition-colors ${
+                          active
+                            ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.12)]"
+                            : "border-[var(--atmos-border-subtle)] bg-white/[0.02]"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(widget.id)}
+                          className="flex-1 cursor-pointer text-left text-[12px] font-medium text-[var(--atmos-text-primary)]"
+                        >
+                          {widget.title}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Toggle ${widget.title}`}
+                          onClick={() => void onSaveWidget({ ...widget, visible: !widget.visible })}
+                          className="cursor-pointer rounded-lg p-1 text-[var(--atmos-text-secondary)] hover:bg-white/[0.08] hover:text-white"
+                        >
+                          {widget.visible ? (
+                            <Eye className="h-3.5 w-3.5 text-[var(--atmos-highlight)]" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+              </div>
             </div>
           </GlassSurface>
 
@@ -490,17 +575,25 @@ export function WidgetsPage({
             <ToggleSwitch
               label="Show widgets"
               checked={settings.wallpaperShowWidgets}
-              onChange={(wallpaperShowWidgets) => void onUpdateSettings({ wallpaperShowWidgets })}
+              onChange={(wallpaperShowWidgets) => {
+                void onUpdateSettings({ wallpaperShowWidgets });
+                if (wallpaperShowWidgets && !settings.desktopWallpaperEnabled) {
+                  void onToggleWallpaper(true);
+                }
+              }}
             />
             <ToggleSwitch
               label="Show lyrics"
               checked={settings.wallpaperShowLyrics}
-              onChange={(wallpaperShowLyrics) =>
+              onChange={(wallpaperShowLyrics) => {
                 void onUpdateSettings({
                   wallpaperShowLyrics,
                   wallpaperShowcaseMode: wallpaperShowLyrics ? "lyrics" : "none",
-                })
-              }
+                });
+                if (wallpaperShowLyrics && !settings.desktopWallpaperEnabled) {
+                  void onToggleWallpaper(true);
+                }
+              }}
             />
             <ToggleSwitch
               label="Edit widgets on desktop"
@@ -549,8 +642,11 @@ export function WidgetsPage({
               </div>
             </div>
             <div className="space-y-1.5 pt-1">
-              <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
-                Screen Edge Light
+              <div className="flex items-center justify-between text-[12px] font-medium text-[var(--atmos-text-secondary)]">
+                <span>Screen Edge Light</span>
+                <span className="rounded-full border border-amber-300/35 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-semibold text-amber-200">
+                  Beat Orbit · Peach
+                </span>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
@@ -576,13 +672,19 @@ export function WidgetsPage({
               </div>
             </div>
             <div className="space-y-1.5 pt-1">
-              <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
-                Cover Art Wallpaper
+              <div className="flex items-center justify-between text-[12px] font-medium text-[var(--atmos-text-secondary)]">
+                <span>Cover Art Wallpaper</span>
+                <span className="text-[10px] font-medium text-[var(--atmos-highlight)]">
+                  GPU Shader
+                </span>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
                     { id: "none", label: "Off" },
+                    { id: "default-cover", label: "Fit Cover" },
+                    { id: "moving-cover", label: "Moving" },
+                    { id: "animated-cover", label: "Animated" },
                     { id: "oil-paint", label: "Oil Paint" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
@@ -590,7 +692,12 @@ export function WidgetsPage({
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => void onUpdateSettings({ wallpaperCoverStyle: opt.id })}
+                    onClick={() => {
+                      void onUpdateSettings({ wallpaperCoverStyle: opt.id });
+                      if (opt.id !== "none" && !settings.desktopWallpaperEnabled) {
+                        void onToggleWallpaper(true);
+                      }
+                    }}
                     className={`cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors ${
                       (settings.wallpaperCoverStyle ?? "none") === opt.id
                         ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
