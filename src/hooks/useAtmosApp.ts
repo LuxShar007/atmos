@@ -127,7 +127,26 @@ export function useAtmosApp(): UseAtmosAppResult {
           },
           onMedia: (media) => {
             if (!mounted) return;
-            setSnapshot((prev) => (prev ? { ...prev, media } : prev));
+            setSnapshot((prev) => {
+              if (!prev) return prev;
+              const previousSession = prev.media.activeSession;
+              const nextSession = media.activeSession;
+              const previousTrackKey = previousSession
+                ? `${previousSession.appId}::${previousSession.title}::${previousSession.artist}::${previousSession.album}`
+                : null;
+              const nextTrackKey = nextSession
+                ? `${nextSession.appId}::${nextSession.title}::${nextSession.artist}::${nextSession.album}`
+                : null;
+              const trackChanged = previousTrackKey !== nextTrackKey;
+              return {
+                ...prev,
+                media: {
+                  ...media,
+                  artworkDataUrl:
+                    media.artworkDataUrl ?? (trackChanged ? null : prev.media.artworkDataUrl),
+                },
+              };
+            });
           },
           onAudio: (features) => {
             if (!mounted) return;
