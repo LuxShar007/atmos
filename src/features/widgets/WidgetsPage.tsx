@@ -760,16 +760,19 @@ export function WidgetsPage({
               <div className="flex items-center justify-between text-[12px] font-medium text-[var(--atmos-text-secondary)]">
                 <span>Cover Art Wallpaper</span>
                 <span className="text-[10px] font-medium text-[var(--atmos-highlight)]">
-                  GPU Shader
+                  Full artwork · GPU
                 </span>
               </div>
+              <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
+                Fit, Move and Alive preserve the full source cover instead of zoom-cropping it. Sharpness is limited by the artwork supplied by your music player.
+              </p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
                     { id: "none", label: "Off" },
-                    { id: "default-cover", label: "Fit Cover" },
-                    { id: "moving-cover", label: "Moving" },
-                    { id: "animated-cover", label: "Animated" },
+                    { id: "default-cover", label: "Fit" },
+                    { id: "moving-cover", label: "Move" },
+                    { id: "animated-cover", label: "Alive" },
                     { id: "oil-paint", label: "Oil Paint" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
