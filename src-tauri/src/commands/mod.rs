@@ -12,6 +12,7 @@ use crate::storage::{AppSettings, AppSettingsPatch, PersonalModeId};
 use crate::widgets::WidgetConfig;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_updater::UpdaterExt;
+use std::sync::{atomic::{AtomicU64, Ordering}, Arc};
 
 #[tauri::command]
 pub async fn check_for_app_updates(
@@ -110,13 +111,15 @@ pub async fn install_app_update(
 
     let progress_app = app.clone();
     let finished_app = app.clone();
-    let mut downloaded_bytes = 0_u64;
+    let downloaded_bytes = Arc::new(AtomicU64::new(0));
+    let progress_counter = Arc::clone(&downloaded_bytes);
+    let finished_counter = Arc::clone(&downloaded_bytes);
     progress_app
         .emit(
             "atmos://updater-progress",
             AppUpdateProgress {
                 stage: "started".into(),
-                downloaded_bytes,
+                downloaded_bytes: 0,
                 total_bytes: None,
             },
         )
@@ -124,24 +127,27 @@ pub async fn install_app_update(
 
     update
         .download_and_install(
-            |chunk_length, total_bytes| {
-                downloaded_bytes = downloaded_bytes.saturating_add(chunk_length as u64);
+            move |chunk_length, total_bytes| {
+                let downloaded = progress_counter
+                    .fetch_add(chunk_length as u64, Ordering::Relaxed)
+                    .saturating_add(chunk_length as u64);
                 let _ = progress_app.emit(
                     "atmos://updater-progress",
                     AppUpdateProgress {
                         stage: "progress".into(),
-                        downloaded_bytes,
+                        downloaded_bytes: downloaded,
                         total_bytes,
                     },
                 );
             },
-            || {
+            move || {
+                let downloaded = finished_counter.load(Ordering::Relaxed);
                 let _ = finished_app.emit(
                     "atmos://updater-progress",
                     AppUpdateProgress {
                         stage: "finished".into(),
-                        downloaded_bytes,
-                        total_bytes: Some(downloaded_bytes),
+                        downloaded_bytes: downloaded,
+                        total_bytes: Some(downloaded),
                     },
                 );
             },
