@@ -909,13 +909,12 @@ mod tests {
             let guard = store.conn.lock().expect("lock");
             crate::storage::migrations::current_schema_version(&guard).expect("schema version")
         };
-        assert_eq!(version, 3);
+        assert_eq!(version, 4);
 
         let settings = store.load_settings();
         assert_eq!(settings.active_theme_id, "nordic-aurora");
         assert!(!settings.minimize_to_tray);
         assert_eq!(settings.target_fps, 144);
-        assert!(settings.lyrics_online_lookup);
         assert!(settings.lyrics_online_lookup);
         assert_eq!(settings.lyrics_motion_preset, "fluid-focus");
 
