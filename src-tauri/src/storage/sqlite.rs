@@ -905,7 +905,7 @@ mod tests {
             let guard = store.conn.lock().expect("lock");
             crate::storage::migrations::current_schema_version(&guard).expect("schema version")
         };
-        assert_eq!(version, 4);
+        assert_eq!(version, LATEST_SCHEMA_VERSION);
 
         let settings = store.load_settings();
         assert_eq!(settings.active_theme_id, "nordic-aurora");
