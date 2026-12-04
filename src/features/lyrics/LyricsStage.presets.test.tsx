@@ -33,12 +33,15 @@ describe("desktop lyrics motion presets", () => {
     async ({ id }) => {
       queuedFrames = [];
       nextFrameId = 0;
-      vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      const scheduleFrame = (callback: FrameRequestCallback) => {
         queuedFrames.push(callback);
         nextFrameId += 1;
         return nextFrameId;
-      });
+      };
+      vi.stubGlobal("requestAnimationFrame", scheduleFrame);
       vi.stubGlobal("cancelAnimationFrame", vi.fn());
+      vi.spyOn(window, "requestAnimationFrame").mockImplementation(scheduleFrame);
+      vi.spyOn(window, "cancelAnimationFrame").mockImplementation(vi.fn());
 
       const { container, unmount } = render(
         <LyricsStage
@@ -96,7 +99,7 @@ describe("desktop lyrics motion presets", () => {
       [
         "[00:01.00]Beneath the quiet sky, we come alive",
         "[00:08.00]When the morning comes",
-      ].join("\\n"),
+      ].join("\n"),
     );
     expect(lineTimedLyrics.synced).toBe(true);
     expect(lineTimedLyrics.hasWordTiming).toBe(false);
@@ -150,12 +153,15 @@ describe("desktop lyrics motion presets", () => {
     async (desktopOneByOne) => {
       queuedFrames = [];
       nextFrameId = 0;
-      vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      const scheduleFrame = (callback: FrameRequestCallback) => {
         queuedFrames.push(callback);
         nextFrameId += 1;
         return nextFrameId;
-      });
+      };
+      vi.stubGlobal("requestAnimationFrame", scheduleFrame);
       vi.stubGlobal("cancelAnimationFrame", vi.fn());
+      vi.spyOn(window, "requestAnimationFrame").mockImplementation(scheduleFrame);
+      vi.spyOn(window, "cancelAnimationFrame").mockImplementation(vi.fn());
 
       const plainLyrics = parseLrcContent("Under neon sky\nWe see stars");
       expect(plainLyrics.synced).toBe(false);
