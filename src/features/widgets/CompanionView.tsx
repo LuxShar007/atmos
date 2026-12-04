@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AppWindow,
   Disc3,
@@ -60,9 +60,11 @@ export function CompanionView() {
   // Keep the native overlay hit-test rectangle identical to the visible UI.
   // A collapsed orb must not retain a large transparent window over other apps.
   const miniDotWindow = Boolean(snapshot?.settings.companionMiniDot && !expanded);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isDesktopRuntime()) return;
-    let cancelled = false;
+    let disposed = false;
+    let resizeFrame = 0;
+
     const resizeNativeWindow = async () => {
       try {
         const win = getCurrentWindow();
@@ -71,24 +73,55 @@ export function CompanionView() {
           win.outerSize(),
           win.scaleFactor(),
         ]);
-        if (cancelled) return;
-        const targetWidth = expanded ? 408 : miniDotWindow ? 40 : 88;
-        const panelHeight = expanded ? Math.max(260, panelRef.current?.scrollHeight ?? 300) : 0;
-        const targetHeight = expanded ? Math.ceil(88 + panelHeight + 8) : miniDotWindow ? 40 : 88;
-        const currentLeft = position.x / scale;
-        const currentTop = position.y / scale;
-        const currentWidth = size.width / scale;
+        if (disposed) return;
+
+        const panelHeight = expanded
+          ? Math.max(
+              300,
+              panelRef.current?.scrollHeight ?? 0,
+              Math.ceil(panelRef.current?.getBoundingClientRect().height ?? 0),
+            )
+          : 0;
+        const targetWidth = expanded ? 424 : miniDotWindow ? 40 : 88;
+        const targetHeight = expanded
+          ? Math.ceil(88 + panelHeight + 8)
+          : miniDotWindow
+            ? 40
+            : 88;
+        const safeScale = Math.max(0.1, scale);
+        const currentLeft = position.x / safeScale;
+        const currentTop = position.y / safeScale;
+        const currentWidth = size.width / safeScale;
         const centerX = currentLeft + currentWidth / 2;
+
+        // These calls are explicitly granted by capabilities/companion.json.
         await win.setSize(new LogicalSize(targetWidth, targetHeight));
-        if (cancelled) return;
+        if (disposed) return;
         await win.setPosition(new LogicalPosition(centerX - targetWidth / 2, currentTop));
-      } catch {
-        // Keep the current native bounds if a platform window manager rejects a resize.
+      } catch (error) {
+        console.error("[Atmos Orb] Could not resize its native window.", error);
       }
     };
-    void resizeNativeWindow();
+
+    const scheduleResize = () => {
+      if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = window.requestAnimationFrame(() => {
+        resizeFrame = 0;
+        void resizeNativeWindow();
+      });
+    };
+
+    scheduleResize();
+    const panelObserver =
+      expanded && panelRef.current && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(scheduleResize)
+        : null;
+    if (panelRef.current) panelObserver?.observe(panelRef.current);
+
     return () => {
-      cancelled = true;
+      disposed = true;
+      if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
+      panelObserver?.disconnect();
     };
   }, [expanded, miniDotWindow]);
 
@@ -193,6 +226,8 @@ export function CompanionView() {
       <motion.button
         type="button"
         aria-label="Toggle Atmos orb controls"
+        aria-expanded={expanded}
+        aria-controls="atmos-orb-controls"
         onMouseDown={handleOrbMouseDown}
         onMouseMove={handleOrbMouseMove}
         onClick={handleOrbClick}
@@ -269,6 +304,7 @@ export function CompanionView() {
       <AnimatePresence>
         {expanded && (
           <motion.div
+            id="atmos-orb-controls"
             ref={panelRef}
             layout={!reducedMotion}
             initial={reducedMotion ? false : { opacity: 0, y: -12, scale: 0.92 }}
