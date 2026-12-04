@@ -75,4 +75,63 @@ describe("desktop lyrics motion presets", () => {
       unmount();
     },
   );
+
+  it("runs Fisheye Lens on ordinary line-timed lyrics without provider word timestamps", async () => {
+    queuedFrames = [];
+    nextFrameId = 0;
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      queuedFrames.push(callback);
+      nextFrameId += 1;
+      return nextFrameId;
+    });
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+    const lineTimedLyrics = parseLrcContent(
+      "[00:01.00]Under neon, lights fade away[line-end:00:06.00]",
+    );
+    expect(lineTimedLyrics.hasWordTiming).toBe(false);
+    expect(lineTimedLyrics.lines[0]?.words).toHaveLength(1);
+
+    const { container, unmount } = render(
+      <LyricsStage
+        parsed={lineTimedLyrics}
+        motionPreset="lens-fisheye"
+        clockAnchor={{ ...clockAnchor, baseMs: 5_500 }}
+        getPlaybackMs={() => 5_500}
+        blurDepth
+        wordSweep
+        beatReactive
+        motionIntensity={1}
+        sizeScale="standard"
+        alignment="center"
+        reducedMotion={false}
+        fullscreen
+        desktopOneByOne
+        starNodeSpacing={1}
+      />,
+    );
+
+    await waitFor(() => expect(queuedFrames.length).toBeGreaterThan(0));
+    act(() => {
+      const frameCallbacks = queuedFrames.splice(0);
+      for (const callback of frameCallbacks) callback(1_600);
+    });
+
+    const words = Array.from(
+      container.querySelectorAll<HTMLElement>("[data-lyrics-stage] p span"),
+    );
+    expect(words.map((word) => word.textContent)).toEqual([
+      "Under ",
+      "neon, ",
+      "lights ",
+      "fade ",
+      "away",
+    ]);
+    expect(words.every((word) => word.style.visibility === "visible")).toBe(true);
+    expect(words.every((word) => word.style.transform.trim().length > 0)).toBe(true);
+    expect(new Set(words.map((word) => word.style.transform)).size).toBeGreaterThan(1);
+
+    unmount();
+  });
+
 });
