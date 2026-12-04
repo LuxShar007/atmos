@@ -83,7 +83,6 @@ jobs:
       attestations: write
       id-token: write
     env:
-      RELEASES_REPO_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
       WINDOWS_CODESIGN_CERTIFICATE: ${{ secrets.WINDOWS_CODESIGN_CERTIFICATE }}
       WINDOWS_CODESIGN_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PASSWORD }}
       WINDOWS_CODESIGN_SUBJECT: ${{ secrets.WINDOWS_CODESIGN_SUBJECT }}
@@ -271,11 +270,11 @@ jobs:
           $sigText = (Get-Content $sigPath -Raw).Trim()
           if (-not $sigText) { throw "Updater signature is empty: $sigPath" }
 
-          $expectedUrl = "https://github.com/LuxShar007/atmos-releases/releases/download/$tag/$assetName"
+          $expectedUrl = "https://github.com/LuxShar007/atmos/releases/download/$tag/$assetName"
           $manifestName = if ($isPre) { "latest-beta.json" } else { "latest.json" }
           $manifestOut = Join-Path $nsisDir $manifestName
           $manifestObj = @{
-            version = $baseVersion
+            version = $tagVersion
             notes = "Atmos $tag"
             pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
             platforms = @{
@@ -318,46 +317,61 @@ jobs:
             src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
             src-tauri/target/release/bundle/nsis/*-setup.exe
 
-      - name: Stage draft release in LuxShar007/atmos-releases
-        if: ${{ env.RELEASES_REPO_TOKEN != '' }}
+      - name: Publish signed updater manifest and branded setup
         shell: pwsh
         env:
-          GH_TOKEN: ${{ env.RELEASES_REPO_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "${{ github.ref_name }}"
           $isPre = $tag.Contains("-")
           $nsisDir = "src-tauri/target/release/bundle/nsis"
           $manifestName = if ($isPre) { "latest-beta.json" } else { "latest.json" }
           $manifestPath = Join-Path $nsisDir $manifestName
+          $setupPath = Join-Path $nsisDir "Atmos-Setup.exe"
+          $sumsPath = Join-Path $nsisDir "SHA256SUMS.txt"
 
-          $assets = @(
-            "$nsisDir/Atmos-Setup.exe",
-            "$nsisDir/SHA256SUMS.txt",
-            $manifestPath
-          )
+          foreach ($required in @($manifestPath, $setupPath, $sumsPath)) {
+            if (-not (Test-Path $required)) {
+              throw "Required signed release asset is missing: $required"
+            }
+          }
+
+          $releaseJson = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+          if ($LASTEXITCODE -ne 0 -or -not $releaseJson) {
+            throw "Tauri did not create the expected draft release $tag in $env:GITHUB_REPOSITORY."
+          }
+          $releaseInfo = $releaseJson | ConvertFrom-Json
+          if (-not $releaseInfo.draft) {
+            throw "Release $tag is already published. Refusing to replace an immutable published release."
+          }
+
+          $assets = @($setupPath, $sumsPath, $manifestPath)
           $nsisSetup = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
           $nsisSig = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe.sig" | Select-Object -First 1
           if ($nsisSetup) { $assets += $nsisSetup.FullName }
           if ($nsisSig) { $assets += $nsisSig.FullName }
 
-          $existingJson = gh release view $tag --repo "LuxShar007/atmos-releases" --json isDraft,isPrerelease,url 2>$null
-          if ($LASTEXITCODE -eq 0 -and $existingJson) {
-            $existing = $existingJson | ConvertFrom-Json
-            if (-not $existing.isDraft) {
-              throw "Conflict: published release $tag already exists in LuxShar007/atmos-releases ($($existing.url)). Refusing to overwrite."
-            }
-            $editArgs = @("release", "edit", $tag, "--repo", "LuxShar007/atmos-releases", "--title", "Atmos $tag", "--notes", "Windows x86_64 release $tag (drafted for verification).", "--draft")
-            if ($isPre) { $editArgs += "--prerelease" }
-            & gh @editArgs
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & gh release upload $tag @assets --repo "LuxShar007/atmos-releases" --clobber
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          } else {
-            $createArgs = @("release", "create", $tag, "--repo", "LuxShar007/atmos-releases", "--title", "Atmos $tag", "--notes", "Windows x86_64 release $tag (drafted for verification).", "--draft")
-            if ($isPre) { $createArgs += "--prerelease" }
-            & gh @createArgs @assets
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to upload updater manifest and branded setup to $env:GITHUB_REPOSITORY release $tag."
           }
 
-          $draftUrl = gh release view $tag --repo "LuxShar007/atmos-releases" --json url -q .url
-          Write-Output "Draft release staged for manual verification: $draftUrl"
+          # Publish only after the signed updater manifest, signature-backed archive,
+          # branded setup and checksum file have all been uploaded and verified.
+          gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/$($releaseInfo.id)" -F draft=false
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to publish the completed release $tag."
+          }
+
+          $publishedJson = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw "Could not verify published release $tag." }
+          $published = $publishedJson | ConvertFrom-Json
+          $publishedNames = @($published.assets | ForEach-Object { $_.name })
+          if ($published.draft) { throw "Release $tag is still marked as draft." }
+          if ($publishedNames -notcontains $manifestName) {
+            throw "Published release $tag does not expose $manifestName."
+          }
+          if ($publishedNames -notcontains "Atmos-Setup.exe") {
+            throw "Published release $tag does not expose Atmos-Setup.exe."
+          }
+          Write-Output "Published $tag with $manifestName and Atmos-Setup.exe in $env:GITHUB_REPOSITORY."
