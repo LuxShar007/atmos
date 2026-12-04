@@ -150,6 +150,255 @@ jobs:
           "CODESIGN_PFX_PATH=$pfxPath" >> $env:GITHUB_ENV
           "TAURI_SIGN_CONFIG_PATH=$signCfgPath" >> $env:GITHUB_ENV
 
+      - name: Validate Keygen desktop verification key
+        shell: pwsh
+        env:
+          ATMOS_KEYGEN_ACCOUNT_ID: ${{ vars.ATMOS_KEYGEN_ACCOUNT_ID || secrets.ATMOS_KEYGEN_ACCOUNT_ID || '0a5d47cc-7fc9-4d94-b8cd-9c2d626fbf5c' }}
+          ATMOS_KEYGEN_PUBLIC_KEY: ${{ vars.ATMOS_KEYGEN_PUBLIC_KEY || secrets.ATMOS_KEYGEN_PUBLIC_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:ATMOS_KEYGEN_ACCOUNT_ID)) {
+            throw 'ATMOS_KEYGEN_ACCOUNT_ID is required for Peach license verification.'
+          }
+          $publicKey = $env:ATMOS_KEYGEN_PUBLIC_KEY
+          $validPublicKey = $false
+          if ($publicKey -match '^[0-9a-fA-F]{64}fce9c6108b31ea247710505d3aaaa893ee6768d4 # v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          ATMOS_KEYGEN_ACCOUNT_ID: ${{ vars.ATMOS_KEYGEN_ACCOUNT_ID || secrets.ATMOS_KEYGEN_ACCOUNT_ID || '0a5d47cc-7fc9-4d94-b8cd-9c2d626fbf5c' }}
+          ATMOS_KEYGEN_PUBLIC_KEY: ${{ vars.ATMOS_KEYGEN_PUBLIC_KEY || secrets.ATMOS_KEYGEN_PUBLIC_KEY }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Atmos ${{ github.ref_name }}"
+          releaseBody: |
+            Windows x86_64 release of Atmos ${{ github.ref_name }}.
+            Signed and verified Windows x86_64 release. The updater manifest and branded setup are published with this release.
+          releaseDraft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          args: ${{ env.CODESIGN_ENABLED == 'true' && format('--bundles nsis --config {0}', env.TAURI_SIGN_CONFIG_PATH) || '--bundles nsis' }}
+
+      - name: Build, validate & sign Atmos-Setup.exe & updater manifest
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $tagVersion = $tag.TrimStart("v")
+          $baseVersion = $tagVersion -replace '-.*$', ''
+          $isPre = $tag.Contains("-")
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $codesignEnabled = ($env:CODESIGN_ENABLED -eq "true")
+          $signtool = $env:SIGNTOOL_PATH
+          $pfxPath = $env:CODESIGN_PFX_PATH
+          $expectedSubject = $env:WINDOWS_CODESIGN_SUBJECT
+
+          if (-not (Test-Path "src-tauri/target/release/atmos-desktop.exe")) {
+            throw "Required main application binary missing at src-tauri/target/release/atmos-desktop.exe"
+          }
+
+          function Invoke-AtmosSignAndVerify([string]$FilePath) {
+            if (-not $codesignEnabled) { return }
+            if (-not (Test-Path $FilePath)) { throw "Missing PE binary to sign: $FilePath" }
+            & $signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfxPath /p $env:WINDOWS_CODESIGN_PASSWORD $FilePath
+            if ($LASTEXITCODE -ne 0) { throw "signtool sign failed for $FilePath" }
+            & $signtool verify /pa /v $FilePath
+            if ($LASTEXITCODE -ne 0) { throw "signtool verify failed for $FilePath" }
+            $sig = Get-AuthenticodeSignature -FilePath $FilePath
+            if ($sig.Status -ne "Valid") {
+              throw "Authenticode status invalid for ${FilePath}: $($sig.Status)"
+            }
+            if ($sig.SignerCertificate.Subject -notlike "*$expectedSubject*") {
+              throw "Unexpected publisher subject for ${FilePath}: $($sig.SignerCertificate.Subject)"
+            }
+          }
+
+          $env:ATMOS_REQUIRE_EMBEDDED_PAYLOAD = "1"
+          Push-Location installer
+          npm ci
+          npx tauri build --no-bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $setupExe = (Resolve-Path "src-tauri/target/release/atmos-setup.exe").Path
+          $verifyProc = Start-Process -FilePath $setupExe -ArgumentList "--verify-payload" -Wait -PassThru -NoNewWindow
+          if ($verifyProc.ExitCode -ne 0) { throw "Embedded payload verification failed for $setupExe (exit $($verifyProc.ExitCode))" }
+
+          $smokeDir = Join-Path $env:RUNNER_TEMP "atmos-smoke-install"
+          if (Test-Path $smokeDir) { Remove-Item $smokeDir -Recurse -Force }
+          $smokeProc = Start-Process -FilePath $setupExe -ArgumentList "--smoke-install", $smokeDir -Wait -PassThru -NoNewWindow
+          if ($smokeProc.ExitCode -ne 0) { throw "Installer smoke test failed (exit $($smokeProc.ExitCode))" }
+          $smokedApp = Join-Path $smokeDir "Atmos.exe"
+          if (-not (Test-Path $smokedApp) -or ((Get-Item $smokedApp).Length -le 0)) {
+            throw "Smoke install did not produce a valid Atmos.exe at $smokedApp"
+          }
+          Remove-Item $smokeDir -Recurse -Force
+
+          $needsLoader = python -c "import struct; data=open(r'$setupExe','rb').read(); pe=struct.unpack_from('<I',data,0x3c)[0]; opt=pe+24; magic=struct.unpack_from('<H',data,opt)[0]; dd=opt+(112 if magic==0x20b else 96); irva,_=struct.unpack_from('<II',data,dd+8); nsec=struct.unpack_from('<H',data,pe+6)[0]; ssz=struct.unpack_from('<H',data,pe+20)[0]; soff=opt+ssz; secs=[struct.unpack_from('<IIII',data,soff+i*40+8) for i in range(nsec)]; r2o=lambda r: next((ro+(r-va) for vs,va,rs,ro in secs if va<=r<va+max(vs,rs)),None); o=r2o(irva); dlls=[];
+          while o is not None:
+            _,_,_,nr,_=struct.unpack_from('<IIIII',data,o)
+            if not nr: break
+            no=r2o(nr); dlls.append(data[no:data.index(b'\x00',no)].decode('ascii','replace').lower()); o+=20
+          print('1' if 'webview2loader.dll' in dlls else '0')"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to inspect PE imports of $setupExe" }
+
+          Invoke-AtmosSignAndVerify $setupExe
+          $nsisArgs = @()
+          if ($needsLoader.Trim() -eq "1") {
+            $loaderDll = "src-tauri/target/release/WebView2Loader.dll"
+            if (-not (Test-Path $loaderDll)) { throw "$setupExe imports WebView2Loader.dll, but $loaderDll is missing" }
+            Invoke-AtmosSignAndVerify $loaderDll
+            $nsisArgs += "/DINCLUDE_WEBVIEW2_LOADER"
+          }
+          $nsisArgs += "package-setup.nsi"
+
+          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
+          if (-not $makensis -and (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
+            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          }
+          if (-not $makensis -and (Test-Path "$env:LOCALAPPDATA\tauri")) {
+            $makensis = Get-ChildItem "$env:LOCALAPPDATA\tauri" -Recurse -Filter "makensis.exe" | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $makensis) { throw "makensis.exe not found" }
+          & $makensis @nsisArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Invoke-AtmosSignAndVerify "Atmos-Setup.exe"
+          Copy-Item "Atmos-Setup.exe" "../$nsisDir/Atmos-Setup.exe" -Force
+          Pop-Location
+
+          $sigFile = Get-ChildItem -Path $nsisDir -File -Filter "*.sig" | Select-Object -First 1
+          if (-not $sigFile) { throw "Updater signature (.sig) missing from $nsisDir" }
+          $sigPath = $sigFile.FullName
+          $archivePath = $sigPath -replace '\.sig$', ''
+          if (-not (Test-Path $archivePath)) { throw "Updater archive missing: $archivePath" }
+
+          if ($codesignEnabled) {
+            $archiveSig = Get-AuthenticodeSignature -FilePath $archivePath
+            if ($archiveSig.Status -ne "Valid" -or $archiveSig.SignerCertificate.Subject -notlike "*$expectedSubject*") {
+              throw "Updater artifact Authenticode verification failed for $archivePath ($($archiveSig.Status))"
+            }
+          }
+
+          $assetName = [System.IO.Path]::GetFileName($archivePath)
+          $sigText = (Get-Content $sigPath -Raw).Trim()
+          if (-not $sigText) { throw "Updater signature is empty: $sigPath" }
+
+          $expectedUrl = "https://github.com/LuxShar007/atmos/releases/download/$tag/$assetName"
+          $manifestName = if ($isPre) { "latest-beta.json" } else { "latest.json" }
+          $manifestOut = Join-Path $nsisDir $manifestName
+          $manifestObj = @{
+            version = $tagVersion
+            notes = "Atmos $tag"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = @{
+              "windows-x86_64" = @{
+                signature = $sigText
+                url = $expectedUrl
+              }
+            }
+          }
+          $manifestObj | ConvertTo-Json -Depth 10 | Out-File -FilePath $manifestOut -Encoding utf8
+          if ($isPre -and (Test-Path "$nsisDir/latest.json")) {
+            Remove-Item "$nsisDir/latest.json" -Force
+          }
+          Write-Output "Verified $manifestName -> $expectedUrl (version=$baseVersion)"
+
+          $files = Get-ChildItem -Path $nsisDir -File | Where-Object { $_.Extension -in ".exe", ".zip", ".sig" }
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($f.Name)"
+          }
+          $lines | Out-File -FilePath "$nsisDir/SHA256SUMS.txt" -Encoding ascii
+          Get-Content "$nsisDir/SHA256SUMS.txt"
+
+      - name: Cleanup temporary signing material
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:CODESIGN_PFX_PATH -and (Test-Path $env:CODESIGN_PFX_PATH)) {
+            Remove-Item $env:CODESIGN_PFX_PATH -Force
+          }
+          if ($env:TAURI_SIGN_CONFIG_PATH -and (Test-Path $env:TAURI_SIGN_CONFIG_PATH)) {
+            Remove-Item $env:TAURI_SIGN_CONFIG_PATH -Force
+          }
+
+      - name: Attest release artifact provenance
+        uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
+        with:
+          subject-path: |
+            src-tauri/target/release/bundle/nsis/Atmos-Setup.exe
+            src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+
+      - name: Publish signed updater manifest and branded setup
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $isPre = $tag.Contains("-")
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $manifestName = if ($isPre) { "latest-beta.json" } else { "latest.json" }
+          $manifestPath = Join-Path $nsisDir $manifestName
+          $setupPath = Join-Path $nsisDir "Atmos-Setup.exe"
+          $sumsPath = Join-Path $nsisDir "SHA256SUMS.txt"
+
+          foreach ($required in @($manifestPath, $setupPath, $sumsPath)) {
+            if (-not (Test-Path $required)) {
+              throw "Required signed release asset is missing: $required"
+            }
+          }
+
+          $releaseJson = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+          if ($LASTEXITCODE -ne 0 -or -not $releaseJson) {
+            throw "Tauri did not create the expected draft release $tag in $env:GITHUB_REPOSITORY."
+          }
+          $releaseInfo = $releaseJson | ConvertFrom-Json
+          if (-not $releaseInfo.draft) {
+            throw "Release $tag is already published. Refusing to replace an immutable published release."
+          }
+
+          $assets = @($setupPath, $sumsPath, $manifestPath)
+          $nsisSetup = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
+          $nsisSig = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe.sig" | Select-Object -First 1
+          if ($nsisSetup) { $assets += $nsisSetup.FullName }
+          if ($nsisSig) { $assets += $nsisSig.FullName }
+
+          & gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to upload updater manifest and branded setup to $env:GITHUB_REPOSITORY release $tag."
+          }
+
+          # Publish only after the signed updater manifest, signature-backed archive,
+          # branded setup and checksum file have all been uploaded and verified.
+          gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/$($releaseInfo.id)" -F draft=false
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to publish the completed release $tag."
+          }
+
+          $publishedJson = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw "Could not verify published release $tag." }
+          $published = $publishedJson | ConvertFrom-Json
+          $publishedNames = @($published.assets | ForEach-Object { $_.name })
+          if ($published.draft) { throw "Release $tag is still marked as draft." }
+          if ($publishedNames -notcontains $manifestName) {
+            throw "Published release $tag does not expose $manifestName."
+          }
+          if ($publishedNames -notcontains "Atmos-Setup.exe") {
+            throw "Published release $tag does not expose Atmos-Setup.exe."
+          }
+          Write-Output "Published $tag with $manifestName and Atmos-Setup.exe in $env:GITHUB_REPOSITORY."
+) {
+            $validPublicKey = $true
+          } else {
+            try {
+              $validPublicKey = [Convert]::FromBase64String($publicKey).Length -eq 32
+            } catch {
+              $validPublicKey = $false
+            }
+          }
+          if (-not $validPublicKey) {
+            throw 'Set the Keygen account Ed25519 public key as the GitHub Actions variable ATMOS_KEYGEN_PUBLIC_KEY (64-character hex or 32-byte Base64).'
+          }
+          Write-Output 'Keygen desktop verification key is configured.'
+
       - name: Build Windows NSIS updater artifacts
         uses: tauri-apps/tauri-action@fce9c6108b31ea247710505d3aaaa893ee6768d4 # v0
         env:
