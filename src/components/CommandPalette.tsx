@@ -96,7 +96,7 @@ export function CommandPalette({
           ? "Turn On Perimeter Ray"
           : "Turn Off Perimeter Ray",
         run: () => onUpdateSettings({
-          screenEdgeLight: snapshot.settings.screenEdgeLight === "off" ? "beat-orbit" : "off",
+          screenEdgeLight: snapshot.settings.screenEdgeLight === "off" ? "perimeter-ray" : "off",
         }),
       },
     ];
