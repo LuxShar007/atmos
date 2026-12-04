@@ -21,10 +21,34 @@ pub struct TrackLyricsLookupResult {
 }
 
 pub fn normalize_track_key(title: &str, artist: &str) -> String {
+    // Keep Unicode letters, numbers, and non-ASCII combining marks so Hindi,
+    // Japanese, Arabic, Cyrillic and other scripts receive stable cache keys.
     let clean = |s: &str| -> String {
         s.to_lowercase()
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' })
+            .map(|c| {
+                let code = c as u32;
+                let combining = matches!(
+                    code,
+                    0x0300..=0x036F
+                        | 0x0483..=0x0489
+                        | 0x0591..=0x05BD
+                        | 0x05BF..=0x05C7
+                        | 0x0610..=0x061A
+                        | 0x064B..=0x065F
+                        | 0x0670
+                        | 0x06D6..=0x06ED
+                        | 0x0900..=0x0903
+                        | 0x093A..=0x094F
+                        | 0x0951..=0x0957
+                        | 0x0962..=0x0963
+                );
+                if c.is_alphanumeric() || combining {
+                    c
+                } else {
+                    ' '
+                }
+            })
             .collect::<String>()
             .split_whitespace()
             .collect::<Vec<_>>()
@@ -118,11 +142,28 @@ pub fn parse_lrclib_payload(body: &str) -> Option<(String, &'static str)> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct LrcLibResponse {
+        lyricsfile: Option<String>,
+        has_word_sync: Option<bool>,
         synced_lyrics: Option<String>,
         plain_lyrics: Option<String>,
     }
 
     let parsed: LrcLibResponse = serde_json::from_str(body).ok()?;
+    // Lyricsfile carries explicit line end times and, for some records, true
+    // word timestamps. Prefer it to legacy LRC because it preserves gaps and
+    // overlapping sections that LRC cannot represent.
+    if let Some(file) = parsed.lyricsfile {
+        if file.contains("lines:") {
+            return Some((
+                file,
+                if parsed.has_word_sync.unwrap_or(false) {
+                    "lrclib-word-synced"
+                } else {
+                    "lrclib-lyricsfile"
+                },
+            ));
+        }
+    }
     if let Some(synced) = parsed.synced_lyrics {
         if !synced.trim().is_empty() {
             return Some((synced, "lrclib-synced"));
@@ -138,53 +179,113 @@ pub fn parse_lrclib_payload(body: &str) -> Option<(String, &'static str)> {
 
 /// Parses an LRCLIB `/api/search` array response, preferring synced lyrics
 /// whose duration is closest to `target_duration_secs`.
+/// Parses an LRCLIB search response, preferring the closest metadata/duration
+/// match and retaining Lyricsfile word timings when present.
 pub fn parse_lrclib_search_payload(
     body: &str,
     target_duration_secs: Option<f64>,
 ) -> Option<(String, &'static str)> {
+    parse_lrclib_search_payload_for_track(body, target_duration_secs, None, None)
+}
+
+pub fn parse_lrclib_search_payload_for_track(
+    body: &str,
+    target_duration_secs: Option<f64>,
+    target_title: Option<&str>,
+    target_artist: Option<&str>,
+) -> Option<(String, &'static str)> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct LrcLibSearchItem {
+        track_name: Option<String>,
+        artist_name: Option<String>,
+        lyricsfile: Option<String>,
+        has_word_sync: Option<bool>,
         synced_lyrics: Option<String>,
         plain_lyrics: Option<String>,
         duration: Option<f64>,
+    }
+
+    fn metadata_penalty(candidate: Option<&str>, target: Option<&str>) -> f64 {
+        let (Some(candidate), Some(target)) = (candidate, target) else {
+            return 0.0;
+        };
+        if target.trim().is_empty() || candidate.trim().is_empty() {
+            return 0.0;
+        }
+        let candidate = normalize_track_key(candidate, "");
+        let target = normalize_track_key(target, "");
+        if candidate == target {
+            0.0
+        } else if candidate.contains(&target) || target.contains(&candidate) {
+            18.0
+        } else {
+            10_000.0
+        }
     }
 
     let items: Vec<LrcLibSearchItem> = serde_json::from_str(body).ok()?;
     let duration_penalty = |dur: Option<f64>| -> f64 {
         match (dur, target_duration_secs) {
             (Some(d), Some(t)) if t > 1.0 => (d - t).abs(),
+            (None, Some(_)) => 12.0,
             _ => 0.0,
         }
     };
+    let score = |item: &LrcLibSearchItem| {
+        duration_penalty(item.duration)
+            + metadata_penalty(item.track_name.as_deref(), target_title)
+            + metadata_penalty(item.artist_name.as_deref(), target_artist)
+            - if item.has_word_sync.unwrap_or(false) { 0.25 } else { 0.0 }
+    };
+
+    let best_file = items
+        .iter()
+        .filter_map(|item| {
+            let file = item.lyricsfile.as_deref()?.trim();
+            if file.is_empty() || !file.contains("lines:") {
+                return None;
+            }
+            Some((score(item), file.to_string(), item.has_word_sync.unwrap_or(false)))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+
+    if let Some((_, file, word_synced)) = best_file {
+        return Some((
+            file,
+            if word_synced {
+                "lrclib-word-synced"
+            } else {
+                "lrclib-lyricsfile"
+            },
+        ));
+    }
 
     let best_synced = items
         .iter()
         .filter_map(|item| {
-            let s = item.synced_lyrics.as_deref()?.trim();
-            if s.is_empty() {
+            let lyrics = item.synced_lyrics.as_deref()?.trim();
+            if lyrics.is_empty() {
                 return None;
             }
-            Some((duration_penalty(item.duration), s.to_string()))
+            Some((score(item), lyrics.to_string()))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0));
-
-    if let Some((_, text)) = best_synced {
-        return Some((text, "lrclib-synced"));
+    if let Some((_, lyrics)) = best_synced {
+        return Some((lyrics, "lrclib-synced"));
     }
 
-    let best_plain = items
+    items
         .iter()
         .filter_map(|item| {
-            let p = item.plain_lyrics.as_deref()?.trim();
-            if p.is_empty() {
+            let lyrics = item.plain_lyrics.as_deref()?.trim();
+            if lyrics.is_empty() {
                 return None;
             }
-            Some((duration_penalty(item.duration), p.to_string()))
+            Some((score(item), lyrics.to_string()))
         })
-        .min_by(|a, b| a.0.total_cmp(&b.0));
-
-    best_plain.map(|(_, text)| (text, "lrclib-plain"))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, lyrics)| (lyrics, "lrclib-plain"))
 }
 
 fn strip_bracket_noise(input: &str) -> String {
@@ -292,7 +393,7 @@ pub fn fetch_lrclib_opt_in(
     }
 
     let send_get = |path: &str| -> Result<Option<String>, String> {
-        let agent_w = to_wide("AtmosDesktop/0.1.0");
+        let agent_w = to_wide("Atmos/1.0.0 (https://github.com/LuxShar007/atmos)");
         let host_w = to_wide("lrclib.net");
         let verb_w = to_wide("GET");
         let path_w = to_wide(path);
@@ -436,7 +537,7 @@ pub fn fetch_lrclib_opt_in(
             search_path.push_str(&percent_encode_query(&norm_artist));
         }
         if let Some(text) = send_get(&search_path)? {
-            if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs) {
+            if let Some(hit) = parse_lrclib_search_payload_for_track(&text, duration_secs, Some(&norm_title), Some(&norm_artist)) {
                 return Ok(Some(hit));
             }
         }
