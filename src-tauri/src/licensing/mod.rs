@@ -875,23 +875,23 @@ impl KeygenLicenseProvider {
         license_id: &str,
         license_key: &str,
         current_fingerprint: &str,
-    ) -> Vec<ActivatedDeviceInfo> {
+    ) -> Result<Vec<ActivatedDeviceInfo>, LicenseError> {
         let url =
             format!("https://api.keygen.sh/v1/accounts/{acct}/licenses/{license_id}/machines");
-        let Ok((status, body)) = Self::http_json("GET", &url, None, Some(license_key.trim()))
-        else {
-            return vec![current_device_info(current_fingerprint)];
-        };
+        let (status, body) =
+            Self::http_json("GET", &url, None, Some(license_key.trim()))?;
         if status >= 400 {
-            return vec![current_device_info(current_fingerprint)];
+            return Err(LicenseError::ServerError(format!(
+                "Unable to read activated devices from Keygen ({status})."
+            )));
         }
-        let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&body) else {
-            return vec![current_device_info(current_fingerprint)];
-        };
-        let Some(arr) = parsed["data"].as_array() else {
-            return vec![current_device_info(current_fingerprint)];
-        };
-        arr.iter()
+        let parsed: serde_json::Value = serde_json::from_str(&body)
+            .map_err(|_| LicenseError::ServerError("Invalid device list from Keygen.".into()))?;
+        let arr = parsed["data"].as_array().ok_or_else(|| {
+            LicenseError::ServerError("Keygen did not return an activated device list.".into())
+        })?;
+        Ok(arr
+            .iter()
             .map(|m| {
                 let fp = m["attributes"]["fingerprint"].as_str().unwrap_or("");
                 ActivatedDeviceInfo {
@@ -912,7 +912,7 @@ impl KeygenLicenseProvider {
                         .to_string(),
                 }
             })
-            .collect()
+            .collect())
     }
 }
 
@@ -994,14 +994,24 @@ impl LicenseProvider for KeygenLicenseProvider {
             Some(license_key.trim()),
         )?;
         if m_status == 422 || m_status == 409 {
-            let devices = Self::fetch_active_machines(acct, &license_id, license_key, fingerprint);
-            return Err(LicenseError::DeviceLimitReached {
-                count: (devices.len() as u8).max(max_devices),
-                max: max_devices,
-                devices,
-            });
-        }
-        if m_status >= 400 {
+            let devices =
+                Self::fetch_active_machines(acct, &license_id, license_key, fingerprint)?;
+            // A retry on a PC that Keygen has already registered is idempotent.
+            // Only a different machine consuming the final slot is a device-limit error.
+            let already_activated_here = devices.iter().any(|device| device.is_current);
+            if !already_activated_here {
+                if devices.len() >= max_devices as usize {
+                    return Err(LicenseError::DeviceLimitReached {
+                        count: devices.len().min(u8::MAX as usize) as u8,
+                        max: max_devices,
+                        devices,
+                    });
+                }
+                return Err(LicenseError::ServerError(format!(
+                    "Keygen rejected machine activation ({m_status}): {m_body}"
+                )));
+            }
+        } else if m_status >= 400 {
             return Err(LicenseError::ServerError(format!(
                 "Machine activation failed ({m_status}): {m_body}"
             )));
@@ -1057,7 +1067,8 @@ impl LicenseProvider for KeygenLicenseProvider {
         };
         verify_keygen_http_signature(&proof, &license_id, pubk)?;
 
-        let devices = Self::fetch_active_machines(acct, &license_id, license_key, fingerprint);
+        let devices = Self::fetch_active_machines(acct, &license_id, license_key, fingerprint)
+            .unwrap_or_else(|_| vec![current_device_info(fingerprint)]);
         let cert = SignedLicenseCertificate {
             edition: Edition::Peach,
             tier,
