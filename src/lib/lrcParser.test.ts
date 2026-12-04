@@ -39,6 +39,38 @@ describe("lrcParser", () => {
     expect(parsed.lines[0]?.words[1]?.explicitTiming).toBe(true);
   });
 
+  it("parses LRCLIB Lyricsfile line and word timestamps without estimating them", () => {
+    const lyricsfile = `version: '1.0'
+metadata:
+  title: 'नमस्ते'
+  artist: 'कलाकार'
+  language: 'hi'
+lines:
+  - text: 'नमस्ते दुनिया'
+    start_ms: 1200
+    end_ms: 2600
+    words:
+      - text: 'नमस्ते '
+        start_ms: 1200
+        end_ms: 1900
+      - text: 'दुनिया'
+        start_ms: 1900
+        end_ms: 2600
+plain: |
+  नमस्ते दुनिया
+`;
+    const parsed = parseLrcContent(lyricsfile);
+    expect(parsed.synced).toBe(true);
+    expect(parsed.hasWordTiming).toBe(true);
+    expect(parsed.title).toBe("नमस्ते");
+    expect(parsed.artist).toBe("कलाकार");
+    expect(parsed.lines[0]?.startMs).toBe(1200);
+    expect(parsed.lines[0]?.endMs).toBe(2600);
+    expect(parsed.lines[0]?.words[0]?.startMs).toBe(1200);
+    expect(parsed.lines[0]?.words[0]?.endMs).toBe(1900);
+    expect(parsed.lines[0]?.words[0]?.explicitTiming).toBe(true);
+  });
+
   it("falls back cleanly for unsynced plain lyrics and supports timestamp helpers", () => {
     const plain = `Line one here\nLine two here`;
     const parsed = parseLrcContent(plain);
