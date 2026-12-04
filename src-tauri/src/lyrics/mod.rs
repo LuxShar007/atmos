@@ -114,15 +114,94 @@ pub fn default_music_search_dirs(app_lyrics_dir: PathBuf) -> Vec<PathBuf> {
     dirs
 }
 
+#[derive(Debug, Deserialize)]
+struct LyricsFileDocument {
+    version: Option<String>,
+    lines: Option<Vec<LyricsFileLine>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct LyricsFileLine {
+    text: String,
+    start_ms: i64,
+    #[serde(default)]
+    words: Vec<LyricsFileWord>,
+}
+
+#[derive(Debug, Deserialize)]
+struct LyricsFileWord {
+    text: String,
+    start_ms: i64,
+}
+
+fn format_lrc_tag(ms: i64, left: char, right: char) -> String {
+    let safe_ms = ms.max(0);
+    let minutes = safe_ms / 60_000;
+    let seconds = (safe_ms % 60_000) / 1_000;
+    let centiseconds = (safe_ms % 1_000) / 10;
+    format!("{left}{minutes:02}:{seconds:02}.{centiseconds:02}{right}")
+}
+
+/// Convert LRCLIB's structured Lyricsfile YAML into enhanced LRC so the existing
+/// renderer can display exact word start times. A line-only Lyricsfile remains
+/// line-synced; no word timestamps are fabricated.
+pub fn lyricsfile_to_lrc(raw: &str) -> Option<String> {
+    if raw.trim().is_empty() || raw.len() > 512 * 1024 {
+        return None;
+    }
+
+    let document: LyricsFileDocument = serde_yaml_ng::from_str(raw).ok()?;
+    if document.version.as_deref() != Some("1.0") {
+        return None;
+    }
+
+    let mut lines = document.lines.unwrap_or_default();
+    lines.retain(|line| line.start_ms >= 0 && !line.text.trim().is_empty());
+    lines.sort_by_key(|line| line.start_ms);
+    if lines.is_empty() {
+        return None;
+    }
+
+    let mut output = String::with_capacity(raw.len().min(128 * 1024));
+    for line in lines {
+        output.push_str(&format_lrc_tag(line.start_ms, '[', ']'));
+
+        let mut words: Vec<_> = line
+            .words
+            .into_iter()
+            .filter(|word| word.start_ms >= 0 && !word.text.is_empty())
+            .collect();
+        words.sort_by_key(|word| word.start_ms);
+
+        if words.is_empty() {
+            output.push_str(&line.text);
+        } else {
+            for word in words {
+                output.push_str(&format_lrc_tag(word.start_ms, '<', '>'));
+                output.push_str(&word.text);
+            }
+        }
+        output.push('\n');
+    }
+
+    Some(output)
+}
+
 pub fn parse_lrclib_payload(body: &str) -> Option<(String, &'static str)> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct LrcLibResponse {
+        lyricsfile: Option<String>,
         synced_lyrics: Option<String>,
         plain_lyrics: Option<String>,
     }
 
     let parsed: LrcLibResponse = serde_json::from_str(body).ok()?;
+    if let Some(lyricsfile) = parsed.lyricsfile {
+        if let Some(converted) = lyricsfile_to_lrc(&lyricsfile) {
+            return Some((converted, "lrclib-lyricsfile"));
+        }
+    }
     if let Some(synced) = parsed.synced_lyrics {
         if !synced.trim().is_empty() {
             return Some((synced, "lrclib-synced"));
@@ -305,12 +384,10 @@ pub fn fetch_lrclib_opt_in(
     use std::ptr::null_mut;
     use windows::core::PCWSTR;
     use windows::Win32::Networking::WinHttp::{
-        WinHttpAddRequestHeaders, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen,
-        WinHttpOpenRequest, WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData,
-        WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
-        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ADDREQ_FLAG_ADD,
-        WINHTTP_ADDREQ_FLAG_REPLACE, WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER,
-        WINHTTP_QUERY_STATUS_CODE,
+        WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
+        WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
+        WinHttpSendRequest, WinHttpSetTimeouts, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+        WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
     };
     use std::sync::{Mutex, OnceLock};
     use std::time::Duration;
@@ -347,7 +424,7 @@ pub fn fetch_lrclib_opt_in(
             .map_err(|_| "LRCLIB request lock was poisoned.".to_string())?;
         std::thread::sleep(Duration::from_millis(250));
 
-        let agent_w = to_wide("AtmosDesktop/1.0.0");
+        let agent_w = to_wide("AtmosDesktop/1.0.0 (https://github.com/LuxShar007/atmos)");
         let host_w = to_wide("lrclib.net");
         let verb_w = to_wide("GET");
         let path_w = to_wide(path);
@@ -388,22 +465,6 @@ pub fn fetch_lrclib_opt_in(
             return Err("Unable to prepare HTTPS lyrics lookup request.".into());
         }
         let _request = HandleGuard(request_raw);
-        let client_header = to_wide(
-            "Lrclib-Client: AtmosDesktop/1.0.0 (https://github.com/LuxShar007/atmos)\\r\\n",
-        );
-        if unsafe {
-            WinHttpAddRequestHeaders(
-                request_raw,
-                PCWSTR(client_header.as_ptr()),
-                (client_header.len() - 1) as u32,
-                WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE,
-            )
-        }
-        .is_err()
-        {
-            return Err("Unable to identify Atmos to the LRCLIB service.".into());
-        }
-
         if unsafe { WinHttpSendRequest(request_raw, None, None, 0, 0, 0) }.is_err() {
             return Err("Network request to lrclib.net failed.".into());
         }
@@ -489,6 +550,9 @@ pub fn fetch_lrclib_opt_in(
             clean_get.push_str("&artist_name=");
             clean_get.push_str(&percent_encode_query(&norm_artist));
         }
+        if let Some(dur) = duration_secs.filter(|d| *d > 1.0) {
+            clean_get.push_str(&format!("&duration={}", dur.round() as u64));
+        }
         if clean_get != exact_path {
             if let Some(text) = send_get(&clean_get)? {
                 if let Some(hit) = parse_lrclib_payload(&text) {
@@ -542,6 +606,59 @@ pub fn fetch_lrclib_opt_in(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_lrclib_lyricsfile_with_word_timestamps() {
+        let yaml = r#"version: '1.0'
+metadata:
+  title: Example Song
+  artist: Example Artist
+lines:
+  - text: Hello world
+    start_ms: 1200
+    end_ms: 2800
+    words:
+      - text: "Hello "
+        start_ms: 1200
+        end_ms: 1900
+      - text: world
+        start_ms: 1900
+        end_ms: 2800
+"#;
+        let lrc = lyricsfile_to_lrc(yaml).expect("valid Lyricsfile should convert");
+        assert!(lrc.contains("[00:01.20]"));
+        assert!(lrc.contains("<00:01.20>Hello "));
+        assert!(lrc.contains("<00:01.90>world"));
+    }
+
+    #[test]
+    fn rejects_unknown_lyricsfile_versions_and_line_only_files_stay_line_synced() {
+        let unknown = "version: '2.0'\\nlines: []\\n";
+        assert!(lyricsfile_to_lrc(unknown).is_none());
+
+        let line_only = r#"version: '1.0'
+metadata:
+  title: Example Song
+  artist: Example Artist
+lines:
+  - text: "दिल से रे"
+    start_ms: 5200
+"#;
+        let lrc = lyricsfile_to_lrc(line_only).expect("line-only Lyricsfile should convert");
+        assert!(lrc.contains("[00:05.20]दिल से रे"));
+        assert!(!lrc.contains('<'));
+    }
+
+    #[test]
+    fn prefers_word_synced_lyricsfile_over_legacy_lrc() {
+        let payload = r#"{
+            "syncedLyrics": "[00:01.20]Hello world",
+            "lyricsfile": "version: '1.0'\\nmetadata:\\n  title: Example\\n  artist: Artist\\nlines:\\n  - text: Hello world\\n    start_ms: 1200\\n    words:\\n      - text: Hello \\n        start_ms: 1200\\n      - text: world\\n        start_ms: 1900\\n"
+        }"#;
+        let (lyrics, source) = parse_lrclib_payload(payload).expect("payload should parse");
+        assert_eq!(source, "lrclib-lyricsfile");
+        assert!(lyrics.contains("<00:01.90>world"));
+    }
 
     #[test]
     fn normalizes_track_keys_and_parses_lrclib_json() {
