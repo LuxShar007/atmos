@@ -70,11 +70,27 @@ jobs:
           ATMOS_KEYGEN_PUBLIC_KEY: ${{ vars.ATMOS_KEYGEN_PUBLIC_KEY || secrets.ATMOS_KEYGEN_PUBLIC_KEY }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:ATMOS_KEYGEN_ACCOUNT_ID)) {
-            throw "ATMOS_KEYGEN_ACCOUNT_ID is required to build Peach license activation."
+            throw 'ATMOS_KEYGEN_ACCOUNT_ID is required to build Peach license activation.'
           }
           $publicKey = $env:ATMOS_KEYGEN_PUBLIC_KEY
           $validPublicKey = $false
-          if ($publicKey -match '^[0-9a-fA-F]{64}      - name: Install NSIS packaging tool
+          if ($publicKey -match '^[0-9a-fA-F]{64}$') {
+            $validPublicKey = $true
+          } else {
+            try {
+              $validPublicKey = [Convert]::FromBase64String($publicKey).Length -eq 32
+            } catch {
+              $validPublicKey = $false
+            }
+          }
+          if (-not $validPublicKey) {
+            throw 'ATMOS_KEYGEN_PUBLIC_KEY must be a 32-byte Ed25519 hex or Base64 public key.'
+          }
+          Write-Output 'Keygen account and Ed25519 verification key are configured for this app build.'
+          npm run tauri build -- --no-bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install NSIS packaging tool
         shell: pwsh
         run: |
           $programFilesX86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
