@@ -71,6 +71,23 @@ describe("lrcParser", () => {
     expect(parsed.lines[1]?.words[0]?.text).toBe("夜に駆ける");
   });
 
+  it("preserves exact word timing for Hindi, Arabic and Japanese enhanced lyrics", () => {
+    const multilingual = [
+      "[00:05.000]<00:05.000>दिल <00:05.420>से<end:00:06.100>",
+      "[00:06.200]<00:06.200>نور <00:06.640>عيني<end:00:07.200>",
+      "[00:07.300]<00:07.300>夜に <00:07.760>駆ける<end:00:08.400>",
+    ].join("\n");
+    const parsed = parseLrcContent(multilingual);
+
+    expect(parsed.synced).toBe(true);
+    expect(parsed.hasWordTiming).toBe(true);
+    expect(parsed.lines[0]?.words[1]?.startMs).toBe(5420);
+    expect(parsed.lines[1]?.words[1]?.startMs).toBe(6640);
+    expect(parsed.lines[2]?.words[1]?.startMs).toBe(7760);
+    expect(evaluateLyricsAtTime(parsed, 6_700).activeIndex).toBe(1);
+    expect(parsed.lines[1]?.endMs).toBe(7200);
+  });
+
   it("falls back cleanly for unsynced plain lyrics and supports timestamp helpers", () => {
     const plain = `Line one here\nLine two here`;
     const parsed = parseLrcContent(plain);
