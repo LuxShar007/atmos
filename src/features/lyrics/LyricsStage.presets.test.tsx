@@ -85,18 +85,29 @@ describe("desktop lyrics motion presets", () => {
       return nextFrameId;
     });
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      queuedFrames.push(callback);
+      nextFrameId += 1;
+      return nextFrameId;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(vi.fn());
 
     const lineTimedLyrics = parseLrcContent(
-      "[00:01.00]Beneath the quiet sky, we come alive[line-end:00:06.00]",
+      [
+        "[00:01.00]Beneath the quiet sky, we come alive",
+        "[00:08.00]When the morning comes",
+      ].join("\\n"),
     );
+    expect(lineTimedLyrics.synced).toBe(true);
     expect(lineTimedLyrics.hasWordTiming).toBe(false);
+    expect(lineTimedLyrics.lines[0]?.words).toHaveLength(1);
 
     const { container, unmount } = render(
       <LyricsStage
         parsed={lineTimedLyrics}
         motionPreset="lens-fisheye"
-        clockAnchor={{ ...clockAnchor, baseMs: 5_500 }}
-        getPlaybackMs={() => 5_500}
+        clockAnchor={{ ...clockAnchor, baseMs: 4_500 }}
+        getPlaybackMs={() => 4_500}
         blurDepth
         wordSweep
         beatReactive
@@ -119,9 +130,15 @@ describe("desktop lyrics motion presets", () => {
     const words = Array.from(
       container.querySelectorAll<HTMLElement>("[data-lyrics-stage] p span"),
     );
-    expect(words.map((word) => word.textContent).join("")).toBe(
-      "Beneath the quiet sky, we come alive",
-    );
+    expect(words.map((word) => word.textContent)).toEqual([
+      "Beneath",
+      "the",
+      "quiet",
+      "sky,",
+      "we",
+      "come",
+      "alive",
+    ]);
     expect(words.length).toBeGreaterThan(5);
     expect(words.every((word) => word.style.transform.trim().length > 0)).toBe(true);
 
@@ -224,10 +241,10 @@ describe("desktop lyrics motion presets", () => {
       container.querySelectorAll<HTMLElement>("[data-lyrics-stage] p span"),
     );
     expect(words.map((word) => word.textContent)).toEqual([
-      "Under ",
-      "neon, ",
-      "lights ",
-      "fade ",
+      "Under",
+      "neon,",
+      "lights",
+      "fade",
       "away",
     ]);
     expect(words.every((word) => word.style.visibility === "visible")).toBe(true);
