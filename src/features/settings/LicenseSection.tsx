@@ -143,7 +143,7 @@ export function LicenseSection({ license: initialLicense, onLicenseUpdated }: Li
                 </div>
                 <ul className="mt-2 space-y-1 text-[11px] text-[var(--atmos-text-secondary)]">
                   <li>• Aurora &amp; Pulse GPU reactive scenes</li>
-                  <li>• Volumetric Beat-Orbit perimeter light</li>
+                  <li>• Animated perimeter ray</li>
                   <li>• Multi-monitor, EQ bands, Pro widgets &amp; Theme Studio</li>
                 </ul>
               </div>
