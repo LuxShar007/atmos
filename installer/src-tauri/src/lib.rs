@@ -78,7 +78,47 @@ fn emit_progress(app: &AppHandle, percent: u8, stage: &str) {
     );
 }
 
+fn parse_registered_install_location(output: &str) -> Option<PathBuf> {
+    let line = output
+        .lines()
+        .find(|line| line.trim_start().starts_with("InstallLocation"))?;
+    let (_, value) = line.split_once("REG_SZ")?;
+    let value = value.trim();
+    if value.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(value))
+}
+
+#[cfg(windows)]
+fn existing_install_directory() -> Option<PathBuf> {
+    let output = std::process::Command::new("reg")
+        .args([
+            "query",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Atmos",
+            "/v",
+            "InstallLocation",
+        ])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+
+    let registered = parse_registered_install_location(&String::from_utf8_lossy(&output.stdout))?;
+    let install_dir = validate_install_dir(&registered.to_string_lossy()).ok()?;
+    install_dir.join("Atmos.exe").is_file().then_some(install_dir)
+}
+
+#[cfg(not(windows))]
+fn existing_install_directory() -> Option<PathBuf> {
+    None
+}
+
 pub fn default_install_directory() -> PathBuf {
+    if let Some(existing) = existing_install_directory() {
+        return existing;
+    }
     if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
         return PathBuf::from(local_app_data).join("Atmos");
     }
@@ -468,6 +508,17 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_existing_install_location_even_when_path_contains_spaces() {
+        let output = "HKEY_CURRENT_USER\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\Atmos\\n    InstallLocation    REG_SZ    C:\\\\Users\\\\Sharvin Mhatre\\\\AppData\\\\Local\\\\Atmos\\n";
+        assert_eq!(
+            parse_registered_install_location(output),
+            Some(PathBuf::from(
+                r"C:\\Users\\Sharvin Mhatre\\AppData\\Local\\Atmos"
+            ))
+        );
+    }
 
     #[test]
     fn validates_install_directories_safely() {
