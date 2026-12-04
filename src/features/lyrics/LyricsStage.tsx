@@ -142,7 +142,7 @@ export function LyricsStage({
         let currentWordIdx = 0;
         const wordCount = activeWords.length;
         for (let i = 0; i < wordCount; i += 1) {
-          if (adjustedMs >= activeLine.words[i]!.startMs) {
+          if (adjustedMs >= activeWords[i]!.startMs) {
             currentWordIdx = i;
           } else {
             break;
