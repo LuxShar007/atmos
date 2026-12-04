@@ -2,9 +2,9 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 const RELEASES_API_URL: &str =
-    "https://api.github.com/repos/LuxShar007/atmos-releases/releases?per_page=100";
+    "https://api.github.com/repos/LuxShar007/atmos/releases?per_page=100";
 const TRUSTED_ASSET_PREFIX: &str =
-    "https://github.com/LuxShar007/atmos-releases/releases/download/";
+    "https://github.com/LuxShar007/atmos/releases/download/";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateChannel {
@@ -164,27 +164,27 @@ mod tests {
                 false,
                 Some("2026-12-01T12:00:00Z"),
                 "latest.json",
-                "https://github.com/LuxShar007/atmos-releases/releases/download/v1.0.0/latest.json",
+                "https://github.com/LuxShar007/atmos/releases/download/v1.0.0/latest.json",
             ),
             release(
                 false,
                 true,
                 Some("2026-12-03T12:00:00Z"),
                 "latest-beta.json",
-                "https://github.com/LuxShar007/atmos-releases/releases/download/v1.0.1-rc.2/latest-beta.json",
+                "https://github.com/LuxShar007/atmos/releases/download/v1.0.1-rc.2/latest-beta.json",
             ),
             release(
                 true,
                 false,
                 None,
                 "latest.json",
-                "https://github.com/LuxShar007/atmos-releases/releases/download/v1.0.1/latest.json",
+                "https://github.com/LuxShar007/atmos/releases/download/v1.0.1/latest.json",
             ),
         ];
 
         assert_eq!(
             select_manifest_asset(&releases, UpdateChannel::Stable).as_deref(),
-            Some("https://github.com/LuxShar007/atmos-releases/releases/download/v1.0.0/latest.json")
+            Some("https://github.com/LuxShar007/atmos/releases/download/v1.0.0/latest.json")
         );
     }
 
@@ -196,20 +196,20 @@ mod tests {
                 true,
                 Some("2026-12-02T12:00:00Z"),
                 "latest-beta.json",
-                "https://github.com/LuxShar007/atmos-releases/releases/download/v1.0.1-rc.2/latest-beta.json",
+                "https://github.com/LuxShar007/atmos/releases/download/v1.0.1-rc.2/latest-beta.json",
             ),
             release(
                 true,
                 true,
                 None,
                 "latest-beta.json",
-                "https://github.com/LuxShar007/atmos-releases/releases/download/v1.0.1-rc.4/latest-beta.json",
+                "https://github.com/LuxShar007/atmos/releases/download/v1.0.1-rc.4/latest-beta.json",
             ),
         ];
 
         assert_eq!(
             select_manifest_asset(&releases, UpdateChannel::Beta).as_deref(),
-            Some("https://github.com/LuxShar007/atmos-releases/releases/download/v1.0.1-rc.2/latest-beta.json")
+            Some("https://github.com/LuxShar007/atmos/releases/download/v1.0.1-rc.2/latest-beta.json")
         );
     }
 
@@ -220,7 +220,7 @@ mod tests {
             false,
             Some("2026-12-01T12:00:00Z"),
             "SHA256SUMS.txt",
-            "https://github.com/LuxShar007/atmos-releases/releases/download/v1.0.0/SHA256SUMS.txt",
+            "https://github.com/LuxShar007/atmos/releases/download/v1.0.0/SHA256SUMS.txt",
         )];
 
         assert_eq!(select_manifest_asset(&releases, UpdateChannel::Stable), None);
