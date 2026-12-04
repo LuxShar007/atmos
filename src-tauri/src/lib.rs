@@ -207,6 +207,12 @@ pub fn run() {
                     );
                 }
                 WindowEvent::Resized(_) => {
+                    #[cfg(windows)]
+                    if window.label() == "companion" {
+                        if let Some(companion) = app.get_webview_window("companion") {
+                            crate::platform::windows::windows_window::set_companion_hit_region(&companion);
+                        }
+                    }
                     let minimized = window.is_minimized().unwrap_or(false);
                     let visible = window.is_visible().unwrap_or(true) && !minimized;
                     let focused = window.is_focused().unwrap_or(false);
