@@ -55,20 +55,28 @@ export function WidgetRenderer({
   reducedMotion = false,
   motionPreset = "fluid-focus",
 }: WidgetRendererProps) {
-  const accentBorder = widget.useThemeAccent
-    ? "border-[rgba(var(--atmos-accent-rgb),0.45)]"
-    : "border-white/[0.24]";
+  const accentBorder =
+    widget.kind === "ambient-clock"
+      ? "border-transparent"
+      : widget.useThemeAccent
+        ? "border-[rgba(var(--atmos-accent-rgb),0.45)]"
+        : "border-white/[0.24]";
   const tintAlpha = Math.max(0.04, Math.min(0.42, (widget.opacity - 0.25) * 0.48));
 
   return (
     <div
       style={{
-        background: `linear-gradient(140deg, rgba(255, 255, 255, ${(tintAlpha * 0.35 + 0.05).toFixed(3)}) 0%, rgba(16, 18, 28, ${tintAlpha.toFixed(3)}) 100%)`,
-        backdropFilter: "blur(11px) saturate(145%) brightness(1.06)",
-        WebkitBackdropFilter: "blur(11px) saturate(145%) brightness(1.06)",
+        background:
+          widget.kind === "ambient-clock"
+            ? "transparent"
+            : `linear-gradient(140deg, rgba(255, 255, 255, ${(tintAlpha * 0.35 + 0.05).toFixed(3)}) 0%, rgba(16, 18, 28, ${tintAlpha.toFixed(3)}) 100%)`,
+        backdropFilter: widget.kind === "ambient-clock" ? "none" : "blur(11px) saturate(145%) brightness(1.06)",
+        WebkitBackdropFilter: widget.kind === "ambient-clock" ? "none" : "blur(11px) saturate(145%) brightness(1.06)",
       }}
       className={cn(
-        "pointer-events-auto relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.35),inset_0_0_0_1px_rgba(255,255,255,0.06)]",
+        widget.kind === "ambient-clock"
+          ? "pointer-events-auto relative flex h-full w-full items-center justify-center overflow-visible border-0 p-0 shadow-none"
+          : "pointer-events-auto relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.35),inset_0_0_0_1px_rgba(255,255,255,0.06)]",
         accentBorder,
       )}
     >
@@ -411,54 +419,28 @@ function AmbientClockContent({ styleMode }: { styleMode: string }) {
   }, []);
 
   const hours24 = now.getHours();
-  const displayHour = styleMode === "12h" ? hours24 % 12 || 12 : hours24;
+  const is12Hour = styleMode === "12h";
+  const displayHour = is12Hour ? hours24 % 12 || 12 : hours24;
   const hh = String(displayHour).padStart(2, "0");
   const mm = String(now.getMinutes()).padStart(2, "0");
   const ss = String(now.getSeconds()).padStart(2, "0");
   const period = hours24 >= 12 ? "PM" : "AM";
-  const secPct = (now.getSeconds() / 59) * 100;
-  const colonBright = now.getSeconds() % 2 === 0;
-  const dateText = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const showSeconds = styleMode === "seconds";
+  const timeText = `${hh}:${mm}${showSeconds ? `:${ss}` : ""}`;
 
   return (
-    <div className="flex h-full flex-col justify-between">
-      <div className="flex items-center justify-between text-[10px] font-medium text-[var(--atmos-text-secondary)]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--atmos-accent)]" />
-          {styleMode === "minimal" ? "Time" : dateText}
-        </span>
-        {styleMode === "12h" && (
-          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--atmos-highlight)]">
+    <div className="flex h-full w-full items-center justify-center">
+      <time
+        className="whitespace-nowrap font-sans text-[clamp(30px,5vw,64px)] leading-none font-light tracking-[-0.055em] tabular-nums text-white/95 drop-shadow-[0_3px_18px_rgba(0,0,0,0.45)]"
+        dateTime={now.toTimeString().slice(0, 8)}
+      >
+        {timeText}
+        {is12Hour && (
+          <span className="ml-2 align-middle text-[0.28em] font-medium tracking-[0.08em] text-white/70">
             {period}
           </span>
         )}
-      </div>
-
-      <div className="flex items-baseline gap-0.5 font-mono text-[32px] leading-none font-semibold tracking-tight tabular-nums text-white">
-        {styleMode === "macos-lock" ? (
-          <div className="w-full text-center font-sans text-[40px] leading-none font-extralight tracking-[-0.04em] text-white/95 drop-shadow-[0_4px_16px_rgba(0,0,0,0.4)]">
-            {hh}:{mm}
-          </div>
-        ) : (
-          <>
-            <span>{hh}</span>
-            <span className={colonBright ? "opacity-100" : "opacity-35"}>:</span>
-            <span>{mm}</span>
-            {styleMode === "seconds" && (
-              <span className="ml-1 text-[16px] text-[var(--atmos-highlight)]">:{ss}</span>
-            )}
-          </>
-        )}
-      </div>
-
-      {styleMode !== "minimal" && (
-        <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
-          <div
-            style={{ width: `${secPct.toFixed(1)}%` }}
-            className="h-full rounded-full bg-gradient-to-r from-[var(--atmos-accent)] to-[var(--atmos-highlight)] transition-[width] duration-300"
-          />
-        </div>
-      )}
+      </time>
     </div>
   );
 }
