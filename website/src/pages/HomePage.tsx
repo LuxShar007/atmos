@@ -403,7 +403,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             </h2>
             <p className="text-sm leading-relaxed text-white/65">
               Start free with Atmos Free forever, or upgrade once to Atmos Peach for Aurora &amp;
-              Pulse scenes, Volumetric Beat-Orbit edge lighting, multi-monitor wallpapers, Bass/Mid/High
+              Pulse scenes, single animated perimeter ray, multi-monitor wallpapers, Bass/Mid/High
               EQ, advanced widgets, and full Theme Studio import/export.
             </p>
             <div className="grid grid-cols-1 gap-2 pt-2 text-xs text-white/80 sm:grid-cols-2">
