@@ -69,8 +69,11 @@ jobs:
           $cargoVersion = $Matches[1]
           $instPkg = (Get-Content installer/package.json -Raw | ConvertFrom-Json).version
           $instTauri = (Get-Content installer/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ($pkgVersion -ne $baseVersion -or $tauriVersion -ne $baseVersion -or $cargoVersion -ne $baseVersion -or $instPkg -ne $baseVersion -or $instTauri -ne $baseVersion) {
-            throw "Version mismatch: tag=$tagVersion (base=$baseVersion) package.json=$pkgVersion tauri.conf.json=$tauriVersion Cargo.toml=$cargoVersion installer=$instPkg/$instTauri"
+          $instCargoToml = Get-Content installer/src-tauri/Cargo.toml -Raw
+          if ($instCargoToml -notmatch 'version\s*=\s*"([^"]+)"') { throw "Installer Cargo.toml version not found" }
+          $instCargoVersion = $Matches[1]
+          if ($pkgVersion -ne $baseVersion -or $tauriVersion -ne $baseVersion -or $cargoVersion -ne $baseVersion -or $instPkg -ne $baseVersion -or $instTauri -ne $baseVersion -or $instCargoVersion -ne $baseVersion) {
+            throw "Version mismatch: tag=$tagVersion (base=$baseVersion) package.json=$pkgVersion tauri.conf.json=$tauriVersion Cargo.toml=$cargoVersion installer=$instPkg/$instTauri/$instCargoVersion"
           }
           Write-Output "Version verified: tag=$tagVersion base=$baseVersion"
 
