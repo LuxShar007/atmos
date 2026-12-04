@@ -128,6 +128,57 @@ describe("desktop lyrics motion presets", () => {
     unmount();
   });
 
+  it.each([true, false])(
+    "animates Fisheye for plain unsynced lyrics in the %s layout using visual-only pacing",
+    async (desktopOneByOne) => {
+      queuedFrames = [];
+      nextFrameId = 0;
+      vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+        queuedFrames.push(callback);
+        nextFrameId += 1;
+        return nextFrameId;
+      });
+      vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+      const plainLyrics = parseLrcContent("Under neon sky\nWe see stars");
+      expect(plainLyrics.synced).toBe(false);
+
+      const { container, unmount } = render(
+        <LyricsStage
+          parsed={plainLyrics}
+          motionPreset="lens-fisheye"
+          clockAnchor={{ ...clockAnchor, baseMs: 1_500 }}
+          getPlaybackMs={() => 1_500}
+          blurDepth
+          wordSweep
+          beatReactive
+          motionIntensity={1}
+          sizeScale="standard"
+          alignment="center"
+          reducedMotion={false}
+          fullscreen
+          desktopOneByOne={desktopOneByOne}
+          starNodeSpacing={1}
+        />,
+      );
+
+      await waitFor(() => expect(queuedFrames.length).toBeGreaterThan(0));
+      act(() => {
+        const frameCallbacks = queuedFrames.splice(0);
+        for (const callback of frameCallbacks) callback(1_600);
+      });
+
+      const words = Array.from(
+        container.querySelectorAll<HTMLElement>("[data-lyrics-stage] p span"),
+      );
+      expect(words.map((word) => word.textContent)).toEqual(["Under", "neon", "sky"]);
+      expect(words.some((word) => word.style.transform.trim().length > 0)).toBe(true);
+      expect(words.some((word) => word.style.visibility === "visible")).toBe(true);
+
+      unmount();
+    },
+  );
+
   it("runs Fisheye Lens on ordinary line-timed lyrics without provider word timestamps", async () => {
     queuedFrames = [];
     nextFrameId = 0;
