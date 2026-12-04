@@ -162,7 +162,16 @@ mod tests {
                     name TEXT NOT NULL,
                     applied_at TEXT NOT NULL DEFAULT (datetime('now'))
                 );
-                CREATE TABLE app_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+                CREATE TABLE app_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE lyrics_tracks (
+                    track_key TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    artist TEXT NOT NULL,
+                    raw_lrc TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    offset_ms INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );",
             )
             .expect("base migration tables");
         for applied in 1..=version {
