@@ -462,7 +462,7 @@ class AtmosUpdaterController {
         errorMessage: classified.message,
       });
     } finally {
-      await unlisten?.();
+      unlisten?.();
     }
   }
 }
