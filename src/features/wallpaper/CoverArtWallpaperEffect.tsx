@@ -576,17 +576,80 @@ export function CoverArtWallpaperEffect({
   }
 
   if (fallbackMode) {
+    const fallbackFilter =
+      styleMode === "oil-paint"
+        ? "saturate(1.55) contrast(1.2) sepia(0.12)"
+        : styleMode === "crumpled-paper"
+          ? "saturate(0.78) contrast(1.16) sepia(0.16)"
+          : "none";
+
     return (
       <div className="pointer-events-none absolute inset-0 overflow-hidden bg-black">
+        <style>{`
+          @keyframes atmos-cover-sweep {
+            0% { transform: translate3d(-115%, 0, 0) skewX(-14deg); opacity: 0.12; }
+            45% { opacity: 0.8; }
+            100% { transform: translate3d(115%, 0, 0) skewX(-14deg); opacity: 0.12; }
+          }
+          @keyframes atmos-cover-alive {
+            0%, 100% { transform: translate3d(-1.2%, 0.5%, 0) scale(1); opacity: 0.18; }
+            50% { transform: translate3d(1.2%, -0.5%, 0) scale(1.025); opacity: 0.48; }
+          }
+        `}</style>
         <img
           src={artworkDataUrl}
           alt=""
-          className={
-            styleMode === "default-cover"
-              ? "h-full w-full object-contain"
-              : "h-full w-full object-contain"
-          }
+          className="h-full w-full object-contain"
+          style={{ filter: fallbackFilter }}
         />
+
+        {styleMode === "moving-cover" && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 w-[42%]"
+            style={{
+              background: "linear-gradient(90deg, transparent, rgba(226,236,255,0.28), rgba(255,255,255,0.08), transparent)",
+              animation: "atmos-cover-sweep 5.5s ease-in-out infinite",
+              mixBlendMode: "screen",
+            }}
+          />
+        )}
+
+        {styleMode === "animated-cover" && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{
+              background: "radial-gradient(ellipse at 38% 42%, rgba(210,224,255,0.24), transparent 44%), linear-gradient(125deg, transparent 30%, rgba(255,255,255,0.10) 48%, transparent 64%)",
+              animation: "atmos-cover-alive 7s ease-in-out infinite",
+              mixBlendMode: "screen",
+            }}
+          />
+        )}
+
+        {styleMode === "oil-paint" && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{
+              opacity: 0.26,
+              mixBlendMode: "soft-light",
+              backgroundImage: "repeating-linear-gradient(24deg, rgba(255,245,218,0.25) 0px, rgba(255,245,218,0.25) 1px, transparent 1px, transparent 7px), repeating-linear-gradient(112deg, rgba(24,18,12,0.18) 0px, rgba(24,18,12,0.18) 1px, transparent 1px, transparent 9px)",
+            }}
+          />
+        )}
+
+        {styleMode === "crumpled-paper" && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{
+              opacity: 0.42,
+              mixBlendMode: "soft-light",
+              backgroundImage: "radial-gradient(ellipse at 18% 22%, rgba(255,255,255,0.42), transparent 24%), radial-gradient(ellipse at 76% 31%, rgba(18,14,10,0.34), transparent 28%), radial-gradient(ellipse at 42% 76%, rgba(255,255,255,0.3), transparent 23%), linear-gradient(32deg, transparent 47%, rgba(20,16,12,0.42) 49%, rgba(255,255,255,0.28) 51%, transparent 54%), linear-gradient(148deg, transparent 46%, rgba(20,16,12,0.3) 48%, rgba(255,255,255,0.24) 50%, transparent 53%)",
+            }}
+          />
+        )}
       </div>
     );
   }
