@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LyricsEffectLayer } from "@/features/lyrics/LyricsEffectLayer";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 import { evaluateLyricsAtTime, type LyricLine, type ParsedLyrics } from "@/lib/lrcParser";
@@ -71,9 +71,10 @@ export function LyricsStage({
   // without presenting those estimates as vocal-accurate synchronization.
   const usesEstimatedFisheyeTimeline =
     motionPreset === "lens-fisheye" && !parsed.synced && parsed.lines.length > 0;
-  const evaluationLyrics = usesEstimatedFisheyeTimeline
-    ? { ...parsed, synced: true }
-    : parsed;
+  const evaluationLyrics = useMemo(
+    () => (usesEstimatedFisheyeTimeline ? { ...parsed, synced: true } : parsed),
+    [parsed, usesEstimatedFisheyeTimeline],
+  );
 
   const [activeIndex, setActiveIndex] = useState<number>(() =>
     evaluationLyrics.synced
@@ -137,7 +138,12 @@ export function LyricsStage({
         );
       }
 
-      const activeLine = evalState.activeIndex >= 0 ? parsed.lines[evalState.activeIndex] : undefined;
+      const activeLine =
+        evalState.activeIndex >= 0
+          ? parsed.lines[evalState.activeIndex]
+          : motionPreset === "lens-fisheye"
+            ? parsed.lines[0]
+            : undefined;
       if (activeLine && evaluationLyrics.synced) {
         // Standard LRC only timestamps lines. For Fisheye, derive a visual-only
         // per-word cursor across that line; enhanced word timings remain untouched.
@@ -567,6 +573,7 @@ export function LyricsStage({
     };
   }, [
     parsed,
+    evaluationLyrics,
     motionPreset,
     clockAnchor,
     getPlaybackMs,
@@ -836,6 +843,9 @@ export function LyricsStage({
         {parsed.lines.map((line, index) => {
           const distance = activeIndex >= 0 ? Math.abs(index - activeIndex) : 0;
           const isActive = evaluationLyrics.synced ? index === activeIndex : false;
+          const isFisheyeFocus =
+            motionPreset === "lens-fisheye" &&
+            (index === activeIndex || (activeIndex < 0 && index === 0));
           const isPast = evaluationLyrics.synced ? activeIndex >= 0 && index < activeIndex : false;
           const visualWords =
             motionPreset === "lens-fisheye" ? getFisheyeVisualWords(line) : line.words;
@@ -881,7 +891,7 @@ export function LyricsStage({
                 isActive ? SIZE_CLASSES[sizeScale].active : SIZE_CLASSES[sizeScale].inactive,
               )}
             >
-              {isActive && evaluationLyrics.synced ? (
+              {(isActive && evaluationLyrics.synced) || isFisheyeFocus ? (
                 <div className="relative">
                   {motionPreset === "lens-fisheye" && (
                     <div
