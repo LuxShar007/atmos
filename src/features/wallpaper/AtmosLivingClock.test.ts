@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inferLivingClockMotif } from "./AtmosLivingClock";
+import { inferLivingClockMotif } from "./livingClockMotif";
 
 describe("Atmos Living Clock theme selection", () => {
   it("chooses an original city-swing scene for city and swinging references", () => {
