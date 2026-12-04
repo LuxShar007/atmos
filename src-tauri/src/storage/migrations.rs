@@ -6,7 +6,7 @@ struct Migration {
     sql: &'static str,
 }
 
-pub const LATEST_SCHEMA_VERSION: i64 = 4;
+pub const LATEST_SCHEMA_VERSION: i64 = 5;
 
 const MIGRATIONS: &[Migration] = &[
     Migration {
@@ -86,6 +86,25 @@ const MIGRATIONS: &[Migration] = &[
             -- Users can still turn the feature off afterwards in Lyrics settings.
             UPDATE app_kv
                SET value = json_set(value, '$.lyricsOnlineLookup', json('true'))
+             WHERE key = 'app_settings' AND json_valid(value);
+        "#,
+    },
+    Migration {
+        version: 5,
+        name: "single_perimeter_ray_and_remove_video_setting_v5",
+        sql: r#"
+            -- All prior active edge modes now map to one perimeter ray.
+            -- Also drop the obsolete YouTube URL from persisted settings.
+            UPDATE app_kv
+               SET value = json_set(
+                   json_remove(value, '$.wallpaperYoutubeVideoUrl'),
+                   '$.screenEdgeLight',
+                   CASE
+                       WHEN json_extract(value, '$.screenEdgeLight') IN ('steady', 'beat-orbit', 'perimeter-ray')
+                           THEN 'perimeter-ray'
+                       ELSE 'off'
+                   END
+               )
              WHERE key = 'app_settings' AND json_valid(value);
         "#,
     },
