@@ -76,3 +76,67 @@ jobs:
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 14
+
+      - name: Build branded Atmos custom setup with embedded app
+        shell: pwsh
+        run: |
+          $env:ATMOS_REQUIRE_EMBEDDED_PAYLOAD = "1"
+          Push-Location installer
+          npm ci
+          npx tauri build --no-bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $setupExe = (Resolve-Path "src-tauri/target/release/atmos-setup.exe").Path
+          if ((Get-Item $setupExe).Length -le 0) {
+            throw "Custom setup executable is empty: $setupExe"
+          }
+
+          $verifyProc = Start-Process -FilePath $setupExe -ArgumentList @("--verify-payload") -Wait -PassThru -NoNewWindow
+          if ($verifyProc.ExitCode -ne 0) {
+            throw "Embedded Atmos payload verification failed (exit $($verifyProc.ExitCode))"
+          }
+
+          $smokeDir = Join-Path $env:RUNNER_TEMP "atmos-custom-setup-smoke"
+          if (Test-Path $smokeDir) { Remove-Item $smokeDir -Recurse -Force }
+          $smokeProc = Start-Process -FilePath $setupExe -ArgumentList @("--smoke-install", $smokeDir) -Wait -PassThru -NoNewWindow
+          if ($smokeProc.ExitCode -ne 0) {
+            throw "Custom setup smoke install failed (exit $($smokeProc.ExitCode))"
+          }
+          $smokedApp = Join-Path $smokeDir "Atmos.exe"
+          if (-not (Test-Path $smokedApp) -or ((Get-Item $smokedApp).Length -le 0)) {
+            throw "Custom setup did not produce a valid Atmos.exe at $smokedApp"
+          }
+          Remove-Item $smokeDir -Recurse -Force
+
+          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
+          if (-not $makensis -and (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
+            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          }
+          if (-not $makensis -and (Test-Path "$env:LOCALAPPDATA\tauri")) {
+            $makensis = Get-ChildItem "$env:LOCALAPPDATA\tauri" -Recurse -Filter "makensis.exe" |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $makensis) { throw "makensis.exe not found on Windows runner." }
+
+          $nsisArgs = @()
+          if (Test-Path "src-tauri/target/release/WebView2Loader.dll") {
+            $nsisArgs += "/DINCLUDE_WEBVIEW2_LOADER"
+          }
+          $nsisArgs += "package-setup.nsi"
+          & $makensis @nsisArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+
+          $customSetup = "installer/Atmos-Setup.exe"
+          if (-not (Test-Path $customSetup) -or ((Get-Item $customSetup).Length -le 0)) {
+            throw "Branded Atmos-Setup.exe was not generated."
+          }
+          Get-FileHash $customSetup -Algorithm SHA256 | Format-List
+
+      - name: Upload branded Atmos custom setup
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: atmos-custom-setup-installer
+          path: installer/Atmos-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
