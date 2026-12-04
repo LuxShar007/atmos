@@ -702,6 +702,7 @@ export function WidgetsPage({
                     { id: "animated-cover", label: "Alive" },
                     { id: "oil-paint", label: "Oil Paint" },
                     { id: "crumpled-paper", label: "Crumpled" },
+                    { id: "canvas", label: "Canvas" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((opt) => (
                   <button
