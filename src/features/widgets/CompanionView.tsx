@@ -159,7 +159,7 @@ export function CompanionView() {
   };
 
   const nextEdgeLightMode = (): ScreenEdgeLightMode =>
-    snapshot.settings.screenEdgeLight === "off" ? "beat-orbit" : "off";
+    snapshot.settings.screenEdgeLight === "off" ? "perimeter-ray" : "off";
 
   const cycleShowcaseMode = () => {
     const cur: WallpaperShowcaseMode =
