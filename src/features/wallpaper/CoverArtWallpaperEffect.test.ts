@@ -17,6 +17,14 @@ describe("CoverArtWallpaperEffect", () => {
     expect(wallpaperStyleToShaderMode(style as WallpaperCoverStyle)).toBe(expectedMode);
   });
 
+  it("keeps an exact 1920x1080 viewport at native scale without changing its ratio", () => {
+    expect(getWallpaperCanvasSize(1920, 1080, 1)).toEqual({
+      width: 1920,
+      height: 1080,
+      dpr: 1,
+    });
+  });
+
   it("renders a 4K backing store from a 1080p logical display at 2x DPI", () => {
     expect(getWallpaperCanvasSize(1920, 1080, 2)).toEqual({
       width: 3840,
