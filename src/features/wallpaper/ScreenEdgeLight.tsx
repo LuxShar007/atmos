@@ -196,7 +196,7 @@ export function ScreenEdgeLight({
       ctx.lineJoin = "round";
 
       const pointAt = createPerimeterPoint(width, height);
-      const raySpan = 0.105;
+      const raySpan = 0.13;
       const segments = 84;
       const points: Array<[number, number]> = [];
       for (let i = 0; i <= segments; i += 1) {
@@ -209,17 +209,17 @@ export function ScreenEdgeLight({
       // into several separate ribbons or broad edge glows.
       for (let i = 0; i < segments; i += 1) {
         const progress = (i + 1) / segments;
-        const fade = Math.pow(progress, 1.25);
+        const fade = 0.55 + progress * 0.45;
         const [x0, y0] = points[i]!;
         const [x1, y1] = points[i + 1]!;
-        ctx.strokeStyle = rgba(accent, (0.10 + 0.34 * fade) * (1 + smoothBass * 0.22));
-        ctx.lineWidth = 4.5 + smoothBass * 1.8;
+        ctx.strokeStyle = rgba(accent, (0.24 + 0.34 * fade) * (1 + smoothBass * 0.18));
+        ctx.lineWidth = 6.0 + smoothBass * 1.5;
         ctx.beginPath();
         ctx.moveTo(x0, y0);
         ctx.lineTo(x1, y1);
         ctx.stroke();
-        ctx.strokeStyle = rgba(core, (0.16 + 0.78 * fade) * (1 + smoothBass * 0.12));
-        ctx.lineWidth = 1.7 + smoothBass * 0.75;
+        ctx.strokeStyle = rgba(core, (0.50 + 0.46 * fade) * (1 + smoothBass * 0.10));
+        ctx.lineWidth = 2.5 + smoothBass * 0.5;
         ctx.beginPath();
         ctx.moveTo(x0, y0);
         ctx.lineTo(x1, y1);
@@ -228,7 +228,7 @@ export function ScreenEdgeLight({
 
       // Solid, rounded leading point; intentionally no large radial flare.
       const [headX, headY] = pointAt(phase);
-      const headRadius = 2.7 + smoothBass * 0.8;
+      const headRadius = 3.2 + smoothBass * 0.65;
       ctx.fillStyle = rgba(core, 0.92);
       ctx.beginPath();
       ctx.arc(headX, headY, headRadius, 0, Math.PI * 2);
