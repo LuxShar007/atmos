@@ -25,6 +25,12 @@ extern "system" {
         ellipse_width: i32,
         ellipse_height: i32,
     ) -> *mut c_void;
+    fn CombineRgn(
+        destination: *mut c_void,
+        source1: *mut c_void,
+        source2: *mut c_void,
+        mode: i32,
+    ) -> i32;
     fn DeleteObject(object: *mut c_void) -> i32;
 }
 
@@ -113,10 +119,43 @@ pub fn set_companion_hit_region(window: &WebviewWindow) {
     let height = size.height.min(i32::MAX as u32) as i32;
     let logical_width = width as f64 / scale.max(1.0);
     let logical_height = height as f64 / scale.max(1.0);
+    let expanded = logical_width > 200.0 || logical_height > 200.0;
     let region = unsafe {
-        if logical_width > 200.0 || logical_height > 200.0 {
+        if expanded {
+            // The expanded surface is the union of the floating Orb and the
+            // panel beneath it. Do not capture the transparent gap beside the
+            // top Orb while the panel is open.
             let corner = (24.0 * scale).round().max(1.0) as i32;
-            CreateRoundRectRgn(0, 0, width, height, corner, corner)
+            let inset = (8.0 * scale).round().max(1.0) as i32;
+            let panel_top = (88.0 * scale).round().max(1.0) as i32;
+            let panel_region =
+                CreateRoundRectRgn(inset, panel_top, width - inset, height - inset, corner, corner);
+            if panel_region.is_null() {
+                std::ptr::null_mut()
+            } else {
+                let orb_size = (72.0 * scale).round().max(1.0) as i32;
+                let orb_top = (6.0 * scale).round() as i32;
+                let orb_left = (width - orb_size) / 2;
+                let orb_region = CreateEllipticRgn(
+                    orb_left,
+                    orb_top,
+                    orb_left + orb_size,
+                    orb_top + orb_size,
+                );
+                if orb_region.is_null() {
+                    let _ = DeleteObject(panel_region);
+                    std::ptr::null_mut()
+                } else {
+                    let combined = CombineRgn(panel_region, panel_region, orb_region, 2);
+                    let _ = DeleteObject(orb_region);
+                    if combined == 0 {
+                        let _ = DeleteObject(panel_region);
+                        CreateRoundRectRgn(0, 0, width, height, corner, corner)
+                    } else {
+                        panel_region
+                    }
+                }
+            }
         } else {
             let mini_dot = logical_width <= 48.0;
             let (left_ratio, right_ratio, top_ratio, bottom_ratio) = if mini_dot {
