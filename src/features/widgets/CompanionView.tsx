@@ -388,7 +388,11 @@ export function CompanionView() {
                         ? "Oil Paint"
                         : snapshot.settings.wallpaperCoverStyle === "default-cover"
                           ? "Fit Cover"
-                          : "Off"}
+                          : snapshot.settings.wallpaperCoverStyle === "crumpled-paper"
+                            ? "Crumpled Paper"
+                            : snapshot.settings.wallpaperCoverStyle === "canvas"
+                              ? "Canvas"
+                              : "Off"}
                 </span>
               </div>
               <div className="grid grid-cols-5 gap-1">
@@ -399,6 +403,8 @@ export function CompanionView() {
                     { id: "moving-cover", label: "Move" },
                     { id: "animated-cover", label: "Alive" },
                     { id: "oil-paint", label: "Oil" },
+                    { id: "crumpled-paper", label: "Paper" },
+                    { id: "canvas", label: "Canvas" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((c) => (
                   <button
