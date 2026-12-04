@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 import type { WallpaperCoverStyle } from "@/types/contracts";
+import { getWallpaperCanvasSize, wallpaperStyleToShaderMode } from "./wallpaperShaderUtils";
 
 interface CoverArtWallpaperEffectProps {
   artworkDataUrl: string | null;
@@ -353,45 +354,6 @@ void main() {
   float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
   outColor = vec4(mix(backdrop, clamp(folded, 0.0, 1.0), mask), 1.0);
 }`;
-
-export function wallpaperStyleToShaderMode(mode: WallpaperCoverStyle): number {
-  switch (mode) {
-    case "default-cover":
-      return 0;
-    case "moving-cover":
-      return 1;
-    case "animated-cover":
-      return 2;
-    case "oil-paint":
-      return 3;
-    case "crumpled-paper":
-      return 4;
-    case "canvas":
-      return 5;
-    default:
-      return 0;
-  }
-}
-
-export function getWallpaperCanvasSize(
-  cssWidth: number,
-  cssHeight: number,
-  deviceDpr: number,
-  maximumEdge = 3840,
-): { width: number; height: number; dpr: number } {
-  const width = Number.isFinite(cssWidth) && cssWidth > 0 ? cssWidth : 1;
-  const height = Number.isFinite(cssHeight) && cssHeight > 0 ? cssHeight : 1;
-  const safeDpr = Number.isFinite(deviceDpr) && deviceDpr > 0 ? deviceDpr : 1;
-  const safeMaximumEdge = Number.isFinite(maximumEdge) && maximumEdge > 0 ? maximumEdge : 3840;
-  const pixelBudgetDpr = safeMaximumEdge / Math.max(width, height);
-  const dpr = Math.min(safeDpr, 2, pixelBudgetDpr);
-
-  return {
-    width: Math.max(1, Math.floor(width * dpr)),
-    height: Math.max(1, Math.floor(height * dpr)),
-    dpr,
-  };
-}
 
 export function CoverArtWallpaperEffect({
   artworkDataUrl,
