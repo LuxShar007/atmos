@@ -12,10 +12,7 @@ const WallpaperView = lazy(async () => {
   return { default: mod.WallpaperView };
 });
 
-const LockScreenView = lazy(async () => {
-  const mod = await import("@/features/lockscreen/LockScreenView");
-  return { default: mod.LockScreenView };
-});
+
 
 export function AppRouter() {
   const params = new URLSearchParams(window.location.search);
@@ -38,13 +35,6 @@ export function AppRouter() {
     );
   }
 
-  if (windowKind === "lockscreen") {
-    return (
-      <Suspense fallback={null}>
-        <LockScreenView />
-      </Suspense>
-    );
-  }
 
   return windowKind === "companion" ? <CompanionView /> : <MainApp />;
 }
