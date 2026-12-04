@@ -413,7 +413,7 @@ export function useAtmosApp(): UseAtmosAppResult {
     }
     if (autoEdgeLightOnPlayback) {
       if (startedPlaying) {
-        void updateSettings({ screenEdgeLight: "beat-orbit" });
+        void updateSettings({ screenEdgeLight: "perimeter-ray" });
       } else if (stoppedPlaying) {
         void updateSettings({ screenEdgeLight: "off" });
       }
