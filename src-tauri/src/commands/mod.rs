@@ -755,7 +755,10 @@ pub fn get_track_lyrics(
     if !online_enabled {
         return TrackLyricsLookupResult {
             record: fallback,
-            message: Some("Online lyrics lookup is disabled; showing saved or local lyrics when available.".into()),
+            message: Some(
+                "Online lyrics lookup is disabled; showing saved or local lyrics when available."
+                    .into(),
+            ),
         };
     }
 
@@ -767,10 +770,16 @@ pub fn get_track_lyrics(
                 .map(|record| lyrics_quality(&record.source, &record.raw_lrc))
                 .unwrap_or(0);
 
-            if fallback.is_some() && (candidate_quality < fallback_quality || (!force_online && candidate_quality == fallback_quality)) {
+            if fallback.is_some()
+                && (candidate_quality < fallback_quality
+                    || (!force_online && candidate_quality == fallback_quality))
+            {
                 TrackLyricsLookupResult {
                     record: fallback,
-                    message: Some("Keeping the saved lyrics; LRCLIB did not return a higher-quality synchronized version.".into()),
+                    message: Some(
+                        "Keeping the saved lyrics; LRCLIB did not return a higher-quality synchronized version."
+                            .into(),
+                    ),
                 }
             } else {
                 match state
@@ -865,8 +874,14 @@ mod tests {
     #[test]
     fn lyrics_quality_prefers_manual_and_word_timed_records_over_line_sync() {
         assert_eq!(lyrics_quality("manual", "[00:01.00]plain line"), 5);
-        assert_eq!(lyrics_quality("lrclib-lyricsfile", "[00:01.00]<00:01.00>Hello"), 4);
-        assert_eq!(lyrics_quality("local:/music/song.lrc", "[00:01.00]<00:01.00>Hello"), 4);
+        assert_eq!(
+            lyrics_quality("lrclib-lyricsfile", "[00:01.00]<00:01.00>Hello"),
+            4
+        );
+        assert_eq!(
+            lyrics_quality("local:/music/song.lrc", "[00:01.00]<00:01.00>Hello"),
+            4
+        );
         assert_eq!(lyrics_quality("lrclib-synced", "[00:01.00]Hello"), 3);
         assert_eq!(lyrics_quality("local:/music/song.lrc", "[00:01.00]Hello"), 2);
         assert_eq!(lyrics_quality("lrclib-plain", "Hello"), 1);
