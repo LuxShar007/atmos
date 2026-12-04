@@ -96,6 +96,17 @@ export function reconcileLyricsClockAnchor(
         trackKey,
       };
     }
+    // A small backward seek is not a stale duplicate. Re-anchor when the
+    // reported position moves materially behind the last confirmed base.
+    if (nextPosMs < prev.baseMs - 250) {
+      return {
+        baseMs: nextPosMs,
+        capturedAtMs: nowMs,
+        playing: true,
+        playbackRate: safeRate,
+        trackKey,
+      };
+    }
     // Stale duplicate report (OS hasn't updated Position yet)
     if (nextPosMs <= prev.baseMs + 50 && driftMs < 1500) {
       return prev;
