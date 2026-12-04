@@ -10,7 +10,145 @@ use crate::scene::{SceneConfig, SceneId, ScenePatch};
 use crate::state::{AppSnapshot, AppState};
 use crate::storage::{AppSettings, AppSettingsPatch, PersonalModeId};
 use crate::widgets::WidgetConfig;
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_updater::UpdaterExt;
+
+#[tauri::command]
+pub async fn check_for_app_updates(
+    app: AppHandle,
+    channel: String,
+) -> Result<crate::updater::AppUpdateCheck, String> {
+    use crate::updater::{resolve_published_manifest, AppUpdateCheck, AppUpdateInfo, UpdateChannel};
+
+    let update_channel = UpdateChannel::parse(&channel)?;
+    let channel_name = match update_channel {
+        UpdateChannel::Stable => "stable",
+        UpdateChannel::Beta => "beta",
+    };
+    let Some(manifest_url) = resolve_published_manifest(update_channel).await? else {
+        let message = match update_channel {
+            UpdateChannel::Stable => {
+                "No published stable update manifest is available yet. A stable release with latest.json must be published first."
+            }
+            UpdateChannel::Beta => {
+                "No published beta update manifest is available yet. Draft release candidates are not offered to installed apps."
+            }
+        };
+        return Ok(AppUpdateCheck {
+            channel: channel_name.to_string(),
+            manifest_available: false,
+            update: None,
+            message: Some(message.to_string()),
+        });
+    };
+
+    let endpoint = tauri::Url::parse(&manifest_url)
+        .map_err(|error| format!("The published update manifest URL is invalid: {error}"))?;
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![endpoint])
+        .map_err(|error| format!("Could not configure the update channel: {error}"))?
+        .build()
+        .map_err(|error| format!("Could not initialise the secure updater: {error}"))?;
+
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| format!("Could not check the published update manifest: {error}"))?;
+
+    let info = update.map(|update| AppUpdateInfo {
+        version: update.version,
+        body: update.body,
+        date: update.date.map(|date| date.to_string()),
+        manifest_url,
+        signature_present: !update.signature.trim().is_empty(),
+    });
+
+    Ok(AppUpdateCheck {
+        channel: channel_name.to_string(),
+        manifest_available: true,
+        update: info,
+        message: None,
+    })
+}
+
+#[tauri::command]
+pub async fn install_app_update(
+    app: AppHandle,
+    channel: String,
+    expected_version: String,
+) -> Result<(), String> {
+    use crate::updater::{resolve_published_manifest, AppUpdateProgress, UpdateChannel};
+
+    let update_channel = UpdateChannel::parse(&channel)?;
+    let Some(manifest_url) = resolve_published_manifest(update_channel).await? else {
+        return Err("The published update manifest is no longer available.".into());
+    };
+    let endpoint = tauri::Url::parse(&manifest_url)
+        .map_err(|error| format!("The published update manifest URL is invalid: {error}"))?;
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![endpoint])
+        .map_err(|error| format!("Could not configure the update channel: {error}"))?
+        .build()
+        .map_err(|error| format!("Could not initialise the secure updater: {error}"))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| format!("Could not re-check the update before installation: {error}"))?
+        .ok_or_else(|| "This release is no longer newer than the installed version.".to_string())?;
+
+    if update.version != expected_version {
+        return Err(format!(
+            "The available release changed from {expected_version} to {}. Check for updates again before installing.",
+            update.version
+        ));
+    }
+    if update.signature.trim().is_empty() {
+        return Err("The update has no signature. Installation was blocked for security.".into());
+    }
+
+    let progress_app = app.clone();
+    let finished_app = app.clone();
+    let mut downloaded_bytes = 0_u64;
+    progress_app
+        .emit(
+            "atmos://updater-progress",
+            AppUpdateProgress {
+                stage: "started".into(),
+                downloaded_bytes,
+                total_bytes: None,
+            },
+        )
+        .map_err(|error| format!("Could not start update progress reporting: {error}"))?;
+
+    update
+        .download_and_install(
+            |chunk_length, total_bytes| {
+                downloaded_bytes = downloaded_bytes.saturating_add(chunk_length as u64);
+                let _ = progress_app.emit(
+                    "atmos://updater-progress",
+                    AppUpdateProgress {
+                        stage: "progress".into(),
+                        downloaded_bytes,
+                        total_bytes,
+                    },
+                );
+            },
+            || {
+                let _ = finished_app.emit(
+                    "atmos://updater-progress",
+                    AppUpdateProgress {
+                        stage: "finished".into(),
+                        downloaded_bytes,
+                        total_bytes: Some(downloaded_bytes),
+                    },
+                );
+            },
+        )
+        .await
+        .map_err(|error| format!("The signed update could not be downloaded or installed: {error}"))
+}
 
 #[tauri::command]
 pub fn get_license_state(state: State<'_, AppState>) -> LicenseState {
