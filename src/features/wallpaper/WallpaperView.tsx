@@ -11,6 +11,7 @@ import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
+import { useHighResolutionArtwork } from "@/features/wallpaper/useHighResolutionArtwork";
 import { formatFriendlyAppName } from "@/lib/formatters";
 import { getSleepTimerState, subscribeSleepTimer, type SleepTimerState } from "@/lib/sleepTimerStore";
 
@@ -19,6 +20,7 @@ export function WallpaperView() {
   const windowSuspended = useWindowSuspended();
   const media = snapshot?.media;
   const session = media?.activeSession;
+  const highResolutionArtwork = useHighResolutionArtwork(media);
 
   const { parsed, clockAnchor, getPlaybackMs } = useLyricsEngine(
     media ?? {
@@ -67,6 +69,7 @@ export function WallpaperView() {
     return null;
   }
 
+  const displayMedia = { ...snapshot.media, artworkDataUrl: highResolutionArtwork };
   const { settings, scene, pulse, widgets, themes } = snapshot;
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
@@ -103,16 +106,16 @@ export function WallpaperView() {
       {/* GPU Cover Art Background Modes (Fitted, Moving, Animated Canvas, Impasto Oil Paint, Crumpled) */}
       {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
         <CoverArtWallpaperEffect
-          artworkDataUrl={snapshot.media.artworkDataUrl}
+          artworkDataUrl={displayMedia.artworkDataUrl}
           styleMode={settings.wallpaperCoverStyle}
           reducedMotion={settings.reducedMotion}
           suspended={suspended}
         />
       ) : (
-        snapshot.media.artworkDataUrl &&
+        displayMedia.artworkDataUrl &&
         scene.albumArtTint && (
           <img
-            src={snapshot.media.artworkDataUrl}
+            src={displayMedia.artworkDataUrl}
             alt=""
             className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-15 blur-3xl transition-opacity duration-1000"
           />
@@ -223,7 +226,7 @@ export function WallpaperView() {
               >
                 <WidgetRenderer
                   widget={widget}
-                  media={snapshot.media}
+                  media={displayMedia}
                   pulse={pulse}
                   activeSceneId={scene.activeSceneId}
                   onSelectScene={(id) => void setScene(id)}
@@ -299,7 +302,7 @@ export function WallpaperView() {
       {(effectiveShowcase === "cover-art" || effectiveShowcase === "vinyl") && (
         <DesktopShowcaseView
           mode={effectiveShowcase}
-          media={snapshot.media}
+          media={displayMedia}
           reducedMotion={settings.reducedMotion}
           suspended={suspended}
         />
@@ -310,7 +313,7 @@ export function WallpaperView() {
           title={session?.title}
           artist={session?.artist}
           album={session?.album}
-          artworkDataUrl={snapshot.media.artworkDataUrl}
+          artworkDataUrl={displayMedia.artworkDataUrl}
           accentHex={activeTheme?.colors.accent}
           highlightHex={activeTheme?.colors.highlight}
           reducedMotion={settings.reducedMotion}
@@ -346,9 +349,9 @@ export function WallpaperView() {
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="atmos-glass pointer-events-none fixed top-7 right-8 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3"
           >
-            {snapshot.media.artworkDataUrl ? (
+            {displayMedia.artworkDataUrl ? (
               <img
-                src={snapshot.media.artworkDataUrl}
+                src={displayMedia.artworkDataUrl}
                 alt={session.title}
                 className="h-11 w-11 shrink-0 rounded-xl border border-white/15 object-cover"
               />
