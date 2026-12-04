@@ -726,6 +726,45 @@ lines:
     }
 
     #[test]
+    fn search_results_prefer_word_synced_lyricsfile_over_line_synced_lrc() {
+        let lyricsfile = r#"version: '1.0'
+metadata:
+  title: Passionfruit
+  artist: Drake
+lines:
+  - text: "Passionate from miles away"
+    start_ms: 10000
+    end_ms: 12500
+    words:
+      - text: "Passionate "
+        start_ms: 10000
+        end_ms: 11200
+      - text: "from miles away"
+        start_ms: 11200
+        end_ms: 12500
+"#;
+        let payload = serde_json::json!([{
+            "trackName": "Passionfruit",
+            "artistName": "Drake",
+            "duration": 298.0,
+            "syncedLyrics": "[00:10.00]Passionate from miles away",
+            "lyricsfile": lyricsfile
+        }])
+        .to_string();
+
+        let (lyrics, source) = parse_lrclib_search_payload(
+            &payload,
+            Some(299.0),
+            "Passionfruit",
+            "Drake",
+        )
+        .expect("search response with Lyricsfile should parse");
+        assert_eq!(source, "lrclib-lyricsfile");
+        assert!(lyrics.contains("<00:10.00>Passionate "));
+        assert!(lyrics.contains("<00:11.20>from miles away"));
+    }
+
+    #[test]
     fn normalizes_track_keys_and_parses_lrclib_json() {
         assert_eq!(
             normalize_track_key("Midnight City (Live)", "M83"),
