@@ -158,12 +158,8 @@ export function CompanionView() {
     window.addEventListener("pointerup", onUp);
   };
 
-  const nextEdgeLightMode = (): ScreenEdgeLightMode => {
-    const cur = snapshot.settings.screenEdgeLight ?? "off";
-    if (cur === "off") return "steady";
-    if (cur === "steady") return "beat-orbit";
-    return "off";
-  };
+  const nextEdgeLightMode = (): ScreenEdgeLightMode =>
+    snapshot.settings.screenEdgeLight === "off" ? "beat-orbit" : "off";
 
   const cycleShowcaseMode = () => {
     const cur: WallpaperShowcaseMode =
@@ -506,11 +502,7 @@ export function CompanionView() {
                 }`}
               >
                 <Sparkles className="h-3 w-3" />
-                {snapshot.settings.screenEdgeLight === "beat-orbit"
-                  ? "Orbit"
-                  : snapshot.settings.screenEdgeLight === "steady"
-                    ? "Glow"
-                    : "Edge"}
+                {snapshot.settings.screenEdgeLight === "off" ? "Edge" : "Ray"}
               </button>
               <button
                 type="button"

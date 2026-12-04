@@ -655,33 +655,32 @@ export function WidgetsPage({
               </div>
             </div>
             <div className="space-y-1.5 pt-1">
-              <div className="flex items-center justify-between text-[12px] font-medium text-[var(--atmos-text-secondary)]">
-                <span>Screen Edge Light</span>
-                <span className="rounded-full border border-amber-300/35 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-semibold text-amber-200">
-                  Beat Orbit · Peach
-                </span>
+              <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
+                Screen Perimeter
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 {(
                   [
                     { id: "off", label: "Off" },
-                    { id: "steady", label: "Steady" },
-                    { id: "beat-orbit", label: "Beat Orbit" },
+                    { id: "beat-orbit", label: "Perimeter Ray" },
                   ] as ReadonlyArray<{ id: ScreenEdgeLightMode; label: string }>
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => void onUpdateSettings({ screenEdgeLight: opt.id })}
-                    className={`cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors ${
-                      (settings.screenEdgeLight ?? "off") === opt.id
-                        ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
-                        : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+                ).map((opt) => {
+                  const activeMode = settings.screenEdgeLight === "off" ? "off" : "beat-orbit";
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => void onUpdateSettings({ screenEdgeLight: opt.id })}
+                      className={`cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors ${
+                        activeMode === opt.id
+                          ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                          : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div className="space-y-1.5 pt-1">
