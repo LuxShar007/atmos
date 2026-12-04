@@ -8,6 +8,7 @@ interface CoverArtWallpaperEffectProps {
   styleMode: WallpaperCoverStyle;
   reducedMotion?: boolean;
   suspended?: boolean;
+  targetFps?: number;
 }
 
 const VERT_SRC = `#version 300 es
@@ -144,7 +145,7 @@ float paperFoldHeight(vec2 uv) {
 
 // Mode 3: structure-aligned Kuwahara pigment blocks with directional bristles
 // and a restrained impasto relief pass.
-vec3 renderOilPaint(vec2 coverUv, vec2 px) {
+vec3 renderOilPaint(vec2 coverUv, vec2 px, float time) {
   // Detect image contours and align each stroke tangent to the local subject.
   float gx = luma(texture(u_tex, clamp(coverUv + vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb)
            - luma(texture(u_tex, clamp(coverUv - vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb);
@@ -221,7 +222,9 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px) {
     -(gy * 2.0 + bristleDy * 1.15),
     1.0
   ));
-  vec3 lightDir = normalize(vec3(-0.48, 0.62, 0.78));
+  // A slow, periodic light drift makes raised oil strokes catch light without moving the painted subject.
+  float lightDrift = sin(time * 0.22);
+  vec3 lightDir = normalize(vec3(-0.48 + lightDrift * 0.12, 0.62 + cos(time * 0.22) * 0.08, 0.78));
   vec3 halfVec = normalize(lightDir + vec3(0.0, 0.0, 1.0));
   float diffuse = clamp(dot(normal, lightDir), 0.48, 1.10);
   float specular = pow(max(0.0, dot(normal, halfVec)), 26.0) * (0.16 + u_bass * 0.06);
@@ -299,13 +302,11 @@ void main() {
   }
 
   if (u_mode == 3) {
-    // OIL PAINT: the brush footprint is evaluated in original artwork pixels.
-    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.995);
-    vec2 imageUv = clamp(contained.xy, 0.002, 0.998);
-    vec3 oil = renderOilPaint(imageUv, 1.0 / max(u_imgSize, vec2(64.0)));
-    vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
-    float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
-    outColor = vec4(mix(backdrop, oil, mask), 1.0);
+    // OIL PAINT: fill the display edge-to-edge while preserving source aspect ratio.
+    // The slow moving light plays across the impasto, not the painted subject.
+    vec2 imageUv = clamp(fitCoverUv(texUv, u_res, u_imgSize), 0.002, 0.998);
+    vec3 oil = renderOilPaint(imageUv, 1.0 / max(u_imgSize, vec2(64.0)), u_time);
+    outColor = vec4(oil, 1.0);
     return;
   }
 
@@ -361,6 +362,7 @@ export function CoverArtWallpaperEffect({
   styleMode,
   reducedMotion = false,
   suspended = false,
+  targetFps = 60,
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
@@ -476,11 +478,18 @@ export function CoverArtWallpaperEffect({
     let smoothBass = 0;
     let smoothMid = 0;
     let lastTs = startMs;
+    let lastFrameMs = 0;
+    const frameIntervalMs = getWallpaperFrameInterval(targetFps);
 
     const render = (now: number) => {
       if (disposed) return;
+      if (lastFrameMs > 0 && now - lastFrameMs < frameIntervalMs - 0.5) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
+      lastFrameMs = now;
 
       if (imageReady) {
         const audio = getLatestAudioFeatures();
@@ -510,7 +519,7 @@ export function CoverArtWallpaperEffect({
         !imageReady ||
         (!reducedMotion &&
           !suspended &&
-          (styleMode === "moving-cover" || styleMode === "animated-cover" || styleMode === "canvas"));
+          (styleMode === "moving-cover" || styleMode === "animated-cover" || styleMode === "oil-paint" || styleMode === "canvas"));
       if (needsContinuous) {
         rafId = requestAnimationFrame(render);
       }
@@ -532,7 +541,7 @@ export function CoverArtWallpaperEffect({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [artworkDataUrl, styleMode, reducedMotion, suspended]);
+  }, [artworkDataUrl, styleMode, reducedMotion, suspended, targetFps]);
 
   if (styleMode === "none" || !artworkDataUrl) {
     return null;
@@ -562,7 +571,7 @@ export function CoverArtWallpaperEffect({
         <img
           src={artworkDataUrl}
           alt=""
-          className="h-full w-full object-contain"
+          className={"h-full w-full " + (styleMode === "oil-paint" ? "object-cover" : "object-contain")}
           style={{ filter: fallbackFilter }}
         />
 
