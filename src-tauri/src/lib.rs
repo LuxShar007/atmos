@@ -257,7 +257,6 @@ pub fn run() {
             commands::show_main_window_cmd,
             commands::toggle_companion_window,
             commands::toggle_wallpaper_window,
-            commands::toggle_lockscreen_window,
             commands::list_monitors,
             commands::get_track_lyrics,
             commands::save_track_lyrics,
@@ -289,13 +288,6 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         app,
         "tray_wallpaper",
         "Toggle Desktop Wallpaper",
-        true,
-        None::<&str>,
-    )?;
-    let lockscreen_item = MenuItem::with_id(
-        app,
-        "tray_lockscreen",
-        "Open Lock Screen",
         true,
         None::<&str>,
     )?;
@@ -348,7 +340,6 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         &[
             &open_item,
             &wallpaper_item,
-            &lockscreen_item,
             &companion_item,
             &click_through_item,
             &scene_submenu,
@@ -368,9 +359,6 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 "tray_open" => show_main_window(app),
                 "tray_wallpaper" => {
                     let _ = commands::toggle_wallpaper_internal(app, &state, None);
-                }
-                "tray_lockscreen" => {
-                    let _ = commands::toggle_lockscreen_internal(app, Some(true));
                 }
                 "tray_companion" => {
                     let _ = commands::toggle_companion_internal(app, &state, None);
