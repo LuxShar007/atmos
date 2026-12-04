@@ -39,6 +39,19 @@ describe("lrcParser", () => {
     expect(parsed.lines[0]?.words[1]?.explicitTiming).toBe(true);
   });
 
+  it("preserves explicit word end timestamps without inventing timing", () => {
+    const parsed = parseLrcContent(
+      "[00:01.200]<00:01.200>Hello <end:00:01.900><00:01.900>world<end:00:02.800>",
+    );
+    expect(parsed.hasWordTiming).toBe(true);
+    expect(parsed.lines[0]?.words[0]?.startMs).toBe(1200);
+    expect(parsed.lines[0]?.words[0]?.endMs).toBe(1900);
+    expect(parsed.lines[0]?.words[0]?.explicitEndTiming).toBe(true);
+    expect(parsed.lines[0]?.words[1]?.startMs).toBe(1900);
+    expect(parsed.lines[0]?.words[1]?.endMs).toBe(2800);
+    expect(parsed.lines[0]?.endMs).toBe(2800);
+  });
+
   it("keeps line-timed lyrics as one unit when no per-word timestamps are provided", () => {
     const parsed = parseLrcContent("[00:05.00]दिल से रे, दिल से रे\n[00:08.00]夜に駆ける");
     expect(parsed.synced).toBe(true);

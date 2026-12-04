@@ -124,6 +124,7 @@ struct LyricsFileDocument {
 struct LyricsFileLine {
     text: String,
     start_ms: i64,
+    end_ms: Option<i64>,
     #[serde(default)]
     words: Vec<LyricsFileWord>,
 }
@@ -132,14 +133,23 @@ struct LyricsFileLine {
 struct LyricsFileWord {
     text: String,
     start_ms: i64,
+    end_ms: Option<i64>,
 }
 
-fn format_lrc_tag(ms: i64, left: char, right: char) -> String {
+fn format_lrc_timestamp(ms: i64) -> String {
     let safe_ms = ms.max(0);
     let minutes = safe_ms / 60_000;
     let seconds = (safe_ms % 60_000) / 1_000;
     let milliseconds = safe_ms % 1_000;
-    format!("{left}{minutes:02}:{seconds:02}.{milliseconds:03}{right}")
+    format!("{minutes:02}:{seconds:02}.{milliseconds:03}")
+}
+
+fn format_lrc_tag(ms: i64, left: char, right: char) -> String {
+    format!("{left}{}{right}", format_lrc_timestamp(ms))
+}
+
+fn format_word_end_tag(ms: i64) -> String {
+    format!("<end:{}>", format_lrc_timestamp(ms))
 }
 
 /// Convert LRCLIB's structured Lyricsfile YAML into enhanced LRC so the existing
@@ -166,6 +176,7 @@ pub fn lyricsfile_to_lrc(raw: &str) -> Option<String> {
     for line in lines {
         output.push_str(&format_lrc_tag(line.start_ms, '[', ']'));
 
+        let line_end_ms = line.end_ms.filter(|end| *end > line.start_ms);
         let mut words: Vec<_> = line
             .words
             .into_iter()
@@ -176,9 +187,17 @@ pub fn lyricsfile_to_lrc(raw: &str) -> Option<String> {
         if words.is_empty() {
             output.push_str(&line.text);
         } else {
-            for word in words {
+            let word_count = words.len();
+            for (index, word) in words.into_iter().enumerate() {
                 output.push_str(&format_lrc_tag(word.start_ms, '<', '>'));
                 output.push_str(&word.text);
+                let word_end_ms = word
+                    .end_ms
+                    .filter(|end| *end > word.start_ms)
+                    .or_else(|| (index + 1 == word_count).then_some(line_end_ms).flatten());
+                if let Some(end_ms) = word_end_ms {
+                    output.push_str(&format_word_end_tag(end_ms));
+                }
             }
         }
         output.push('\n');
@@ -643,6 +662,7 @@ lines:
         assert!(lrc.contains("[00:01.200]"));
         assert!(lrc.contains("<00:01.200>Hello "));
         assert!(lrc.contains("<00:01.900>world"));
+        assert!(lrc.contains("<end:00:02.800>"));
     }
 
     #[test]

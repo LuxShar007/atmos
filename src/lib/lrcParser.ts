@@ -3,6 +3,7 @@ export interface LyricWord {
   startMs: number;
   endMs: number;
   explicitTiming: boolean;
+  explicitEndTiming: boolean;
 }
 
 export interface LyricLine {
@@ -24,7 +25,7 @@ export interface ParsedLyrics {
 }
 
 const LINE_TAG_RE = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
-const WORD_TAG_RE = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
+const WORD_TAG_RE = /<(end:)?(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
 const META_TAG_RE = /^\[(ti|ar|al|by|offset):([^\]]*)\]$/i;
 
 function parseTimestampMs(minStr: string, secStr: string, fracStr?: string): number {
@@ -46,23 +47,58 @@ function parseEnhancedWords(rawBody: string): { cleanText: string; words: LyricW
   }
 
   WORD_TAG_RE.lastIndex = 0;
-  const segments: Array<{ startMs: number; text: string }> = [];
+  const segments: Array<{
+    startMs: number;
+    text: string;
+    endMs: number | null;
+    explicitEndTiming: boolean;
+  }> = [];
   let match: RegExpExecArray | null;
   let lastIndex = 0;
   let pendingStartMs: number | null = null;
 
   while ((match = WORD_TAG_RE.exec(rawBody)) !== null) {
     const preceding = rawBody.slice(lastIndex, match.index);
-    if (pendingStartMs !== null && preceding.length > 0) {
-      segments.push({ startMs: pendingStartMs, text: preceding });
+    const timestamp = parseTimestampMs(match[2] ?? "0", match[3] ?? "0", match[4]);
+
+    if (match[1] === "end:") {
+      if (pendingStartMs !== null && preceding.length > 0) {
+        segments.push({
+          startMs: pendingStartMs,
+          text: preceding,
+          endMs: timestamp,
+          explicitEndTiming: true,
+        });
+        pendingStartMs = null;
+      } else if (segments.length > 0) {
+        const last = segments[segments.length - 1]!;
+        if (timestamp > last.startMs) {
+          last.endMs = timestamp;
+          last.explicitEndTiming = true;
+        }
+      }
+    } else {
+      if (pendingStartMs !== null && preceding.length > 0) {
+        segments.push({
+          startMs: pendingStartMs,
+          text: preceding,
+          endMs: null,
+          explicitEndTiming: false,
+        });
+      }
+      pendingStartMs = timestamp;
     }
-    pendingStartMs = parseTimestampMs(match[1] ?? "0", match[2] ?? "0", match[3]);
     lastIndex = match.index + match[0].length;
   }
 
   const trailing = rawBody.slice(lastIndex);
   if (pendingStartMs !== null && trailing.length > 0) {
-    segments.push({ startMs: pendingStartMs, text: trailing });
+    segments.push({
+      startMs: pendingStartMs,
+      text: trailing,
+      endMs: null,
+      explicitEndTiming: false,
+    });
   }
 
   if (segments.length === 0) {
@@ -74,8 +110,9 @@ function parseEnhancedWords(rawBody: string): { cleanText: string; words: LyricW
     return {
       text: seg.text,
       startMs: seg.startMs,
-      endMs: Math.max(seg.startMs + 80, nextStart),
+      endMs: Math.max(seg.startMs + 1, seg.endMs ?? nextStart),
       explicitTiming: true,
+      explicitEndTiming: seg.explicitEndTiming,
     };
   });
 
@@ -116,6 +153,7 @@ function buildEstimatedWords(text: string, startMs: number, endMs: number): Lyri
       startMs: wordStart,
       endMs: Math.max(wordStart + 60, wordEnd),
       explicitTiming: false,
+      explicitEndTiming: false,
     });
     cursorMs += share;
   }
@@ -243,6 +281,10 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
     if (current.endMs <= current.startMs) {
       current.endMs = current.startMs + 1500;
     }
+    const finalWord = current.words[current.words.length - 1];
+    if (finalWord?.explicitEndTiming && finalWord.endMs > current.startMs) {
+      current.endMs = finalWord.endMs;
+    }
     if (current.words.length === 0 && current.text.length > 0) {
       // Standard LRC timestamps apply to the whole line. Do not invent word-level
       // timestamps: render the line as one timed unit until enhanced LRC supplies
@@ -252,6 +294,7 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
         startMs: current.startMs,
         endMs: current.endMs,
         explicitTiming: false,
+        explicitEndTiming: false,
       }];
     }
   }
