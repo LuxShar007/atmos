@@ -42,7 +42,6 @@ const WIDGET_SUB_OPTIONS: Partial<
     { id: "12h", label: "12-Hour" },
     { id: "seconds", label: "Seconds" },
     { id: "minimal", label: "Minimal" },
-    { id: "macos-lock", label: "macOS" },
   ],
   "audio-waveform": [
     { id: "bars", label: "Bars" },

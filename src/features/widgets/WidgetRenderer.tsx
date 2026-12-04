@@ -77,11 +77,12 @@ export function WidgetRenderer({
         !isClock && accentBorder,
       )}
     >
-      {/* Subtle VisionOS-style top specular sheen */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
-      />
+      {!isClock && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
+        />
+      )}
       {widget.kind === "now-playing" && (
         <NowPlayingContent
           media={media}
