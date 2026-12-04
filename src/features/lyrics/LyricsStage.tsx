@@ -5,6 +5,7 @@ import { evaluateLyricsAtTime, type LyricLine, type ParsedLyrics } from "@/lib/l
 import { cn } from "@/lib/utils";
 import type { LyricsMotionPreset } from "@/types/contracts";
 import type { LyricsClockAnchor } from "@/hooks/useLyricsEngine";
+import { getFisheyeVisualWords } from "./fisheyeWords";
 
 export type LyricsSizeScale = "compact" | "standard" | "stage";
 export type LyricsAlignment = "left" | "center" | "right";
@@ -127,13 +128,19 @@ export function LyricsStage({
 
       const activeLine = evalState.activeIndex >= 0 ? parsed.lines[evalState.activeIndex] : undefined;
       if (activeLine && parsed.synced) {
+        // Standard LRC only timestamps lines. For Fisheye, derive a visual-only
+        // per-word cursor across that line; enhanced word timings remain untouched.
+        const activeWords =
+          motionPreset === "lens-fisheye"
+            ? getFisheyeVisualWords(activeLine)
+            : activeLine.words;
         const adjustedMs = playbackMs + parsed.offsetMs;
         const timeSec = nowMs / 1000;
         const spacing = Math.max(0.6, Math.min(2.6, starNodeSpacing));
 
         // Continuous monotonic focal index across words & inter-word gaps so lens-fisheye glides smoothly bottom-to-top
         let currentWordIdx = 0;
-        const wordCount = activeLine.words.length;
+        const wordCount = activeWords.length;
         for (let i = 0; i < wordCount; i += 1) {
           if (adjustedMs >= activeLine.words[i]!.startMs) {
             currentWordIdx = i;
@@ -143,8 +150,8 @@ export function LyricsStage({
         }
         let fisheyeCursor = currentWordIdx;
         if (wordCount > 0) {
-          const curWord = activeLine.words[currentWordIdx]!;
-          const nextWord = activeLine.words[currentWordIdx + 1];
+          const curWord = activeWords[currentWordIdx]!;
+          const nextWord = activeWords[currentWordIdx + 1];
           const wordSpan = Math.max(90, curWord.endMs - curWord.startMs);
           if (adjustedMs < curWord.startMs) {
             fisheyeCursor = 0;
@@ -160,8 +167,8 @@ export function LyricsStage({
         }
         const fisheyeCenterIdx = Math.round(fisheyeCursor);
 
-        for (let wIdx = 0; wIdx < activeLine.words.length; wIdx += 1) {
-          const word = activeLine.words[wIdx]!;
+        for (let wIdx = 0; wIdx < activeWords.length; wIdx += 1) {
+          const word = activeWords[wIdx]!;
           const el = wordRefs.current.get(`${activeLine.id}:${wIdx}`);
           if (!el) continue;
 
@@ -592,6 +599,11 @@ export function LyricsStage({
     const safePosX = Math.max(8, Math.min(92, posX));
     const safePosY = Math.max(12, Math.min(88, posY));
     const safeScale = Math.max(0.6, Math.min(2.4, scaleMultiplier));
+    const activeLineWords = activeLine
+      ? motionPreset === "lens-fisheye"
+        ? getFisheyeVisualWords(activeLine)
+        : activeLine.words
+      : [];
 
     return (
       <div
@@ -674,7 +686,7 @@ export function LyricsStage({
                         "h-[340px] w-[min(82vw,520px)] overflow-visible sm:h-[380px]",
                     )}
                   >
-                    {activeLine.words.map((word, wIdx) => (
+                    {activeLineWords.map((word, wIdx) => (
                       <span
                         key={`${activeLine.id}-dk-${wIdx}`}
                         ref={(el) => {
