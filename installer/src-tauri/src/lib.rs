@@ -511,11 +511,11 @@ mod tests {
 
     #[test]
     fn parses_existing_install_location_even_when_path_contains_spaces() {
-        let output = "HKEY_CURRENT_USER\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\Atmos\\n    InstallLocation    REG_SZ    C:\\\\Users\\\\Sharvin Mhatre\\\\AppData\\\\Local\\\\Atmos\\n";
+        let output = "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Atmos\n    InstallLocation    REG_SZ    C:\\Users\\Sharvin Mhatre\\AppData\\Local\\Atmos\n";
         assert_eq!(
             parse_registered_install_location(output),
             Some(PathBuf::from(
-                r"C:\\Users\\Sharvin Mhatre\\AppData\\Local\\Atmos"
+                r"C:\Users\Sharvin Mhatre\AppData\Local\Atmos"
             ))
         );
     }
