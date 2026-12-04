@@ -261,8 +261,51 @@ fn lookup_metadata_matches(expected: &str, actual: Option<&str>) -> bool {
         return false;
     }
     expected == actual
-        || (expected.chars().count() >= 5 && actual.contains(&expected))
-        || (actual.chars().count() >= 5 && expected.contains(&actual))
+}
+
+pub fn parse_lrclib_get_payload(
+    body: &str,
+    target_duration_secs: Option<f64>,
+    target_title: &str,
+    target_artist: &str,
+    target_album: Option<&str>,
+) -> Option<(String, &'static str)> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct LrcLibTrackMetadata {
+        track_name: Option<String>,
+        artist_name: Option<String>,
+        album_name: Option<String>,
+        duration: Option<f64>,
+    }
+
+    let metadata: LrcLibTrackMetadata = serde_json::from_str(body).ok()?;
+    if !lookup_metadata_matches(target_title, metadata.track_name.as_deref())
+        || !lookup_metadata_matches(target_artist, metadata.artist_name.as_deref())
+    {
+        return None;
+    }
+
+    if let (Some(expected_album), Some(actual_album)) = (
+        target_album.filter(|album| !album.trim().is_empty()),
+        metadata.album_name.as_deref(),
+    ) {
+        if !lookup_metadata_matches(expected_album, Some(actual_album)) {
+            return None;
+        }
+    }
+
+    if let (Some(target), Some(actual)) = (
+        target_duration_secs.filter(|duration| duration.is_finite() && *duration > 1.0),
+        metadata.duration,
+    ) {
+        let tolerance = (target * 0.02).max(5.0);
+        if !actual.is_finite() || (actual - target).abs() > tolerance {
+            return None;
+        }
+    }
+
+    parse_lrclib_payload(body)
 }
 
 pub fn parse_lrclib_search_payload(
@@ -286,7 +329,7 @@ pub fn parse_lrclib_search_payload(
     let has_any_duration = items.iter().any(|item| item.duration.is_some());
     let within_duration = |duration: Option<f64>| -> bool {
         match (duration, target_duration_secs) {
-            (Some(d), Some(t)) if t > 1.0 => (d - t).abs() <= 2.0,
+            (Some(d), Some(t)) if t > 1.0 => (d - t).abs() <= (t * 0.02).max(5.0),
             (None, Some(t)) if t > 1.0 => !has_any_duration,
             _ => true,
         }
@@ -662,7 +705,13 @@ pub fn fetch_lrclib_opt_in(
             exact_path.push_str(&format!("&duration={}", dur.round() as u64));
         }
         if let Some(text) = send_get(&exact_path)? {
-            if let Some(hit) = parse_lrclib_payload(&text) {
+            if let Some(hit) = parse_lrclib_get_payload(
+                &text,
+                duration_secs,
+                clean_title,
+                artist.trim(),
+                album,
+            ) {
                 return Ok(Some(hit));
             }
         }
@@ -678,7 +727,13 @@ pub fn fetch_lrclib_opt_in(
                 clean_get.push_str(&format!("&duration={}", dur.round() as u64));
             }
             if let Some(text) = send_get(&clean_get)? {
-                if let Some(hit) = parse_lrclib_payload(&text) {
+                if let Some(hit) = parse_lrclib_get_payload(
+                    &text,
+                    duration_secs,
+                    &norm_title,
+                    &norm_artist,
+                    None,
+                ) {
                     return Ok(Some(hit));
                 }
             }
