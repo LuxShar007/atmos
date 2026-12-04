@@ -224,7 +224,8 @@ export type WallpaperCoverStyle =
   | "moving-cover"
   | "animated-cover"
   | "oil-paint"
-  | "crumpled-paper";
+  | "crumpled-paper"
+  | "canvas";
 
 export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "living-clock";
 
