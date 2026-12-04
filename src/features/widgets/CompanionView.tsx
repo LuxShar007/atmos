@@ -49,6 +49,7 @@ export function CompanionView() {
   } | null>(null);
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     document.body.classList.remove("atmos-main-body");
@@ -72,7 +73,8 @@ export function CompanionView() {
         ]);
         if (cancelled) return;
         const targetWidth = expanded ? 408 : miniDotWindow ? 40 : 88;
-        const targetHeight = expanded ? 510 : miniDotWindow ? 40 : 88;
+        const panelHeight = expanded ? Math.max(260, panelRef.current?.scrollHeight ?? 300) : 0;
+        const targetHeight = expanded ? Math.ceil(88 + panelHeight + 8) : miniDotWindow ? 40 : 88;
         const currentLeft = position.x / scale;
         const currentTop = position.y / scale;
         const currentWidth = size.width / scale;
@@ -267,6 +269,7 @@ export function CompanionView() {
       <AnimatePresence>
         {expanded && (
           <motion.div
+            ref={panelRef}
             layout={!reducedMotion}
             initial={reducedMotion ? false : { opacity: 0, y: -12, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
