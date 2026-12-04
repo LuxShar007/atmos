@@ -669,6 +669,9 @@ lines:
         assert!(lrc.contains("[00:01.200]"));
         assert!(lrc.contains("<00:01.200>Hello "));
         assert!(lrc.contains("<00:01.900>world"));
+        assert!(lrc.contains("<end:00:01.900>"));
+        assert!(lrc.contains("<end:00:02.800>"));
+        assert!(lrc.contains("[line-end:00:02.800]"));
         assert!(lrc.contains("<end:00:02.800>"));
     }
 
@@ -701,11 +704,14 @@ metadata:
 lines:
   - text: Hello world
     start_ms: 1200
+    end_ms: 2800
     words:
       - text: "Hello "
         start_ms: 1200
+        end_ms: 1900
       - text: world
         start_ms: 1900
+        end_ms: 2800
 "#;
         let payload = serde_json::json!({
             "syncedLyrics": "[00:01.20]Hello world",

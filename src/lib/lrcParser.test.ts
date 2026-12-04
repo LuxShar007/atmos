@@ -78,5 +78,8 @@ describe("lrcParser", () => {
     expect(parsed.lines).toHaveLength(2);
     expect(formatLrcTimestamp(65_430)).toBe("[01:05.43]");
     expect(stripLrcTimestamps("[00:12.00]<00:12.00>Sing along")).toEqual(["Sing along"]);
+    expect(stripLrcTimestamps("[00:12.00]Sing along[line-end:00:14.300]")).toEqual([
+      "Sing along",
+    ]);
   });
 });

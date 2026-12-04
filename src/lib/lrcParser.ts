@@ -396,6 +396,12 @@ export function stripLrcTimestamps(raw: string): string[] {
   return raw
     .replace(/\r\n/g, "\n")
     .split("\n")
-    .map((line) => line.replace(LINE_TAG_RE, "").replace(WORD_TAG_RE, "").trim())
+    .map((line) =>
+      line
+        .replace(LINE_TAG_RE, "")
+        .replace(LINE_END_TAG_RE, "")
+        .replace(WORD_TAG_RE, "")
+        .trim(),
+    )
     .filter((line) => line.length > 0 && !META_TAG_RE.test(line));
 }
