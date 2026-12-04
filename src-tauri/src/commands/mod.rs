@@ -673,6 +673,24 @@ pub fn toggle_wallpaper_internal(
     Ok(target_enabled)
 }
 
+fn lyrics_quality(source: &str, raw_lrc: &str) -> u8 {
+    // A user-authored record is intentionally authoritative. Enhanced LRC word
+    // timing outranks provider line-sync, which outranks local line-sync and plain text.
+    if source == "manual" {
+        return 5;
+    }
+    let has_word_timing = raw_lrc.contains("]<") || raw_lrc.contains("><");
+    if has_word_timing {
+        return 4;
+    }
+    match source {
+        "lrclib-lyricsfile" | "lrclib-synced" => 3,
+        value if value.starts_with("local:") => 2,
+        "lrclib-plain" => 1,
+        _ => 1,
+    }
+}
+
 #[tauri::command]
 pub fn get_track_lyrics(
     app: AppHandle,
@@ -693,18 +711,24 @@ pub fn get_track_lyrics(
 
     let force_online = force_online.unwrap_or(false);
     let cached = state.store.load_lyrics(&track_key);
+    let mut fallback = cached.clone();
+
+    // Keep a manual record or already word-synced lyrics immediately. Otherwise
+    // retain the cached record on screen while LRCLIB checks for better word timing.
     if !force_online {
-        if let Some(record) = cached.clone() {
-            return TrackLyricsLookupResult {
-                record: Some(record),
-                message: None,
-            };
+        if let Some(record) = fallback.as_ref() {
+            if lyrics_quality(&record.source, &record.raw_lrc) >= 4 {
+                return TrackLyricsLookupResult {
+                    record: Some(record.clone()),
+                    message: None,
+                };
+            }
         }
     }
 
-    // A manual refresh must bypass both the cache and local lookup so it can
-    // replace stale/plain lyrics with newer synchronized LRCLIB data.
-    if !force_online {
+    // Local .lrc files remain a fallback, not a reason to skip online lookup.
+    // Manual refresh intentionally bypasses local scanning and the cache.
+    if !force_online && fallback.is_none() {
         let app_lyrics_dir = app
             .path()
             .app_data_dir()
@@ -716,10 +740,7 @@ pub fn get_track_lyrics(
                 .store
                 .save_lyrics(&track_key, &title, &artist, &raw_lrc, &source, 0)
             {
-                return TrackLyricsLookupResult {
-                    record: Some(saved),
-                    message: None,
-                };
+                fallback = Some(saved);
             }
         }
     }
@@ -728,45 +749,57 @@ pub fn get_track_lyrics(
         || state
             .settings
             .lock()
-            .map(|g| g.lyrics_online_lookup)
+            .map(|settings| settings.lyrics_online_lookup)
             .unwrap_or(false);
 
     if !online_enabled {
         return TrackLyricsLookupResult {
-            record: cached,
-            message: Some(
-                "No local .lrc found in Music or Atmos library. Import .lrc or enable online lookup."
-                    .into(),
-            ),
+            record: fallback,
+            message: Some("Online lyrics lookup is disabled; showing saved or local lyrics when available.".into()),
         };
     }
 
     match fetch_lrclib_opt_in(&title, &artist, album.as_deref(), duration_secs) {
-        Ok(Some((raw_lrc, source))) => match state
-            .store
-            .save_lyrics(&track_key, &title, &artist, &raw_lrc, source, 0)
-        {
-            Ok(saved) => TrackLyricsLookupResult {
-                record: Some(saved),
-                message: None,
-            },
-            Err(err) => TrackLyricsLookupResult {
-                record: cached.clone(),
-                message: Some(format!(
-                    "Could not save refreshed lyrics ({err}); keeping the previous lyrics."
-                )),
-            },
-        },
+        Ok(Some((raw_lrc, source))) => {
+            let candidate_quality = lyrics_quality(source, &raw_lrc);
+            let fallback_quality = fallback
+                .as_ref()
+                .map(|record| lyrics_quality(&record.source, &record.raw_lrc))
+                .unwrap_or(0);
+
+            if !force_online && fallback.is_some() && candidate_quality <= fallback_quality {
+                TrackLyricsLookupResult {
+                    record: fallback,
+                    message: Some("Keeping the saved lyrics; LRCLIB did not return a higher-quality synchronized version.".into()),
+                }
+            } else {
+                match state
+                    .store
+                    .save_lyrics(&track_key, &title, &artist, &raw_lrc, source, 0)
+                {
+                    Ok(saved) => TrackLyricsLookupResult {
+                        record: Some(saved),
+                        message: None,
+                    },
+                    Err(err) => TrackLyricsLookupResult {
+                        record: fallback,
+                        message: Some(format!(
+                            "Could not save refreshed lyrics ({err}); keeping the previous lyrics."
+                        )),
+                    },
+                }
+            }
+        }
         Ok(None) => TrackLyricsLookupResult {
-            record: cached.clone(),
-            message: Some(if cached.is_some() {
-                "No newer synchronized lyrics found on LRCLIB; keeping the saved lyrics.".into()
+            record: fallback.clone(),
+            message: Some(if fallback.is_some() {
+                "No better synchronized lyrics found on LRCLIB; keeping the saved lyrics.".into()
             } else {
                 "No matching synchronized lyrics found on LRCLIB.".into()
             }),
         },
         Err(err) => TrackLyricsLookupResult {
-            record: cached,
+            record: fallback,
             message: Some(err),
         },
     }
@@ -828,6 +861,16 @@ pub fn list_saved_lyrics(state: State<'_, AppState>) -> Vec<TrackLyricsRecord> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lyrics_quality_prefers_manual_and_word_timed_records_over_line_sync() {
+        assert_eq!(lyrics_quality("manual", "[00:01.00]plain line"), 5);
+        assert_eq!(lyrics_quality("lrclib-lyricsfile", "[00:01.00]<00:01.00>Hello"), 4);
+        assert_eq!(lyrics_quality("local:/music/song.lrc", "[00:01.00]<00:01.00>Hello"), 4);
+        assert_eq!(lyrics_quality("lrclib-synced", "[00:01.00]Hello"), 3);
+        assert_eq!(lyrics_quality("local:/music/song.lrc", "[00:01.00]Hello"), 2);
+        assert_eq!(lyrics_quality("lrclib-plain", "Hello"), 1);
+    }
 
     #[test]
     fn resolves_multi_monitor_bounds_and_handles_display_removal_and_restoration() {
