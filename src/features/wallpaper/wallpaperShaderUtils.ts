@@ -1,5 +1,10 @@
 import type { WallpaperCoverStyle } from "@/types/contracts";
 
+export function getWallpaperFrameInterval(targetFps: number): number {
+  const safeFps = Number.isFinite(targetFps) && targetFps > 0 ? targetFps : 60;
+  return 1000 / Math.min(240, Math.max(30, safeFps));
+}
+
 export function wallpaperStyleToShaderMode(mode: WallpaperCoverStyle): number {
   switch (mode) {
     case "default-cover":
