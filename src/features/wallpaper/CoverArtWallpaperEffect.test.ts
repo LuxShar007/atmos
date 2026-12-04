@@ -12,6 +12,7 @@ describe("CoverArtWallpaperEffect", () => {
     ["animated-cover", 2],
     ["oil-paint", 3],
     ["crumpled-paper", 4],
+    ["canvas", 5],
   ] as const)("maps %s to its distinct shader mode", (style, expectedMode) => {
     expect(wallpaperStyleToShaderMode(style as WallpaperCoverStyle)).toBe(expectedMode);
   });
