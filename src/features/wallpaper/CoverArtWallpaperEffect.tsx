@@ -83,7 +83,61 @@ vec3 sampleBlurred(vec2 uv, float spread) {
   return sum;
 }
 
-// Mode 3: True Structure-Aligned Kuwahara + 3D Impasto Relief Oil Painting
+// Full-screen color extension. The original cover remains pixel-perfect and in its
+// native aspect ratio; the surrounding desktop is filled from the artwork palette
+// and sampled edge colors, never by stretching or blurring the source.
+vec3 expandedArtworkBackdrop(vec2 mappedUv, vec2 screenUv) {
+  vec2 edgeUv = clamp(mappedUv, 0.0, 1.0);
+  vec3 edge = texture(u_tex, edgeUv).rgb;
+  vec3 center = texture(u_tex, vec2(0.5)).rgb;
+  vec3 palette = mix(center, edge, 0.46);
+  vec3 corner = mix(palette, edge, 0.22);
+  float wash = noise(screenUv * vec2(2.8, 2.2) + vec2(1.7, 3.1));
+  vec3 color = mix(palette, corner, wash * 0.42);
+  float vignette = smoothstep(0.18, 0.78, length(screenUv - 0.5));
+  color *= 0.78 + (1.0 - vignette) * 0.22;
+  float grain = (noise(screenUv * u_res * 0.11) - 0.5) * 0.018;
+  return clamp(color + vec3(grain), 0.0, 1.0);
+}
+
+vec2 hash22(vec2 p) {
+  return vec2(
+    hash21(p + vec2(17.1, 43.7)),
+    hash21(p + vec2(91.7, 12.3))
+  );
+}
+
+// A Voronoi crease network gives the paper surface folded facets rather than
+// the old low-frequency cloudy shading.
+float paperFoldHeight(vec2 uv) {
+  vec2 p = uv * vec2(7.0, 5.4);
+  vec2 cell = floor(p);
+  vec2 local = fract(p);
+  float nearest = 10.0;
+  float secondNearest = 10.0;
+
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 id = cell + vec2(float(x), float(y));
+      vec2 feature = vec2(float(x), float(y)) + vec2(0.15) + hash22(id) * 0.70;
+      float d = length(feature - local);
+      if (d < nearest) {
+        secondNearest = nearest;
+        nearest = d;
+      } else if (d < secondNearest) {
+        secondNearest = d;
+      }
+    }
+  }
+
+  float crease = exp(-max(0.0, secondNearest - nearest) * 15.0);
+  float broadFold = noise(p * 0.72 + vec2(2.3, 7.1)) * 0.12;
+  float paperTooth = noise(p * vec2(13.0, 10.0)) * 0.035;
+  return crease * 0.72 + broadFold + paperTooth;
+}
+
+// Mode 3: structure-aligned Kuwahara pigment blocks with directional bristles
+// and a restrained impasto relief pass.
 vec3 renderOilPaint(vec2 coverUv, vec2 px) {
   // Compute luminance gradients for structure-aligned brushstroke tangent flow
   float gx = luma(texture(u_tex, clamp(coverUv + vec2(px.x * 2.0, 0.0), 0.002, 0.998)).rgb)
@@ -103,7 +157,7 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px) {
     m[q] = vec3(0.0);
     s[q] = vec3(0.0);
   }
-  vec2 stepUv = px * 2.5;
+  vec2 stepUv = 5.5 / max(u_imgSize, vec2(64.0));
   float counts = 0.0;
   for (int j = 0; j <= 2; j++) {
     for (int i = 0; i <= 2; i++) {
@@ -141,34 +195,38 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px) {
 
   // Blend slightly with center sample so eyes/typography preserve crisp recognizable detail
   vec3 origCol = texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
-  paintCol = mix(paintCol, origCol, 0.16);
+  paintCol = mix(paintCol, origCol, 0.055);
 
   // Boost rich oil pigment saturation slightly
   float lum = luma(paintCol);
-  paintCol = mix(vec3(lum), paintCol, 1.24);
+  paintCol = mix(vec3(lum), paintCol, 1.32);
 
   // 3D Impasto palette-knife ridge height + directional bristle & linen canvas weave
-  vec2 brushCoords = (rot * (coverUv * vec2(u_res.x / max(1.0, u_res.y), 1.0))) * vec2(26.0, 145.0);
-  float bristle = noise(brushCoords) * 0.55 + noise(brushCoords * 2.3) * 0.3;
+  vec2 brushCoords = rot * (coverUv * u_imgSize) * vec2(0.045, 0.012);
+  float bristle = noise(brushCoords * vec2(0.22, 1.8)) * 0.58
+                + noise(brushCoords * vec2(0.48, 3.6)) * 0.28;
   float bristleDx = noise(brushCoords + vec2(0.18, 0.0)) - bristle;
   float bristleDy = noise(brushCoords + vec2(0.0, 0.18)) - bristle;
-  float canvasWeave = sin(v_uv.x * u_res.x * 0.9) * sin(v_uv.y * u_res.y * 0.9) * 0.032;
+  float canvasWeave = sin(coverUv.x * u_imgSize.x * 0.58)
+                    * sin(coverUv.y * u_imgSize.y * 0.58) * 0.025;
 
   vec3 normal = normalize(vec3(
-    -(gx * 2.8 + bristleDx * 1.45),
-    -(gy * 2.8 + bristleDy * 1.45),
+    -(gx * 3.6 + bristleDx * 3.1),
+    -(gy * 3.6 + bristleDy * 3.1),
     1.0
   ));
   vec3 lightDir = normalize(vec3(
-    -0.55 + sin(u_time * 0.25) * 0.08,
-    0.65 + cos(u_time * 0.2) * 0.06,
-    0.72
+    -0.48,
+    0.62,
+    0.78
   ));
   vec3 halfVec = normalize(lightDir + vec3(0.0, 0.0, 1.0));
   float diff = clamp(dot(normal, lightDir), 0.35, 1.25);
-  float spec = pow(max(0.0, dot(normal, halfVec)), 18.0) * (0.24 + u_bass * 0.14);
+  float spec = pow(max(0.0, dot(normal, halfVec)), 24.0) * (0.28 + u_bass * 0.12);
+  float pigment = 0.96 + (noise(brushCoords * 2.4) - 0.5) * 0.07;
 
-  return clamp(paintCol * (0.76 + diff * 0.28 + canvasWeave) + vec3(0.98, 0.94, 0.86) * spec, 0.0, 1.0);
+  return clamp(paintCol * pigment * (0.70 + diff * 0.38 + canvasWeave)
+    + vec3(1.0, 0.93, 0.78) * spec, 0.0, 1.0);
 }
 
 void main() {
@@ -176,83 +234,96 @@ void main() {
   vec2 px = 1.0 / max(vec2(64.0), u_res);
 
   if (u_mode == 0) {
-    // 0: True contain. Keep the source cover at its original aspect ratio;
-    // never enlarge/crop it to fill the desktop. Empty space stays atmospheric.
-    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.96);
-    vec2 boxUv = clamp(contained.xy, 0.002, 0.998);
-    vec3 front = texture(u_tex, boxUv).rgb;
-    float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = vec3(0.018, 0.019, 0.029);
-    float rim = (1.0 - smoothstep(0.0, 0.004, abs(contained.z))) * 0.18;
-    outColor = vec4(mix(backdrop, front, mask) + vec3(1.0) * rim, 1.0);
-    return;
-  }
-
-  if (u_mode == 1) {
-    // 1: Gentle pan with the full cover kept inside the frame.
-    // Motion is intentionally small so no edge of the source artwork is cropped.
-    vec2 pan = vec2(sin(u_time * 0.18), cos(u_time * 0.14)) * 0.006;
-    vec4 contained = fitContainUv(texUv - pan, u_res, u_imgSize, 0.96);
-    vec3 front = texture(u_tex, clamp(contained.xy, 0.002, 0.998)).rgb;
-    float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = vec3(0.018, 0.019, 0.029);
+    // FIT: keep the complete cover in frame. The rest of the desktop receives
+    // a sharp, color-matched edge extension instead of a blurred enlargement.
+    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.995);
+    vec2 imageUv = clamp(contained.xy, 0.0, 1.0);
+    vec3 front = texture(u_tex, imageUv).rgb;
+    vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
+    float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
     outColor = vec4(mix(backdrop, front, mask), 1.0);
     return;
   }
 
+  if (u_mode == 1) {
+    // MOVE: the album image itself stays fixed. Only an internal light ribbon
+    // and soft highlight travel across the artwork, similar to a subtle cover
+    // animation; no whole-image pan or crop is applied.
+    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.995);
+    vec2 imageUv = clamp(contained.xy, 0.0, 1.0);
+    vec3 base = texture(u_tex, imageUv).rgb;
+    float sweepPosition = fract(u_time * 0.075);
+    float sweep = exp(-pow((imageUv.x - sweepPosition) * 19.0, 2.0));
+    float wave = 0.5 + 0.5 * sin(imageUv.y * 15.0 - u_time * 1.35
+                                + noise(imageUv * 6.0) * 2.2);
+    float internalGlow = sweep * (0.08 + wave * 0.08 + u_bass * 0.09);
+    vec3 moved = base * (1.0 + internalGlow * 0.45)
+               + vec3(0.75, 0.83, 1.0) * internalGlow;
+    vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
+    float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
+    outColor = vec4(mix(backdrop, clamp(moved, 0.0, 1.0), mask), 1.0);
+    return;
+  }
+
   if (u_mode == 2) {
-    // 2: Atmos Canvas. Keep the whole album cover contained; animate its
-    // internal light/texture only, without zooming or cutting off the artwork.
-    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.96);
-    vec2 baseUv = clamp(contained.xy, 0.002, 0.998);
-    float gx = luma(texture(u_tex, clamp(baseUv + vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb)
-             - luma(texture(u_tex, clamp(baseUv - vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb);
-    float gy = luma(texture(u_tex, clamp(baseUv + vec2(0.0, px.y * 3.0), 0.002, 0.998)).rgb)
-             - luma(texture(u_tex, clamp(baseUv - vec2(0.0, px.y * 3.0), 0.002, 0.998)).rgb);
-
-    // Dual-layer seamless looping advection along local edges + curl swirl
-    float nFlow = noise(baseUv * 3.5 + vec2(u_time * 0.08, -u_time * 0.06)) - 0.5;
-    vec2 tangent = vec2(-gy, gx) * 1.4 + vec2(cos(nFlow * 6.283), sin(nFlow * 6.283)) * 0.14;
-    float flowStrength = (0.022 + u_bass * 0.02 + u_mid * 0.012);
-
-    float p0 = fract(u_time * 0.14);
-    float p1 = fract(p0 + 0.5);
-    float blend = abs(2.0 * p0 - 1.0);
-
-    vec2 uvA = clamp(baseUv - tangent * (p0 * flowStrength), 0.002, 0.998);
-    vec2 uvB = clamp(baseUv - tangent * (p1 * flowStrength), 0.002, 0.998);
-    vec3 colA = texture(u_tex, uvA).rgb;
-    vec3 colB = texture(u_tex, uvB).rgb;
-    vec3 alive = mix(colA, colB, blend);
-
-    // Subtle iridescent ambient sheen sweep & vignette for depth
-    float sweep = pow(max(0.0, sin((v_uv.x + v_uv.y) * 2.4 - u_time * 0.65) * 0.5 + 0.5), 4.0);
-    vec3 aura = sampleBlurred(baseUv, 0.012);
-    alive = mix(alive, alive + aura * 0.14, sweep * (0.18 + u_bass * 0.22));
-    float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = vec3(0.018, 0.019, 0.029);
+    // ALIVE: a restrained, seamless internal flow distorts the texture field
+    // inside the fixed cover boundary. The outer artwork never translates.
+    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.995);
+    vec2 baseUv = clamp(contained.xy, 0.0, 1.0);
+    float gx = luma(texture(u_tex, clamp(baseUv + vec2(px.x * 3.0, 0.0), 0.0, 1.0)).rgb)
+             - luma(texture(u_tex, clamp(baseUv - vec2(px.x * 3.0, 0.0), 0.0, 1.0)).rgb);
+    float gy = luma(texture(u_tex, clamp(baseUv + vec2(0.0, px.y * 3.0), 0.0, 1.0)).rgb)
+             - luma(texture(u_tex, clamp(baseUv - vec2(0.0, px.y * 3.0), 0.0, 1.0)).rgb);
+    float flowNoise = noise(baseUv * 4.0 + vec2(u_time * 0.07, -u_time * 0.05));
+    vec2 tangent = vec2(-gy, gx) * 1.35
+                 + vec2(cos(flowNoise * 6.283), sin(flowNoise * 6.283)) * 0.22;
+    float strength = 0.012 + u_bass * 0.009 + u_mid * 0.006;
+    float phaseA = fract(u_time * 0.12);
+    float phaseB = fract(phaseA + 0.5);
+    float blend = abs(2.0 * phaseA - 1.0);
+    vec2 uvA = clamp(baseUv - tangent * (phaseA * strength), 0.002, 0.998);
+    vec2 uvB = clamp(baseUv - tangent * (phaseB * strength), 0.002, 0.998);
+    vec3 alive = mix(texture(u_tex, uvA).rgb, texture(u_tex, uvB).rgb, blend);
+    float lightSweep = pow(max(0.0, sin((baseUv.x + baseUv.y) * 2.7 - u_time * 0.55) * 0.5 + 0.5), 5.0);
+    alive += sampleBlurred(baseUv, 0.009) * lightSweep * (0.045 + u_bass * 0.05);
+    vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
+    float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
     outColor = vec4(mix(backdrop, clamp(alive, 0.0, 1.0), mask), 1.0);
     return;
   }
 
   if (u_mode == 3) {
-    // 3: Impasto Oil Painting (matching gallery painterly swirl + thick 3D ridges)
-    vec2 covUv = fitCoverUv((texUv - 0.5) * 0.96 + 0.5, u_res, u_imgSize);
-    vec3 oil = renderOilPaint(covUv, px);
-    float vig = 1.0 - smoothstep(0.48, 0.98, length(v_uv - 0.5)) * 0.28;
-    outColor = vec4(oil * vig, 0.96);
+    // OIL PAINT: paint the complete cover, not a cover-cropped screen sample.
+    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.995);
+    vec2 imageUv = clamp(contained.xy, 0.002, 0.998);
+    vec3 oil = renderOilPaint(imageUv, 1.0 / max(u_imgSize, vec2(64.0)));
+    vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
+    float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
+    outColor = vec4(mix(backdrop, oil, mask), 1.0);
     return;
   }
 
-  // 4: Crumpled tactile art paper
-  vec2 covUv = fitCoverUv(texUv, u_res, u_imgSize);
-  float crease1 = noise(v_uv * vec2(7.0, 5.0));
-  float crease2 = noise(v_uv * vec2(15.0, 13.0) + 4.2);
-  vec2 distort = vec2(crease1 - 0.5, crease2 - 0.5) * 0.018;
-  vec3 base = texture(u_tex, clamp(covUv + distort, 0.002, 0.998)).rgb;
-  float fold = abs(crease1 - 0.5) * 2.0;
-  float paperShade = 0.85 + fold * 0.28 - (crease2 - 0.5) * 0.14;
-  outColor = vec4(clamp(base * paperShade, 0.0, 1.0), 0.9);
+  // CRUMPLED PAPER: map the whole image to a folded sheet. Voronoi creases
+  // produce connected ridges, facet shadows and paper tooth under fixed light.
+  vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.995);
+  vec2 imageUv = clamp(contained.xy, 0.002, 0.998);
+  vec3 source = texture(u_tex, imageUv).rgb;
+
+  float foldHeight = paperFoldHeight(imageUv);
+  vec2 foldGradient = vec2(dFdx(foldHeight), dFdy(foldHeight));
+  vec3 paperNormal = normalize(vec3(-foldGradient * 95.0, 1.0));
+  vec3 paperLight = normalize(vec3(-0.58, 0.72, 0.68));
+  float diffuse = max(0.0, dot(paperNormal, paperLight));
+  float ridge = smoothstep(0.46, 0.78, foldHeight);
+  float valley = smoothstep(0.16, 0.34, foldHeight) * (1.0 - ridge);
+  float fibre = noise(imageUv * u_imgSize * 0.62) - 0.5;
+  vec3 paperTint = mix(source, vec3(0.91, 0.88, 0.80), 0.055);
+  vec3 folded = paperTint * (0.63 + diffuse * 0.48 - valley * 0.18);
+  folded += vec3(1.0, 0.97, 0.88) * ridge * 0.095;
+  folded += vec3(fibre * 0.035);
+  vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
+  float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
+  outColor = vec4(mix(backdrop, clamp(folded, 0.0, 1.0), mask), 1.0);
 }`;
 
 function modeToInt(mode: WallpaperCoverStyle): number {
@@ -283,6 +354,7 @@ export function CoverArtWallpaperEffect({
 
   useEffect(() => {
     if (styleMode === "none" || !artworkDataUrl) return;
+    setFallbackMode(false);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const gl = canvas.getContext("webgl2", {
@@ -320,7 +392,8 @@ export function CoverArtWallpaperEffect({
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       gl.deleteProgram(program);
-      return;
+      const id = window.setTimeout(() => setFallbackMode(true), 0);
+      return () => window.clearTimeout(id);
     }
 
     const vbo = gl.createBuffer();
@@ -336,7 +409,7 @@ export function CoverArtWallpaperEffect({
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
     let imgW = 1;
@@ -352,7 +425,11 @@ export function CoverArtWallpaperEffect({
       imgH = Math.max(1, img.naturalHeight || 1);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.generateMipmap(gl.TEXTURE_2D);
       imageReady = true;
+    };
+    img.onerror = () => {
+      if (!disposed) setFallbackMode(true);
     };
     img.src = artworkDataUrl;
 
@@ -371,9 +448,7 @@ export function CoverArtWallpaperEffect({
       const deviceDpr = window.devicePixelRatio || 1;
       // Crisp output on high-density displays, with a 3840px maximum backing-store edge.
       const pixelBudgetDpr = 3840 / Math.max(1, w, h);
-      const dpr = styleMode === "oil-paint"
-        ? Math.min(deviceDpr, 1.0, 1440 / Math.max(1, w))
-        : Math.min(deviceDpr, 2.0, pixelBudgetDpr);
+      const dpr = Math.min(deviceDpr, 2.0, pixelBudgetDpr);
       canvas.width = Math.max(1, Math.floor(w * dpr));
       canvas.height = Math.max(1, Math.floor(h * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
