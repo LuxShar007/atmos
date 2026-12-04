@@ -826,6 +826,8 @@ export function LyricsStage({
           const distance = activeIndex >= 0 ? Math.abs(index - activeIndex) : 0;
           const isActive = parsed.synced ? index === activeIndex : false;
           const isPast = parsed.synced ? activeIndex >= 0 && index < activeIndex : false;
+          const visualWords =
+            motionPreset === "lens-fisheye" ? getFisheyeVisualWords(line) : line.words;
 
           const blurPx =
             !parsed.synced || !blurDepth || isActive || reducedMotion
@@ -884,7 +886,7 @@ export function LyricsStage({
                         "mx-auto h-[260px] w-full overflow-visible",
                     )}
                   >
-                    {line.words.map((word, wIdx) => (
+                    {visualWords.map((word, wIdx) => (
                       <span
                         key={`${line.id}-w-${wIdx}`}
                         ref={(el) => {
