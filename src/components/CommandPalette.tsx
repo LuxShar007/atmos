@@ -131,6 +131,7 @@ export function CommandPalette({
     return list;
   }, [
     snapshot.settings.desktopWallpaperEnabled,
+    snapshot.settings.screenEdgeLight,
     snapshot.settings.companionVisible,
     snapshot.settings.companionMiniDot,
     snapshot.themes,
