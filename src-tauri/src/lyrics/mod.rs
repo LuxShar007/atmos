@@ -152,6 +152,10 @@ fn format_word_end_tag(ms: i64) -> String {
     format!("<end:{}>", format_lrc_timestamp(ms))
 }
 
+fn format_line_end_tag(ms: i64) -> String {
+    format!("[line-end:{}]", format_lrc_timestamp(ms))
+}
+
 /// Convert LRCLIB's structured Lyricsfile YAML into enhanced LRC so the existing
 /// renderer can display exact word start times. A line-only Lyricsfile remains
 /// line-synced; no word timestamps are fabricated.
@@ -199,6 +203,9 @@ pub fn lyricsfile_to_lrc(raw: &str) -> Option<String> {
                     output.push_str(&format_word_end_tag(end_ms));
                 }
             }
+        }
+        if let Some(end_ms) = line_end_ms {
+            output.push_str(&format_line_end_tag(end_ms));
         }
         output.push('\n');
     }
@@ -677,9 +684,11 @@ metadata:
 lines:
   - text: "दिल से रे"
     start_ms: 5200
+    end_ms: 6500
 "#;
         let lrc = lyricsfile_to_lrc(line_only).expect("line-only Lyricsfile should convert");
         assert!(lrc.contains("[00:05.20]दिल से रे"));
+        assert!(lrc.contains("[line-end:00:06.500]"));
         assert!(!lrc.contains('<'));
     }
 
