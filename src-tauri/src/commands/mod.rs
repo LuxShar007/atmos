@@ -758,32 +758,40 @@ pub fn get_track_lyrics(
         };
     }
 
-    if let Some(cached) = state.store.load_lyrics(&track_key) {
-        return TrackLyricsLookupResult {
-            record: Some(cached),
-            message: None,
-        };
-    }
-
-    let app_lyrics_dir = app
-        .path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("atmos"))
-        .join("lyrics");
-    let search_dirs = default_music_search_dirs(app_lyrics_dir);
-    if let Some((raw_lrc, source)) = scan_local_lrc_for_track(&search_dirs, &title, &artist) {
-        if let Ok(saved) = state
-            .store
-            .save_lyrics(&track_key, &title, &artist, &raw_lrc, &source, 0)
-        {
+    let force_online = force_online.unwrap_or(false);
+    let cached = state.store.load_lyrics(&track_key);
+    if !force_online {
+        if let Some(record) = cached.clone() {
             return TrackLyricsLookupResult {
-                record: Some(saved),
+                record: Some(record),
                 message: None,
             };
         }
     }
 
-    let online_enabled = force_online.unwrap_or(false)
+    // A manual refresh must bypass both the cache and local lookup so it can
+    // replace stale/plain lyrics with newer synchronized LRCLIB data.
+    if !force_online {
+        let app_lyrics_dir = app
+            .path()
+            .app_data_dir()
+            .unwrap_or_else(|_| std::env::temp_dir().join("atmos"))
+            .join("lyrics");
+        let search_dirs = default_music_search_dirs(app_lyrics_dir);
+        if let Some((raw_lrc, source)) = scan_local_lrc_for_track(&search_dirs, &title, &artist) {
+            if let Ok(saved) = state
+                .store
+                .save_lyrics(&track_key, &title, &artist, &raw_lrc, &source, 0)
+            {
+                return TrackLyricsLookupResult {
+                    record: Some(saved),
+                    message: None,
+                };
+            }
+        }
+    }
+
+    let online_enabled = force_online
         || state
             .settings
             .lock()
@@ -792,7 +800,7 @@ pub fn get_track_lyrics(
 
     if !online_enabled {
         return TrackLyricsLookupResult {
-            record: None,
+            record: cached,
             message: Some(
                 "No local .lrc found in Music or Atmos library. Import .lrc or enable online lookup."
                     .into(),
@@ -809,17 +817,23 @@ pub fn get_track_lyrics(
                 record: Some(saved),
                 message: None,
             },
-            Err(e) => TrackLyricsLookupResult {
-                record: None,
-                message: Some(e),
+            Err(err) => TrackLyricsLookupResult {
+                record: cached.clone(),
+                message: Some(format!(
+                    "Could not save refreshed lyrics ({err}); keeping the previous lyrics."
+                )),
             },
         },
         Ok(None) => TrackLyricsLookupResult {
-            record: None,
-            message: Some("No matching synced lyrics found on LRCLIB.".into()),
+            record: cached.clone(),
+            message: Some(if cached.is_some() {
+                "No newer synchronized lyrics found on LRCLIB; keeping the saved lyrics.".into()
+            } else {
+                "No matching synchronized lyrics found on LRCLIB.".into()
+            }),
         },
         Err(err) => TrackLyricsLookupResult {
-            record: None,
+            record: cached,
             message: Some(err),
         },
     }
