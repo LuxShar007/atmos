@@ -6,7 +6,7 @@ struct Migration {
     sql: &'static str,
 }
 
-pub const LATEST_SCHEMA_VERSION: i64 = 3;
+pub const LATEST_SCHEMA_VERSION: i64 = 4;
 
 const MIGRATIONS: &[Migration] = &[
     Migration {
@@ -75,6 +75,19 @@ const MIGRATIONS: &[Migration] = &[
                 ON lyrics_tracks (updated_at DESC);
             INSERT OR IGNORE INTO app_kv (key, value)
                 VALUES ('settings_schema_version', '3');
+        "#,
+    },
+    Migration {
+        version: 4,
+        name: "enable_lrclib_lookup_by_default",
+        sql: r#"
+            UPDATE app_kv
+            SET value = json_set(value, '$.lyricsOnlineLookup', json('true'))
+            WHERE key = 'app_settings'
+              AND json_valid(value)
+              AND COALESCE(json_extract(value, '$.lyricsOnlineLookup'), 0) = 0;
+            INSERT OR REPLACE INTO app_kv (key, value)
+                VALUES ('settings_schema_version', '4');
         "#,
     },
 ];
