@@ -398,6 +398,21 @@ pub fn clean_track_metadata(title: &str, artist: &str) -> (String, String) {
     (clean_title, clean_artist)
 }
 
+/// Parses LRCLIB's documented Retry-After seconds value. Missing or malformed
+/// headers use a one-second safety pause, and the upper bound prevents hostile
+/// or corrupted response headers from overflowing Instant arithmetic.
+fn retry_after_seconds(value: Option<&str>) -> u64 {
+    value
+        .and_then(|raw| raw.trim().parse::<u64>().ok())
+        .unwrap_or(1)
+        .clamp(1, 86_400)
+}
+
+fn retry_after_jitter_ms(seconds: u64, seed: u32) -> u64 {
+    let max_jitter_ms = seconds.saturating_mul(300);
+    (u64::from(seed) % max_jitter_ms.saturating_add(1))
+}
+
 pub fn percent_encode_query(input: &str) -> String {
     let mut out = String::with_capacity(input.len() * 2);
     for byte in input.bytes() {
@@ -429,10 +444,11 @@ pub fn fetch_lrclib_opt_in(
         WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
         WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
         WinHttpSendRequest, WinHttpSetTimeouts, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-        WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
+        WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_RETRY_AFTER,
+        WINHTTP_QUERY_STATUS_CODE,
     };
     use std::sync::{Mutex, OnceLock};
-    use std::time::Duration;
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     // Serialize all app lookups and leave a small gap between requests; LRCLIB now
     // rate-limits more strictly and asks clients to identify themselves.
@@ -458,12 +474,34 @@ pub fn fetch_lrclib_opt_in(
     }
 
     static LRCLIB_REQUEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    static LRCLIB_COOLDOWN_UNTIL: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
 
     let send_get = |path: &str| -> Result<Option<String>, String> {
         let _request_guard = LRCLIB_REQUEST_LOCK
             .get_or_init(|| Mutex::new(()))
             .lock()
             .map_err(|_| "LRCLIB request lock was poisoned.".to_string())?;
+
+        // A 429/503 response pauses every later LRCLIB request in this process.
+        let cooldown_remaining = {
+            let mut cooldown = LRCLIB_COOLDOWN_UNTIL
+                .get_or_init(|| Mutex::new(None))
+                .lock()
+                .map_err(|_| "LRCLIB cooldown lock was poisoned.".to_string())?;
+            match cooldown.as_ref() {
+                Some(until) => match until.checked_duration_since(Instant::now()) {
+                    Some(remaining) => Some(remaining),
+                    None => {
+                        *cooldown = None;
+                        None
+                    }
+                },
+                None => None,
+            }
+        };
+        if let Some(remaining) = cooldown_remaining {
+            std::thread::sleep(remaining);
+        }
         std::thread::sleep(Duration::from_millis(250));
 
         let agent_w = to_wide("AtmosDesktop/1.0.0 (https://github.com/LuxShar007/atmos)");
@@ -529,6 +567,48 @@ pub fn fetch_lrclib_opt_in(
 
         if status_code == 404 {
             return Ok(None);
+        }
+        if status_code == 429 || status_code == 503 {
+            let mut retry_header = [0u16; 64];
+            let mut retry_header_len =
+                (retry_header.len() * std::mem::size_of::<u16>()) as u32;
+            let mut header_index = 0u32;
+            let header_value = if unsafe {
+                WinHttpQueryHeaders(
+                    request_raw,
+                    WINHTTP_QUERY_RETRY_AFTER,
+                    PCWSTR::null(),
+                    Some(retry_header.as_mut_ptr().cast()),
+                    &mut retry_header_len,
+                    &mut header_index,
+                )
+            }
+            .is_ok()
+            {
+                let units = (retry_header_len as usize / std::mem::size_of::<u16>())
+                    .min(retry_header.len());
+                Some(String::from_utf16_lossy(&retry_header[..units]))
+            } else {
+                None
+            };
+
+            let retry_seconds = retry_after_seconds(header_value.as_deref());
+            let jitter_seed = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .subsec_nanos();
+            let jitter = Duration::from_millis(retry_after_jitter_ms(retry_seconds, jitter_seed));
+            let cooldown_until = Instant::now() + Duration::from_secs(retry_seconds) + jitter;
+            if let Ok(mut cooldown) = LRCLIB_COOLDOWN_UNTIL
+                .get_or_init(|| Mutex::new(None))
+                .lock()
+            {
+                *cooldown = Some(cooldown_until);
+            }
+
+            return Err(format!(
+                "LRCLIB requested a {retry_seconds}-second cooldown (HTTP {status_code}); Atmos will wait before the next lyrics request."
+            ));
         }
         if status_code >= 400 {
             return Err(format!("LRCLIB lookup returned HTTP {status_code}."));
@@ -649,6 +729,24 @@ pub fn fetch_lrclib_opt_in(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_retry_after_seconds_and_uses_a_safe_fallback() {
+        assert_eq!(retry_after_seconds(Some("3")), 3);
+        assert_eq!(retry_after_seconds(Some(" 12 ")), 12);
+        assert_eq!(retry_after_seconds(None), 1);
+        assert_eq!(retry_after_seconds(Some("not-a-number")), 1);
+        assert_eq!(retry_after_seconds(Some("0")), 1);
+        assert_eq!(retry_after_seconds(Some("999999999")), 86_400);
+    }
+
+    #[test]
+    fn retry_after_jitter_is_bounded_to_thirty_percent() {
+        for seed in [0, 1, 17, u32::MAX] {
+            assert!(retry_after_jitter_ms(10, seed) <= 3_000);
+            assert!(retry_after_jitter_ms(1, seed) <= 300);
+        }
+    }
 
     #[test]
     fn parses_lrclib_lyricsfile_with_word_timestamps() {
