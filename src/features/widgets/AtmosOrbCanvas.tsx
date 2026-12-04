@@ -109,6 +109,12 @@ export function AtmosOrbCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const applyFallbackAppearance = () => {
+      canvas.style.background = `radial-gradient(ellipse at 28% 20%, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.20) 11%, transparent 28%), radial-gradient(ellipse at 68% 78%, ${highlightHex ?? "rgba(190,180,255,0.72)"} 0%, transparent 42%), radial-gradient(circle at 48% 54%, ${accentHex ?? "rgba(82,110,170,0.84)"} 0%, rgba(12,18,34,0.9) 72%)`;
+      canvas.style.boxShadow = "inset 0 0 0 1px rgba(255,255,255,0.42), inset 0 -9px 18px rgba(0,0,0,0.28)";
+      canvas.style.borderRadius = "50%";
+    };
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(size * dpr);
     canvas.height = Math.floor(size * dpr);
@@ -121,6 +127,8 @@ export function AtmosOrbCanvas({
     });
 
     if (!gl) {
+      // CSS remains visible on systems without WebGL2.
+      applyFallbackAppearance();
       // Graceful 2D fallback if WebGL2 is unavailable
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -151,20 +159,30 @@ export function AtmosOrbCanvas({
     const vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
     const fs = compileShader(gl.FRAGMENT_SHADER, FRAG_SRC);
     if (!vs || !fs) {
+      console.error("[Atmos Orb] WebGL shader compilation failed.", {
+        vertex: vs ? null : gl.getShaderInfoLog(gl.createShader(gl.VERTEX_SHADER)!),
+        fragment: fs ? null : gl.getShaderInfoLog(gl.createShader(gl.FRAGMENT_SHADER)!),
+      });
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
+      applyFallbackAppearance();
       return;
     }
 
     const program = gl.createProgram();
-    if (!program) return;
+    if (!program) {
+      applyFallbackAppearance();
+      return;
+    }
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error("[Atmos Orb] WebGL program linking failed.", gl.getProgramInfoLog(program));
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
+      applyFallbackAppearance();
       return;
     }
 
