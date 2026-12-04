@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 import type { WallpaperCoverStyle } from "@/types/contracts";
-import { getWallpaperCanvasSize, wallpaperStyleToShaderMode } from "./wallpaperShaderUtils";
+import { getWallpaperCanvasSize, getWallpaperFrameInterval, wallpaperStyleToShaderMode } from "./wallpaperShaderUtils";
 
 interface CoverArtWallpaperEffectProps {
   artworkDataUrl: string | null;
