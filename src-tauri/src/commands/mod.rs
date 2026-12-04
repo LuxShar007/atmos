@@ -318,6 +318,7 @@ pub fn update_app_settings(
 ) -> Result<AppSettings, String> {
     let startup_changed = patch.launch_on_startup;
     let edit_mode_changed = patch.wallpaper_edit_mode;
+    let wallpaper_widgets_changed = patch.wallpaper_show_widgets;
     let monitor_changed = patch.wallpaper_monitor_index.is_some();
     if patch
         .wallpaper_monitor_index
@@ -342,9 +343,13 @@ pub fn update_app_settings(
         crate::platform::windows::windows_window::set_windows_startup_enabled(enabled);
     }
     #[cfg(windows)]
-    if let Some(edit_mode) = edit_mode_changed {
+    if edit_mode_changed.is_some() || wallpaper_widgets_changed.is_some() {
         if let Some(wp) = app.get_webview_window("wallpaper") {
-            crate::platform::windows::windows_window::set_wallpaper_edit_mode(&wp, edit_mode);
+            let input_enabled = settings.wallpaper_show_widgets || settings.wallpaper_edit_mode;
+            crate::platform::windows::windows_window::set_wallpaper_click_through(
+                &wp,
+                !input_enabled,
+            );
         }
     }
     if monitor_changed {
@@ -626,7 +631,13 @@ pub fn toggle_wallpaper_internal(
         let _ = win.set_size(tauri::PhysicalSize::new(bounds.width, bounds.height));
 
         #[cfg(windows)]
-        crate::platform::windows::windows_window::pin_to_desktop_bottom(&win);
+        {
+            crate::platform::windows::windows_window::pin_to_desktop_bottom(&win);
+            crate::platform::windows::windows_window::set_wallpaper_click_through(
+                &win,
+                !(current.wallpaper_show_widgets || current.wallpaper_edit_mode),
+            );
+        }
         #[cfg(not(windows))]
         let _ = win.show();
 

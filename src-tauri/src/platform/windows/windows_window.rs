@@ -98,12 +98,11 @@ pub fn set_companion_click_through(window: &WebviewWindow, enabled: bool) {
 
 /// Pins the Desktop Wallpaper Stage cleanly to the bottom of the application Z-order with click-through & toolwindow flags.
 pub fn pin_to_desktop_bottom(window: &WebviewWindow) {
-    let _ = window.set_ignore_cursor_events(true);
     if let Ok(hwnd) = window.hwnd() {
         let native = HWND(hwnd.0);
         unsafe {
             let ex_style = GetWindowLongPtrW(native, GWL_EXSTYLE);
-            let desired = (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TRANSPARENT.0) as isize;
+            let desired = (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
             if (ex_style & desired) != desired {
                 SetWindowLongPtrW(native, GWL_EXSTYLE, ex_style | desired);
             }
@@ -127,9 +126,23 @@ pub fn pin_to_desktop_bottom(window: &WebviewWindow) {
     }
 }
 
-/// Toggles temporary interactive widget editing on the Desktop Wallpaper window.
-pub fn set_wallpaper_edit_mode(window: &WebviewWindow, edit_mode: bool) {
-    set_companion_click_through(window, !edit_mode);
+/// Enables wallpaper input only when interactive widgets or edit handles are visible.
+/// The wallpaper remains at HWND_BOTTOM, so foreground applications retain their own input.
+pub fn set_wallpaper_click_through(window: &WebviewWindow, enabled: bool) {
+    let _ = window.set_ignore_cursor_events(enabled);
+    if let Ok(hwnd) = window.hwnd() {
+        let native = HWND(hwnd.0);
+        unsafe {
+            let ex_style = GetWindowLongPtrW(native, GWL_EXSTYLE);
+            let transparent = WS_EX_TRANSPARENT.0 as isize;
+            let next = if enabled {
+                ex_style | transparent
+            } else {
+                ex_style & !transparent
+            };
+            SetWindowLongPtrW(native, GWL_EXSTYLE, next);
+        }
+    }
 }
 
 /// Registers or removes Atmos from the current user's Windows startup Run registry key.
