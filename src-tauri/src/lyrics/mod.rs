@@ -584,7 +584,7 @@ pub fn fetch_lrclib_opt_in(
         };
         let broad_path = format!("/api/search?q={}", percent_encode_query(&q));
         if let Some(text) = send_get(&broad_path)? {
-            if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs) {
+            if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs, &norm_title, &norm_artist) {
                 return Ok(Some(hit));
             }
         }
@@ -633,7 +633,7 @@ lines:
 
     #[test]
     fn rejects_unknown_lyricsfile_versions_and_line_only_files_stay_line_synced() {
-        let unknown = "version: '2.0'\\nlines: []\\n";
+        let unknown = "version: '2.0'\nlines: []\n";
         assert!(lyricsfile_to_lrc(unknown).is_none());
 
         let line_only = r#"version: '1.0'
@@ -651,11 +651,25 @@ lines:
 
     #[test]
     fn prefers_word_synced_lyricsfile_over_legacy_lrc() {
-        let payload = r#"{
+        let yaml = r#"version: '1.0'
+metadata:
+  title: Example
+  artist: Artist
+lines:
+  - text: Hello world
+    start_ms: 1200
+    words:
+      - text: "Hello "
+        start_ms: 1200
+      - text: world
+        start_ms: 1900
+"#;
+        let payload = serde_json::json!({
             "syncedLyrics": "[00:01.20]Hello world",
-            "lyricsfile": "version: '1.0'\\nmetadata:\\n  title: Example\\n  artist: Artist\\nlines:\\n  - text: Hello world\\n    start_ms: 1200\\n    words:\\n      - text: Hello \\n        start_ms: 1200\\n      - text: world\\n        start_ms: 1900\\n"
-        }"#;
-        let (lyrics, source) = parse_lrclib_payload(payload).expect("payload should parse");
+            "lyricsfile": yaml,
+        })
+        .to_string();
+        let (lyrics, source) = parse_lrclib_payload(&payload).expect("payload should parse");
         assert_eq!(source, "lrclib-lyricsfile");
         assert!(lyrics.contains("<00:01.90>world"));
     }

@@ -40,7 +40,7 @@ describe("lrcParser", () => {
   });
 
   it("keeps line-timed lyrics as one unit when no per-word timestamps are provided", () => {
-    const parsed = parseLrcContent("[00:05.00]दिल से रे, दिल से रे\\n[00:08.00]夜に駆ける");
+    const parsed = parseLrcContent("[00:05.00]दिल से रे, दिल से रे\n[00:08.00]夜に駆ける");
     expect(parsed.synced).toBe(true);
     expect(parsed.hasWordTiming).toBe(false);
     expect(parsed.lines[0]?.words).toHaveLength(1);
