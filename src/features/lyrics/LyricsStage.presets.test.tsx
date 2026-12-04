@@ -76,6 +76,58 @@ describe("desktop lyrics motion presets", () => {
     },
   );
 
+  it("runs Fisheye Lens in the regular multi-line layout for line-timed lyrics", async () => {
+    queuedFrames = [];
+    nextFrameId = 0;
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      queuedFrames.push(callback);
+      nextFrameId += 1;
+      return nextFrameId;
+    });
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+    const lineTimedLyrics = parseLrcContent(
+      "[00:01.00]Beneath the quiet sky, we come alive[line-end:00:06.00]",
+    );
+    expect(lineTimedLyrics.hasWordTiming).toBe(false);
+
+    const { container, unmount } = render(
+      <LyricsStage
+        parsed={lineTimedLyrics}
+        motionPreset="lens-fisheye"
+        clockAnchor={{ ...clockAnchor, baseMs: 5_500 }}
+        getPlaybackMs={() => 5_500}
+        blurDepth
+        wordSweep
+        beatReactive
+        motionIntensity={1}
+        sizeScale="standard"
+        alignment="center"
+        reducedMotion={false}
+        fullscreen
+        desktopOneByOne={false}
+        starNodeSpacing={1}
+      />,
+    );
+
+    await waitFor(() => expect(queuedFrames.length).toBeGreaterThan(0));
+    act(() => {
+      const frameCallbacks = queuedFrames.splice(0);
+      for (const callback of frameCallbacks) callback(1_600);
+    });
+
+    const words = Array.from(
+      container.querySelectorAll<HTMLElement>("[data-lyrics-stage] p span"),
+    );
+    expect(words.map((word) => word.textContent).join("")).toBe(
+      "Beneath the quiet sky, we come alive",
+    );
+    expect(words.length).toBeGreaterThan(5);
+    expect(words.every((word) => word.style.transform.trim().length > 0)).toBe(true);
+
+    unmount();
+  });
+
   it("runs Fisheye Lens on ordinary line-timed lyrics without provider word timestamps", async () => {
     queuedFrames = [];
     nextFrameId = 0;
