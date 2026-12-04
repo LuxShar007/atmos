@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   AppWindow,
   Disc3,
-  Lock,
   Monitor,
   Moon,
   Pause,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { AtmosOrbCanvas } from "@/features/widgets/AtmosOrbCanvas";
 import { SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
@@ -37,7 +37,6 @@ export function CompanionView() {
     updateSettings,
     toggleCompanion,
     toggleWallpaper,
-    toggleLockscreen,
   } = useAtmosApp();
   const windowSuspended = useWindowSuspended();
   const [expanded, setExpanded] = useState(false);
@@ -49,6 +48,38 @@ export function CompanionView() {
   } | null>(null);
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
+  const miniDotConfigured = snapshot?.settings.companionMiniDot ?? false;
+
+  // Resize the native overlay to the visible content only. The old fixed
+  // 408×510 window intercepted clicks across a large transparent rectangle.
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let cancelled = false;
+    const width = expanded ? 408 : miniDotConfigured ? 44 : 92;
+    const height = expanded ? 510 : miniDotConfigured ? 44 : 92;
+
+    void (async () => {
+      const win = getCurrentWindow();
+      try {
+        const monitor = await win.currentMonitor();
+        if (cancelled) return;
+        await win.setSize(new LogicalSize(width, height));
+        if (monitor) {
+          const factor = monitor.scaleFactor || 1;
+          const x = monitor.position.x / factor + (monitor.size.width / factor - width) / 2;
+          const y = monitor.position.y / factor + 12;
+          await win.setPosition(new LogicalPosition(x, y));
+        }
+      } catch {
+        // The overlay stays usable at its last native bounds if a monitor
+        // query fails (for example during display hot-plug).
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, miniDotConfigured]);
 
   useEffect(() => {
     document.body.classList.remove("atmos-main-body");
@@ -124,12 +155,8 @@ export function CompanionView() {
     window.addEventListener("pointerup", onUp);
   };
 
-  const nextEdgeLightMode = (): ScreenEdgeLightMode => {
-    const cur = snapshot.settings.screenEdgeLight ?? "off";
-    if (cur === "off") return "steady";
-    if (cur === "steady") return "beat-orbit";
-    return "off";
-  };
+  const nextEdgeLightMode = (): ScreenEdgeLightMode =>
+    snapshot.settings.screenEdgeLight === "orbit" ? "off" : "orbit";
 
   const cycleShowcaseMode = () => {
     const cur: WallpaperShowcaseMode =
@@ -448,7 +475,7 @@ export function CompanionView() {
               </button>
             </div>
 
-            {/* Wallpaper, Edge Light, Showcase, Lock Screen, Sleep & Open Atmos */}
+            {/* Wallpaper, Edge Ray, Showcase, Sleep & Open Atmos */}
             <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
@@ -472,11 +499,7 @@ export function CompanionView() {
                 }`}
               >
                 <Sparkles className="h-3 w-3" />
-                {snapshot.settings.screenEdgeLight === "beat-orbit"
-                  ? "Orbit"
-                  : snapshot.settings.screenEdgeLight === "steady"
-                    ? "Glow"
-                    : "Edge"}
+                {snapshot.settings.screenEdgeLight === "orbit" ? "Ray" : "Edge"}
               </button>
               <button
                 type="button"
@@ -499,14 +522,7 @@ export function CompanionView() {
                       ? "Lyrics"
                       : "Stage"}
               </button>
-              <button
-                type="button"
-                onClick={() => void toggleLockscreen(true)}
-                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2 py-1.5 text-[11px] font-medium text-[var(--atmos-text-secondary)] transition-colors hover:text-white"
-              >
-                <Lock className="h-3 w-3" />
-                Lock
-              </button>
+
               <button
                 type="button"
                 onClick={cycleSleepTimer}
