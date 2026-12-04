@@ -147,3 +147,95 @@ pub fn apply_migrations(conn: &Connection) -> SqlResult<()> {
 
     Ok(())
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn connection_at_version(version: i64, settings_json: &str) -> Connection {
+        let connection = Connection::open_in_memory().expect("in-memory database");
+        connection
+            .execute_batch(
+                "CREATE TABLE schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                CREATE TABLE app_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+            )
+            .expect("base migration tables");
+        for applied in 1..=version {
+            connection
+                .execute(
+                    "INSERT INTO schema_migrations (version, name) VALUES (?1, ?2)",
+                    (applied, format!("migration_{applied}")),
+                )
+                .expect("seed migration history");
+        }
+        connection
+            .execute(
+                "INSERT INTO app_kv (key, value) VALUES ('app_settings', ?1)",
+                [settings_json],
+            )
+            .expect("seed application settings");
+        connection
+    }
+
+    #[test]
+    fn upgrades_legacy_wallpaper_settings_and_enables_online_lyrics_once() {
+        let connection = connection_at_version(
+            3,
+            r#"{
+                "lyricsOnlineLookup": false,
+                "screenEdgeLight": "steady",
+                "wallpaperYoutubeVideoUrl": "https://youtube.com/watch?v=old"
+            }"#,
+        );
+
+        apply_migrations(&connection).expect("latest migrations should apply");
+
+        let raw: String = connection
+            .query_row(
+                "SELECT value FROM app_kv WHERE key = 'app_settings'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("updated settings should exist");
+        let settings: serde_json::Value =
+            serde_json::from_str(&raw).expect("settings JSON should remain valid");
+
+        assert_eq!(settings["lyricsOnlineLookup"], true);
+        assert_eq!(settings["screenEdgeLight"], "perimeter-ray");
+        assert!(settings.get("wallpaperYoutubeVideoUrl").is_none());
+        assert_eq!(current_schema_version(&connection).unwrap(), LATEST_SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn new_wallpaper_migration_preserves_a_user_opt_out_of_online_lyrics() {
+        let connection = connection_at_version(
+            4,
+            r#"{
+                "lyricsOnlineLookup": false,
+                "screenEdgeLight": "beat-orbit",
+                "wallpaperYoutubeVideoUrl": ""
+            }"#,
+        );
+
+        apply_migrations(&connection).expect("version 5 migration should apply");
+
+        let raw: String = connection
+            .query_row(
+                "SELECT value FROM app_kv WHERE key = 'app_settings'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("updated settings should exist");
+        let settings: serde_json::Value =
+            serde_json::from_str(&raw).expect("settings JSON should remain valid");
+
+        assert_eq!(settings["lyricsOnlineLookup"], false);
+        assert_eq!(settings["screenEdgeLight"], "perimeter-ray");
+        assert!(settings.get("wallpaperYoutubeVideoUrl").is_none());
+    }
+}
