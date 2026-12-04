@@ -205,7 +205,7 @@ mod tests {
         let settings: serde_json::Value =
             serde_json::from_str(&raw).expect("settings JSON should remain valid");
 
-        assert_eq!(settings["lyricsOnlineLookup"], true);
+        assert!(settings["lyricsOnlineLookup"].as_bool().unwrap());
         assert_eq!(settings["screenEdgeLight"], "perimeter-ray");
         assert!(settings.get("wallpaperYoutubeVideoUrl").is_none());
         assert_eq!(current_schema_version(&connection).unwrap(), LATEST_SCHEMA_VERSION);
@@ -234,7 +234,7 @@ mod tests {
         let settings: serde_json::Value =
             serde_json::from_str(&raw).expect("settings JSON should remain valid");
 
-        assert_eq!(settings["lyricsOnlineLookup"], false);
+        assert!(!settings["lyricsOnlineLookup"].as_bool().unwrap());
         assert_eq!(settings["screenEdgeLight"], "perimeter-ray");
         assert!(settings.get("wallpaperYoutubeVideoUrl").is_none());
     }
