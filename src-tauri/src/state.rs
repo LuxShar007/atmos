@@ -349,12 +349,6 @@ impl AppState {
                 guard.wallpaper_showcase_mode = showcase;
             }
         }
-        if let Some(video_url) = patch.wallpaper_youtube_video_url {
-            let trimmed = video_url.trim();
-            if trimmed.len() <= 2048 && !trimmed.chars().any(char::is_control) {
-                guard.wallpaper_youtube_video_url = trimmed.to_string();
-            }
-        }
         if let Some(startup) = patch.launch_on_startup {
             guard.launch_on_startup = startup;
         }
