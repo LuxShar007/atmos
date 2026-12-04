@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { extractPaletteFromDataUrl } from "@/lib/colorExtractor";
-import { inferLivingClockMotif } from "./AtmosLivingClock";
+import { inferLivingClockMotif } from "./livingClockMotif";
 
 type RGB = [number, number, number];
 
