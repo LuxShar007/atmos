@@ -470,7 +470,7 @@ fn retry_after_seconds(value: Option<&str>) -> u64 {
 
 fn retry_after_jitter_ms(seconds: u64, seed: u32) -> u64 {
     let max_jitter_ms = seconds.saturating_mul(300);
-    (u64::from(seed) % max_jitter_ms.saturating_add(1))
+    u64::from(seed) % max_jitter_ms.saturating_add(1)
 }
 
 pub fn percent_encode_query(input: &str) -> String {
@@ -925,7 +925,7 @@ lines:
     end_ms: 6500
 "#;
         let lrc = lyricsfile_to_lrc(line_only).expect("line-only Lyricsfile should convert");
-        assert!(lrc.contains("[00:05.20]दिल से रे"));
+        assert!(lrc.contains("[00:05.200]दिल से रे"));
         assert!(lrc.contains("[line-end:00:06.500]"));
         assert!(!lrc.contains('<'));
     }
@@ -993,8 +993,8 @@ lines:
         )
         .expect("search response with Lyricsfile should parse");
         assert_eq!(source, "lrclib-lyricsfile");
-        assert!(lyrics.contains("<00:10.00>Passionate "));
-        assert!(lyrics.contains("<00:11.20>from miles away"));
+        assert!(lyrics.contains("<00:10.000>Passionate "));
+        assert!(lyrics.contains("<00:11.200>from miles away"));
     }
 
     #[test]
@@ -1136,7 +1136,7 @@ lines:
         )
         .expect("search payload should return lyrics");
         assert_eq!(source, "lrclib-lyricsfile");
-        assert!(lyrics.contains("<00:01.90>world"));
+        assert!(lyrics.contains("<00:01.900>world"));
     }
 
     #[test]
