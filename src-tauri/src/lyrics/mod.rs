@@ -930,6 +930,56 @@ lines:
     }
 
     #[test]
+    fn validates_direct_get_metadata_and_duration_before_accepting_lyrics() {
+        let exact = r#"{
+            "trackName": "Passionfruit",
+            "artistName": "Drake",
+            "albumName": "More Life",
+            "duration": 298.0,
+            "syncedLyrics": "[00:10.00]Passionate from miles away"
+        }"#;
+        let accepted = parse_lrclib_get_payload(
+            exact,
+            Some(299.0),
+            "Passionfruit",
+            "Drake",
+            Some("More Life"),
+        )
+        .expect("exact direct lookup should be accepted");
+        assert_eq!(accepted.1, "lrclib-synced");
+
+        let wrong_title = exact.replace("Passionfruit", "Passionfruit Tribute");
+        assert!(parse_lrclib_get_payload(
+            &wrong_title,
+            Some(299.0),
+            "Passionfruit",
+            "Drake",
+            Some("More Life"),
+        )
+        .is_none());
+
+        let wrong_artist = exact.replace("Drake", "Drake Tribute");
+        assert!(parse_lrclib_get_payload(
+            &wrong_artist,
+            Some(299.0),
+            "Passionfruit",
+            "Drake",
+            Some("More Life"),
+        )
+        .is_none());
+
+        let wrong_duration = exact.replace("298.0", "240.0");
+        assert!(parse_lrclib_get_payload(
+            &wrong_duration,
+            Some(299.0),
+            "Passionfruit",
+            "Drake",
+            Some("More Life"),
+        )
+        .is_none());
+    }
+
+    #[test]
     fn preserves_unicode_in_track_keys_for_multilingual_metadata() {
         assert_eq!(
             normalize_track_key("दिल से", "ए आर रहमान"),
@@ -1059,6 +1109,20 @@ lines:
         }]"#;
         assert!(parse_lrclib_search_payload(
             wrong_metadata,
+            Some(299.0),
+            "Passionfruit",
+            "Drake",
+        )
+        .is_none());
+
+        let substring_metadata = r#"[{
+            "trackName": "Passionfruit Tribute",
+            "artistName": "Drake",
+            "duration": 299.0,
+            "syncedLyrics": "[00:10.00]Wrong title substring"
+        }]"#;
+        assert!(parse_lrclib_search_payload(
+            substring_metadata,
             Some(299.0),
             "Passionfruit",
             "Drake",
