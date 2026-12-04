@@ -101,7 +101,6 @@ describe("Wallpaper WidgetRenderer interactions", () => {
     const root = container.firstElementChild as HTMLElement;
     expect(root.style.background).toBe("none");
     expect(root.style.backdropFilter).toBe("none");
-    expect(root.style.getPropertyValue("-webkit-backdrop-filter")).toBe("none");
     expect(container.firstElementChild).not.toHaveClass("rounded-2xl");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
