@@ -586,6 +586,38 @@ mod tests {
     }
 
     #[test]
+    fn preserves_non_latin_track_names_in_cache_keys() {
+        let key = normalize_track_key("दिल से", "A. R. Rahman");
+        assert!(key.contains("दिल"));
+        assert!(key.contains("रहमान"));
+        assert!(!key.trim().is_empty());
+    }
+
+    #[test]
+    fn prefers_word_synced_lyricsfile_from_lrclib() {
+        let payload = r#"{"hasWordSync":true,"lyricsfile":"version: '1.0'\\nmetadata:\\n  title: Song\\nlines:\\n  - text: Hello\\n    start_ms: 1000\\n    end_ms: 2000\\n    words:\\n      - text: Hello\\n        start_ms: 1000\\n        end_ms: 2000"}"#;
+        let parsed = parse_lrclib_payload(payload).expect("Lyricsfile should parse");
+        assert_eq!(parsed.1, "lrclib-word-synced");
+        assert!(parsed.0.contains("words:"));
+    }
+
+    #[test]
+    fn search_prefers_exact_track_and_artist_before_duration_only_matches() {
+        let search_json = r#"[
+            {"trackName":"Different Song","artistName":"Other Artist","duration":180.0,"syncedLyrics":"[00:01.00]Wrong"},
+            {"trackName":"Dil Se","artistName":"A R Rahman","duration":181.0,"hasWordSync":true,"lyricsfile":"version: '1.0'\\nlines:\\n  - text: Dil se\\n    start_ms: 1000"}
+        ]"#;
+        let hit = parse_lrclib_search_payload_for_track(
+            search_json,
+            Some(181.0),
+            Some("Dil Se"),
+            Some("A R Rahman"),
+        ).expect("exact track should match");
+        assert_eq!(hit.1, "lrclib-word-synced");
+        assert!(hit.0.contains("Dil se"));
+    }
+
+    #[test]
     fn scans_local_lrc_files_matching_artist_and_title() {
         let dir = std::env::temp_dir().join("atmos-lrc-test");
         let _ = std::fs::create_dir_all(&dir);
