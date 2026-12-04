@@ -87,7 +87,7 @@ export function WallpaperView() {
   );
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#09090B] select-none">
+    <div data-wallpaper-viewport className="fixed inset-0 h-full w-full overflow-hidden bg-[#09090B] select-none">
       {/* Full-Monitor GPU Shader & Particle Wallpaper */}
       <div className="pointer-events-none absolute inset-0">
         <SceneCanvas
