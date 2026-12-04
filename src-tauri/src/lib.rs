@@ -9,6 +9,7 @@ pub mod scene;
 pub mod state;
 pub mod storage;
 pub mod themes;
+pub mod updater;
 pub mod widgets;
 
 use crate::scene::SceneId;
@@ -260,6 +261,8 @@ pub fn run() {
             commands::activate_peach_license,
             commands::deactivate_peach_device,
             commands::revalidate_peach_license,
+            commands::check_for_app_updates,
+            commands::install_app_update,
         ]);
 
     let app = builder
