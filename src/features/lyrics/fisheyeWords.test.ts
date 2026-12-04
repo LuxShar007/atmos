@@ -5,7 +5,7 @@ import { getFisheyeVisualWords } from "./fisheyeWords";
 describe("Fisheye visual word timings", () => {
   it("splits ordinary line-timed LRC into visual words across the line duration", () => {
     const parsed = parseLrcContent(
-      "[00:01.00]Under neon, lights fade away\n[line-end:00:05.00]",
+      "[00:01.00]Under neon, lights fade away[line-end:00:05.00]",
     );
     const line = parsed.lines[0]!;
     expect(parsed.synced).toBe(true);
@@ -22,7 +22,7 @@ describe("Fisheye visual word timings", () => {
       "away",
     ]);
     expect(words[0]?.startMs).toBe(1000);
-    expect(words.at(-1)?.endMs).toBe(5000);
+    expect(words[words.length - 1]?.endMs).toBe(5000);
     expect(words.every((word) => word.endMs > word.startMs)).toBe(true);
     expect(words.every((word) => !word.explicitTiming)).toBe(true);
   });
@@ -43,8 +43,7 @@ describe("Fisheye visual word timings", () => {
     const parsed = parseLrcContent(
       [
         "[00:01.00]<00:01.00>First <00:01.50>timed<end:00:02.00>",
-        "[00:03.00]Second line has no word tags",
-        "[line-end:00:07.00]",
+        "[00:03.00]Second line has no word tags[line-end:00:07.00]",
       ].join("\n"),
     );
 
@@ -59,7 +58,7 @@ describe("Fisheye visual word timings", () => {
       "tags",
     ]);
     expect(getFisheyeVisualWords(parsed.lines[1]!)[0]?.startMs).toBe(3000);
-    expect(getFisheyeVisualWords(parsed.lines[1]!).at(-1)?.endMs).toBe(7000);
+    expect(getFisheyeVisualWords(parsed.lines[1]!)[getFisheyeVisualWords(parsed.lines[1]!).length - 1]?.endMs).toBe(7000);
   });
 
   it("handles a one-word lyric and Unicode text without producing invalid timing", () => {
