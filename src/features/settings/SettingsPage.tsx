@@ -139,7 +139,7 @@ export function SettingsPage({
           />
 
           <ToggleSwitch
-            label="Auto Beat-Orbit Edge Light on Playback"
+            label="Auto Perimeter Ray on Playback"
             checked={settings.autoEdgeLightOnPlayback}
             onChange={(autoEdgeLightOnPlayback) =>
               void onUpdateSettings({ autoEdgeLightOnPlayback })
