@@ -89,7 +89,7 @@ void main() {
     + vec3(1.0) * (spec1 * 0.95 + spec2);
 
   // Crystal transparency: clearer in center, luminous at rim & caustics
-  float alpha = clamp(0.46 + fresnel * 0.48 + caustic * 0.22 + spec1 * 0.45, 0.0, 0.96);
+  float alpha = clamp(0.66 + fresnel * 0.30 + caustic * 0.16 + spec1 * 0.24, 0.0, 0.98);
   float edgeAA = 1.0 - smoothstep(0.955, 1.0, r);
 
   outColor = vec4(color, alpha * edgeAA);
@@ -150,6 +150,7 @@ export function AtmosOrbCanvas({
       gl.shaderSource(sh, source);
       gl.compileShader(sh);
       if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error("[Atmos Orb] WebGL shader compilation failed.", gl.getShaderInfoLog(sh));
         gl.deleteShader(sh);
         return null;
       }
@@ -159,10 +160,6 @@ export function AtmosOrbCanvas({
     const vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
     const fs = compileShader(gl.FRAGMENT_SHADER, FRAG_SRC);
     if (!vs || !fs) {
-      console.error("[Atmos Orb] WebGL shader compilation failed.", {
-        vertex: vs ? null : gl.getShaderInfoLog(gl.createShader(gl.VERTEX_SHADER)!),
-        fragment: fs ? null : gl.getShaderInfoLog(gl.createShader(gl.FRAGMENT_SHADER)!),
-      });
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
       applyFallbackAppearance();
