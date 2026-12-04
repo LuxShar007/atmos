@@ -5,7 +5,7 @@ import { extractPaletteFromDataUrl } from "@/lib/colorExtractor";
 export type LivingClockMotif = "city-swing" | "heroic-skyline" | "stage-pulse" | "dreamscape";
 
 export function inferLivingClockMotif(title = "", artist = "", album = ""): LivingClockMotif {
-  const metadata = \`\${title} \${artist} \${album}\`.toLocaleLowerCase();
+  const metadata = (title + " " + artist + " " + album).toLocaleLowerCase();
   if (/(spider|swing|web|manhattan|city lights|skyline)/.test(metadata)) return "city-swing";
   if (/(avenger|superhero|hero|comic|marvel|dc comics|cinematic|soundtrack|motion picture)/.test(metadata)) return "heroic-skyline";
   if (/(the weeknd|hip.?hop|rap|dance|club|disco|funk|live performance)/.test(metadata)) return "stage-pulse";
@@ -20,7 +20,7 @@ const parseHex = (hex: string | undefined, fallback: RGB): RGB => {
   const n = Number.parseInt(clean, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
-const rgba = (c: RGB, a: number) => \`rgba(\${c[0]},\${c[1]},\${c[2]},\${Math.max(0,Math.min(1,a)).toFixed(3)})\`;
+const rgba = (c: RGB, a: number) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")";
 
 function drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, sway: number, color: RGB) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(sway);
