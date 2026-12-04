@@ -41,8 +41,8 @@ function splitVisualTokens(text: string): string[] {
   // Unspaced CJK/Thai scripts need grapheme fallback when ICU cannot segment
   // the text into words. Do not split a single Latin word into individual letters.
   const needsGraphemeFallback =
-    !/\\s/u.test(text) &&
-    /[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}\\p{Script=Thai}]/u.test(text);
+    !/\s/u.test(text) &&
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u.test(text);
   if (!needsGraphemeFallback) return [text];
 
   const graphemeSegmenter = createSegmenter("grapheme");
