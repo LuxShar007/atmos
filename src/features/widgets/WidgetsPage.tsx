@@ -617,13 +617,14 @@ export function WidgetsPage({
               <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
                 Showcase
               </div>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-5 gap-1">
                 {(
                   [
                     { id: "none", label: "Off" },
                     { id: "lyrics", label: "Lyrics" },
                     { id: "cover-art", label: "Cover" },
                     { id: "vinyl", label: "Vinyl" },
+                    { id: "living-clock", label: "Living" },
                   ] as ReadonlyArray<{ id: WallpaperShowcaseMode; label: string }>
                 ).map((opt) => {
                   const activeMode =

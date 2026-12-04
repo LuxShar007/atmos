@@ -226,7 +226,7 @@ export type WallpaperCoverStyle =
   | "oil-paint"
   | "crumpled-paper";
 
-export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl";
+export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "living-clock";
 
 export type AppFontStyle =
   | "sf-pro"

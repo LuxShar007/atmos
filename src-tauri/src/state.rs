@@ -345,7 +345,7 @@ impl AppState {
             guard.auto_edge_light_on_playback = auto_edge;
         }
         if let Some(showcase) = patch.wallpaper_showcase_mode {
-            if matches!(showcase.as_str(), "none" | "lyrics" | "cover-art" | "vinyl" | "video") {
+            if matches!(showcase.as_str(), "none" | "lyrics" | "cover-art" | "vinyl" | "living-clock") {
                 guard.wallpaper_showcase_mode = showcase;
             }
         }

@@ -5,6 +5,7 @@ import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
+import { AtmosLivingClock } from "@/features/wallpaper/AtmosLivingClock";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
@@ -299,6 +300,19 @@ export function WallpaperView() {
         <DesktopShowcaseView
           mode={effectiveShowcase}
           media={snapshot.media}
+          reducedMotion={settings.reducedMotion}
+          suspended={suspended}
+        />
+      )}
+
+      {effectiveShowcase === "living-clock" && (
+        <AtmosLivingClock
+          title={session?.title}
+          artist={session?.artist}
+          album={session?.album}
+          artworkDataUrl={snapshot.media.artworkDataUrl}
+          accentHex={activeTheme?.colors.accent}
+          highlightHex={activeTheme?.colors.highlight}
           reducedMotion={settings.reducedMotion}
           suspended={suspended}
         />

@@ -168,7 +168,7 @@ export function CompanionView() {
         : snapshot.settings.wallpaperShowLyrics
           ? "lyrics"
           : "none";
-    const order: WallpaperShowcaseMode[] = ["lyrics", "cover-art", "vinyl", "none"];
+    const order: WallpaperShowcaseMode[] = ["lyrics", "cover-art", "vinyl", "living-clock", "none"];
     const next = order[(order.indexOf(cur) + 1) % order.length]!;
     void updateSettings({
       wallpaperShowcaseMode: next,
@@ -518,12 +518,14 @@ export function CompanionView() {
                 <Disc3 className="h-3 w-3" />
                 {snapshot.settings.wallpaperShowcaseMode === "vinyl"
                   ? "Vinyl"
-                  : snapshot.settings.wallpaperShowcaseMode === "cover-art"
-                    ? "Cover"
-                    : snapshot.settings.wallpaperShowcaseMode === "lyrics" ||
-                        snapshot.settings.wallpaperShowLyrics
-                      ? "Lyrics"
-                      : "Stage"}
+                  : snapshot.settings.wallpaperShowcaseMode === "living-clock"
+                    ? "Living"
+                    : snapshot.settings.wallpaperShowcaseMode === "cover-art"
+                      ? "Cover"
+                      : snapshot.settings.wallpaperShowcaseMode === "lyrics" ||
+                          snapshot.settings.wallpaperShowLyrics
+                        ? "Lyrics"
+                        : "Stage"}
               </button>
               <button
                 type="button"
