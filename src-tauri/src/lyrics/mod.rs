@@ -245,6 +245,7 @@ pub fn parse_lrclib_search_payload(
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct LrcLibSearchItem {
+        lyricsfile: Option<String>,
         synced_lyrics: Option<String>,
         plain_lyrics: Option<String>,
         duration: Option<f64>,
@@ -256,7 +257,7 @@ pub fn parse_lrclib_search_payload(
     let has_any_duration = items.iter().any(|item| item.duration.is_some());
     let within_duration = |duration: Option<f64>| -> bool {
         match (duration, target_duration_secs) {
-            (Some(d), Some(t)) if t > 1.0 => (d - t).abs() <= 3.0_f64.max((t * 0.015).min(6.0)),
+            (Some(d), Some(t)) if t > 1.0 => (d - t).abs() <= 2.0,
             (None, Some(t)) if t > 1.0 => !has_any_duration,
             _ => true,
         }
@@ -269,37 +270,49 @@ pub fn parse_lrclib_search_payload(
         }
     };
 
-    let best_synced = items
+    let valid_items: Vec<_> = items
+        .iter()
+        .filter(|item| {
+            within_duration(item.duration)
+                && lookup_metadata_matches(target_title, item.track_name.as_deref())
+                && lookup_metadata_matches(target_artist, item.artist_name.as_deref())
+        })
+        .collect();
+
+    let best_word_synced = valid_items
         .iter()
         .filter_map(|item| {
-            let s = item.synced_lyrics.as_deref()?.trim();
-            if s.is_empty()
-                || !within_duration(item.duration)
-                || !lookup_metadata_matches(target_title, item.track_name.as_deref())
-                || !lookup_metadata_matches(target_artist, item.artist_name.as_deref())
-            {
-                return None;
-            }
-            Some((duration_penalty(item.duration), s.to_string()))
+            let yaml = item.lyricsfile.as_deref()?;
+            let converted = lyricsfile_to_lrc(yaml)?;
+            Some((duration_penalty(item.duration), converted))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some((_, lyrics)) = best_word_synced {
+        return Some((lyrics, "lrclib-lyricsfile"));
+    }
 
+    let best_synced = valid_items
+        .iter()
+        .filter_map(|item| {
+            let text = item.synced_lyrics.as_deref()?.trim();
+            if text.is_empty() {
+                return None;
+            }
+            Some((duration_penalty(item.duration), text.to_string()))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
     if let Some((_, text)) = best_synced {
         return Some((text, "lrclib-synced"));
     }
 
-    let best_plain = items
+    let best_plain = valid_items
         .iter()
         .filter_map(|item| {
-            let p = item.plain_lyrics.as_deref()?.trim();
-            if p.is_empty()
-                || !within_duration(item.duration)
-                || !lookup_metadata_matches(target_title, item.track_name.as_deref())
-                || !lookup_metadata_matches(target_artist, item.artist_name.as_deref())
-            {
+            let text = item.plain_lyrics.as_deref()?.trim();
+            if text.is_empty() {
                 return None;
             }
-            Some((duration_penalty(item.duration), p.to_string()))
+            Some((duration_penalty(item.duration), text.to_string()))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0));
 
@@ -523,8 +536,8 @@ pub fn fetch_lrclib_opt_in(
         Ok(Some(String::from_utf8_lossy(&body).to_string()))
     };
 
-    // Stage 1: Exact /api/get
-    let mut exact_path = format!("/api/get?track_name={}", percent_encode_query(clean_title));
+    // LRCLIB metadata cleanup for reliable search across streaming providers.
+    let _ = clean_title;
     if !artist.trim().is_empty() {
         exact_path.push_str("&artist_name=");
         exact_path.push_str(&percent_encode_query(artist.trim()));
@@ -536,24 +549,37 @@ pub fn fetch_lrclib_opt_in(
     if let Some(dur) = duration_secs.filter(|d| *d > 1.0) {
         exact_path.push_str(&format!("&duration={}", dur.round() as u64));
     }
-    if let Some(text) = send_get(&exact_path)? {
-        if let Some(hit) = parse_lrclib_payload(&text) {
-            return Ok(Some(hit));
+    let (norm_title, norm_artist) = clean_track_metadata(clean_title, artist);
+
+    // Stage 1: Exact /api/get. The endpoint requires both title and artist.
+    if !artist.trim().is_empty() {
+        let mut exact_path =
+            format!("/api/get?track_name={}", percent_encode_query(clean_title));
+        exact_path.push_str("&artist_name=");
+        exact_path.push_str(&percent_encode_query(artist.trim()));
+        if let Some(alb) = album.filter(|a| !a.trim().is_empty()) {
+            exact_path.push_str("&album_name=");
+            exact_path.push_str(&percent_encode_query(alb.trim()));
+        }
+        if let Some(dur) = duration_secs.filter(|d| *d > 1.0 && *d <= 3600.0) {
+            exact_path.push_str(&format!("&duration={}", dur.round() as u64));
+        }
+        if let Some(text) = send_get(&exact_path)? {
+            if let Some(hit) = parse_lrclib_payload(&text) {
+                return Ok(Some(hit));
+            }
         }
     }
 
-    // Stage 2: Cleaned title + artist on /api/get (without strict album/duration)
-    let (norm_title, norm_artist) = clean_track_metadata(clean_title, artist);
     if !norm_title.is_empty() {
-        let mut clean_get = format!("/api/get?track_name={}", percent_encode_query(&norm_title));
         if !norm_artist.is_empty() {
+            let mut clean_get =
+                format!("/api/get?track_name={}", percent_encode_query(&norm_title));
             clean_get.push_str("&artist_name=");
             clean_get.push_str(&percent_encode_query(&norm_artist));
-        }
-        if let Some(dur) = duration_secs.filter(|d| *d > 1.0) {
-            clean_get.push_str(&format!("&duration={}", dur.round() as u64));
-        }
-        if clean_get != exact_path {
+            if let Some(dur) = duration_secs.filter(|d| *d > 1.0 && *d <= 3600.0) {
+                clean_get.push_str(&format!("&duration={}", dur.round() as u64));
+            }
             if let Some(text) = send_get(&clean_get)? {
                 if let Some(hit) = parse_lrclib_payload(&text) {
                     return Ok(Some(hit));
@@ -729,6 +755,40 @@ lines:
     }
 
     #[test]
+    fn prefers_word_synced_lyricsfile_in_search_results() {
+        let yaml = r#"version: '1.0'
+metadata:
+  title: Example
+  artist: Artist
+lines:
+  - text: Hello world
+    start_ms: 1200
+    words:
+      - text: "Hello "
+        start_ms: 1200
+      - text: world
+        start_ms: 1900
+"#;
+        let payload = serde_json::json!([{
+            "trackName": "Example Song",
+            "artistName": "Example Artist",
+            "duration": 120.0,
+            "syncedLyrics": "[00:01.20]Hello world",
+            "lyricsfile": yaml,
+        }])
+        .to_string();
+        let (lyrics, source) = parse_lrclib_search_payload(
+            &payload,
+            Some(120.0),
+            "Example Song",
+            "Example Artist",
+        )
+        .expect("search payload should return lyrics");
+        assert_eq!(source, "lrclib-lyricsfile");
+        assert!(lyrics.contains("<00:01.90>world"));
+    }
+
+    #[test]
     fn scans_local_lrc_files_matching_artist_and_title() {
         let dir = std::env::temp_dir().join("atmos-lrc-test");
         let _ = std::fs::create_dir_all(&dir);
@@ -758,7 +818,7 @@ lines:
 
         let search_json = r#"[
             {"duration": 120.0, "syncedLyrics": "[00:05.00]Wrong cut", "plainLyrics": "Wrong"},
-            {"duration": 298.0, "syncedLyrics": "[00:10.00]Passionate from miles away", "plainLyrics": "Passionate"}
+            {"trackName":"Passionfruit","artistName":"Drake","duration":298.0,"syncedLyrics":"[00:10.00]Passionate from miles away","plainLyrics":"Passionate"}
         ]"#;
         let hit = parse_lrclib_search_payload(
             search_json,
