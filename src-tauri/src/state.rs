@@ -310,7 +310,7 @@ impl AppState {
             guard.companion_click_through = click_through;
         }
         if let Some(edge_light) = patch.screen_edge_light {
-            if matches!(edge_light.as_str(), "off" | "steady" | "beat-orbit") {
+            if matches!(edge_light.as_str(), "off" | "perimeter-ray") {
                 guard.screen_edge_light = edge_light;
             }
         }
