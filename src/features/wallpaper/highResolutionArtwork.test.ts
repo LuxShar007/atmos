@@ -75,6 +75,20 @@ describe("highResolutionArtwork", () => {
     ).toBeNull();
   });
 
+  it("rejects upgradeable artwork URLs outside Apple's CDN", () => {
+    expect(
+      findExactAlbumArtworkUrl(
+        [{
+          artistName: "Coldplay",
+          collectionName: "Parachutes",
+          artworkUrl100: "https://untrusted.example.com/image/100x100bb.jpg",
+        }],
+        "Coldplay",
+        "Parachutes",
+      ),
+    ).toBeNull();
+  });
+
   it("keeps exact Unicode metadata matching instead of fuzzy artist or album matches", () => {
     const results = [
       {
