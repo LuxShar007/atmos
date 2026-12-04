@@ -99,7 +99,7 @@ describe("Wallpaper WidgetRenderer interactions", () => {
     const clock = screen.getByRole("timer");
     expect(clock).toHaveTextContent(/^\d{2}:\d{2}$/);
     const root = container.firstElementChild as HTMLElement;
-    expect(root.style.background).toBe("transparent");
+    expect(root.style.background).toBe("none");
     expect(root.style.backdropFilter).toBe("none");
     expect(root.style.getPropertyValue("-webkit-backdrop-filter")).toBe("none");
     expect(container.firstElementChild).not.toHaveClass("rounded-2xl");
