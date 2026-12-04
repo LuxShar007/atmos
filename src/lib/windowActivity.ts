@@ -13,7 +13,6 @@ export function getCurrentWindowLabel(): string {
   const w = params.get("window");
   if (w === "companion") return "companion";
   if (w === "wallpaper") return "wallpaper";
-  if (w === "lockscreen") return "lockscreen";
   return "main";
 }
 
