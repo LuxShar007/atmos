@@ -551,7 +551,7 @@ export function LyricsStage({
         }
       }
 
-      if (clockAnchor.playing && parsed.synced && !reducedMotion && !suspended) {
+      if (clockAnchor.playing && evaluationLyrics.synced && !reducedMotion && !suspended) {
         rafId = requestAnimationFrame(updateVisualFrame);
       }
     };
