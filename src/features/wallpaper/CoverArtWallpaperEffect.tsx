@@ -28,7 +28,7 @@ uniform vec2 u_imgSize;
 uniform float u_time;
 uniform float u_bass;
 uniform float u_mid;
-uniform int u_mode; // 0=default-cover, 1=moving-cover, 2=animated-cover, 3=oil-paint, 4=crumpled-paper
+uniform int u_mode; // 0=fit, 1=move, 2=alive, 3=oil-paint, 4=crumpled-paper, 5=canvas
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -110,7 +110,9 @@ vec2 hash22(vec2 p) {
 // A Voronoi crease network gives the paper surface folded facets rather than
 // the old low-frequency cloudy shading.
 float paperFoldHeight(vec2 uv) {
-  vec2 p = uv * vec2(7.0, 5.4);
+  // Large, irregular facets imitate a physically crumpled sheet rather than
+  // a regular tiled emboss. Feature points are jittered independently per cell.
+  vec2 p = uv * vec2(5.4, 4.1);
   vec2 cell = floor(p);
   vec2 local = fract(p);
   float nearest = 10.0;
@@ -118,8 +120,9 @@ float paperFoldHeight(vec2 uv) {
 
   for (int y = -1; y <= 1; y++) {
     for (int x = -1; x <= 1; x++) {
-      vec2 id = cell + vec2(float(x), float(y));
-      vec2 feature = vec2(float(x), float(y)) + vec2(0.15) + hash22(id) * 0.70;
+      vec2 offset = vec2(float(x), float(y));
+      vec2 id = cell + offset;
+      vec2 feature = offset + vec2(0.12) + hash22(id) * 0.76;
       float d = length(feature - local);
       if (d < nearest) {
         secondNearest = nearest;
@@ -130,39 +133,42 @@ float paperFoldHeight(vec2 uv) {
     }
   }
 
-  float crease = exp(-max(0.0, secondNearest - nearest) * 15.0);
-  float broadFold = noise(p * 0.72 + vec2(2.3, 7.1)) * 0.12;
-  float paperTooth = noise(p * vec2(13.0, 10.0)) * 0.035;
-  return crease * 0.72 + broadFold + paperTooth;
+  float edgeGap = max(0.0, secondNearest - nearest);
+  float sharpCrease = 1.0 - smoothstep(0.012, 0.095, edgeGap);
+  float broadWrinkle = noise(p * 0.62 + vec2(2.3, 7.1)) * 0.26;
+  float crushedPlane = noise(p * vec2(0.42, 0.35) + vec2(8.7, 1.9)) * 0.19;
+  float paperTooth = noise(p * vec2(19.0, 15.0)) * 0.045;
+  return sharpCrease * 0.78 + broadWrinkle + crushedPlane + paperTooth;
 }
 
 // Mode 3: structure-aligned Kuwahara pigment blocks with directional bristles
 // and a restrained impasto relief pass.
 vec3 renderOilPaint(vec2 coverUv, vec2 px) {
-  // Compute luminance gradients for structure-aligned brushstroke tangent flow
-  float gx = luma(texture(u_tex, clamp(coverUv + vec2(px.x * 2.0, 0.0), 0.002, 0.998)).rgb)
-           - luma(texture(u_tex, clamp(coverUv - vec2(px.x * 2.0, 0.0), 0.002, 0.998)).rgb);
-  float gy = luma(texture(u_tex, clamp(coverUv + vec2(0.0, px.y * 2.0), 0.002, 0.998)).rgb)
-           - luma(texture(u_tex, clamp(coverUv - vec2(0.0, px.y * 2.0), 0.002, 0.998)).rgb);
-  float swirl = (noise(coverUv * 7.5 + vec2(u_time * 0.015, 0.0)) - 0.5) * 1.1;
-  float theta = atan(gy, gx) + 1.5707963 + swirl * 0.65;
+  // Detect image contours and align each stroke tangent to the local subject.
+  float gx = luma(texture(u_tex, clamp(coverUv + vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb)
+           - luma(texture(u_tex, clamp(coverUv - vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb);
+  float gy = luma(texture(u_tex, clamp(coverUv + vec2(0.0, px.y * 3.0), 0.002, 0.998)).rgb)
+           - luma(texture(u_tex, clamp(coverUv - vec2(0.0, px.y * 3.0), 0.002, 0.998)).rgb);
+  float directionNoise = noise(coverUv * 13.0 + vec2(2.4, 5.8)) - 0.5;
+  float theta = atan(gy, gx) + 1.5707963 + directionNoise * 0.7;
   float ct = cos(theta);
   float st = sin(theta);
   mat2 rot = mat2(ct, -st, st, ct);
 
-  // 4-quadrant oriented Kuwahara painterly filter (keeps ~92% subject clarity with real brush dabs)
+  // Larger source-pixel neighborhoods create visible pigment blocks and brush
+  // marks at 3K artwork resolution instead of an almost imperceptible softening.
   vec3 m[4];
   vec3 s[4];
   for (int q = 0; q < 4; q++) {
     m[q] = vec3(0.0);
     s[q] = vec3(0.0);
   }
-  vec2 stepUv = 5.5 / max(u_imgSize, vec2(64.0));
+  vec2 stepUv = 20.0 / max(u_imgSize, vec2(64.0));
   float counts = 0.0;
   for (int j = 0; j <= 2; j++) {
     for (int i = 0; i <= 2; i++) {
       if (i == 0 && j == 0) continue;
-      vec2 baseOff = vec2(float(i) * 1.25, float(j) * 0.62) * stepUv;
+      vec2 baseOff = vec2(float(i) * 1.35, float(j) * 0.82) * stepUv;
       vec2 o0 = rot * baseOff;
       vec2 o1 = rot * vec2(-baseOff.x, baseOff.y);
       vec2 o2 = rot * vec2(-baseOff.x, -baseOff.y);
@@ -185,48 +191,43 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px) {
   vec3 paintCol = texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
   for (int q = 0; q < 4; q++) {
     vec3 mean = m[q] / counts;
-    vec3 varVec = abs(s[q] / counts - mean * mean);
-    float var = varVec.r + varVec.g + varVec.b;
-    if (var < minVar) {
-      minVar = var;
+    vec3 variance = abs(s[q] / counts - mean * mean);
+    float score = variance.r + variance.g + variance.b;
+    if (score < minVar) {
+      minVar = score;
       paintCol = mean;
     }
   }
 
-  // Blend slightly with center sample so eyes/typography preserve crisp recognizable detail
-  vec3 origCol = texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
-  paintCol = mix(paintCol, origCol, 0.055);
-
-  // Boost rich oil pigment saturation slightly
+  vec3 source = texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
+  // Keep edges recognizable, but let the painterly region mean dominate.
+  paintCol = mix(paintCol, source, 0.018);
   float lum = luma(paintCol);
-  paintCol = mix(vec3(lum), paintCol, 1.32);
+  paintCol = mix(vec3(lum), paintCol, 1.38);
 
-  // 3D Impasto palette-knife ridge height + directional bristle & linen canvas weave
-  vec2 brushCoords = rot * (coverUv * u_imgSize) * vec2(0.045, 0.012);
-  float bristle = noise(brushCoords * vec2(0.22, 1.8)) * 0.58
-                + noise(brushCoords * vec2(0.48, 3.6)) * 0.28;
-  float bristleDx = noise(brushCoords + vec2(0.18, 0.0)) - bristle;
-  float bristleDy = noise(brushCoords + vec2(0.0, 0.18)) - bristle;
-  float canvasWeave = sin(coverUv.x * u_imgSize.x * 0.58)
-                    * sin(coverUv.y * u_imgSize.y * 0.58) * 0.025;
-
+  // Directional bristle texture and raised impasto ridges are sampled in
+  // source-image space, so their scale remains consistent across monitor sizes.
+  vec2 brushCoords = rot * (coverUv * u_imgSize) * vec2(0.075, 0.022);
+  float bristle = noise(brushCoords * vec2(0.24, 1.8)) * 0.55
+                + noise(brushCoords * vec2(0.52, 3.8)) * 0.32;
+  float bristleDx = noise(brushCoords + vec2(0.22, 0.0)) - bristle;
+  float bristleDy = noise(brushCoords + vec2(0.0, 0.22)) - bristle;
+  float canvasWeave = sin(coverUv.x * u_imgSize.x * 0.42)
+                    * sin(coverUv.y * u_imgSize.y * 0.42) * 0.035;
   vec3 normal = normalize(vec3(
-    -(gx * 3.6 + bristleDx * 3.1),
-    -(gy * 3.6 + bristleDy * 3.1),
+    -(gx * 3.2 + bristleDx * 4.4),
+    -(gy * 3.2 + bristleDy * 4.4),
     1.0
   ));
-  vec3 lightDir = normalize(vec3(
-    -0.48,
-    0.62,
-    0.78
-  ));
+  vec3 lightDir = normalize(vec3(-0.48, 0.62, 0.78));
   vec3 halfVec = normalize(lightDir + vec3(0.0, 0.0, 1.0));
-  float diff = clamp(dot(normal, lightDir), 0.35, 1.25);
-  float spec = pow(max(0.0, dot(normal, halfVec)), 24.0) * (0.28 + u_bass * 0.12);
-  float pigment = 0.96 + (noise(brushCoords * 2.4) - 0.5) * 0.07;
+  float diffuse = clamp(dot(normal, lightDir), 0.22, 1.25);
+  float specular = pow(max(0.0, dot(normal, halfVec)), 20.0) * (0.34 + u_bass * 0.12);
+  float pigment = 0.94 + (noise(brushCoords * 2.1) - 0.5) * 0.11;
+  float ridges = (bristle - 0.4) * 0.055;
 
-  return clamp(paintCol * pigment * (0.70 + diff * 0.38 + canvasWeave)
-    + vec3(1.0, 0.93, 0.78) * spec, 0.0, 1.0);
+  return clamp(paintCol * pigment * (0.58 + diffuse * 0.48 + canvasWeave + ridges)
+    + vec3(1.0, 0.92, 0.79) * specular, 0.0, 1.0);
 }
 
 void main() {
@@ -252,14 +253,16 @@ void main() {
     vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.995);
     vec2 imageUv = clamp(contained.xy, 0.0, 1.0);
     vec3 base = texture(u_tex, imageUv).rgb;
-    float sweepPosition = fract(u_time * 0.075);
-    float sweepDelta = (imageUv.x - sweepPosition) * 19.0;
+    float sweepPosition = fract(u_time * 0.095);
+    float sweepDelta = (imageUv.x * 0.82 + imageUv.y * 0.18 - sweepPosition) * 15.0;
     float sweep = exp(-(sweepDelta * sweepDelta));
-    float wave = 0.5 + 0.5 * sin(imageUv.y * 15.0 - u_time * 1.35
-                                + noise(imageUv * 6.0) * 2.2);
-    float internalGlow = sweep * (0.08 + wave * 0.08 + u_bass * 0.09);
-    vec3 moved = base * (1.0 + internalGlow * 0.45)
-               + vec3(0.75, 0.83, 1.0) * internalGlow;
+    float wave = 0.5 + 0.5 * sin(imageUv.y * 17.0 - u_time * 1.55
+                                + noise(imageUv * 7.5) * 2.4);
+    float ribbon = sweep * (0.16 + wave * 0.12 + u_bass * 0.10);
+    float shimmer = pow(max(0.0, sin(imageUv.y * 31.0 - u_time * 2.0)), 12.0) * sweep;
+    vec3 moved = base * (1.0 + ribbon * 0.55)
+               + vec3(0.72, 0.82, 1.0) * ribbon
+               + vec3(0.96, 0.94, 0.86) * shimmer * 0.08;
     vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
     float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
     outColor = vec4(mix(backdrop, clamp(moved, 0.0, 1.0), mask), 1.0);
@@ -294,13 +297,34 @@ void main() {
   }
 
   if (u_mode == 3) {
-    // OIL PAINT: paint the complete cover, not a cover-cropped screen sample.
+    // OIL PAINT: the brush footprint is evaluated in original artwork pixels.
     vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.995);
     vec2 imageUv = clamp(contained.xy, 0.002, 0.998);
     vec3 oil = renderOilPaint(imageUv, 1.0 / max(u_imgSize, vec2(64.0)));
     vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
     float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
     outColor = vec4(mix(backdrop, oil, mask), 1.0);
+    return;
+  }
+
+  if (u_mode == 5) {
+    // CANVAS: a seamless procedural motion pass. The cover stays fixed while
+    // soft stage lights and a narrow diagonal highlight travel within its edges.
+    vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.995);
+    vec2 imageUv = clamp(contained.xy, 0.0, 1.0);
+    vec3 base = texture(u_tex, imageUv).rgb;
+    float loopPhase = fract(u_time * 0.055);
+    float diagonal = imageUv.x * 0.72 + imageUv.y * 0.28;
+    float beam = exp(-pow((diagonal - loopPhase) * 10.5, 2.0));
+    float ambient = 0.5 + 0.5 * sin(imageUv.y * 9.0 - u_time * 0.42
+                                  + noise(imageUv * 5.5) * 1.3);
+    float glow = beam * (0.12 + ambient * 0.09 + u_bass * 0.07);
+    float grain = (noise(imageUv * u_imgSize * 0.035 + vec2(u_time * 0.01)) - 0.5) * 0.012;
+    vec3 cinematic = base * (1.0 + glow * 0.32) + vec3(0.82, 0.88, 1.0) * glow;
+    cinematic += vec3(grain);
+    vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
+    float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
+    outColor = vec4(mix(backdrop, clamp(cinematic, 0.0, 1.0), mask), 1.0);
     return;
   }
 
@@ -312,16 +336,19 @@ void main() {
 
   float foldHeight = paperFoldHeight(imageUv);
   vec2 foldGradient = vec2(dFdx(foldHeight), dFdy(foldHeight));
-  vec3 paperNormal = normalize(vec3(-foldGradient * 95.0, 1.0));
-  vec3 paperLight = normalize(vec3(-0.58, 0.72, 0.68));
+  vec2 paperWarp = clamp(imageUv + foldGradient * 0.0012, 0.002, 0.998);
+  source = texture(u_tex, paperWarp).rgb;
+  vec3 paperNormal = normalize(vec3(-foldGradient * 145.0, 1.0));
+  vec3 paperLight = normalize(vec3(-0.64, 0.73, 0.62));
   float diffuse = max(0.0, dot(paperNormal, paperLight));
-  float ridge = smoothstep(0.46, 0.78, foldHeight);
-  float valley = smoothstep(0.16, 0.34, foldHeight) * (1.0 - ridge);
-  float fibre = noise(imageUv * u_imgSize * 0.62) - 0.5;
-  vec3 paperTint = mix(source, vec3(0.91, 0.88, 0.80), 0.055);
-  vec3 folded = paperTint * (0.63 + diffuse * 0.48 - valley * 0.18);
-  folded += vec3(1.0, 0.97, 0.88) * ridge * 0.095;
-  folded += vec3(fibre * 0.035);
+  float ridge = smoothstep(0.72, 1.02, foldHeight);
+  float valley = 1.0 - smoothstep(0.08, 0.33, foldHeight);
+  float fibre = noise(imageUv * u_imgSize * 0.72) - 0.5;
+  float fineFibre = noise(imageUv * u_imgSize * 1.8) - 0.5;
+  vec3 paperTint = mix(source, vec3(0.93, 0.90, 0.83), 0.065);
+  vec3 folded = paperTint * (0.46 + diffuse * 0.70 - valley * 0.28);
+  folded += vec3(1.0, 0.98, 0.90) * ridge * 0.18;
+  folded += vec3((fibre * 0.045) + (fineFibre * 0.016));
   vec3 backdrop = expandedArtworkBackdrop(contained.xy, texUv);
   float mask = 1.0 - smoothstep(-0.002, 0.004, contained.z);
   outColor = vec4(mix(backdrop, clamp(folded, 0.0, 1.0), mask), 1.0);
@@ -339,6 +366,8 @@ export function wallpaperStyleToShaderMode(mode: WallpaperCoverStyle): number {
       return 3;
     case "crumpled-paper":
       return 4;
+    case "canvas":
+      return 5;
     default:
       return 0;
   }
@@ -518,7 +547,7 @@ export function CoverArtWallpaperEffect({
         !imageReady ||
         (!reducedMotion &&
           !suspended &&
-          (styleMode === "moving-cover" || styleMode === "animated-cover"));
+          (styleMode === "moving-cover" || styleMode === "animated-cover" || styleMode === "canvas"));
       if (needsContinuous) {
         rafId = requestAnimationFrame(render);
       }
