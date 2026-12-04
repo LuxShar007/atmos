@@ -138,8 +138,8 @@ fn format_lrc_tag(ms: i64, left: char, right: char) -> String {
     let safe_ms = ms.max(0);
     let minutes = safe_ms / 60_000;
     let seconds = (safe_ms % 60_000) / 1_000;
-    let centiseconds = (safe_ms % 1_000) / 10;
-    format!("{left}{minutes:02}:{seconds:02}.{centiseconds:02}{right}")
+    let milliseconds = safe_ms % 1_000;
+    format!("{left}{minutes:02}:{seconds:02}.{milliseconds:03}{right}")
 }
 
 /// Convert LRCLIB's structured Lyricsfile YAML into enhanced LRC so the existing
@@ -536,19 +536,7 @@ pub fn fetch_lrclib_opt_in(
         Ok(Some(String::from_utf8_lossy(&body).to_string()))
     };
 
-    // LRCLIB metadata cleanup for reliable search across streaming providers.
-    let _ = clean_title;
-    if !artist.trim().is_empty() {
-        exact_path.push_str("&artist_name=");
-        exact_path.push_str(&percent_encode_query(artist.trim()));
-    }
-    if let Some(alb) = album.filter(|a| !a.trim().is_empty()) {
-        exact_path.push_str("&album_name=");
-        exact_path.push_str(&percent_encode_query(alb.trim()));
-    }
-    if let Some(dur) = duration_secs.filter(|d| *d > 1.0) {
-        exact_path.push_str(&format!("&duration={}", dur.round() as u64));
-    }
+    // Clean streaming metadata for reliable lookup across media providers.
     let (norm_title, norm_artist) = clean_track_metadata(clean_title, artist);
 
     // Stage 1: Exact /api/get. The endpoint requires both title and artist.
@@ -652,9 +640,9 @@ lines:
         end_ms: 2800
 "#;
         let lrc = lyricsfile_to_lrc(yaml).expect("valid Lyricsfile should convert");
-        assert!(lrc.contains("[00:01.20]"));
-        assert!(lrc.contains("<00:01.20>Hello "));
-        assert!(lrc.contains("<00:01.90>world"));
+        assert!(lrc.contains("[00:01.200]"));
+        assert!(lrc.contains("<00:01.200>Hello "));
+        assert!(lrc.contains("<00:01.900>world"));
     }
 
     #[test]
@@ -697,7 +685,7 @@ lines:
         .to_string();
         let (lyrics, source) = parse_lrclib_payload(&payload).expect("payload should parse");
         assert_eq!(source, "lrclib-lyricsfile");
-        assert!(lyrics.contains("<00:01.90>world"));
+        assert!(lyrics.contains("<00:01.900>world"));
     }
 
     #[test]
