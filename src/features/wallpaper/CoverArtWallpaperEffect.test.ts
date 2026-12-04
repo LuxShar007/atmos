@@ -3,7 +3,7 @@ import type { WallpaperCoverStyle } from "@/types/contracts";
 import {
   getWallpaperCanvasSize,
   wallpaperStyleToShaderMode,
-} from "./CoverArtWallpaperEffect";
+} from "./wallpaperShaderUtils";
 
 describe("CoverArtWallpaperEffect", () => {
   it.each([
