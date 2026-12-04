@@ -438,6 +438,7 @@ pub fn toggle_companion_internal(
 
         #[cfg(windows)]
         {
+            crate::platform::windows::windows_window::set_companion_hit_region(&win);
             crate::platform::windows::windows_window::show_without_activating(&win);
             crate::platform::windows::windows_window::set_companion_click_through(
                 &win,
