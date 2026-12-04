@@ -7,7 +7,7 @@ const { resolveArtworkMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("./highResolutionArtwork", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./highResolutionArtwork")>();
+  const actual = await importOriginal();
   return {
     ...actual,
     resolveHighResolutionArtwork: resolveArtworkMock,
@@ -95,7 +95,7 @@ describe("useHighResolutionArtwork", () => {
     rerender({ media: createMedia("Artist Two", "Album Two", secondOriginal) });
     await waitFor(() => expect(resolveArtworkMock).toHaveBeenCalledTimes(2));
 
-    await act(async () => {
+    act(() => {
       resolveFirst?.("data:image/png;base64,stale");
     });
 
