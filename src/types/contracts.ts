@@ -267,7 +267,6 @@ export interface AppSettings {
   appFontFamily: AppFontStyle;
   autoEdgeLightOnPlayback: boolean;
   wallpaperShowcaseMode: WallpaperShowcaseMode;
-  wallpaperYoutubeVideoUrl: string;
   launchOnStartup: boolean;
   wallpaperEditMode: boolean;
 }
