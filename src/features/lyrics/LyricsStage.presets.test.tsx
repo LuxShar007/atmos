@@ -60,7 +60,7 @@ describe("desktop lyrics motion presets", () => {
       );
 
       await waitFor(() => expect(queuedFrames.length).toBeGreaterThan(0));
-      await act(async () => {
+      act(() => {
         const frameCallbacks = queuedFrames.splice(0);
         for (const callback of frameCallbacks) callback(1_600);
       });
