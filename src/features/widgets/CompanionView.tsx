@@ -16,6 +16,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosOrbCanvas } from "@/features/widgets/AtmosOrbCanvas";
+import { getCompanionWindowSize } from "./companionWindowLayout";
 import { SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
@@ -77,17 +78,11 @@ export function CompanionView() {
 
         const panelHeight = expanded
           ? Math.max(
-              300,
               panelRef.current?.scrollHeight ?? 0,
               Math.ceil(panelRef.current?.getBoundingClientRect().height ?? 0),
             )
           : 0;
-        const targetWidth = expanded ? 424 : miniDotWindow ? 40 : 88;
-        const targetHeight = expanded
-          ? Math.ceil(88 + panelHeight + 8)
-          : miniDotWindow
-            ? 40
-            : 88;
+        const targetSize = getCompanionWindowSize(expanded, miniDotWindow, panelHeight);
         const safeScale = Math.max(0.1, scale);
         const currentLeft = position.x / safeScale;
         const currentTop = position.y / safeScale;
@@ -95,9 +90,9 @@ export function CompanionView() {
         const centerX = currentLeft + currentWidth / 2;
 
         // These calls are explicitly granted by capabilities/companion.json.
-        await win.setSize(new LogicalSize(targetWidth, targetHeight));
+        await win.setSize(new LogicalSize(targetSize.width, targetSize.height));
         if (disposed) return;
-        await win.setPosition(new LogicalPosition(centerX - targetWidth / 2, currentTop));
+        await win.setPosition(new LogicalPosition(centerX - targetSize.width / 2, currentTop));
       } catch (error) {
         console.error("[Atmos Orb] Could not resize its native window.", error);
       }
