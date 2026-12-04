@@ -4,16 +4,14 @@ import {
   AppWindow,
   Home,
   LayoutGrid,
-  Lock,
-  Minus,
+src/app/MainApp.tsx  Minus,
   Monitor,
   Music2,
   Palette,
   Search,
   Settings,
   Sparkles,
-  Square,
-  X,
+src/app/MainApp.tsx  X,
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -112,7 +110,6 @@ export function MainApp() {
     updateSettings,
     toggleCompanion,
     toggleWallpaper,
-    toggleLockscreen,
     clearError,
   } = useAtmosApp();
 
@@ -159,7 +156,6 @@ export function MainApp() {
           onUpdateSettings={(patch) => void updateSettings(patch)}
           onToggleWallpaper={() => void toggleWallpaper()}
           onToggleCompanion={() => void toggleCompanion()}
-          onToggleLockscreen={() => void toggleLockscreen(true)}
         />
       </Suspense>
 
@@ -222,14 +218,7 @@ export function MainApp() {
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
-          <button
-            type="button"
-            aria-label="Maximize window"
-            onClick={() => isDesktopRuntime() && void getCurrentWindow().toggleMaximize()}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 transition-colors hover:bg-white/[0.08] hover:text-white"
-          >
-            <Square className="h-3 w-3" />
-          </button>
+
           <button
             type="button"
             aria-label="Close window"
@@ -354,20 +343,7 @@ export function MainApp() {
             />
           </button>
 
-          <button
-            type="button"
-            title="Lock Screen"
-            aria-label="Lock Screen"
-            onClick={() => void toggleLockscreen(true)}
-            className="atmos-accent-ring flex w-full cursor-pointer items-center justify-center lg:justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2 lg:px-3 py-2.5 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
-          >
-            <div className="flex items-center gap-2.5">
-              <Lock className="h-4 w-4 shrink-0 text-[var(--atmos-highlight)]" />
-              <span className="hidden lg:inline text-[12px] font-medium text-[var(--atmos-text-primary)]">
-                Lock Screen
-              </span>
-            </div>
-          </button>
+
         </div>
       </motion.aside>
 
@@ -404,7 +380,6 @@ export function MainApp() {
                 onTogglePulse={(enabled) => void togglePulse(enabled)}
                 onToggleCompanion={() => void toggleCompanion()}
                 onToggleWallpaper={() => void toggleWallpaper()}
-                onToggleLockscreen={() => void toggleLockscreen(true)}
               />
             )}
             {activeTab === "atmosphere" && (
@@ -446,7 +421,6 @@ export function MainApp() {
                 onControlMedia={(action) => void controlMedia(action)}
                 onToggleCompanion={toggleCompanion}
                 onToggleWallpaper={toggleWallpaper}
-                onToggleLockscreen={() => toggleLockscreen(true)}
                 onUpdateSettings={updateSettings}
               />
             )}
