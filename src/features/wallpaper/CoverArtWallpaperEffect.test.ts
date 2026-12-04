@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import type { WallpaperCoverStyle } from "@/types/contracts";
+import {
+  getWallpaperCanvasSize,
+  wallpaperStyleToShaderMode,
+} from "./CoverArtWallpaperEffect";
+
+describe("CoverArtWallpaperEffect", () => {
+  it.each([
+    ["default-cover", 0],
+    ["moving-cover", 1],
+    ["animated-cover", 2],
+    ["oil-paint", 3],
+    ["crumpled-paper", 4],
+  ] as const)("maps %s to its distinct shader mode", (style, expectedMode) => {
+    expect(wallpaperStyleToShaderMode(style as WallpaperCoverStyle)).toBe(expectedMode);
+  });
+
+  it("renders a 4K backing store from a 1080p logical display at 2x DPI", () => {
+    expect(getWallpaperCanvasSize(1920, 1080, 2)).toEqual({
+      width: 3840,
+      height: 2160,
+      dpr: 2,
+    });
+  });
+
+  it("caps high-density 4K displays to a 3840px maximum backing-store edge", () => {
+    expect(getWallpaperCanvasSize(3840, 2160, 2)).toEqual({
+      width: 3840,
+      height: 2160,
+      dpr: 1,
+    });
+  });
+
+  it("preserves aspect ratio and caps ultrawide output without stretching", () => {
+    const result = getWallpaperCanvasSize(3440, 1440, 2);
+    expect(result.width).toBe(3840);
+    expect(result.height).toBe(1607);
+    expect(result.dpr).toBeCloseTo(3840 / 3440);
+  });
+
+  it("uses safe fallback dimensions for invalid display metrics", () => {
+    expect(getWallpaperCanvasSize(0, Number.NaN, Number.NaN)).toEqual({
+      width: 1,
+      height: 1,
+      dpr: 1,
+    });
+  });
+});
