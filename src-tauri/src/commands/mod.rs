@@ -549,37 +549,49 @@ pub fn resolve_monitor_bounds(
     })
 }
 
+fn physical_monitor_rect(x: i32, y: i32, width: u32, height: u32) -> PhysicalMonitorRect {
+    PhysicalMonitorRect {
+        x,
+        y,
+        width: width.max(320),
+        height: height.max(240),
+    }
+}
+
 fn resolve_app_wallpaper_bounds(
     app: &AppHandle,
     requested_index: Option<usize>,
 ) -> PhysicalMonitorRect {
-    let primary_name = app
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .and_then(|m| m.name().cloned());
+    let primary = app.primary_monitor().ok().flatten();
     let list = app.available_monitors().unwrap_or_default();
-    let mut primary_index = None;
     let rects: Vec<PhysicalMonitorRect> = list
-        .into_iter()
-        .enumerate()
-        .map(|(idx, mon)| {
-            if primary_index.is_none() && primary_name.as_deref() == mon.name().map(|s| s.as_str())
-            {
-                primary_index = Some(idx);
-            }
-            let pos = mon.position();
-            let size = mon.size();
-            PhysicalMonitorRect {
-                x: pos.x,
-                y: pos.y,
-                width: size.width.max(320),
-                height: size.height.max(240),
-            }
+        .iter()
+        .map(|monitor| {
+            let position = monitor.position();
+            let size = monitor.size();
+            physical_monitor_rect(position.x, position.y, size.width, size.height)
         })
         .collect();
 
-    resolve_monitor_bounds(&rects, requested_index, primary_index)
+    // Only use an indexed display when the user explicitly selected one.
+    // Otherwise use the OS primary monitor directly, not list order or a possibly
+    // missing/duplicated monitor name. Sizes returned here are physical pixels.
+    if let Some(index) = requested_index {
+        if let Some(selected) = rects.get(index) {
+            return *selected;
+        }
+    }
+    if let Some(primary) = primary {
+        let position = primary.position();
+        let size = primary.size();
+        return physical_monitor_rect(position.x, position.y, size.width, size.height);
+    }
+    rects.first().copied().unwrap_or(PhysicalMonitorRect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+    })
 }
 
 #[tauri::command]
@@ -885,6 +897,19 @@ mod tests {
         assert_eq!(lyrics_quality("lrclib-synced", "[00:01.00]Hello"), 3);
         assert_eq!(lyrics_quality("local:/music/song.lrc", "[00:01.00]Hello"), 2);
         assert_eq!(lyrics_quality("lrclib-plain", "Hello"), 1);
+    }
+
+    #[test]
+    fn preserves_primary_monitor_physical_1080p_dimensions() {
+        assert_eq!(
+            physical_monitor_rect(0, 0, 1920, 1080),
+            PhysicalMonitorRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080,
+            }
+        );
     }
 
     #[test]
