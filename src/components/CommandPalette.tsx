@@ -90,22 +90,14 @@ export function CommandPalette({
         run: () => onUpdateSettings({ companionMiniDot: !snapshot.settings.companionMiniDot }),
       },
       {
-        id: "edge-orbit",
-        group: "Edge Light",
-        label: "Screen Edge Light: Beat Orbit",
-        run: () => onUpdateSettings({ screenEdgeLight: "beat-orbit" }),
-      },
-      {
-        id: "edge-steady",
-        group: "Edge Light",
-        label: "Screen Edge Light: Steady Glow",
-        run: () => onUpdateSettings({ screenEdgeLight: "steady" }),
-      },
-      {
-        id: "edge-off",
-        group: "Edge Light",
-        label: "Screen Edge Light: Off",
-        run: () => onUpdateSettings({ screenEdgeLight: "off" }),
+        id: "edge-ray",
+        group: "Screen Perimeter",
+        label: snapshot.settings.screenEdgeLight === "off"
+          ? "Turn On Perimeter Ray"
+          : "Turn Off Perimeter Ray",
+        run: () => onUpdateSettings({
+          screenEdgeLight: snapshot.settings.screenEdgeLight === "off" ? "beat-orbit" : "off",
+        }),
       },
     ];
 
