@@ -138,9 +138,30 @@ pub fn parse_lrclib_payload(body: &str) -> Option<(String, &'static str)> {
 
 /// Parses an LRCLIB `/api/search` array response, preferring synced lyrics
 /// whose duration is closest to `target_duration_secs`.
+fn normalize_lookup_field(raw: &str) -> String {
+    raw.to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
+
+fn lookup_metadata_matches(expected: &str, actual: Option<&str>) -> bool {
+    let expected = normalize_lookup_field(expected);
+    let Some(actual) = actual else { return true };
+    let actual = normalize_lookup_field(actual);
+    if expected.is_empty() || actual.is_empty() {
+        return true;
+    }
+    expected == actual
+        || (expected.chars().count() >= 5 && actual.contains(&expected))
+        || (actual.chars().count() >= 5 && expected.contains(&actual))
+}
+
 pub fn parse_lrclib_search_payload(
     body: &str,
     target_duration_secs: Option<f64>,
+    target_title: &str,
+    target_artist: &str,
 ) -> Option<(String, &'static str)> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -148,13 +169,15 @@ pub fn parse_lrclib_search_payload(
         synced_lyrics: Option<String>,
         plain_lyrics: Option<String>,
         duration: Option<f64>,
+        track_name: Option<String>,
+        artist_name: Option<String>,
     }
 
     let items: Vec<LrcLibSearchItem> = serde_json::from_str(body).ok()?;
     let has_any_duration = items.iter().any(|item| item.duration.is_some());
     let within_duration = |duration: Option<f64>| -> bool {
         match (duration, target_duration_secs) {
-            (Some(d), Some(t)) if t > 1.0 => (d - t).abs() <= 8.0_f64.max(t * 0.04),
+            (Some(d), Some(t)) if t > 1.0 => (d - t).abs() <= 3.0_f64.max((t * 0.015).min(6.0)),
             (None, Some(t)) if t > 1.0 => !has_any_duration,
             _ => true,
         }
@@ -171,7 +194,11 @@ pub fn parse_lrclib_search_payload(
         .iter()
         .filter_map(|item| {
             let s = item.synced_lyrics.as_deref()?.trim();
-            if s.is_empty() || !within_duration(item.duration) {
+            if s.is_empty()
+                || !within_duration(item.duration)
+                || !lookup_metadata_matches(target_title, item.track_name.as_deref())
+                || !lookup_metadata_matches(target_artist, item.artist_name.as_deref())
+            {
                 return None;
             }
             Some((duration_penalty(item.duration), s.to_string()))
@@ -186,7 +213,11 @@ pub fn parse_lrclib_search_payload(
         .iter()
         .filter_map(|item| {
             let p = item.plain_lyrics.as_deref()?.trim();
-            if p.is_empty() || !within_duration(item.duration) {
+            if p.is_empty()
+                || !within_duration(item.duration)
+                || !lookup_metadata_matches(target_title, item.track_name.as_deref())
+                || !lookup_metadata_matches(target_artist, item.artist_name.as_deref())
+            {
                 return None;
             }
             Some((duration_penalty(item.duration), p.to_string()))
@@ -274,11 +305,18 @@ pub fn fetch_lrclib_opt_in(
     use std::ptr::null_mut;
     use windows::core::PCWSTR;
     use windows::Win32::Networking::WinHttp::{
-        WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
-        WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
-        WinHttpSendRequest, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE,
-        WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
+        WinHttpAddRequestHeaders, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen,
+        WinHttpOpenRequest, WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData,
+        WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
+        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ADDREQ_FLAG_ADD,
+        WINHTTP_ADDREQ_FLAG_REPLACE, WINHTTP_FLAG_SECURE, WINHTTP_QUERY_FLAG_NUMBER,
+        WINHTTP_QUERY_STATUS_CODE,
     };
+    use std::sync::{Mutex, OnceLock};
+    use std::time::Duration;
+
+    // Serialize all app lookups and leave a small gap between requests; LRCLIB now
+    // rate-limits more strictly and asks clients to identify themselves.
 
     struct HandleGuard(*mut c_void);
     impl Drop for HandleGuard {
@@ -300,8 +338,16 @@ pub fn fetch_lrclib_opt_in(
         return Ok(None);
     }
 
+    static LRCLIB_REQUEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
     let send_get = |path: &str| -> Result<Option<String>, String> {
-        let agent_w = to_wide("AtmosDesktop/0.1.0");
+        let _request_guard = LRCLIB_REQUEST_LOCK
+            .get_or_init(|| Mutex::new(()))
+            .lock()
+            .map_err(|_| "LRCLIB request lock was poisoned.".to_string())?;
+        std::thread::sleep(Duration::from_millis(250));
+
+        let agent_w = to_wide("AtmosDesktop/1.0.0");
         let host_w = to_wide("lrclib.net");
         let verb_w = to_wide("GET");
         let path_w = to_wide(path);
@@ -319,6 +365,7 @@ pub fn fetch_lrclib_opt_in(
             return Err("Unable to initialize Windows HTTP session for lyrics lookup.".into());
         }
         let _session = HandleGuard(session_raw);
+        let _ = unsafe { WinHttpSetTimeouts(session_raw, 5_000, 5_000, 10_000, 15_000) };
 
         let connect_raw = unsafe { WinHttpConnect(session_raw, PCWSTR(host_w.as_ptr()), 443, 0) };
         if connect_raw.is_null() {
@@ -341,6 +388,21 @@ pub fn fetch_lrclib_opt_in(
             return Err("Unable to prepare HTTPS lyrics lookup request.".into());
         }
         let _request = HandleGuard(request_raw);
+        let client_header = to_wide(
+            "Lrclib-Client: AtmosDesktop/1.0.0 (https://github.com/LuxShar007/atmos)\\r\\n",
+        );
+        if unsafe {
+            WinHttpAddRequestHeaders(
+                request_raw,
+                PCWSTR(client_header.as_ptr()),
+                (client_header.len() - 1) as u32,
+                WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE,
+            )
+        }
+        .is_err()
+        {
+            return Err("Unable to identify Atmos to the LRCLIB service.".into());
+        }
 
         if unsafe { WinHttpSendRequest(request_raw, None, None, 0, 0, 0) }.is_err() {
             return Err("Network request to lrclib.net failed.".into());
@@ -445,7 +507,7 @@ pub fn fetch_lrclib_opt_in(
             search_path.push_str(&percent_encode_query(&norm_artist));
         }
         if let Some(text) = send_get(&search_path)? {
-            if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs) {
+            if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs, &norm_title, &norm_artist) {
                 return Ok(Some(hit));
             }
         }
@@ -556,8 +618,28 @@ mod tests {
             {"duration": 120.0, "syncedLyrics": "[00:05.00]Wrong cut", "plainLyrics": "Wrong"},
             {"duration": 298.0, "syncedLyrics": "[00:10.00]Passionate from miles away", "plainLyrics": "Passionate"}
         ]"#;
-        let hit = parse_lrclib_search_payload(search_json, Some(299.0)).expect("match closest");
+        let hit = parse_lrclib_search_payload(
+            search_json,
+            Some(299.0),
+            "Passionfruit",
+            "Drake",
+        )
+        .expect("match closest");
         assert_eq!(hit.1, "lrclib-synced");
         assert!(hit.0.contains("Passionate from miles away"));
+
+        let wrong_metadata = r#"[{
+            "trackName": "A different song",
+            "artistName": "A different artist",
+            "duration": 299.0,
+            "syncedLyrics": "[00:10.00]Wrong match"
+        }]"#;
+        assert!(parse_lrclib_search_payload(
+            wrong_metadata,
+            Some(299.0),
+            "Passionfruit",
+            "Drake",
+        )
+        .is_none());
     }
 }
