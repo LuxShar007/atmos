@@ -610,6 +610,15 @@ export function LyricsPage({
                 <Clock className="h-3 w-3 text-[var(--atmos-text-secondary)]" />
                 <button
                   type="button"
+                  aria-label="Adjust lyrics 50 milliseconds earlier"
+                  title="Fine adjustment: 50 ms earlier"
+                  onClick={() => void setOffsetMs(record.offsetMs - 50)}
+                  className="cursor-pointer px-1 text-[var(--atmos-text-secondary)] hover:text-white"
+                >
+                  -50ms
+                </button>
+                <button
+                  type="button"
                   onClick={() => void setOffsetMs(record.offsetMs - 200)}
                   className="cursor-pointer px-1 text-[var(--atmos-text-secondary)] hover:text-white"
                 >
@@ -624,6 +633,15 @@ export function LyricsPage({
                   className="cursor-pointer px-1 text-[var(--atmos-text-secondary)] hover:text-white"
                 >
                   +0.2s
+                </button>
+                <button
+                  type="button"
+                  aria-label="Adjust lyrics 50 milliseconds later"
+                  title="Fine adjustment: 50 ms later"
+                  onClick={() => void setOffsetMs(record.offsetMs + 50)}
+                  className="cursor-pointer px-1 text-[var(--atmos-text-secondary)] hover:text-white"
+                >
+                  +50ms
                 </button>
               </div>
             )}
