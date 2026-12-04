@@ -767,7 +767,7 @@ pub fn get_track_lyrics(
                 .map(|record| lyrics_quality(&record.source, &record.raw_lrc))
                 .unwrap_or(0);
 
-            if !force_online && fallback.is_some() && candidate_quality <= fallback_quality {
+            if fallback.is_some() && (candidate_quality < fallback_quality || (!force_online && candidate_quality == fallback_quality)) {
                 TrackLyricsLookupResult {
                     record: fallback,
                     message: Some("Keeping the saved lyrics; LRCLIB did not return a higher-quality synchronized version.".into()),
