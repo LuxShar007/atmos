@@ -1,4 +1,5 @@
 use tauri::WebviewWindow;
+use std::ffi::c_void;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
@@ -12,6 +13,25 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 const DWM_CORNER_ROUND: u32 = 2; // DWMWCP_ROUND
 const DWM_BACKDROP_TRANSIENT_ACRYLIC: u32 = 3; // DWMSBT_TRANSIENTWINDOW (Windows 11 22H2+)
+
+#[link(name = "gdi32")]
+extern "system" {
+    fn CreateEllipticRgn(left: i32, top: i32, right: i32, bottom: i32) -> *mut c_void;
+    fn CreateRoundRectRgn(
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+        ellipse_width: i32,
+        ellipse_height: i32,
+    ) -> *mut c_void;
+    fn DeleteObject(object: *mut c_void) -> i32;
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn SetWindowRgn(hwnd: HWND, region: *mut c_void, redraw: i32) -> i32;
+}
 
 /// Applies Windows 11 native DWM rounded corners, dark frame, and Acrylic backdrop blur when supported.
 pub fn apply_glass_backdrop(window: &WebviewWindow, acrylic: bool) {
@@ -74,6 +94,52 @@ pub fn show_without_activating(window: &WebviewWindow) {
                 0,
                 SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
             );
+        }
+    }
+}
+
+/// Restricts the Orb's native hit-test region to its visible silhouette.
+/// A collapsed Orb is an ellipse; the expanded control sheet is a rounded rectangle.
+/// This prevents transparent WebView corners from intercepting clicks on other apps.
+pub fn set_companion_hit_region(window: &WebviewWindow) {
+    let (Ok(hwnd), Ok(size), Ok(scale)) = (window.hwnd(), window.inner_size(), window.scale_factor()) else {
+        return;
+    };
+    if size.width == 0 || size.height == 0 {
+        return;
+    }
+
+    let width = size.width.min(i32::MAX as u32) as i32;
+    let height = size.height.min(i32::MAX as u32) as i32;
+    let logical_width = width as f64 / scale.max(1.0);
+    let logical_height = height as f64 / scale.max(1.0);
+    let region = unsafe {
+        if logical_width > 200.0 || logical_height > 200.0 {
+            let corner = (24.0 * scale).round().max(1.0) as i32;
+            CreateRoundRectRgn(0, 0, width, height, corner, corner)
+        } else {
+            let mini_dot = logical_width <= 48.0;
+            let (left_ratio, right_ratio, top_ratio, bottom_ratio) = if mini_dot {
+                (0.20, 0.80, 0.15, 0.75)
+            } else {
+                (0.09, 0.91, 0.07, 0.89)
+            };
+            let left = (width as f64 * left_ratio).round() as i32;
+            let right = (width as f64 * right_ratio).round() as i32;
+            let top = (height as f64 * top_ratio).round() as i32;
+            let bottom = (height as f64 * bottom_ratio).round() as i32;
+            CreateEllipticRgn(left, top, right, bottom)
+        }
+    };
+    if region.is_null() {
+        return;
+    }
+
+    let applied = unsafe { SetWindowRgn(HWND(hwnd.0), region, 1) };
+    if applied == 0 {
+        // Windows only takes ownership of the region when SetWindowRgn succeeds.
+        unsafe {
+            let _ = DeleteObject(region);
         }
     }
 }
