@@ -63,6 +63,10 @@ pub enum QualityProfile {
     HighPerformance,
 }
 
+fn default_lyrics_online_lookup() -> bool {
+    true
+}
+
 fn default_lyrics_motion() -> String {
     "fluid-focus".into()
 }
@@ -114,7 +118,7 @@ pub struct AppSettings {
     pub active_mode_id: PersonalModeId,
     pub active_theme_id: String,
     pub auto_mode_on_playback: bool,
-    #[serde(default)]
+    #[serde(default = "default_lyrics_online_lookup")]
     pub lyrics_online_lookup: bool,
     #[serde(default = "default_lyrics_motion")]
     pub lyrics_motion_preset: String,
@@ -172,7 +176,7 @@ impl Default for AppSettings {
             active_mode_id: PersonalModeId::Listening,
             active_theme_id: "atmos-obsidian".into(),
             auto_mode_on_playback: false,
-            lyrics_online_lookup: false,
+            lyrics_online_lookup: true,
             lyrics_motion_preset: default_lyrics_motion(),
             lyrics_star_node_spacing: default_star_node_spacing(),
             lyrics_scale: default_lyrics_scale(),
@@ -836,7 +840,7 @@ mod tests {
             serde_json::from_str(legacy_json).expect("legacy json should parse");
         assert_eq!(parsed.quality_profile, QualityProfile::Auto);
         assert_eq!(parsed.target_fps, 60);
-        assert!(!parsed.lyrics_online_lookup);
+        assert!(parsed.lyrics_online_lookup);
         assert_eq!(parsed.lyrics_motion_preset, "fluid-focus");
     }
 
@@ -911,6 +915,8 @@ mod tests {
         assert_eq!(settings.active_theme_id, "nordic-aurora");
         assert!(!settings.minimize_to_tray);
         assert_eq!(settings.target_fps, 144);
+        assert!(settings.lyrics_online_lookup);
+        assert!(settings.lyrics_online_lookup);
         assert_eq!(settings.lyrics_motion_preset, "fluid-focus");
 
         let widgets = store.load_widgets();
