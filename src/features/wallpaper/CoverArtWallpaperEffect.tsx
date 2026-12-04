@@ -355,7 +355,6 @@ export function CoverArtWallpaperEffect({
 
   useEffect(() => {
     if (styleMode === "none" || !artworkDataUrl) return;
-    setFallbackMode(false);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const gl = canvas.getContext("webgl2", {
@@ -422,6 +421,7 @@ export function CoverArtWallpaperEffect({
     const img = new Image();
     img.onload = () => {
       if (disposed) return;
+      setFallbackMode(false);
       imgW = Math.max(1, img.naturalWidth || 1);
       imgH = Math.max(1, img.naturalHeight || 1);
       gl.bindTexture(gl.TEXTURE_2D, tex);

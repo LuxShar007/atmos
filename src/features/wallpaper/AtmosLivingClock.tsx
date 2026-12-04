@@ -114,8 +114,16 @@ export function AtmosLivingClock({ title, artist, album, artworkDataUrl, accentH
   }, []);
   useEffect(() => {
     let cancelled = false;
-    if (!artworkDataUrl) { setPalette([]); return; }
-    void extractPaletteFromDataUrl(artworkDataUrl).then((colors) => { if (!cancelled) setPalette(colors); });
+    if (!artworkDataUrl) {
+      const resetId = window.setTimeout(() => setPalette([]), 0);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(resetId);
+      };
+    }
+    void extractPaletteFromDataUrl(artworkDataUrl).then((colors) => {
+      if (!cancelled) setPalette(colors);
+    });
     return () => { cancelled = true; };
   }, [artworkDataUrl]);
 
