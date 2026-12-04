@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { WallpaperCoverStyle } from "@/types/contracts";
 import {
   getWallpaperCanvasSize,
+  getWallpaperFrameInterval,
   wallpaperStyleToShaderMode,
 } from "./wallpaperShaderUtils";
 
@@ -15,6 +16,19 @@ describe("CoverArtWallpaperEffect", () => {
     ["canvas", 5],
   ] as const)("maps %s to its distinct shader mode", (style, expectedMode) => {
     expect(wallpaperStyleToShaderMode(style as WallpaperCoverStyle)).toBe(expectedMode);
+  });
+
+  it.each([[30, 1000 / 30], [60, 1000 / 60], [120, 1000 / 120], [144, 1000 / 144]])(
+    "uses the configured %i FPS wallpaper frame cadence",
+    (fps, expectedInterval) => {
+      expect(getWallpaperFrameInterval(fps)).toBeCloseTo(expectedInterval);
+    },
+  );
+
+  it("clamps invalid and out-of-range frame rates safely", () => {
+    expect(getWallpaperFrameInterval(Number.NaN)).toBeCloseTo(1000 / 60);
+    expect(getWallpaperFrameInterval(10)).toBeCloseTo(1000 / 30);
+    expect(getWallpaperFrameInterval(360)).toBeCloseTo(1000 / 240);
   });
 
   it("keeps an exact 1920x1080 viewport at native scale without changing its ratio", () => {
