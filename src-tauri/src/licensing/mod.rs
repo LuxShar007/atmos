@@ -474,6 +474,37 @@ pub fn verify_keygen_http_signature(
     Ok(())
 }
 
+
+/// Verifies a persisted or newly issued license with the signature format that
+/// actually issued it: Keygen's signed HTTP response proof, or Atmos' legacy
+/// canonical offline certificate signature.
+pub fn verify_signed_license_certificate(
+    cert: &SignedLicenseCertificate,
+    public_key_hex: &str,
+) -> Result<(), LicenseError> {
+    if let Some(proof) = cert.keygen_proof.as_ref() {
+        verify_keygen_http_signature(proof, &cert.license_id, public_key_hex)?;
+
+        let parsed: serde_json::Value = serde_json::from_str(&proof.body).map_err(|_| {
+            LicenseError::InvalidSignature("Malformed signed Keygen certificate body.".into())
+        })?;
+        let (expected_tier, expected_max_devices) =
+            KeygenLicenseProvider::resolve_tier_from_keygen(&parsed);
+        if cert.edition != Edition::Peach
+            || cert.tier != expected_tier
+            || cert.max_devices != expected_max_devices
+            || cert.entitlements != EntitlementId::all_peach()
+        {
+            return Err(LicenseError::InvalidSignature(
+                "Local license claims do not match the signed Keygen license.".into(),
+            ));
+        }
+        Ok(())
+    } else {
+        verify_certificate_signature(cert, public_key_hex)
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 struct StoredLicenseEnvelope {
     license_key: String,
@@ -1125,12 +1156,7 @@ impl LicenseManager {
         let Some(pubk) = self.public_key_hex.as_deref() else {
             return;
         };
-        let sig_ok = match env.certificate.keygen_proof.as_ref() {
-            Some(proof) => {
-                verify_keygen_http_signature(proof, &env.certificate.license_id, pubk).is_ok()
-            }
-            None => verify_certificate_signature(&env.certificate, pubk).is_ok(),
-        };
+        let sig_ok = verify_signed_license_certificate(&env.certificate, pubk).is_ok();
         if !sig_ok || env.certificate.device_fingerprint != self.fingerprint {
             if let Ok(mut s) = self.state.lock() {
                 *s = Self::free_state(current_device_info(&self.fingerprint));
@@ -1250,7 +1276,7 @@ impl LicenseManager {
         {
             Ok((key, cert)) => {
                 if let Some(pubk) = self.public_key_hex.as_deref() {
-                    verify_certificate_signature(&cert, pubk).map_err(|e| e.to_string())?;
+                    verify_signed_license_certificate(&cert, pubk).map_err(|e| e.to_string())?;
                 }
                 self.persist_envelope(&key, &cert)?;
                 let next = Self::state_from_cert(
@@ -1288,7 +1314,7 @@ impl LicenseManager {
         match self.provider.validate_and_refresh(&key, &self.fingerprint) {
             Ok(cert) => {
                 if let Some(pubk) = self.public_key_hex.as_deref() {
-                    verify_certificate_signature(&cert, pubk).map_err(|e| e.to_string())?;
+                    verify_signed_license_certificate(&cert, pubk).map_err(|e| e.to_string())?;
                 }
                 self.persist_envelope(&key, &cert)?;
                 let next = Self::state_from_cert(
@@ -1664,6 +1690,27 @@ mod tests {
         };
         assert!(verify_keygen_http_signature(&proof, lic_id, &pub_hex).is_ok());
         assert!(verify_keygen_http_signature(&proof, "other-license", &pub_hex).is_err());
+
+        let signed_certificate = SignedLicenseCertificate {
+            edition: Edition::Peach,
+            tier: PeachTier::Peach3Devices,
+            license_id: lic_id.to_string(),
+            license_key_masked: "PEAC-****-****-0001".into(),
+            entitlements: EntitlementId::all_peach(),
+            max_devices: 3,
+            device_fingerprint: "test-fingerprint".into(),
+            issued_at: 1,
+            validated_at: 2,
+            devices: vec![],
+            signature: proof.signature.clone(),
+            keygen_proof: Some(proof.clone()),
+        };
+        assert!(verify_signed_license_certificate(&signed_certificate, &pub_hex).is_ok());
+
+        let mut tampered_claims = signed_certificate.clone();
+        tampered_claims.tier = PeachTier::Peach5Devices;
+        tampered_claims.max_devices = 5;
+        assert!(verify_signed_license_certificate(&tampered_claims, &pub_hex).is_err());
 
         let mut tampered_body = proof.clone();
         tampered_body.body = tampered_body
