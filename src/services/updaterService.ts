@@ -45,7 +45,7 @@ export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export type UpdateChannel = "stable" | "beta";
 
 export const TRUSTED_RELEASE_ASSET_PREFIX =
-  "https://github.com/LuxShar007/atmos-releases/releases/download/";
+  "https://github.com/LuxShar007/atmos/releases/download/";
 
 interface NativeUpdateInfo {
   version: string;
