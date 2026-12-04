@@ -771,6 +771,7 @@ export function LyricsStage({
   return (
     <div
       ref={wrapperRef}
+      data-lyrics-stage="true"
       className={cn(
         "relative w-full overflow-hidden",
         fullscreen ? "h-full max-w-4xl mx-auto" : "h-[430px]",
