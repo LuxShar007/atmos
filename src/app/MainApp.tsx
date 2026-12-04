@@ -4,7 +4,6 @@ import {
   AppWindow,
   Home,
   LayoutGrid,
-  Minus,
   Monitor,
   Music2,
   Palette,
@@ -210,22 +209,7 @@ export function MainApp() {
             <Search className="h-3 w-3" />
             <span>Ctrl+K</span>
           </button>
-          <button
-            type="button"
-            aria-label="Minimize window"
-            onClick={() => isDesktopRuntime() && void getCurrentWindow().minimize()}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 transition-colors hover:bg-white/[0.08] hover:text-white"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Close window"
-            onClick={() => isDesktopRuntime() && void getCurrentWindow().close()}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 transition-colors hover:bg-red-500/25 hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+
         </div>
       </header>
 
