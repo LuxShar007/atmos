@@ -38,9 +38,13 @@ function splitVisualTokens(text: string): string[] {
   const whitespaceTokens = text.match(/\S+(?:\s+|$)/gu) ?? [];
   if (whitespaceTokens.length > 1) return whitespaceTokens;
 
-  // Some locales (and some ICU builds) return an entire unspaced lyric as one
-  // word. Fisheye still needs independent visual elements, so fall back to
-  // grapheme clusters. This affects only the lens rendering, never lyric data.
+  // Unspaced CJK/Thai scripts need grapheme fallback when ICU cannot segment
+  // the text into words. Do not split a single Latin word into individual letters.
+  const needsGraphemeFallback =
+    !/\\s/u.test(text) &&
+    /[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}\\p{Script=Thai}]/u.test(text);
+  if (!needsGraphemeFallback) return [text];
+
   const graphemeSegmenter = createSegmenter("grapheme");
   if (graphemeSegmenter) {
     const graphemes = Array.from(graphemeSegmenter.segment(text), (entry) => entry.segment);
