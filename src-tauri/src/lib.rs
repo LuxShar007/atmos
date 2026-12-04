@@ -168,19 +168,6 @@ pub fn run() {
                             },
                         );
                         events::emit_snapshot(app, &state.snapshot());
-                    } else if window.label() == "lockscreen" && !state.is_exiting() {
-                        api.prevent_close();
-                        let _ = window.set_fullscreen(false);
-                        let _ = window.hide();
-                        events::emit_window_visibility(
-                            app,
-                            &events::WindowVisibilityEvent {
-                                window: "lockscreen".into(),
-                                visible: false,
-                                minimized: false,
-                                focused: false,
-                            },
-                        );
                     } else if window.label() == "wallpaper" && !state.is_exiting() {
                         api.prevent_close();
                         let _ = window.hide();
