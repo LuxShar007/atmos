@@ -552,7 +552,7 @@ export function LyricsStage({
       }
 
       if (clockAnchor.playing && evaluationLyrics.synced && !reducedMotion && !suspended) {
-        rafId = requestAnimationFrame(updateVisualFrame);
+        rafId = window.requestAnimationFrame(updateVisualFrame);
       }
     };
 
@@ -970,7 +970,7 @@ function SpotlightView({
   reducedMotion: boolean;
   fullscreen: boolean;
 }) {
-  const waitingForVocal = evaluationLyrics.synced && (activeIndex < 0 || inInterlude);
+  const waitingForVocal = parsed.synced && (activeIndex < 0 || inInterlude);
   const activeLine: LyricLine | undefined = waitingForVocal
     ? undefined
     : activeIndex >= 0
