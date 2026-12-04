@@ -46,7 +46,6 @@ export interface UseAtmosAppResult {
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   toggleCompanion: (visible?: boolean) => Promise<void>;
   toggleWallpaper: (enabled?: boolean) => Promise<void>;
-  toggleLockscreen: (visible?: boolean) => Promise<void>;
   clearError: () => void;
 }
 
@@ -397,15 +396,6 @@ export function useAtmosApp(): UseAtmosAppResult {
     [wrap],
   );
 
-  const toggleLockscreen = useCallback(
-    async (visible?: boolean) => {
-      await wrap(async () => {
-        await bridge.toggleLockscreenWindow(visible);
-      });
-    },
-    [wrap],
-  );
-
   const prevPlayingRef = useRef<boolean>(false);
   const playbackStatus = snapshot?.media.activeSession?.playbackStatus;
   const autoModeOnPlayback = snapshot?.settings.autoModeOnPlayback ?? false;
@@ -468,7 +458,6 @@ export function useAtmosApp(): UseAtmosAppResult {
     updateSettings,
     toggleCompanion,
     toggleWallpaper,
-    toggleLockscreen,
     clearError: () => setError(null),
   };
 }
