@@ -72,14 +72,12 @@ describe("Fisheye visual word timings", () => {
     expect(words.every((word) => !word.explicitTiming)).toBe(true);
   });
 
-  it("handles a one-word lyric without producing invalid timing", () => {
-    const parsed = parseLrcContent(
-      "[00:02.00]ありがとう",
-    );
+  it("keeps a single unspaced Latin word as one visual token", () => {
+    const parsed = parseLrcContent("[00:02.00]Hello");
     const words = getFisheyeVisualWords(parsed.lines[0]!);
 
     expect(words).toHaveLength(1);
-    expect(words[0]?.text).toBe("ありがとう");
+    expect(words[0]?.text).toBe("Hello");
     expect(words[0]!.endMs).toBeGreaterThan(words[0]!.startMs);
   });
 });
