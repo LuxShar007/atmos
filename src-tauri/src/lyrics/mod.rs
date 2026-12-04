@@ -578,7 +578,7 @@ pub fn fetch_lrclib_opt_in(
 
         // Stage 4: Broad query /api/search?q=<title> <artist>
         let q = if norm_artist.is_empty() {
-            norm_title
+            norm_title.clone()
         } else {
             format!("{norm_title} {norm_artist}")
         };
@@ -707,13 +707,24 @@ lines:
         let mismatched = r#"[
             {"duration": 120.0, "syncedLyrics": "[00:05.00]Wrong recording"}
         ]"#;
-        assert!(parse_lrclib_search_payload(mismatched, Some(299.0)).is_none());
+        assert!(parse_lrclib_search_payload(
+            mismatched,
+            Some(299.0),
+            "Expected track",
+            "Expected artist",
+        )
+        .is_none());
 
         let unknown_durations = r#"[
             {"syncedLyrics": "[00:05.00]Duration unavailable"}
         ]"#;
-        let accepted = parse_lrclib_search_payload(unknown_durations, Some(299.0))
-            .expect("when the provider supplies no durations, retain its candidate");
+        let accepted = parse_lrclib_search_payload(
+            unknown_durations,
+            Some(299.0),
+            "Duration unavailable",
+            "Unknown artist",
+        )
+        .expect("when the provider supplies no durations, retain its candidate");
         assert!(accepted.0.contains("Duration unavailable"));
     }
 

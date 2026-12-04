@@ -102,10 +102,6 @@ export function WidgetsPage({
     void listMonitors().then(setMonitors).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    setYoutubeVideoUrl(settings.wallpaperYoutubeVideoUrl ?? "");
-  }, [settings.wallpaperYoutubeVideoUrl]);
-
   const handleDragStart = (widget: WidgetConfig, e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest("button, input, select, [data-resize-handle='true']")) return;
