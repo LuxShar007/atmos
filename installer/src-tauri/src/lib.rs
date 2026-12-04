@@ -107,7 +107,10 @@ fn existing_install_directory() -> Option<PathBuf> {
 
     let registered = parse_registered_install_location(&String::from_utf8_lossy(&output.stdout))?;
     let install_dir = validate_install_dir(&registered.to_string_lossy()).ok()?;
-    install_dir.join("Atmos.exe").is_file().then_some(install_dir)
+    install_dir
+        .join("Atmos.exe")
+        .is_file()
+        .then_some(install_dir)
 }
 
 #[cfg(not(windows))]
