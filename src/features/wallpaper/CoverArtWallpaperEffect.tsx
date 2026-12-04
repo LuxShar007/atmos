@@ -327,7 +327,7 @@ void main() {
   outColor = vec4(mix(backdrop, clamp(folded, 0.0, 1.0), mask), 1.0);
 }`;
 
-function modeToInt(mode: WallpaperCoverStyle): number {
+export function wallpaperStyleToShaderMode(mode: WallpaperCoverStyle): number {
   switch (mode) {
     case "default-cover":
       return 0;
@@ -342,6 +342,26 @@ function modeToInt(mode: WallpaperCoverStyle): number {
     default:
       return 0;
   }
+}
+
+export function getWallpaperCanvasSize(
+  cssWidth: number,
+  cssHeight: number,
+  deviceDpr: number,
+  maximumEdge = 3840,
+): { width: number; height: number; dpr: number } {
+  const width = Math.max(1, cssWidth);
+  const height = Math.max(1, cssHeight);
+  const safeDpr = Number.isFinite(deviceDpr) && deviceDpr > 0 ? deviceDpr : 1;
+  const safeMaximumEdge = Math.max(1, maximumEdge);
+  const pixelBudgetDpr = safeMaximumEdge / Math.max(width, height);
+  const dpr = Math.min(safeDpr, 2, pixelBudgetDpr);
+
+  return {
+    width: Math.max(1, Math.floor(width * dpr)),
+    height: Math.max(1, Math.floor(height * dpr)),
+    dpr,
+  };
 }
 
 export function CoverArtWallpaperEffect({
@@ -446,12 +466,10 @@ export function CoverArtWallpaperEffect({
       const parent = canvas.parentElement;
       const w = parent?.clientWidth || window.innerWidth || 1280;
       const h = parent?.clientHeight || window.innerHeight || 720;
-      const deviceDpr = window.devicePixelRatio || 1;
-      // Crisp output on high-density displays, with a 3840px maximum backing-store edge.
-      const pixelBudgetDpr = 3840 / Math.max(1, w, h);
-      const dpr = Math.min(deviceDpr, 2.0, pixelBudgetDpr);
-      canvas.width = Math.max(1, Math.floor(w * dpr));
-      canvas.height = Math.max(1, Math.floor(h * dpr));
+      // Preserve a true 4K backing store on standard 2x logical desktop displays.
+      const size = getWallpaperCanvasSize(w, h, window.devicePixelRatio || 1);
+      canvas.width = size.width;
+      canvas.height = size.height;
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
     resize();
@@ -491,7 +509,7 @@ export function CoverArtWallpaperEffect({
         gl.uniform1f(uTime, reducedMotion ? 0 : (now - startMs) / 1000);
         gl.uniform1f(uBass, reducedMotion ? 0 : smoothBass);
         gl.uniform1f(uMid, reducedMotion ? 0 : smoothMid);
-        gl.uniform1i(uMode, modeToInt(styleMode));
+        gl.uniform1i(uMode, wallpaperStyleToShaderMode(styleMode));
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
