@@ -123,7 +123,183 @@ function buildEstimatedWords(text: string, startMs: number, endMs: number): Lyri
   return result;
 }
 
+function parseYamlScalar(raw: string): string {
+  const value = raw.trim();
+  if (!value) return "";
+  if (value.startsWith("'") && value.endsWith("'")) {
+    return value.slice(1, -1).replace(/''/g, "'");
+  }
+  if (value.startsWith('"') && value.endsWith('"')) {
+    try {
+      return JSON.parse(value) as string;
+    } catch {
+      return value.slice(1, -1);
+    }
+  }
+  return value;
+}
+
+/**
+ * Parses the deliberately small, data-only subset of LRCLIB Lyricsfile YAML.
+ * It supports metadata, line timings and optional word timings; it does not
+ * evaluate YAML tags, aliases, anchors, or arbitrary object structures.
+ */
+function parseLyricsfile(raw: string): ParsedLyrics | null {
+  type TimedWord = { text: string; startMs: number | null; endMs: number | null };
+  type TimedLine = {
+    text: string;
+    startMs: number | null;
+    endMs: number | null;
+    words: TimedWord[];
+  };
+
+  const parsedLines: TimedLine[] = [];
+  let section: "root" | "metadata" | "lines" = "root";
+  let currentLine: TimedLine | null = null;
+  let currentWord: TimedWord | null = null;
+  let title: string | null = null;
+  let artist: string | null = null;
+
+  const finishWord = () => {
+    if (currentLine && currentWord) currentLine.words.push(currentWord);
+    currentWord = null;
+  };
+  const finishLine = () => {
+    finishWord();
+    if (currentLine) parsedLines.push(currentLine);
+    currentLine = null;
+  };
+  const setTimedField = (
+    target: { text?: string; startMs: number | null; endMs: number | null },
+    key: string,
+    value: string,
+  ) => {
+    if (key === "text") target.text = parseYamlScalar(value);
+    else if (key === "start_ms" || key === "startMs") {
+      const n = Number(value.trim());
+      if (Number.isFinite(n)) target.startMs = n;
+    } else if (key === "end_ms" || key === "endMs") {
+      const n = Number(value.trim());
+      if (Number.isFinite(n)) target.endMs = n;
+    }
+  };
+
+  for (const rawLine of raw.replace(/\r\n?/g, "\n").split("\n")) {
+    if (!rawLine.trim() || /^\s*#/.test(rawLine)) continue;
+    const indent = rawLine.match(/^ */)?.[0].length ?? 0;
+    const line = rawLine.trim();
+
+    if (indent === 0 && line === "metadata:") {
+      section = "metadata";
+      continue;
+    }
+    if (indent === 0 && line === "lines:") {
+      finishLine();
+      section = "lines";
+      continue;
+    }
+    if (indent === 0 && /^(plain|plainLyrics|syncedLyrics):/.test(line)) {
+      finishLine();
+      break;
+    }
+
+    if (section === "metadata" && indent >= 2) {
+      const field = line.match(/^(title|artist):\s*(.*)$/);
+      if (field) {
+        const value = parseYamlScalar(field[2] ?? "");
+        if (field[1] === "title") title = value || title;
+        if (field[1] === "artist") artist = value || artist;
+      }
+      continue;
+    }
+    if (section !== "lines") continue;
+
+    if (indent === 2 && line.startsWith("-")) {
+      finishLine();
+      currentLine = { text: "", startMs: null, endMs: null, words: [] };
+      currentWord = null;
+      const inlineField = line.slice(1).trim().match(/^(text|start_ms|startMs|end_ms|endMs):\s*(.*)$/);
+      if (inlineField) setTimedField(currentLine, inlineField[1]!, inlineField[2] ?? "");
+      continue;
+    }
+    if (!currentLine) continue;
+
+    if (indent === 4 && line === "words:") {
+      finishWord();
+      continue;
+    }
+    if (indent === 6 && line.startsWith("-")) {
+      finishWord();
+      currentWord = { text: "", startMs: null, endMs: null };
+      const inlineField = line.slice(1).trim().match(/^(text|start_ms|startMs|end_ms|endMs):\s*(.*)$/);
+      if (inlineField) setTimedField(currentWord, inlineField[1]!, inlineField[2] ?? "");
+      continue;
+    }
+
+    const field = line.match(/^(text|start_ms|startMs|end_ms|endMs):\s*(.*)$/);
+    if (!field) continue;
+    if (indent >= 8 && currentWord) {
+      setTimedField(currentWord, field[1]!, field[2] ?? "");
+    } else if (indent >= 4) {
+      finishWord();
+      setTimedField(currentLine, field[1]!, field[2] ?? "");
+    }
+  }
+  finishLine();
+
+  const valid = parsedLines
+    .filter((line) => line.startMs !== null && Number.isFinite(line.startMs))
+    .sort((a, b) => (a.startMs ?? 0) - (b.startMs ?? 0));
+  if (valid.length === 0) return null;
+
+  const lines: LyricLine[] = valid.map((line, index) => {
+    const startMs = Math.max(0, Math.round(line.startMs ?? 0));
+    const nextStart = valid[index + 1]?.startMs;
+    const inferredEnd = nextStart !== null && nextStart !== undefined
+      ? Math.round(nextStart)
+      : startMs + 4500;
+    const endMs = Math.max(startMs + 80, Math.round(line.endMs ?? inferredEnd));
+    const sortedWords = line.words
+      .filter((word) => word.startMs !== null && Number.isFinite(word.startMs))
+      .sort((a, b) => (a.startMs ?? 0) - (b.startMs ?? 0));
+    const words: LyricWord[] = sortedWords.map((word, wordIndex) => {
+      const wordStart = Math.max(startMs, Math.round(word.startMs ?? startMs));
+      const inferredWordEnd = sortedWords[wordIndex + 1]?.startMs ?? endMs;
+      return {
+        text: word.text,
+        startMs: wordStart,
+        endMs: Math.max(wordStart + 40, Math.round(word.endMs ?? inferredWordEnd)),
+        explicitTiming: true,
+      };
+    });
+    const text = line.text || words.map((word) => word.text).join("").trim();
+    return {
+      id: `lyricsfile-${index}-${startMs}`,
+      startMs,
+      endMs,
+      text,
+      translation: null,
+      words,
+    };
+  }).filter((line) => line.text.trim().length > 0);
+
+  if (lines.length === 0) return null;
+  return {
+    synced: true,
+    hasWordTiming: lines.some((line) => line.words.some((word) => word.explicitTiming)),
+    offsetMs: 0,
+    title,
+    artist,
+    lines,
+  };
+}
+
 export function parseLrcContent(rawLrc: string): ParsedLyrics {
+  if (/^\s*version:\s*['"]?1\.0['"]?/m.test(rawLrc) && /^lines:\s*$/m.test(rawLrc)) {
+    const lyricsfile = parseLyricsfile(rawLrc);
+    if (lyricsfile) return lyricsfile;
+  }
+
   const linesRaw = rawLrc.replace(/\r\n/g, "\n").split("\n");
   let offsetMs = 0;
   let title: string | null = null;
