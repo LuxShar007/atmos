@@ -111,6 +111,7 @@ export function WallpaperView() {
           styleMode={settings.wallpaperCoverStyle}
           reducedMotion={settings.reducedMotion}
           suspended={suspended}
+          targetFps={settings.targetFps}
         />
       ) : (
         displayMedia.artworkDataUrl &&
