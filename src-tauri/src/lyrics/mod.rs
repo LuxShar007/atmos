@@ -761,7 +761,10 @@ pub fn fetch_lrclib_opt_in(
                     }
                     let replace = fallback_hit
                         .as_ref()
-                        .map(|current| lrclib_result_quality(&hit.0, hit.1) > lrclib_result_quality(&current.0, current.1))
+                        .map(|current| {
+                            lrclib_result_quality(&hit.0, hit.1)
+                                > lrclib_result_quality(&current.0, current.1)
+                        })
                         .unwrap_or(true);
                     if replace {
                         fallback_hit = Some(hit);
@@ -780,13 +783,21 @@ pub fn fetch_lrclib_opt_in(
             search_path.push_str(&percent_encode_query(&norm_artist));
         }
         if let Some(text) = send_get(&search_path)? {
-            if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs, &norm_title, &norm_artist) {
+            if let Some(hit) = parse_lrclib_search_payload(
+                &text,
+                duration_secs,
+                &norm_title,
+                &norm_artist,
+            ) {
                 if lyrics_has_word_timing(&hit.0) {
                     return Ok(Some(hit));
                 }
                 let replace = fallback_hit
                     .as_ref()
-                    .map(|current| lrclib_result_quality(&hit.0, hit.1) > lrclib_result_quality(&current.0, current.1))
+                    .map(|current| {
+                            lrclib_result_quality(&hit.0, hit.1)
+                                > lrclib_result_quality(&current.0, current.1)
+                        })
                     .unwrap_or(true);
                 if replace {
                     fallback_hit = Some(hit);
@@ -802,13 +813,21 @@ pub fn fetch_lrclib_opt_in(
         };
         let broad_path = format!("/api/search?q={}", percent_encode_query(&q));
         if let Some(text) = send_get(&broad_path)? {
-            if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs, &norm_title, &norm_artist) {
+            if let Some(hit) = parse_lrclib_search_payload(
+                &text,
+                duration_secs,
+                &norm_title,
+                &norm_artist,
+            ) {
                 if lyrics_has_word_timing(&hit.0) {
                     return Ok(Some(hit));
                 }
                 let replace = fallback_hit
                     .as_ref()
-                    .map(|current| lrclib_result_quality(&hit.0, hit.1) > lrclib_result_quality(&current.0, current.1))
+                    .map(|current| {
+                            lrclib_result_quality(&hit.0, hit.1)
+                                > lrclib_result_quality(&current.0, current.1)
+                        })
                     .unwrap_or(true);
                 if replace {
                     fallback_hit = Some(hit);
