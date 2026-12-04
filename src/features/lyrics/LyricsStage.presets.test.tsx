@@ -211,6 +211,12 @@ describe("desktop lyrics motion presets", () => {
       return nextFrameId;
     });
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      queuedFrames.push(callback);
+      nextFrameId += 1;
+      return nextFrameId;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(vi.fn());
 
     const lineTimedLyrics = parseLrcContent(
       "[00:01.00]Under neon, lights fade away[line-end:00:06.00]",
