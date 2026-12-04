@@ -110,7 +110,6 @@ export function MainApp() {
     updateSettings,
     toggleCompanion,
     toggleWallpaper,
-    toggleLockscreen,
     clearError,
   } = useAtmosApp();
 
@@ -157,7 +156,6 @@ export function MainApp() {
           onUpdateSettings={(patch) => void updateSettings(patch)}
           onToggleWallpaper={() => void toggleWallpaper()}
           onToggleCompanion={() => void toggleCompanion()}
-          onToggleLockscreen={() => void toggleLockscreen(true)}
         />
       </Suspense>
 
@@ -380,7 +378,6 @@ export function MainApp() {
                 onTogglePulse={(enabled) => void togglePulse(enabled)}
                 onToggleCompanion={() => void toggleCompanion()}
                 onToggleWallpaper={() => void toggleWallpaper()}
-                onToggleLockscreen={() => void toggleLockscreen(true)}
               />
             )}
             {activeTab === "atmosphere" && (
@@ -422,7 +419,6 @@ export function MainApp() {
                 onControlMedia={(action) => void controlMedia(action)}
                 onToggleCompanion={toggleCompanion}
                 onToggleWallpaper={toggleWallpaper}
-                onToggleLockscreen={() => toggleLockscreen(true)}
                 onUpdateSettings={updateSettings}
               />
             )}

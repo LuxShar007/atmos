@@ -27,7 +27,6 @@ interface CommandPaletteProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onToggleWallpaper: () => void;
   onToggleCompanion: () => void;
-  onToggleLockscreen: () => void;
 }
 
 export function CommandPalette({
@@ -40,7 +39,6 @@ export function CommandPalette({
   onUpdateSettings,
   onToggleWallpaper,
   onToggleCompanion,
-  onToggleLockscreen,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -90,12 +88,6 @@ export function CommandPalette({
           ? "Switch Orb to Crystal Ball"
           : "Switch Orb to Mini Dot",
         run: () => onUpdateSettings({ companionMiniDot: !snapshot.settings.companionMiniDot }),
-      },
-      {
-        id: "disp-lock",
-        group: "Display",
-        label: "Launch Live Lock Screen",
-        run: onToggleLockscreen,
       },
       {
         id: "edge-orbit",
@@ -156,7 +148,6 @@ export function CommandPalette({
     onUpdateSettings,
     onToggleWallpaper,
     onToggleCompanion,
-    onToggleLockscreen,
   ]);
 
   const filtered = useMemo(() => {
