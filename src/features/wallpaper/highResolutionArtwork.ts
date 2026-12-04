@@ -34,7 +34,8 @@ export function findExactAlbumArtworkUrl(
 
   try {
     const url = new URL(artworkUrl);
-    if (url.protocol !== "https:") return null;
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || (host !== "mzstatic.com" && !host.endsWith(".mzstatic.com"))) return null;
     // Apple returns a 100px artwork URL. Its image CDN serves larger variants
     // from the same asset path; request up to 3000px and validate the actual file.
     const upgraded = url.href
@@ -49,6 +50,10 @@ export function findExactAlbumArtworkUrl(
 
 function imageWidth(dataUrl: string, signal: AbortSignal): Promise<number> {
   return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(0);
+      return;
+    }
     const image = new Image();
     const cleanup = () => {
       image.onload = null;
@@ -136,7 +141,8 @@ export async function resolveHighResolutionArtwork(args: {
     if (!searchResponse.ok) throw new Error("Album artwork search failed.");
     const payload = (await searchResponse.json()) as { results?: ItunesAlbumArtworkResult[] };
     const artworkUrl = findExactAlbumArtworkUrl(payload.results ?? [], artist, album);
-    if (!artworkUrl || signal.aborted) {
+    if (signal.aborted) return null;
+    if (!artworkUrl) {
       artworkCache.set(cacheKey, null);
       return null;
     }
@@ -162,8 +168,8 @@ export async function resolveHighResolutionArtwork(args: {
     artworkCache.set(cacheKey, dataUrl);
     return dataUrl;
   } catch {
-    // A provider/CORS/network failure must never replace the track's original art.
-    if (!signal.aborted) artworkCache.set(cacheKey, null);
+    // Network, CORS and CDN failures are transient: preserve the original art
+    // without permanently poisoning the in-memory cache for this album.
     return null;
   }
 }
