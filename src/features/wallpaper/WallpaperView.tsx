@@ -6,6 +6,7 @@ import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { AtmosLivingClock } from "@/features/wallpaper/AtmosLivingClock";
+import { AtmosCanvasWallpaper } from "@/features/wallpaper/AtmosCanvasWallpaper";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
@@ -120,6 +121,17 @@ export function WallpaperView() {
             className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-15 blur-3xl transition-opacity duration-1000"
           />
         )
+      )}
+
+      {settings.wallpaperCoverStyle === "canvas" && (
+        <AtmosCanvasWallpaper
+          title={session?.title}
+          artist={session?.artist}
+          album={session?.album}
+          artworkDataUrl={displayMedia.artworkDataUrl}
+          reducedMotion={settings.reducedMotion}
+          suspended={suspended}
+        />
       )}
 
       {/* Widget layer itself is transparent to input; each widget opts into pointer input. */}
