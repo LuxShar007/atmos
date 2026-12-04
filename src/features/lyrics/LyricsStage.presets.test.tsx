@@ -1,0 +1,78 @@
+import { act, render, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LyricsStage } from "./LyricsStage";
+import { LYRICS_MOTION_PRESETS } from "./lyricsMotions";
+import { parseLrcContent } from "@/lib/lrcParser";
+import type { LyricsClockAnchor } from "@/hooks/useLyricsEngine";
+
+const parsedLyrics = parseLrcContent(
+  "[00:00.00]<00:00.00>First <00:00.40>second <00:00.90>third<end:00:01.40>",
+);
+
+const clockAnchor: LyricsClockAnchor = {
+  baseMs: 1_100,
+  capturedAtMs: 1_000,
+  playing: true,
+  playbackRate: 1,
+  trackKey: "preset-test",
+};
+
+let queuedFrames: FrameRequestCallback[] = [];
+let nextFrameId = 0;
+
+afterEach(() => {
+  queuedFrames = [];
+  nextFrameId = 0;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("desktop lyrics motion presets", () => {
+  it.each(LYRICS_MOTION_PRESETS)(
+    "$label applies its desktop word choreography",
+    async ({ id }) => {
+      queuedFrames = [];
+      nextFrameId = 0;
+      vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+        queuedFrames.push(callback);
+        nextFrameId += 1;
+        return nextFrameId;
+      });
+      vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+      const { container, unmount } = render(
+        <LyricsStage
+          parsed={parsedLyrics}
+          motionPreset={id}
+          clockAnchor={clockAnchor}
+          getPlaybackMs={() => 1_100}
+          blurDepth
+          wordSweep
+          beatReactive
+          motionIntensity={1}
+          sizeScale="standard"
+          alignment="center"
+          reducedMotion={false}
+          fullscreen
+          desktopOneByOne
+          starNodeSpacing={1}
+        />,
+      );
+
+      await waitFor(() => expect(queuedFrames.length).toBeGreaterThan(0));
+      await act(async () => {
+        const frameCallbacks = queuedFrames.splice(0);
+        for (const callback of frameCallbacks) callback(1_600);
+      });
+
+      const words = Array.from(
+        container.querySelectorAll<HTMLElement>("[data-lyrics-stage] p span"),
+      );
+      expect(words).toHaveLength(3);
+      expect(words.every((word) => word.style.transform.trim().length > 0)).toBe(true);
+      expect(words.every((word) => word.style.visibility === "visible")).toBe(true);
+
+      unmount();
+    },
+  );
+});
