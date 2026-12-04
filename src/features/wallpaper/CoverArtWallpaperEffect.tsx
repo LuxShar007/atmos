@@ -150,8 +150,8 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px) {
            - luma(texture(u_tex, clamp(coverUv - vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb);
   float gy = luma(texture(u_tex, clamp(coverUv + vec2(0.0, px.y * 3.0), 0.002, 0.998)).rgb)
            - luma(texture(u_tex, clamp(coverUv - vec2(0.0, px.y * 3.0), 0.002, 0.998)).rgb);
-  float directionNoise = noise(coverUv * 13.0 + vec2(2.4, 5.8)) - 0.5;
-  float theta = atan(gy, gx) + 1.5707963 + directionNoise * 0.7;
+  float directionNoise = noise(coverUv * 5.0 + vec2(2.4, 5.8)) - 0.5;
+  float theta = atan(gy, gx) + 1.5707963 + directionNoise * 0.28;
   float ct = cos(theta);
   float st = sin(theta);
   mat2 rot = mat2(ct, -st, st, ct);
@@ -164,7 +164,7 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px) {
     m[q] = vec3(0.0);
     s[q] = vec3(0.0);
   }
-  vec2 stepUv = 20.0 / max(u_imgSize, vec2(64.0));
+  vec2 stepUv = 16.0 / max(u_imgSize, vec2(64.0));
   float counts = 0.0;
   for (int j = 0; j <= 2; j++) {
     for (int i = 0; i <= 2; i++) {
@@ -202,33 +202,34 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px) {
 
   vec3 source = texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
   // Keep edges recognizable, but let the painterly region mean dominate.
-  paintCol = mix(paintCol, source, 0.018);
+  paintCol = mix(paintCol, source, 0.12);
   float lum = luma(paintCol);
-  paintCol = mix(vec3(lum), paintCol, 1.38);
+  paintCol = mix(vec3(lum), paintCol, 1.12);
 
   // Directional bristle texture and raised impasto ridges are sampled in
   // source-image space, so their scale remains consistent across monitor sizes.
-  vec2 brushCoords = rot * (coverUv * u_imgSize) * vec2(0.075, 0.022);
-  float bristle = noise(brushCoords * vec2(0.24, 1.8)) * 0.55
-                + noise(brushCoords * vec2(0.52, 3.8)) * 0.32;
-  float bristleDx = noise(brushCoords + vec2(0.22, 0.0)) - bristle;
-  float bristleDy = noise(brushCoords + vec2(0.0, 0.22)) - bristle;
-  float canvasWeave = sin(coverUv.x * u_imgSize.x * 0.42)
-                    * sin(coverUv.y * u_imgSize.y * 0.42) * 0.035;
+  // Work in brush-sized source-image cells instead of sub-pixel frequencies.
+  // This keeps bristles stable at both 1080p and 4K backing-store resolutions.
+  vec2 brushCoords = rot * ((coverUv - vec2(0.5)) * u_imgSize / vec2(84.0, 40.0));
+  float bristle = noise(brushCoords * vec2(0.62, 1.35)) * 0.64
+                + noise(brushCoords * vec2(0.88, 2.10)) * 0.36;
+  float bristleDx = noise(brushCoords + vec2(0.018, 0.0)) - bristle;
+  float bristleDy = noise(brushCoords + vec2(0.0, 0.018)) - bristle;
+  float canvasWeave = (noise(brushCoords * vec2(1.7, 3.1)) - 0.5) * 0.018;
   vec3 normal = normalize(vec3(
-    -(gx * 3.2 + bristleDx * 4.4),
-    -(gy * 3.2 + bristleDy * 4.4),
+    -(gx * 2.0 + bristleDx * 1.15),
+    -(gy * 2.0 + bristleDy * 1.15),
     1.0
   ));
   vec3 lightDir = normalize(vec3(-0.48, 0.62, 0.78));
   vec3 halfVec = normalize(lightDir + vec3(0.0, 0.0, 1.0));
-  float diffuse = clamp(dot(normal, lightDir), 0.22, 1.25);
-  float specular = pow(max(0.0, dot(normal, halfVec)), 20.0) * (0.34 + u_bass * 0.12);
-  float pigment = 0.94 + (noise(brushCoords * 2.1) - 0.5) * 0.11;
-  float ridges = (bristle - 0.4) * 0.055;
+  float diffuse = clamp(dot(normal, lightDir), 0.48, 1.10);
+  float specular = pow(max(0.0, dot(normal, halfVec)), 26.0) * (0.16 + u_bass * 0.06);
+  float pigment = 0.98 + (noise(brushCoords * 0.74) - 0.5) * 0.055;
+  float ridges = (bristle - 0.5) * 0.028;
 
-  return clamp(paintCol * pigment * (0.58 + diffuse * 0.48 + canvasWeave + ridges)
-    + vec3(1.0, 0.92, 0.79) * specular, 0.0, 1.0);
+  return clamp(paintCol * pigment * (0.82 + diffuse * 0.24 + canvasWeave + ridges)
+    + vec3(1.0, 0.94, 0.84) * specular, 0.0, 1.0);
 }
 
 void main() {
