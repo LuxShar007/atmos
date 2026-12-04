@@ -662,10 +662,10 @@ export function WidgetsPage({
                 {(
                   [
                     { id: "off", label: "Off" },
-                    { id: "beat-orbit", label: "Perimeter Ray" },
+                    { id: "perimeter-ray", label: "Perimeter Ray" },
                   ] as ReadonlyArray<{ id: ScreenEdgeLightMode; label: string }>
                 ).map((opt) => {
-                  const activeMode = settings.screenEdgeLight === "off" ? "off" : "beat-orbit";
+                  const activeMode = settings.screenEdgeLight === "off" ? "off" : "perimeter-ray";
                   return (
                     <button
                       key={opt.id}
