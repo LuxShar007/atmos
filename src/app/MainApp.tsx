@@ -4,7 +4,6 @@ import {
   AppWindow,
   Home,
   LayoutGrid,
-  Lock,
   Minus,
   Monitor,
   Music2,
@@ -12,7 +11,6 @@ import {
   Search,
   Settings,
   Sparkles,
-  Square,
   X,
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
@@ -224,14 +222,6 @@ export function MainApp() {
           </button>
           <button
             type="button"
-            aria-label="Maximize window"
-            onClick={() => isDesktopRuntime() && void getCurrentWindow().toggleMaximize()}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 transition-colors hover:bg-white/[0.08] hover:text-white"
-          >
-            <Square className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
             aria-label="Close window"
             onClick={() => isDesktopRuntime() && void getCurrentWindow().close()}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 transition-colors hover:bg-red-500/25 hover:text-white"
@@ -354,20 +344,6 @@ export function MainApp() {
             />
           </button>
 
-          <button
-            type="button"
-            title="Lock Screen"
-            aria-label="Lock Screen"
-            onClick={() => void toggleLockscreen(true)}
-            className="atmos-accent-ring flex w-full cursor-pointer items-center justify-center lg:justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2 lg:px-3 py-2.5 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
-          >
-            <div className="flex items-center gap-2.5">
-              <Lock className="h-4 w-4 shrink-0 text-[var(--atmos-highlight)]" />
-              <span className="hidden lg:inline text-[12px] font-medium text-[var(--atmos-text-primary)]">
-                Lock Screen
-              </span>
-            </div>
-          </button>
         </div>
       </motion.aside>
 

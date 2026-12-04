@@ -385,8 +385,8 @@ pub fn toggle_companion_internal(
     let target_visible = visible.unwrap_or(!current.companion_visible);
 
     if target_visible {
-        let orb_width = 408.0;
-        let orb_height = 510.0;
+        let orb_width = 88.0;
+        let orb_height = 88.0;
         let monitor = app.primary_monitor().ok().flatten().or_else(|| {
             app.get_webview_window("main")
                 .and_then(|w| w.current_monitor().ok().flatten())

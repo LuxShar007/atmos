@@ -253,7 +253,8 @@ void main() {
     vec2 imageUv = clamp(contained.xy, 0.0, 1.0);
     vec3 base = texture(u_tex, imageUv).rgb;
     float sweepPosition = fract(u_time * 0.075);
-    float sweep = exp(-pow((imageUv.x - sweepPosition) * 19.0, 2.0));
+    float sweepDelta = (imageUv.x - sweepPosition) * 19.0;
+    float sweep = exp(-(sweepDelta * sweepDelta));
     float wave = 0.5 + 0.5 * sin(imageUv.y * 15.0 - u_time * 1.35
                                 + noise(imageUv * 6.0) * 2.2);
     float internalGlow = sweep * (0.08 + wave * 0.08 + u_bass * 0.09);

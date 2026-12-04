@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosOrbCanvas } from "@/features/widgets/AtmosOrbCanvas";
 import { SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
@@ -37,7 +38,6 @@ export function CompanionView() {
     updateSettings,
     toggleCompanion,
     toggleWallpaper,
-    toggleLockscreen,
   } = useAtmosApp();
   const windowSuspended = useWindowSuspended();
   const [expanded, setExpanded] = useState(false);
@@ -55,6 +55,40 @@ export function CompanionView() {
     document.body.classList.add("atmos-companion-body");
     return subscribeSleepTimer(setSleepState);
   }, []);
+
+  // Keep the native overlay hit-test rectangle identical to the visible UI.
+  // A collapsed orb must not retain a large transparent window over other apps.
+  const miniDotWindow = Boolean(snapshot?.settings.companionMiniDot && !expanded);
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let cancelled = false;
+    const resizeNativeWindow = async () => {
+      try {
+        const win = getCurrentWindow();
+        const [position, size, scale] = await Promise.all([
+          win.outerPosition(),
+          win.outerSize(),
+          win.scaleFactor(),
+        ]);
+        if (cancelled) return;
+        const targetWidth = expanded ? 408 : miniDotWindow ? 40 : 88;
+        const targetHeight = expanded ? 510 : miniDotWindow ? 40 : 88;
+        const currentLeft = position.x / scale;
+        const currentTop = position.y / scale;
+        const currentWidth = size.width / scale;
+        const centerX = currentLeft + currentWidth / 2;
+        await win.setSize(new LogicalSize(targetWidth, targetHeight));
+        if (cancelled) return;
+        await win.setPosition(new LogicalPosition(centerX - targetWidth / 2, currentTop));
+      } catch {
+        // Keep the current native bounds if a platform window manager rejects a resize.
+      }
+    };
+    void resizeNativeWindow();
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, miniDotWindow]);
 
   if (!snapshot) {
     return null;
@@ -448,7 +482,7 @@ export function CompanionView() {
               </button>
             </div>
 
-            {/* Wallpaper, Edge Light, Showcase, Lock Screen, Sleep & Open Atmos */}
+            {/* Wallpaper, Edge Light, Showcase, Sleep & Open Atmos */}
             <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
@@ -498,14 +532,6 @@ export function CompanionView() {
                         snapshot.settings.wallpaperShowLyrics
                       ? "Lyrics"
                       : "Stage"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void toggleLockscreen(true)}
-                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2 py-1.5 text-[11px] font-medium text-[var(--atmos-text-secondary)] transition-colors hover:text-white"
-              >
-                <Lock className="h-3 w-3" />
-                Lock
               </button>
               <button
                 type="button"
