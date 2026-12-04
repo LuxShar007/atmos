@@ -263,6 +263,23 @@ fn lookup_metadata_matches(expected: &str, actual: Option<&str>) -> bool {
     expected == actual
 }
 
+pub fn lyrics_has_word_timing(raw_lrc: &str) -> bool {
+    raw_lrc
+        .lines()
+        .any(|line| line.contains("]<") || line.contains("><"))
+}
+
+fn lrclib_result_quality(raw_lrc: &str, source: &str) -> u8 {
+    if lyrics_has_word_timing(raw_lrc) {
+        return 4;
+    }
+    match source {
+        "lrclib-lyricsfile" | "lrclib-synced" => 3,
+        "lrclib-plain" => 1,
+        _ => 0,
+    }
+}
+
 pub fn parse_lrclib_get_payload(
     body: &str,
     target_duration_secs: Option<f64>,
@@ -690,8 +707,10 @@ pub fn fetch_lrclib_opt_in(
 
     // Clean streaming metadata for reliable lookup across media providers.
     let (norm_title, norm_artist) = clean_track_metadata(clean_title, artist);
+    let mut fallback_hit: Option<(String, &'static str)> = None;
 
-    // Stage 1: Exact /api/get. The endpoint requires both title and artist.
+    // Stage 1: Exact /api/get. Keep a line-synced response as a fallback, but
+    // continue searching because /api/search may expose richer word timing.
     if !artist.trim().is_empty() {
         let mut exact_path =
             format!("/api/get?track_name={}", percent_encode_query(clean_title));
@@ -712,7 +731,10 @@ pub fn fetch_lrclib_opt_in(
                 artist.trim(),
                 album,
             ) {
-                return Ok(Some(hit));
+                if lyrics_has_word_timing(&hit.0) {
+                    return Ok(Some(hit));
+                }
+                fallback_hit = Some(hit);
             }
         }
     }
@@ -734,7 +756,16 @@ pub fn fetch_lrclib_opt_in(
                     &norm_artist,
                     None,
                 ) {
-                    return Ok(Some(hit));
+                    if lyrics_has_word_timing(&hit.0) {
+                        return Ok(Some(hit));
+                    }
+                    let replace = fallback_hit
+                        .as_ref()
+                        .map(|current| lrclib_result_quality(&hit.0, hit.1) > lrclib_result_quality(&current.0, current.1))
+                        .unwrap_or(true);
+                    if replace {
+                        fallback_hit = Some(hit);
+                    }
                 }
             }
         }
@@ -750,7 +781,16 @@ pub fn fetch_lrclib_opt_in(
         }
         if let Some(text) = send_get(&search_path)? {
             if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs, &norm_title, &norm_artist) {
-                return Ok(Some(hit));
+                if lyrics_has_word_timing(&hit.0) {
+                    return Ok(Some(hit));
+                }
+                let replace = fallback_hit
+                    .as_ref()
+                    .map(|current| lrclib_result_quality(&hit.0, hit.1) > lrclib_result_quality(&current.0, current.1))
+                    .unwrap_or(true);
+                if replace {
+                    fallback_hit = Some(hit);
+                }
             }
         }
 
@@ -763,12 +803,21 @@ pub fn fetch_lrclib_opt_in(
         let broad_path = format!("/api/search?q={}", percent_encode_query(&q));
         if let Some(text) = send_get(&broad_path)? {
             if let Some(hit) = parse_lrclib_search_payload(&text, duration_secs, &norm_title, &norm_artist) {
-                return Ok(Some(hit));
+                if lyrics_has_word_timing(&hit.0) {
+                    return Ok(Some(hit));
+                }
+                let replace = fallback_hit
+                    .as_ref()
+                    .map(|current| lrclib_result_quality(&hit.0, hit.1) > lrclib_result_quality(&current.0, current.1))
+                    .unwrap_or(true);
+                if replace {
+                    fallback_hit = Some(hit);
+                }
             }
         }
     }
 
-    Ok(None)
+    Ok(fallback_hit)
 }
 
 #[cfg(not(windows))]
@@ -801,6 +850,18 @@ mod tests {
             assert!(retry_after_jitter_ms(10, seed) <= 3_000);
             assert!(retry_after_jitter_ms(1, seed) <= 300);
         }
+    }
+
+    #[test]
+    fn detects_word_timing_without_treating_line_sync_as_word_sync() {
+        assert!(lyrics_has_word_timing("[00:01.000]<00:01.000>Hello <00:01.400>world"));
+        assert!(!lyrics_has_word_timing("[00:01.00]Hello world"));
+        assert_eq!(lrclib_result_quality("[00:01.00]Hello", "lrclib-synced"), 3);
+        assert_eq!(lrclib_result_quality("[00:01.00]Hello", "lrclib-plain"), 1);
+        assert_eq!(
+            lrclib_result_quality("[00:01.00]<00:01.00>Hello", "lrclib-lyricsfile"),
+            4
+        );
     }
 
     #[test]
