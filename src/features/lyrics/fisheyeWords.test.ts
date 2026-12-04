@@ -61,7 +61,18 @@ describe("Fisheye visual word timings", () => {
     expect(getFisheyeVisualWords(parsed.lines[1]!)[getFisheyeVisualWords(parsed.lines[1]!).length - 1]?.endMs).toBe(7000);
   });
 
-  it("handles a one-word lyric and Unicode text without producing invalid timing", () => {
+  it("splits unspaced CJK text into multiple visual elements", () => {
+    const parsed = parseLrcContent("[00:02.00]ありがとう世界");
+    const line = parsed.lines[0]!;
+    const words = getFisheyeVisualWords(line);
+
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.map((word) => word.text).join("")).toBe("ありがとう世界");
+    expect(words.every((word) => word.endMs > word.startMs)).toBe(true);
+    expect(words.every((word) => !word.explicitTiming)).toBe(true);
+  });
+
+  it("handles a one-word lyric without producing invalid timing", () => {
     const parsed = parseLrcContent(
       "[00:02.00]ありがとう",
     );
