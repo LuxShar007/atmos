@@ -216,7 +216,7 @@ export interface PersonalModePreset {
 
 export type QualityProfile = "auto" | "power-saver" | "balanced" | "high-performance";
 
-export type ScreenEdgeLightMode = "off" | "steady" | "beat-orbit";
+export type ScreenEdgeLightMode = "off" | "perimeter-ray";
 
 export type WallpaperCoverStyle =
   | "none"
