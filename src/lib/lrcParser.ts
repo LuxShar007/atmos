@@ -244,7 +244,15 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
       current.endMs = current.startMs + 1500;
     }
     if (current.words.length === 0 && current.text.length > 0) {
-      current.words = buildEstimatedWords(current.text, current.startMs, current.endMs);
+      // Standard LRC timestamps apply to the whole line. Do not invent word-level
+      // timestamps: render the line as one timed unit until enhanced LRC supplies
+      // explicit per-word timing.
+      current.words = [{
+        text: current.text,
+        startMs: current.startMs,
+        endMs: current.endMs,
+        explicitTiming: false,
+      }];
     }
   }
 

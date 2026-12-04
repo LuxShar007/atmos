@@ -24,7 +24,7 @@ pub fn normalize_track_key(title: &str, artist: &str) -> String {
     let clean = |s: &str| -> String {
         s.to_lowercase()
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' })
+            .map(|c| if c.is_alphanumeric() { c } else { ' ' })
             .collect::<String>()
             .split_whitespace()
             .collect::<Vec<_>>()
@@ -151,9 +151,18 @@ pub fn parse_lrclib_search_payload(
     }
 
     let items: Vec<LrcLibSearchItem> = serde_json::from_str(body).ok()?;
-    let duration_penalty = |dur: Option<f64>| -> f64 {
-        match (dur, target_duration_secs) {
+    let has_any_duration = items.iter().any(|item| item.duration.is_some());
+    let within_duration = |duration: Option<f64>| -> bool {
+        match (duration, target_duration_secs) {
+            (Some(d), Some(t)) if t > 1.0 => (d - t).abs() <= 8.0_f64.max(t * 0.04),
+            (None, Some(t)) if t > 1.0 => !has_any_duration,
+            _ => true,
+        }
+    };
+    let duration_penalty = |duration: Option<f64>| -> f64 {
+        match (duration, target_duration_secs) {
             (Some(d), Some(t)) if t > 1.0 => (d - t).abs(),
+            (None, Some(t)) if t > 1.0 && has_any_duration => f64::INFINITY,
             _ => 0.0,
         }
     };
@@ -162,7 +171,7 @@ pub fn parse_lrclib_search_payload(
         .iter()
         .filter_map(|item| {
             let s = item.synced_lyrics.as_deref()?.trim();
-            if s.is_empty() {
+            if s.is_empty() || !within_duration(item.duration) {
                 return None;
             }
             Some((duration_penalty(item.duration), s.to_string()))
@@ -177,7 +186,7 @@ pub fn parse_lrclib_search_payload(
         .iter()
         .filter_map(|item| {
             let p = item.plain_lyrics.as_deref()?.trim();
-            if p.is_empty() {
+            if p.is_empty() || !within_duration(item.duration) {
                 return None;
             }
             Some((duration_penalty(item.duration), p.to_string()))
@@ -482,6 +491,37 @@ mod tests {
         let parsed = parse_lrclib_payload(payload).expect("synced payload should parse");
         assert_eq!(parsed.1, "lrclib-synced");
         assert!(parsed.0.contains("Waiting in a car"));
+    }
+
+    #[test]
+    fn preserves_unicode_in_track_keys_for_multilingual_metadata() {
+        assert_eq!(
+            normalize_track_key("दिल से", "ए आर रहमान"),
+            "ए आर रहमान::दिल से"
+        );
+        assert_eq!(
+            normalize_track_key("نور", "عمرو دياب"),
+            "عمرو دياب::نور"
+        );
+        assert_eq!(
+            normalize_track_key("夜に駆ける", "YOASOBI"),
+            "yoasobi::夜に駆ける"
+        );
+    }
+
+    #[test]
+    fn rejects_lrclib_search_results_for_the_wrong_recording_duration() {
+        let mismatched = r#"[
+            {"duration": 120.0, "syncedLyrics": "[00:05.00]Wrong recording"}
+        ]"#;
+        assert!(parse_lrclib_search_payload(mismatched, Some(299.0)).is_none());
+
+        let unknown_durations = r#"[
+            {"syncedLyrics": "[00:05.00]Duration unavailable"}
+        ]"#;
+        let accepted = parse_lrclib_search_payload(unknown_durations, Some(299.0))
+            .expect("when the provider supplies no durations, retain its candidate");
+        assert!(accepted.0.contains("Duration unavailable"));
     }
 
     #[test]

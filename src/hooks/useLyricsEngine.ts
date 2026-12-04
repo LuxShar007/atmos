@@ -154,6 +154,7 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
   const [record, setRecord] = useState<TrackLyricsRecord | null>(null);
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const lookupGenerationRef = useRef(0);
 
   const anchorRef = useRef<LyricsClockAnchor>({
     baseMs: 0,
@@ -194,9 +195,11 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
 
   const fetchTrack = useCallback(
     async (forceOnline: boolean) => {
+      const generation = ++lookupGenerationRef.current;
       if (!title.trim()) {
         setRecord(null);
         setStatusMessage("No active track");
+        setLoading(false);
         return;
       }
       setLoading(true);
@@ -209,12 +212,15 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
           durationSecs,
           forceOnline,
         });
+        // A slow lookup for a previous song must never replace the current song's lyrics.
+        if (generation !== lookupGenerationRef.current) return;
         setRecord(res.record);
         setStatusMessage(res.message);
       } catch (err) {
+        if (generation !== lookupGenerationRef.current) return;
         setStatusMessage(err instanceof Error ? err.message : String(err));
       } finally {
-        setLoading(false);
+        if (generation === lookupGenerationRef.current) setLoading(false);
       }
     },
     [title, artist, album, durationSecs],
@@ -233,19 +239,21 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
     });
     return () => {
       active = false;
+      lookupGenerationRef.current += 1;
       window.clearTimeout(id);
       unsubUpdates();
     };
   }, [fetchTrack]);
 
   const parsed = useMemo(() => {
-    if (!record) return null;
+    // Do not flash the previous track's cached lyrics while the new lookup is in flight.
+    if (!record || record.title !== title || record.artist !== artist) return null;
     const p = parseLrcContent(record.rawLrc);
     return {
       ...p,
       offsetMs: p.offsetMs + record.offsetMs,
     };
-  }, [record]);
+  }, [record, title, artist]);
 
   const lookupOnline = useCallback(async () => {
     await fetchTrack(true);
