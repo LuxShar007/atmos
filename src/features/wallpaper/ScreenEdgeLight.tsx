@@ -10,30 +10,134 @@ interface ScreenEdgeLightProps {
   suspended?: boolean;
 }
 
-function parseHex(hex: string | undefined, fallback: [number, number, number]): [number, number, number] {
+type RGB = [number, number, number];
+
+function parseHex(hex: string | undefined, fallback: RGB): RGB {
   if (!hex) return fallback;
   const clean = hex.replace("#", "").trim();
-  if (clean.length !== 6) return fallback;
-  const n = Number.parseInt(clean, 16);
-  if (Number.isNaN(n)) return fallback;
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return fallback;
+  const value = Number.parseInt(clean, 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
-function rgba(rgb: [number, number, number], alpha: number): string {
+function rgba(rgb: RGB, alpha: number): string {
   return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
 }
 
-function mixRgb(
-  a: [number, number, number],
-  b: [number, number, number],
-  t: number,
-): [number, number, number] {
-  const k = Math.max(0, Math.min(1, t));
+function mixRgb(a: RGB, b: RGB, amount: number): RGB {
+  const t = Math.max(0, Math.min(1, amount));
   return [
-    Math.round(a[0] + (b[0] - a[0]) * k),
-    Math.round(a[1] + (b[1] - a[1]) * k),
-    Math.round(a[2] + (b[2] - a[2]) * k),
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t),
   ];
+}
+
+/**
+ * One rounded perimeter path with a semicircular lower detour below the
+ * top-centre orb. The ray follows this path continuously and never crosses
+ * the orb's visible circle.
+ */
+function createPerimeterPoint(width: number, height: number) {
+  const corner = Math.max(8, Math.min(22, Math.min(width, height) * 0.035));
+  const orbDetour = Math.max(
+    72,
+    Math.min(104, width * 0.11, height * 0.17),
+  );
+  const centerX = width / 2;
+  const topY = 1;
+  const leftDetourX = centerX - orbDetour;
+  const rightDetourX = centerX + orbDetour;
+  const straightTopLeft = Math.max(1, leftDetourX - corner);
+  const detourArc = Math.PI * orbDetour;
+  const straightTopRight = Math.max(1, width - corner - rightDetourX);
+  const quarter = Math.PI * corner * 0.5;
+  const rightEdge = Math.max(1, height - corner * 2);
+  const bottomEdge = Math.max(1, width - corner * 2);
+  const leftEdge = rightEdge;
+  const total =
+    straightTopLeft +
+    detourArc +
+    straightTopRight +
+    quarter +
+    rightEdge +
+    quarter +
+    bottomEdge +
+    quarter +
+    leftEdge +
+    quarter;
+
+  return (normalized: number): [number, number] => {
+    let distance = ((normalized % 1) + 1) % 1 * total;
+
+    if (distance <= straightTopLeft) {
+      return [corner + distance, topY];
+    }
+    distance -= straightTopLeft;
+
+    if (distance <= detourArc) {
+      const t = distance / detourArc;
+      const angle = Math.PI - t * Math.PI;
+      return [
+        centerX + Math.cos(angle) * orbDetour,
+        topY + Math.sin(angle) * orbDetour,
+      ];
+    }
+    distance -= detourArc;
+
+    if (distance <= straightTopRight) {
+      return [rightDetourX + distance, topY];
+    }
+    distance -= straightTopRight;
+
+    if (distance <= quarter) {
+      const angle = -Math.PI / 2 + (distance / quarter) * (Math.PI / 2);
+      return [
+        width - corner + Math.cos(angle) * corner,
+        corner + Math.sin(angle) * corner,
+      ];
+    }
+    distance -= quarter;
+
+    if (distance <= rightEdge) {
+      return [width - 1, corner + distance];
+    }
+    distance -= rightEdge;
+
+    if (distance <= quarter) {
+      const angle = (distance / quarter) * (Math.PI / 2);
+      return [
+        width - corner + Math.cos(angle) * corner,
+        height - corner + Math.sin(angle) * corner,
+      ];
+    }
+    distance -= quarter;
+
+    if (distance <= bottomEdge) {
+      return [width - corner - distance, height - 1];
+    }
+    distance -= bottomEdge;
+
+    if (distance <= quarter) {
+      const angle = Math.PI / 2 + (distance / quarter) * (Math.PI / 2);
+      return [
+        corner + Math.cos(angle) * corner,
+        height - corner + Math.sin(angle) * corner,
+      ];
+    }
+    distance -= quarter;
+
+    if (distance <= leftEdge) {
+      return [1, height - corner - distance];
+    }
+    distance -= leftEdge;
+
+    const angle = Math.PI + Math.min(1, distance / quarter) * (Math.PI / 2);
+    return [
+      corner + Math.cos(angle) * corner,
+      corner + Math.sin(angle) * corner,
+    ];
+  };
 }
 
 export function ScreenEdgeLight({
@@ -49,284 +153,93 @@ export function ScreenEdgeLight({
     if (mode === "off") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    let rafId = 0;
     let disposed = false;
-    let width = 0;
-    let height = 0;
+    let rafId = 0;
+    let width = 1;
+    let height = 1;
+    let phase = 0.12;
+    let lastTs = performance.now();
+    let smoothBass = 0;
 
-    const accentRgb = parseHex(accentHex, [124, 92, 255]);
-    const highlightRgb = parseHex(highlightHex, [214, 198, 255]);
-    const coreRgb = mixRgb(highlightRgb, [255, 252, 248], 0.72);
-    const coolRgb = mixRgb(accentRgb, [96, 210, 255], 0.35);
+    const accent = parseHex(accentHex, [124, 92, 255]);
+    const highlight = parseHex(highlightHex, [222, 211, 255]);
+    const core = mixRgb(highlight, [255, 255, 255], 0.72);
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = Math.max(1, window.innerWidth);
       height = Math.max(1, window.innerHeight);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
-      if (typeof ctx.setTransform === "function") {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
+
     resize();
     window.addEventListener("resize", resize);
 
-    let phase = 0;
-    let counterPhase = 0.25;
-    let smoothBass = 0;
-    let smoothMid = 0;
-    let smoothHigh = 0;
-    let lastTs = performance.now();
-
-    const perimeterPoint = (norm: number): [number, number] => {
-      const p = ((norm % 1) + 1) % 1;
-      const r = Math.min(20, Math.min(width, height) * 0.04);
-      const flatW = Math.max(1, width - r * 2);
-      const flatH = Math.max(1, height - r * 2);
-      const cornerLen = Math.PI * 0.5 * r;
-      const total = 2 * (flatW + flatH) + 4 * cornerLen;
-      let d = p * total;
-
-      // Top edge
-      if (d <= flatW) return [r + d, 1];
-      d -= flatW;
-      // Top-right corner
-      if (d <= cornerLen) {
-        const a = -Math.PI / 2 + (d / cornerLen) * (Math.PI / 2);
-        return [width - r + Math.cos(a) * r, r + Math.sin(a) * r];
-      }
-      d -= cornerLen;
-      // Right edge
-      if (d <= flatH) return [width - 1, r + d];
-      d -= flatH;
-      // Bottom-right corner
-      if (d <= cornerLen) {
-        const a = (d / cornerLen) * (Math.PI / 2);
-        return [width - r + Math.cos(a) * r, height - r + Math.sin(a) * r];
-      }
-      d -= cornerLen;
-      // Bottom edge
-      if (d <= flatW) return [width - r - d, height - 1];
-      d -= flatW;
-      // Bottom-left corner
-      if (d <= cornerLen) {
-        const a = Math.PI / 2 + (d / cornerLen) * (Math.PI / 2);
-        return [r + Math.cos(a) * r, height - r + Math.sin(a) * r];
-      }
-      d -= cornerLen;
-      // Left edge
-      if (d <= flatH) return [1, height - r - d];
-      d -= flatH;
-      // Top-left corner
-      const a = Math.PI + Math.min(1, d / Math.max(1, cornerLen)) * (Math.PI / 2);
-      return [r + Math.cos(a) * r, r + Math.sin(a) * r];
-    };
-
-    const drawRibbon = (
-      headPhase: number,
-      span: number,
-      steps: number,
-      bloomColor: [number, number, number],
-      filamentColor: [number, number, number],
-      outerWidth: number,
-      midWidth: number,
-      coreWidth: number,
-      intensity: number,
-      showHeadFlare: boolean,
-    ) => {
-      for (let i = steps; i >= 1; i -= 1) {
-        const t = i / steps; // 1 = tail, 0 = head
-        const fade = Math.pow(1 - t, 1.85) * intensity;
-        if (fade < 0.015) continue;
-
-        const p0 = headPhase - t * span;
-        const p1 = headPhase - ((i - 1) / steps) * span;
-        const [x0, y0] = perimeterPoint(p0);
-        const [x1, y1] = perimeterPoint(p1);
-
-        // 1) Wide volumetric atmospheric bloom
-        ctx.strokeStyle = rgba(bloomColor, fade * 0.34);
-        ctx.lineWidth = outerWidth * (1 - t * 0.65);
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-        ctx.stroke();
-
-        // 2) Luminous chromatic energy filament
-        ctx.strokeStyle = rgba(filamentColor, fade * 0.72);
-        ctx.lineWidth = midWidth * (1 - t * 0.55);
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-        ctx.stroke();
-
-        // 3) Hot white-tinted optical laser core
-        ctx.strokeStyle = rgba(coreRgb, Math.min(1, fade * 0.96));
-        ctx.lineWidth = Math.max(1.2, coreWidth * (1 - t * 0.65));
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-        ctx.stroke();
-      }
-
-      if (showHeadFlare) {
-        const [hx, hy] = perimeterPoint(headPhase);
-        const radius = Math.max(width, height) * (0.14 + smoothBass * 0.1);
-        const beam = ctx.createRadialGradient(hx, hy, 1.5, hx, hy, radius);
-        beam.addColorStop(0, rgba(coreRgb, Math.min(0.95, 0.72 + smoothBass * 0.25)));
-        beam.addColorStop(0.18, rgba(filamentColor, 0.42 + smoothBass * 0.24));
-        beam.addColorStop(0.55, rgba(bloomColor, 0.14 + smoothBass * 0.12));
-        beam.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = beam;
-        ctx.fillRect(hx - radius, hy - radius, radius * 2, radius * 2);
-      }
-    };
-
-    const renderFrame = (ts: number) => {
+    const draw = (ts: number) => {
       if (disposed) return;
       const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
 
-      const audio = getLatestAudioFeatures();
-      const rawBass = audio ? audio.bass : 0;
-      const rawMid = audio ? audio.mid : 0;
-      const rawHigh = audio ? audio.high : 0;
-      const smoothFactor = 1 - Math.exp(-dt * 12);
-      smoothBass += (rawBass - smoothBass) * smoothFactor;
-      smoothMid += (rawMid - smoothMid) * smoothFactor;
-      smoothHigh += (rawHigh - smoothHigh) * smoothFactor;
+      const bass = getLatestAudioFeatures()?.bass ?? 0;
+      smoothBass += (bass - smoothBass) * (1 - Math.exp(-dt * 9));
+      if (!reducedMotion && !suspended) {
+        phase = (phase + dt * (0.045 + smoothBass * 0.018)) % 1;
+      }
 
       ctx.clearRect(0, 0, width, height);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      const effectiveMode = reducedMotion && mode === "beat-orbit" ? "steady" : mode;
-      const breath = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(ts * 0.0018);
-      const baseAlpha =
-        effectiveMode === "steady"
-          ? 0.28 + breath * 0.14 + smoothBass * 0.28
-          : 0.14 + smoothBass * 0.24;
-      const edgeBand = 46 + breath * 10 + smoothBass * 42;
-
-      // Ambient perimeter halo along all four screen edges
-      const topGrad = ctx.createLinearGradient(0, 0, 0, edgeBand);
-      topGrad.addColorStop(0, rgba(accentRgb, baseAlpha));
-      topGrad.addColorStop(0.45, rgba(highlightRgb, baseAlpha * 0.35));
-      topGrad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = topGrad;
-      ctx.fillRect(0, 0, width, edgeBand);
-
-      const botGrad = ctx.createLinearGradient(0, height, 0, height - edgeBand);
-      botGrad.addColorStop(0, rgba(accentRgb, baseAlpha));
-      botGrad.addColorStop(0.45, rgba(highlightRgb, baseAlpha * 0.35));
-      botGrad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = botGrad;
-      ctx.fillRect(0, height - edgeBand, width, edgeBand);
-
-      const leftGrad = ctx.createLinearGradient(0, 0, edgeBand, 0);
-      leftGrad.addColorStop(0, rgba(highlightRgb, baseAlpha * 0.88));
-      leftGrad.addColorStop(0.5, rgba(accentRgb, baseAlpha * 0.28));
-      leftGrad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = leftGrad;
-      ctx.fillRect(0, 0, edgeBand, height);
-
-      const rightGrad = ctx.createLinearGradient(width, 0, width - edgeBand, 0);
-      rightGrad.addColorStop(0, rgba(highlightRgb, baseAlpha * 0.88));
-      rightGrad.addColorStop(0.5, rgba(accentRgb, baseAlpha * 0.28));
-      rightGrad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = rightGrad;
-      ctx.fillRect(width - edgeBand, 0, edgeBand, height);
-
-      // Additive luminous plasma overlay
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-
-      if (effectiveMode === "steady") {
-        // Fine hairline perimeter neon border + gentle slow breathing aurora pulse
-        ctx.strokeStyle = rgba(highlightRgb, 0.35 + breath * 0.2 + smoothBass * 0.3);
-        ctx.lineWidth = 2.5 + smoothBass * 2.5;
-        ctx.strokeRect(1.5, 1.5, Math.max(1, width - 3), Math.max(1, height - 3));
-
-        if (!reducedMotion) {
-          phase = (phase + dt * 0.055) % 1;
-          drawRibbon(
-            phase,
-            0.28,
-            24,
-            accentRgb,
-            highlightRgb,
-            24 + breath * 8,
-            7,
-            2.2,
-            0.62 + breath * 0.22 + smoothBass * 0.25,
-            true,
-          );
-          drawRibbon(
-            (phase + 0.5) % 1,
-            0.28,
-            24,
-            coolRgb,
-            highlightRgb,
-            24 + breath * 8,
-            7,
-            2.2,
-            0.55 + breath * 0.2 + smoothBass * 0.25,
-            true,
-          );
-        }
-      } else {
-        // Volumetric multi-orbit light ribbons reacting continuously to bass, mids & highs
-        const speed = 0.21 + smoothBass * 0.42 + smoothMid * 0.18;
-        phase = (phase + dt * speed) % 1;
-        counterPhase = (counterPhase - dt * (0.11 + smoothHigh * 0.24) + 1) % 1;
-
-        const bloomW = 36 + smoothBass * 28;
-        const midW = 11 + smoothBass * 8;
-        const coreW = 3.2 + smoothBass * 2.6;
-        const lum = 0.86 + smoothBass * 0.35;
-
-        // Primary opposing twin optical comets
-        drawRibbon(phase, 0.32, 34, accentRgb, highlightRgb, bloomW, midW, coreW, lum, true);
-        drawRibbon(
-          (phase + 0.5) % 1,
-          0.32,
-          34,
-          mixRgb(accentRgb, highlightRgb, 0.45),
-          coreRgb,
-          bloomW,
-          midW,
-          coreW,
-          lum,
-          true,
-        );
-
-        // Counter-orbiting shimmering treble filament
-        drawRibbon(
-          counterPhase,
-          0.18,
-          20,
-          coolRgb,
-          highlightRgb,
-          22 + smoothHigh * 22,
-          6 + smoothHigh * 5,
-          2.0 + smoothHigh * 1.4,
-          0.5 + smoothHigh * 0.45,
-          false,
-        );
+      const pointAt = createPerimeterPoint(width, height);
+      const raySpan = 0.105;
+      const segments = 84;
+      const points: Array<[number, number]> = [];
+      for (let i = 0; i <= segments; i += 1) {
+        const p = phase - raySpan + (raySpan * i) / segments;
+        points.push(pointAt(p));
       }
 
-      ctx.restore();
+      // A single softly illuminated ray. Its width and core respond gently to bass,
+      // while the tail fades continuously into the desktop rather than multiplying
+      // into several separate ribbons or broad edge glows.
+      for (let i = 0; i < segments; i += 1) {
+        const progress = (i + 1) / segments;
+        const fade = Math.pow(progress, 1.25);
+        const [x0, y0] = points[i]!;
+        const [x1, y1] = points[i + 1]!;
+        ctx.strokeStyle = rgba(accent, (0.10 + 0.34 * fade) * (1 + smoothBass * 0.22));
+        ctx.lineWidth = 4.5 + smoothBass * 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.strokeStyle = rgba(core, (0.16 + 0.78 * fade) * (1 + smoothBass * 0.12));
+        ctx.lineWidth = 1.7 + smoothBass * 0.75;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
+
+      // Solid, rounded leading point; intentionally no large radial flare.
+      const [headX, headY] = pointAt(phase);
+      const headRadius = 2.7 + smoothBass * 0.8;
+      ctx.fillStyle = rgba(core, 0.92);
+      ctx.beginPath();
+      ctx.arc(headX, headY, headRadius, 0, Math.PI * 2);
+      ctx.fill();
 
       if (!reducedMotion && !suspended) {
-        rafId = requestAnimationFrame(renderFrame);
+        rafId = requestAnimationFrame(draw);
       }
     };
 
-    const startId = window.setTimeout(() => renderFrame(performance.now()), 0);
+    const startId = window.setTimeout(() => draw(performance.now()), 0);
     return () => {
       disposed = true;
       window.clearTimeout(startId);
@@ -335,9 +248,7 @@ export function ScreenEdgeLight({
     };
   }, [mode, accentHex, highlightHex, reducedMotion, suspended]);
 
-  if (mode === "off") {
-    return null;
-  }
+  if (mode === "off") return null;
 
   return (
     <canvas
