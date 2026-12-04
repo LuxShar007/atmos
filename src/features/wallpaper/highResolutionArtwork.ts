@@ -6,7 +6,7 @@ export interface ItunesAlbumArtworkResult {
 
 const artworkCache = new Map<string, string | null>();
 const MAX_ARTWORK_BYTES = 15 * 1024 * 1024;
-const MIN_SOURCE_EDGE = 1_400;
+const MIN_SOURCE_EDGE = 3_000;
 
 export function normalizeArtworkMatch(value: string): string {
   return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
