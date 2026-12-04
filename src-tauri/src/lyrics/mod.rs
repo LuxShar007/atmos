@@ -252,10 +252,13 @@ fn normalize_lookup_field(raw: &str) -> String {
 
 fn lookup_metadata_matches(expected: &str, actual: Option<&str>) -> bool {
     let expected = normalize_lookup_field(expected);
-    let Some(actual) = actual else { return true };
-    let actual = normalize_lookup_field(actual);
-    if expected.is_empty() || actual.is_empty() {
+    if expected.is_empty() {
         return true;
+    }
+    let Some(actual) = actual else { return false };
+    let actual = normalize_lookup_field(actual);
+    if actual.is_empty() {
+        return false;
     }
     expected == actual
         || (expected.chars().count() >= 5 && actual.contains(&expected))
@@ -672,7 +675,6 @@ lines:
         assert!(lrc.contains("<end:00:01.900>"));
         assert!(lrc.contains("<end:00:02.800>"));
         assert!(lrc.contains("[line-end:00:02.800]"));
-        assert!(lrc.contains("<end:00:02.800>"));
     }
 
     #[test]
@@ -765,7 +767,11 @@ lines:
         .is_none());
 
         let unknown_durations = r#"[
-            {"syncedLyrics": "[00:05.00]Duration unavailable"}
+            {
+                "trackName": "Duration unavailable",
+                "artistName": "Unknown artist",
+                "syncedLyrics": "[00:05.00]Duration unavailable"
+            }
         ]"#;
         let accepted = parse_lrclib_search_payload(
             unknown_durations,
@@ -861,6 +867,18 @@ lines:
         }]"#;
         assert!(parse_lrclib_search_payload(
             wrong_metadata,
+            Some(299.0),
+            "Passionfruit",
+            "Drake",
+        )
+        .is_none());
+
+        let missing_metadata = r#"[{
+            "duration": 299.0,
+            "syncedLyrics": "[00:10.00]Metadata missing"
+        }]"#;
+        assert!(parse_lrclib_search_payload(
+            missing_metadata,
             Some(299.0),
             "Passionfruit",
             "Drake",
