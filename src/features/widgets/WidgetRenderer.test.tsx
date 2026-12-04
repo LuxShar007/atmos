@@ -64,7 +64,7 @@ describe("Wallpaper WidgetRenderer interactions", () => {
     const onControlMedia = vi.fn();
     render(
       <WidgetRenderer
-        widget={widget("now-playing", "apple-pill")}
+        widget={widget("now-playing", "standard")}
         media={media}
         pulse={pulse}
         activeSceneId="drift"
