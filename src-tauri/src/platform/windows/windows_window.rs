@@ -108,7 +108,9 @@ pub fn show_without_activating(window: &WebviewWindow) {
 /// A collapsed Orb is an ellipse; the expanded control sheet is a rounded rectangle.
 /// This prevents transparent WebView corners from intercepting clicks on other apps.
 pub fn set_companion_hit_region(window: &WebviewWindow) {
-    let (Ok(hwnd), Ok(size), Ok(scale)) = (window.hwnd(), window.inner_size(), window.scale_factor()) else {
+    let (Ok(hwnd), Ok(size), Ok(scale)) =
+        (window.hwnd(), window.inner_size(), window.scale_factor())
+    else {
         return;
     };
     if size.width == 0 || size.height == 0 {
@@ -128,8 +130,14 @@ pub fn set_companion_hit_region(window: &WebviewWindow) {
             let corner = (24.0 * scale).round().max(1.0) as i32;
             let inset = (8.0 * scale).round().max(1.0) as i32;
             let panel_top = (88.0 * scale).round().max(1.0) as i32;
-            let panel_region =
-                CreateRoundRectRgn(inset, panel_top, width - inset, height - inset, corner, corner);
+            let panel_region = CreateRoundRectRgn(
+                inset,
+                panel_top,
+                width - inset,
+                height - inset,
+                corner,
+                corner,
+            );
             if panel_region.is_null() {
                 std::ptr::null_mut()
             } else {
