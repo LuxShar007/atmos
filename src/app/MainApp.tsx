@@ -66,7 +66,7 @@ const NAV_ITEMS: ReadonlyArray<{
   icon: typeof Home;
 }> = [
   { id: "home", label: "Home", icon: Home },
-  { id: "atmosphere", label: "Atmosphere", icon: Sparkles },
+  { id: "atmosphere", label: "Dreamscapes", icon: Sparkles },
   { id: "pulse", label: "Pulse", icon: Activity },
   { id: "lyrics", label: "Lyrics", icon: Music2 },
   { id: "widgets", label: "Widgets", icon: LayoutGrid },
