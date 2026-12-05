@@ -675,6 +675,7 @@ export function LyricsPage({
           {parsed ? (
             <LyricsStage
               parsed={parsed}
+              artworkDataUrl={media.artworkDataUrl}
               motionPreset={motionPreset}
               clockAnchor={clockAnchor}
               getPlaybackMs={getPlaybackMs}
