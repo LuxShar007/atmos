@@ -103,7 +103,6 @@ export function WallpaperView() {
           paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
           pulseActive={pulse.status === "active"}
           suspended={suspended}
-          reducedMotion={settings.reducedMotion}
         />
       </div>
 
@@ -114,6 +113,7 @@ export function WallpaperView() {
           startSeconds={settings.wallpaperVideoStartSeconds ?? 0}
           loopSeconds={settings.wallpaperVideoLoopSeconds ?? 10}
           suspended={suspended}
+          reducedMotion={settings.reducedMotion}
         />
       )}
 
