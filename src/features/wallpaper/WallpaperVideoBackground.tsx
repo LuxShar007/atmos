@@ -93,10 +93,17 @@ export function WallpaperVideoBackground({
     }
     return (
       <div className="absolute inset-0 z-[1] overflow-hidden bg-black">
+        {poster && (
+          <img
+            src={poster}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
         <iframe
           title="Atmos official music video"
           src={embedUrl}
-          className="h-full w-full border-0"
+          className="absolute inset-0 h-full w-full border-0"
           allow="autoplay; encrypted-media; picture-in-picture; web-share"
           referrerPolicy="strict-origin-when-cross-origin"
           allowFullScreen
