@@ -454,22 +454,22 @@ fn launch_installed_app(exe_path: String) -> Result<(), String> {
 pub fn run_uninstall() -> Result<(), String> {
     #[cfg(windows)]
     {
+        let install_dir = default_install_directory();
         let _ = std::process::Command::new("taskkill")
             .args(["/IM", "Atmos.exe", "/F"])
             .output();
 
+        // Remove shortcuts and the per-user startup registration.
         if let Ok(appdata) = std::env::var("APPDATA") {
-            let lnk = PathBuf::from(appdata)
+            let programs = PathBuf::from(appdata)
                 .join("Microsoft")
                 .join("Windows")
                 .join("Start Menu")
-                .join("Programs")
-                .join("Atmos.lnk");
-            let _ = std::fs::remove_file(lnk);
+                .join("Programs");
+            let _ = std::fs::remove_file(programs.join("Atmos.lnk"));
         }
         if let Ok(profile) = std::env::var("USERPROFILE") {
-            let lnk = PathBuf::from(profile).join("Desktop").join("Atmos.lnk");
-            let _ = std::fs::remove_file(lnk);
+            let _ = std::fs::remove_file(PathBuf::from(profile).join("Desktop").join("Atmos.lnk"));
         }
 
         let _ = std::process::Command::new("reg")
@@ -489,13 +489,25 @@ pub fn run_uninstall() -> Result<(), String> {
             ])
             .output();
 
-        let install_dir = default_install_directory();
-        let _ = std::fs::remove_file(install_dir.join("Atmos.exe"));
-        let _ = std::fs::remove_file(install_dir.join("WebView2Loader.dll"));
+        // Uninstall.exe is running from this directory. Defer removal until
+        // this process exits; keep user settings and listening history intact.
+        if install_dir.exists() {
+            let script = "Start-Sleep -Milliseconds 900; if (Test-Path -LiteralPath $env:ATMOS_INSTALL_DIR) { Remove-Item -LiteralPath $env:ATMOS_INSTALL_DIR -Recurse -Force -ErrorAction SilentlyContinue }";
+            let _ = std::process::Command::new("powershell")
+                .env("ATMOS_INSTALL_DIR", &install_dir)
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-Command",
+                    script,
+                ])
+                .spawn();
+        }
     }
     Ok(())
 }
-
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
