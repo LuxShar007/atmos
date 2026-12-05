@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { AtmosOrbCanvas } from "@/features/widgets/AtmosOrbCanvas";
 import { SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
@@ -42,6 +42,7 @@ export function CompanionView() {
   } = useAtmosApp();
   const windowSuspended = useWindowSuspended();
   const [expanded, setExpanded] = useState(false);
+  const companionExpanded = expanded && snapshot?.settings.companionVisible !== false;
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
   const [coverDrag, setCoverDrag] = useState<{
     x: number;
@@ -64,13 +65,13 @@ export function CompanionView() {
   useEffect(() => {
     if (!isDesktopRuntime()) return;
     const companionWindow = getCurrentWindow();
-    const width = expanded ? 408 : compactWindowSize;
-    const height = expanded ? 510 : compactWindowSize;
+    const width = companionExpanded ? 408 : compactWindowSize;
+    const height = companionExpanded ? 510 : compactWindowSize;
     let cancelled = false;
 
     void (async () => {
       try {
-        const monitor = await companionWindow.currentMonitor();
+        const monitor = await currentMonitor();
         if (cancelled) return;
         await companionWindow.setSize(new LogicalSize(width, height));
         if (monitor) {
@@ -87,14 +88,7 @@ export function CompanionView() {
     return () => {
       cancelled = true;
     };
-  }, [expanded, compactWindowSize]);
-
-  // Do not restore an expanded panel after the native companion window was hidden.
-  useEffect(() => {
-    if (snapshot?.settings.companionVisible === false && expanded) {
-      setExpanded(false);
-    }
-  }, [snapshot?.settings.companionVisible, expanded]);
+  }, [companionExpanded, compactWindowSize]);
 
   if (!snapshot) {
     return null;
@@ -189,7 +183,7 @@ export function CompanionView() {
     }
   };
 
-  const isMiniDot = snapshot.settings.companionMiniDot && !expanded;
+  const isMiniDot = snapshot.settings.companionMiniDot && !companionExpanded;
   const pos = snapshot.media.positionSecs ?? 0;
   const dur = snapshot.media.durationSecs ?? 0;
   const playbackProgress = dur > 0 ? Math.max(0, Math.min(1, pos / dur)) : 0;
@@ -275,7 +269,7 @@ export function CompanionView() {
 
       {/* Expandable Single-Color Glass Control Panel */}
       <AnimatePresence>
-        {expanded && (
+        {companionExpanded && (
           <motion.div
             layout={!reducedMotion}
             initial={reducedMotion ? false : { opacity: 0, y: -12, scale: 0.92 }}

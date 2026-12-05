@@ -47,6 +47,8 @@ export function MusicVideoShowcase({
     );
   }
 
+  if (!videoId) return null;
+
   const embedUrl = new URL(`https://www.youtube-nocookie.com/embed/${videoId}`);
   embedUrl.searchParams.set("autoplay", "1");
   embedUrl.searchParams.set("mute", "1");

@@ -94,7 +94,15 @@ export function WidgetsPage({
 }: WidgetsPageProps) {
   const [selectedId, setSelectedId] = useState<string>(widgets[0]?.id ?? "w-now-playing");
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
-  const [youtubeVideoUrl, setYoutubeVideoUrl] = useState(settings.wallpaperYoutubeVideoUrl ?? "");
+  const savedYoutubeVideoUrl = settings.wallpaperYoutubeVideoUrl ?? "";
+  const [youtubeVideoDraft, setYoutubeVideoDraft] = useState({
+    source: savedYoutubeVideoUrl,
+    value: savedYoutubeVideoUrl,
+  });
+  const youtubeVideoUrl =
+    youtubeVideoDraft.source === savedYoutubeVideoUrl
+      ? youtubeVideoDraft.value
+      : savedYoutubeVideoUrl;
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0] ?? null;
   const youtubeVideoId = extractYouTubeVideoId(youtubeVideoUrl);
@@ -104,10 +112,6 @@ export function WidgetsPage({
   useEffect(() => {
     void listMonitors().then(setMonitors).catch(() => {});
   }, []);
-
-  useEffect(() => {
-    setYoutubeVideoUrl(settings.wallpaperYoutubeVideoUrl ?? "");
-  }, [settings.wallpaperYoutubeVideoUrl]);
 
   const handleDragStart = (widget: WidgetConfig, e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -675,7 +679,9 @@ export function WidgetsPage({
                 <input
                   type="url"
                   value={youtubeVideoUrl}
-                  onChange={(event) => setYoutubeVideoUrl(event.target.value)}
+                  onChange={(event) =>
+                    setYoutubeVideoDraft({ source: savedYoutubeVideoUrl, value: event.target.value })
+                  }
                   placeholder="Paste a Spotify track or YouTube video link"
                   className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
                 />
@@ -684,13 +690,15 @@ export function WidgetsPage({
                 <button
                   type="button"
                   disabled={!hasSupportedVideoSource}
-                  onClick={async () => {
-                    await onUpdateSettings({
-                      wallpaperYoutubeVideoUrl: youtubeVideoUrl.trim(),
-                      wallpaperShowcaseMode: "video",
-                      wallpaperShowLyrics: false,
-                    });
-                    if (!settings.desktopWallpaperEnabled) await onToggleWallpaper(true);
+                  onClick={() => {
+                    void (async () => {
+                      await onUpdateSettings({
+                        wallpaperYoutubeVideoUrl: youtubeVideoUrl.trim(),
+                        wallpaperShowcaseMode: "video",
+                        wallpaperShowLyrics: false,
+                      });
+                      if (!settings.desktopWallpaperEnabled) await onToggleWallpaper(true);
+                    })();
                   }}
                   className="cursor-pointer rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.18)] px-3 py-1.5 text-[11px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -698,9 +706,9 @@ export function WidgetsPage({
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    setYoutubeVideoUrl("");
-                    await onUpdateSettings({
+                  onClick={() => {
+                    setYoutubeVideoDraft({ source: savedYoutubeVideoUrl, value: "" });
+                    void onUpdateSettings({
                       wallpaperYoutubeVideoUrl: "",
                       wallpaperShowcaseMode: settings.wallpaperShowcaseMode === "video" ? "none" : settings.wallpaperShowcaseMode,
                     });
