@@ -1040,6 +1040,7 @@ function SpotlightView({
     : activeIndex >= 0
       ? parsed.lines[activeIndex]
       : parsed.lines[0];
+  const activeFontSize = sizeScale === "compact" ? 26 : sizeScale === "stage" ? 44 : 34;
   const nextLine: LyricLine | undefined = waitingForVocal
     ? parsed.lines[activeIndex < 0 ? 0 : activeIndex + 1]
     : activeIndex >= 0
@@ -1049,12 +1050,9 @@ function SpotlightView({
   return (
     <div
       data-lyrics-stage="true"
-      style={{
-        ...contrastStyle,
-        transform: scaleMultiplier !== 1 ? `scale(${scaleMultiplier.toFixed(3)})` : undefined,
-      }}
+      style={contrastStyle}
       className={cn(
-        "flex flex-col justify-center px-8",
+        "atmos-lyric-stage-sharp flex flex-col justify-center px-8",
         alignment === "left"
           ? "items-start text-left"
           : alignment === "right"
@@ -1078,14 +1076,8 @@ function SpotlightView({
       {activeLine && (
         <div
           key={activeLine.id}
-          className={cn(
-            "font-semibold tracking-[-0.025em] transition-all duration-500",
-            sizeScale === "compact"
-              ? "text-[26px]"
-              : sizeScale === "stage"
-                ? "text-[44px]"
-                : "text-[34px]",
-          )}
+          style={{ fontSize: `${activeFontSize * scaleMultiplier}px` }}
+          className="font-semibold tracking-[-0.025em] transition-all duration-500"
         >
           <div className={reducedMotion ? "text-white" : "atmos-lyric-sheen"}>
             {activeIndex >= 0 ? (
@@ -1111,7 +1103,7 @@ function SpotlightView({
             )}
           </div>
           {activeLine.translation && (
-            <div className="mt-2.5 text-[16px] font-normal text-[var(--atmos-highlight)]/85">
+            <div style={{ fontSize: `${16 * scaleMultiplier}px` }} className="mt-2.5 font-normal text-[var(--atmos-highlight)]/85">
               {activeLine.translation}
             </div>
           )}
@@ -1119,7 +1111,7 @@ function SpotlightView({
       )}
 
       {nextLine && (
-        <div className="mt-7 max-w-2xl text-[17px] font-medium text-white/35 transition-opacity duration-300">
+        <div style={{ fontSize: `${17 * scaleMultiplier}px` }} className="mt-7 max-w-2xl font-medium text-white/35 transition-opacity duration-300">
           {nextLine.text}
         </div>
       )}
