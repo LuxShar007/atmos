@@ -185,3 +185,4 @@ jobs:
           path: installer/Atmos-Setup.exe
           if-no-files-found: error
           retention-days: 14
+          # Download from the workflow run after the installer smoke test succeeds.
