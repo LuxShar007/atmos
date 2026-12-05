@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  createYouTubeLoopEmbedUrl,
   getWallpaperVideoLoopBounds,
+  getYouTubeVideoId,
   isSupportedWallpaperVideoUrl,
 } from "@/features/wallpaper/wallpaperVideo";
 
@@ -10,10 +12,26 @@ describe("wallpaper video source validation", () => {
     expect(isSupportedWallpaperVideoUrl("https://media.example.com/loop.WEBM")).toBe(true);
   });
 
-  it("rejects insecure URLs, provider pages, and non-video assets", () => {
+  it("parses official YouTube watch, short and embed URLs", () => {
+    expect(getYouTubeVideoId("https://www.youtube.com/watch?v=abcdefghijk")).toBe("abcdefghijk");
+    expect(getYouTubeVideoId("https://youtu.be/abcdefghijk")).toBe("abcdefghijk");
+    expect(getYouTubeVideoId("https://www.youtube-nocookie.com/embed/abcdefghijk")).toBe("abcdefghijk");
+  });
+
+  it("builds a muted official player URL with visible controls and a loop segment", () => {
+    const embed = new URL(createYouTubeLoopEmbedUrl("abcdefghijk", 14, 10));
+    expect(embed.hostname).toBe("www.youtube-nocookie.com");
+    expect(embed.searchParams.get("controls")).toBe("1");
+    expect(embed.searchParams.get("mute")).toBe("1");
+    expect(embed.searchParams.get("start")).toBe("14");
+    expect(embed.searchParams.get("end")).toBe("24");
+    expect(embed.searchParams.get("loop")).toBe("1");
+  });
+
+  it("rejects insecure URLs and non-video assets", () => {
     expect(isSupportedWallpaperVideoUrl("http://cdn.example.com/loop.mp4")).toBe(false);
-    expect(isSupportedWallpaperVideoUrl("https://youtu.be/example")).toBe(false);
-    expect(isSupportedWallpaperVideoUrl("https://www.youtube.com/watch?v=example")).toBe(false);
+    expect(isSupportedWallpaperVideoUrl("https://youtu.be/not-an-id")).toBe(false);
+    expect(isSupportedWallpaperVideoUrl("https://www.youtube.com/watch?v=not-an-id")).toBe(false);
     expect(isSupportedWallpaperVideoUrl("https://cdn.example.com/image.jpg")).toBe(false);
   });
 });
