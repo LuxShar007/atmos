@@ -66,7 +66,7 @@ export function LyricsStage({
   const lastInterludeRef = useRef<boolean>(false);
 
   const [activeIndex, setActiveIndex] = useState<number>(() =>
-    parsed.synced ? evaluateLyricsAtTime(parsed, clockAnchor.baseMs).activeIndex : -1,
+    evaluateLyricsAtTime(parsed, clockAnchor.baseMs).activeIndex,
   );
   const [inInterlude, setInInterlude] = useState<boolean>(false);
   const [parallax, setParallax] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -126,7 +126,7 @@ export function LyricsStage({
       }
 
       const activeLine = evalState.activeIndex >= 0 ? parsed.lines[evalState.activeIndex] : undefined;
-      if (activeLine && parsed.synced) {
+      if (activeLine) {
         const adjustedMs = playbackMs + parsed.offsetMs;
         const timeSec = nowMs / 1000;
         const spacing = Math.max(0.6, Math.min(2.6, starNodeSpacing));
@@ -533,7 +533,7 @@ export function LyricsStage({
         }
       }
 
-      if (clockAnchor.playing && parsed.synced && !reducedMotion && !suspended) {
+      if (clockAnchor.playing && !suspended) {
         rafId = requestAnimationFrame(updateVisualFrame);
       }
     };
@@ -583,7 +583,7 @@ export function LyricsStage({
   };
 
   if (desktopOneByOne) {
-    const waitingForVocal = parsed.synced && (activeIndex < 0 || inInterlude);
+    const waitingForVocal = activeIndex < 0 || inInterlude;
     const activeLine: LyricLine | undefined = waitingForVocal
       ? undefined
       : activeIndex >= 0
@@ -658,7 +658,7 @@ export function LyricsStage({
               style={{ fontSize: `clamp(${40 * safeScale}px, ${4 * safeScale}vw, ${52 * safeScale}px)` }}
               className="text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
             >
-              {parsed.synced && activeIndex >= 0 ? (
+              {activeIndex >= 0 && activeLine.words.length > 0 ? (
                 <div className="relative">
                   {motionPreset === "lens-fisheye" && (
                     <div
