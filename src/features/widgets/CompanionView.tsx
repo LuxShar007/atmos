@@ -89,6 +89,13 @@ export function CompanionView() {
     };
   }, [expanded, compactWindowSize]);
 
+  // Do not restore an expanded panel after the native companion window was hidden.
+  useEffect(() => {
+    if (snapshot?.settings.companionVisible === false && expanded) {
+      setExpanded(false);
+    }
+  }, [snapshot?.settings.companionVisible, expanded]);
+
   if (!snapshot) {
     return null;
   }
