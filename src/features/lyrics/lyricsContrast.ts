@@ -78,7 +78,6 @@ export function createLyricsContrastPalette(colors: string[]): LyricsContrastPal
   const useDarkText = contrastRatio(backgroundLuminance, luminance([248, 250, 252])) <
     contrastRatio(backgroundLuminance, luminance([17, 24, 39]));
   const foreground = useDarkText ? "#111827" : "#F8FAFC";
-  const foregroundLuminance = luminance(useDarkText ? [17, 24, 39] : [248, 250, 252]);
   const complementary = complementaryColor(rgb);
   const complementaryRgb = parseHex(complementary)!;
   const accent = contrastRatio(luminance(complementaryRgb), backgroundLuminance) >= 3
