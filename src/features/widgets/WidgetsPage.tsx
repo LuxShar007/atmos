@@ -5,6 +5,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
+import { isSupportedWallpaperVideoUrl } from "@/features/wallpaper/wallpaperVideo";
 import { FREE_WIDGETS } from "@/lib/entitlements";
 import { setFocusTimerDurationMinutes } from "@/lib/focusTimerStore";
 import { clamp } from "@/lib/formatters";
@@ -89,12 +90,19 @@ export function WidgetsPage({
 }: WidgetsPageProps) {
   const [selectedId, setSelectedId] = useState<string>(widgets[0]?.id ?? "w-now-playing");
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [videoUrlDraft, setVideoUrlDraft] = useState(settings.wallpaperVideoUrl ?? "");
+  const [videoUrlError, setVideoUrlError] = useState("");
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0] ?? null;
 
   useEffect(() => {
     void listMonitors().then(setMonitors).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    setVideoUrlDraft(settings.wallpaperVideoUrl ?? "");
+    setVideoUrlError("");
+  }, [settings.wallpaperVideoUrl]);
 
   const handleDragStart = (widget: WidgetConfig, e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -598,9 +606,12 @@ export function WidgetsPage({
               label="Show lyrics"
               checked={settings.wallpaperShowLyrics}
               onChange={(wallpaperShowLyrics) => {
+                const keepVideoBackground = settings.wallpaperShowcaseMode === "video";
                 void onUpdateSettings({
                   wallpaperShowLyrics,
-                  wallpaperShowcaseMode: wallpaperShowLyrics ? "lyrics" : "none",
+                  wallpaperShowcaseMode: keepVideoBackground
+                    ? "video"
+                    : wallpaperShowLyrics ? "lyrics" : "none",
                 });
                 if (wallpaperShowLyrics && !settings.desktopWallpaperEnabled) {
                   void onToggleWallpaper(true);
@@ -616,7 +627,7 @@ export function WidgetsPage({
               <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
                 Showcase
               </div>
-              <div className="grid grid-cols-5 gap-1">
+              <div className="grid grid-cols-6 gap-1">
                 {(
                   [
                     { id: "none", label: "Off" },
@@ -624,6 +635,7 @@ export function WidgetsPage({
                     { id: "cover-art", label: "Cover" },
                     { id: "vinyl", label: "Vinyl" },
                     { id: "living-clock", label: "Living" },
+                    { id: "video", label: "Video" },
                   ] as ReadonlyArray<{ id: WallpaperShowcaseMode; label: string }>
                 ).map((opt) => {
                   const activeMode =
@@ -636,12 +648,18 @@ export function WidgetsPage({
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() =>
-                        void onUpdateSettings({
-                          wallpaperShowcaseMode: opt.id,
-                          wallpaperShowLyrics: opt.id === "lyrics",
-                        })
-                      }
+                      onClick={() => {
+                        const patch: Partial<AppSettings> = opt.id === "video"
+                          ? { wallpaperShowcaseMode: "video" }
+                          : {
+                              wallpaperShowcaseMode: opt.id,
+                              wallpaperShowLyrics: opt.id === "lyrics",
+                            };
+                        void onUpdateSettings(patch);
+                        if (opt.id !== "none" && !settings.desktopWallpaperEnabled) {
+                          void onToggleWallpaper(true);
+                        }
+                      }}
                       className={`cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors ${
                         activeMode === opt.id
                           ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
@@ -654,6 +672,87 @@ export function WidgetsPage({
                 })}
               </div>
             </div>
+            {settings.wallpaperShowcaseMode === "video" && (
+              <div className="space-y-2 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.055)] p-3">
+                <div className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
+                  Music video background
+                </div>
+                <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
+                  Use a direct HTTPS MP4, WebM, M4V or MOV file that you own or are licensed to use. YouTube/Spotify pages and DRM streams are not accepted.
+                </p>
+                <input
+                  aria-label="Direct wallpaper video URL"
+                  type="url"
+                  value={videoUrlDraft}
+                  onChange={(event) => {
+                    setVideoUrlDraft(event.target.value);
+                    setVideoUrlError("");
+                  }}
+                  placeholder="https://cdn.example.com/visualizer.mp4"
+                  className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-3 py-2 text-[11px] text-white outline-none placeholder:text-white/30 focus:border-[var(--atmos-accent)]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1 text-[10px] text-[var(--atmos-text-secondary)]">
+                    <span>Start at (seconds)</span>
+                    <input
+                      aria-label="Video loop start in seconds"
+                      type="number"
+                      min="0"
+                      max="86400"
+                      step="1"
+                      value={settings.wallpaperVideoStartSeconds ?? 0}
+                      onChange={(event) => {
+                        const next = Number(event.target.value);
+                        if (Number.isFinite(next) && next >= 0) {
+                          void onUpdateSettings({ wallpaperVideoStartSeconds: next });
+                        }
+                      }}
+                      className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
+                    />
+                  </label>
+                  <label className="space-y-1 text-[10px] text-[var(--atmos-text-secondary)]">
+                    <span>Loop length</span>
+                    <select
+                      aria-label="Video loop length"
+                      value={String(settings.wallpaperVideoLoopSeconds ?? 10)}
+                      onChange={(event) => {
+                        const next = Number(event.target.value);
+                        if (next === 5 || next === 10 || next === 15) {
+                          void onUpdateSettings({ wallpaperVideoLoopSeconds: next });
+                        }
+                      }}
+                      className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
+                    >
+                      <option value="5" className="bg-[#121216]">5 seconds</option>
+                      <option value="10" className="bg-[#121216]">10 seconds</option>
+                      <option value="15" className="bg-[#121216]">15 seconds</option>
+                    </select>
+                  </label>
+                </div>
+                {videoUrlError && <p role="alert" className="text-[10px] text-rose-300">{videoUrlError}</p>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const trimmed = videoUrlDraft.trim();
+                    if (trimmed && !isSupportedWallpaperVideoUrl(trimmed)) {
+                      setVideoUrlError("Enter a direct HTTPS video file URL ending in .mp4, .webm, .m4v or .mov.");
+                      return;
+                    }
+                    setVideoUrlError("");
+                    void onUpdateSettings({ wallpaperVideoUrl: trimmed });
+                    if (!settings.desktopWallpaperEnabled) void onToggleWallpaper(true);
+                  }}
+                  className="w-full rounded-lg bg-[var(--atmos-accent)] px-3 py-2 text-[11px] font-semibold text-white transition hover:brightness-110"
+                >
+                  Save video source
+                </button>
+                <ToggleSwitch
+                  label="Keep lyrics over video"
+                  checked={settings.wallpaperShowLyrics}
+                  onChange={(wallpaperShowLyrics) => void onUpdateSettings({ wallpaperShowLyrics })}
+                />
+              </div>
+            )}
             <div className="space-y-1.5 pt-1">
               <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
                 Screen Perimeter
