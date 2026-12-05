@@ -164,7 +164,7 @@ export function CompanionView() {
         : snapshot.settings.wallpaperShowLyrics
           ? "lyrics"
           : "none";
-    const order: WallpaperShowcaseMode[] = ["lyrics", "cover-art", "vinyl", "living-clock", "none"];
+    const order: WallpaperShowcaseMode[] = ["lyrics", "cover-art", "vinyl", "living-clock", "video", "none"];
     const next = order[(order.indexOf(cur) + 1) % order.length]!;
     void updateSettings({
       wallpaperShowcaseMode: next,
