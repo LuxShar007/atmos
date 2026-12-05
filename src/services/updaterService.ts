@@ -355,6 +355,35 @@ class AtmosUpdaterController {
       }
 
       const update = result.update;
+      const expectedManifest = channel === "beta" ? "/latest-beta.json" : "/latest.json";
+      const trustedManifest =
+        update.manifestUrl.startsWith(TRUSTED_RELEASE_ASSET_PREFIX) &&
+        update.manifestUrl.endsWith(expectedManifest);
+      const versionComparison = compareSemver(update.version, currentVersion);
+
+      // A trusted but older/equal published manifest is not a signature failure.
+      // This can happen when an installed test build is ahead of the public release.
+      if (trustedManifest && versionComparison !== null && versionComparison <= 0) {
+        this.pendingUpdate = null;
+        this.pendingChannel = null;
+        this.emit({
+          status: "up-to-date",
+          currentVersion,
+          availableVersion: null,
+          releaseNotes: null,
+          releaseDate: null,
+          downloadProgressPct: null,
+          downloadedBytes: 0,
+          totalBytes: null,
+          errorKind: null,
+          errorMessage: versionComparison === 0
+            ? "You're already on the latest published version."
+            : `You're running v${currentVersion}, which is newer than the latest published ${channel} release (v${update.version}).`,
+          lastCheckedAt: Date.now(),
+        });
+        return;
+      }
+
       const validation = validateUpdateCandidate({
         channel,
         currentVersion,
