@@ -48,7 +48,7 @@ export function WallpaperVideoBackground({
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !supported || failed) return;
-    if (suspended || document.visibilityState === "hidden") {
+    if (suspended || reducedMotion || document.visibilityState === "hidden") {
       video.pause();
       return;
     }
