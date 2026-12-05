@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  createYouTubeLoopEmbedUrl,
   getWallpaperVideoLoopBounds,
+  getYouTubeVideoId,
   isSupportedWallpaperVideoUrl,
   type WallpaperVideoLoopSeconds,
 } from "./wallpaperVideo";
@@ -24,6 +26,7 @@ export function WallpaperVideoBackground({
 }: WallpaperVideoBackgroundProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [failed, setFailed] = useState(false);
+  const youtubeId = getYouTubeVideoId(src);
   const supported = isSupportedWallpaperVideoUrl(src);
 
   const syncPlayback = useCallback(async () => {
@@ -81,6 +84,22 @@ export function WallpaperVideoBackground({
     }
   };
 
+  if (youtubeId && supported && !failed) {
+    const embedUrl = createYouTubeLoopEmbedUrl(youtubeId, startSeconds, loopSeconds);
+    return (
+      <div className="absolute inset-0 z-[1] overflow-hidden bg-black">
+        <iframe
+          title="Atmos official music video"
+          src={suspended || reducedMotion ? undefined : embedUrl}
+          className="h-full w-full border-0"
+          allow="autoplay; encrypted-media; picture-in-picture; web-share"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
+        />
+      </div>
+    );
+  }
+
   if (!supported || failed) {
     return (
       <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden bg-[#09090b]">
@@ -90,7 +109,7 @@ export function WallpaperVideoBackground({
         <div className="absolute inset-0 bg-black/35" />
         {!poster && (
           <div className="absolute inset-0 flex items-center justify-center text-center text-sm text-white/55">
-            Add a direct HTTPS MP4/WebM video URL in Widgets → Desktop Wallpaper
+            Add a direct HTTPS video file or official YouTube URL in Widgets → Desktop Wallpaper
           </div>
         )}
       </div>
