@@ -106,16 +106,27 @@ export function WallpaperView() {
         />
       </div>
 
-      {videoShowcaseActive && (
-        <WallpaperVideoBackground
-          src={settings.wallpaperVideoUrl ?? ""}
-          poster={displayMedia.artworkDataUrl}
-          startSeconds={settings.wallpaperVideoStartSeconds ?? 0}
-          loopSeconds={settings.wallpaperVideoLoopSeconds ?? 10}
-          suspended={suspended}
-          reducedMotion={settings.reducedMotion}
-        />
-      )}
+      <AnimatePresence initial={false} mode="sync">
+        {videoShowcaseActive && (
+          <motion.div
+            key="video-wallpaper-background"
+            initial={settings.reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={settings.reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: settings.reducedMotion ? 0 : 0.62, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0"
+          >
+            <WallpaperVideoBackground
+              src={settings.wallpaperVideoUrl ?? ""}
+              poster={displayMedia.artworkDataUrl}
+              startSeconds={settings.wallpaperVideoStartSeconds ?? 0}
+              loopSeconds={settings.wallpaperVideoLoopSeconds ?? 10}
+              suspended={suspended}
+              reducedMotion={settings.reducedMotion}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* GPU Cover Art Background Modes (Fitted, Moving, Animated Canvas, Impasto Oil Paint, Crumpled) */}
       {!videoShowcaseActive && settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
