@@ -546,7 +546,7 @@ export function LyricsStage({
               ctx.lineTo(b.x, b.y);
               ctx.stroke();
             }
-            ctx.setLineDash([]);
+            if (typeof ctx.setLineDash === "function") ctx.setLineDash([]);
 
             // Animated star nodes and a breathing crosshair on the active word.
             for (let index = 0; index < points.length; index += 1) {
