@@ -25,7 +25,8 @@ export function WallpaperVideoBackground({
   reducedMotion = false,
 }: WallpaperVideoBackgroundProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const failed = failedSource === src;
   const youtubeId = getYouTubeVideoId(src);
   const supported = isSupportedWallpaperVideoUrl(src);
 
@@ -43,10 +44,6 @@ export function WallpaperVideoBackground({
       // Muted autoplay may be blocked by OS/browser policy; poster remains visible.
     }
   }, [failed, supported, suspended, reducedMotion]);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -130,7 +127,7 @@ export function WallpaperVideoBackground({
         onLoadedMetadata={seekToSegmentStart}
         onCanPlay={() => void syncPlayback()}
         onTimeUpdate={loopSegment}
-        onError={() => setFailed(true)}
+        onError={() => setFailedSource(src)}
         className="absolute inset-0 h-full w-full object-cover"
       />
       <div className="absolute inset-0 bg-black/10" />
