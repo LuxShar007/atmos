@@ -1,6 +1,6 @@
 [package]
 name = "atmos-setup"
-version = "1.0.1"
+version = "1.0.2"
 description = "Custom Atmos Setup installer for Windows"
 authors = ["Project Atmos Contributors"]
 license = "MPL-2.0"
