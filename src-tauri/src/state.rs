@@ -485,3 +485,27 @@ mod tests {
         assert_eq!(high.target_fps, 240);
     }
 }
+
+
+#[cfg(test)]
+mod wallpaper_video_url_tests {
+    use super::is_supported_wallpaper_video_url;
+
+    #[test]
+    fn accepts_secure_direct_video_assets_with_query_strings() {
+        assert!(is_supported_wallpaper_video_url(
+            "https://cdn.example.com/visualizer.mp4?token=abc"
+        ));
+        assert!(is_supported_wallpaper_video_url(
+            "https://media.example.com/scene.WEBM"
+        ));
+    }
+
+    #[test]
+    fn rejects_provider_pages_insecure_urls_and_non_video_files() {
+        assert!(!is_supported_wallpaper_video_url("http://cdn.example.com/scene.mp4"));
+        assert!(!is_supported_wallpaper_video_url("https://youtube.com/watch?v=abc"));
+        assert!(!is_supported_wallpaper_video_url("https://youtu.be/abc"));
+        assert!(!is_supported_wallpaper_video_url("https://cdn.example.com/cover.jpg"));
+    }
+}
