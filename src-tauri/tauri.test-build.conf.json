@@ -1,0 +1,7 @@
+{
+  "productName": "Atmos Test Build",
+  "identifier": "app.atmos.desktop.test",
+  "bundle": {
+    "createUpdaterArtifacts": false
+  }
+}

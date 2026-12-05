@@ -15,6 +15,68 @@ use std::sync::{
     Arc, Mutex,
 };
 
+fn is_supported_wallpaper_video_url(value: &str) -> bool {
+    let value = value.trim();
+    if !value.starts_with("https://") {
+        return false;
+    }
+    let lower = value.to_ascii_lowercase();
+    let authority_and_path = lower.trim_start_matches("https://");
+    let host = authority_and_path
+        .split(|c: char| c == '/' || c == '?' || c == '#')
+        .next()
+        .unwrap_or("");
+    let path_and_query = authority_and_path.split('#').next().unwrap_or("");
+    let path = path_and_query.split('?').next().unwrap_or("");
+    let valid_youtube_id = |candidate: &str| {
+        candidate.len() == 11
+            && candidate
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    };
+    if host == "youtu.be" {
+        let candidate = path.trim_start_matches('/').split('/').next().unwrap_or("");
+        return valid_youtube_id(candidate);
+    }
+    if host == "youtube.com"
+        || host.ends_with(".youtube.com")
+        || host == "youtube-nocookie.com"
+        || host.ends_with(".youtube-nocookie.com")
+    {
+        if path == "/watch" {
+            if let Some(candidate) = path_and_query
+                .split('?')
+                .nth(1)
+                .and_then(|query| query.split('&').find_map(|part| part.strip_prefix("v=")))
+            {
+                return valid_youtube_id(candidate);
+            }
+            return false;
+        }
+        let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+        if parts.len() >= 2 && ["embed", "shorts", "live"].contains(&parts[0]) {
+            return valid_youtube_id(parts[1]);
+        }
+        return false;
+    }
+    let host = authority_and_path
+        .split(|c: char| c == '/' || c == '?' || c == '#')
+        .next()
+        .unwrap_or("");
+    if host == "spotify.com" || host.ends_with(".spotify.com")
+        || host == "googlevideo.com" || host.ends_with(".googlevideo.com")
+    {
+        return false;
+    }
+    let path = authority_and_path
+        .split(|c: char| c == '?' || c == '#')
+        .next()
+        .unwrap_or("");
+    [".mp4", ".webm", ".m4v", ".mov"]
+        .iter()
+        .any(|ext| path.ends_with(ext))
+}
+
 #[cfg(not(windows))]
 use crate::platform::fallback::{
     UnsupportedAudioEngine as WindowsAudioEngine, UnsupportedMediaAdapter as WindowsMediaAdapter,
@@ -310,7 +372,7 @@ impl AppState {
             guard.companion_click_through = click_through;
         }
         if let Some(edge_light) = patch.screen_edge_light {
-            if matches!(edge_light.as_str(), "off" | "steady" | "beat-orbit") {
+            if matches!(edge_light.as_str(), "off" | "perimeter-ray") {
                 guard.screen_edge_light = edge_light;
             }
         }
@@ -329,6 +391,7 @@ impl AppState {
                     | "animated-cover"
                     | "oil-paint"
                     | "crumpled-paper"
+                    | "canvas"
             ) {
                 guard.wallpaper_cover_style = cover_style;
             }
@@ -345,14 +408,27 @@ impl AppState {
             guard.auto_edge_light_on_playback = auto_edge;
         }
         if let Some(showcase) = patch.wallpaper_showcase_mode {
-            if matches!(showcase.as_str(), "none" | "lyrics" | "cover-art" | "vinyl" | "video") {
+            if matches!(
+                showcase.as_str(),
+                "none" | "lyrics" | "cover-art" | "vinyl" | "living-clock" | "video"
+            ) {
                 guard.wallpaper_showcase_mode = showcase;
             }
         }
-        if let Some(video_url) = patch.wallpaper_youtube_video_url {
+        if let Some(video_url) = patch.wallpaper_video_url {
             let trimmed = video_url.trim();
-            if trimmed.len() <= 2048 && !trimmed.chars().any(char::is_control) {
-                guard.wallpaper_youtube_video_url = trimmed.to_string();
+            if trimmed.is_empty() || is_supported_wallpaper_video_url(trimmed) {
+                guard.wallpaper_video_url = trimmed.to_string();
+            }
+        }
+        if let Some(start_seconds) = patch.wallpaper_video_start_seconds {
+            if start_seconds.is_finite() {
+                guard.wallpaper_video_start_seconds = start_seconds.clamp(0.0, 86_400.0);
+            }
+        }
+        if let Some(loop_seconds) = patch.wallpaper_video_loop_seconds {
+            if matches!(loop_seconds, 5 | 10 | 15) {
+                guard.wallpaper_video_loop_seconds = loop_seconds;
             }
         }
         if let Some(startup) = patch.launch_on_startup {
@@ -442,5 +518,38 @@ mod tests {
             .expect("set high performance");
         assert_eq!(high.quality_profile, QualityProfile::HighPerformance);
         assert_eq!(high.target_fps, 240);
+    }
+}
+
+
+#[cfg(test)]
+mod wallpaper_video_url_tests {
+    use super::is_supported_wallpaper_video_url;
+
+    #[test]
+    fn accepts_secure_direct_video_assets_and_official_youtube_links() {
+        assert!(is_supported_wallpaper_video_url(
+            "https://cdn.example.com/visualizer.mp4?token=abc"
+        ));
+        assert!(is_supported_wallpaper_video_url(
+            "https://media.example.com/scene.WEBM"
+        ));
+        assert!(is_supported_wallpaper_video_url(
+            "https://www.youtube.com/watch?v=abcdefghijk"
+        ));
+        assert!(is_supported_wallpaper_video_url(
+            "https://youtu.be/abcdefghijk"
+        ));
+        assert!(is_supported_wallpaper_video_url(
+            "https://www.youtube-nocookie.com/embed/abcdefghijk"
+        ));
+    }
+
+    #[test]
+    fn rejects_provider_pages_insecure_urls_and_non_video_files() {
+        assert!(!is_supported_wallpaper_video_url("http://cdn.example.com/scene.mp4"));
+        assert!(!is_supported_wallpaper_video_url("https://youtube.com/watch?v=abc"));
+        assert!(!is_supported_wallpaper_video_url("https://youtu.be/abc"));
+        assert!(!is_supported_wallpaper_video_url("https://cdn.example.com/cover.jpg"));
     }
 }

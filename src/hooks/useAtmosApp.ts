@@ -6,6 +6,7 @@ import {
 } from "@/lib/audioFeatureBus";
 import { extractPaletteFromDataUrl } from "@/lib/colorExtractor";
 import { publishLyricsUpdated } from "@/lib/lyricsBus";
+import { recordListeningSnapshot } from "@/lib/listeningHistory";
 import { setSleepCompleteHandler } from "@/lib/sleepTimerStore";
 import { applyThemeCssVariables } from "@/lib/themeValidator";
 import { publishWindowVisibility } from "@/lib/windowActivity";
@@ -46,13 +47,26 @@ export interface UseAtmosAppResult {
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   toggleCompanion: (visible?: boolean) => Promise<void>;
   toggleWallpaper: (enabled?: boolean) => Promise<void>;
-  toggleLockscreen: (visible?: boolean) => Promise<void>;
   clearError: () => void;
 }
 
 export function useAtmosApp(): UseAtmosAppResult {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
+  const listeningMediaRef = useRef<AppSnapshot["media"] | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    listeningMediaRef.current = snapshot?.media ?? null;
+  }, [snapshot?.media]);
+
+  // Sample independently of Windows media notifications so short notification
+  // gaps do not undercount listening time. The tracker caps any delayed sample.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (listeningMediaRef.current) recordListeningSnapshot(listeningMediaRef.current);
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   const activeThemeId = snapshot?.settings.activeThemeId ?? null;
@@ -118,15 +132,21 @@ export function useAtmosApp(): UseAtmosAppResult {
         const initial = await bridge.getInitialSnapshot();
         if (!mounted) return;
         setSnapshot(initial);
+        listeningMediaRef.current = initial.media;
+        recordListeningSnapshot(initial.media);
         setLoading(false);
 
         unlisten = await bridge.subscribeAtmosEvents({
           onSnapshot: (next) => {
             if (!mounted) return;
+            listeningMediaRef.current = next.media;
+            recordListeningSnapshot(next.media);
             setSnapshot(next);
           },
           onMedia: (media) => {
             if (!mounted) return;
+            listeningMediaRef.current = media;
+            recordListeningSnapshot(media);
             setSnapshot((prev) => {
               if (!prev) return prev;
               const previousSession = prev.media.activeSession;
@@ -397,15 +417,6 @@ export function useAtmosApp(): UseAtmosAppResult {
     [wrap],
   );
 
-  const toggleLockscreen = useCallback(
-    async (visible?: boolean) => {
-      await wrap(async () => {
-        await bridge.toggleLockscreenWindow(visible);
-      });
-    },
-    [wrap],
-  );
-
   const prevPlayingRef = useRef<boolean>(false);
   const playbackStatus = snapshot?.media.activeSession?.playbackStatus;
   const autoModeOnPlayback = snapshot?.settings.autoModeOnPlayback ?? false;
@@ -423,7 +434,7 @@ export function useAtmosApp(): UseAtmosAppResult {
     }
     if (autoEdgeLightOnPlayback) {
       if (startedPlaying) {
-        void updateSettings({ screenEdgeLight: "beat-orbit" });
+        void updateSettings({ screenEdgeLight: "perimeter-ray" });
       } else if (stoppedPlaying) {
         void updateSettings({ screenEdgeLight: "off" });
       }
@@ -468,7 +479,6 @@ export function useAtmosApp(): UseAtmosAppResult {
     updateSettings,
     toggleCompanion,
     toggleWallpaper,
-    toggleLockscreen,
     clearError: () => setError(null),
   };
 }

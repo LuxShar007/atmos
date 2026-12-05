@@ -70,7 +70,7 @@ export function AtmospherePage({
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Atmosphere"
+        title="Dreamscapes"
         action={
           <button
             type="button"

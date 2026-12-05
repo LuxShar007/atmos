@@ -392,6 +392,71 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
     private policies: Record<PeachTierId, string>,
   ) {}
 
+  private async ensurePolicyLicenseKeyAuthentication(policyId: string): Promise<void> {
+    const url = `https://api.keygen.sh/v1/accounts/${this.accountId}/policies/${policyId}`;
+    const headers = {
+      Authorization: `Bearer ${this.adminToken}`,
+      Accept: "application/vnd.api+json",
+      "Content-Type": "application/vnd.api+json",
+    };
+
+    const currentResponse = await fetch(url, { headers });
+    if (!currentResponse.ok) {
+      throw new Error(
+        `Keygen policy check failed (HTTP ${currentResponse.status}). Verify the policy ID and KEYGEN_ADMIN_TOKEN policy.read permission.`,
+      );
+    }
+    const current = (await currentResponse.json()) as {
+      data?: { id?: string; attributes?: { authenticationStrategy?: string } };
+    };
+    if (!current.data?.id || current.data.id !== policyId) {
+      throw new Error("Keygen returned a policy that does not match the configured Peach tier.");
+    }
+
+    const strategy = current.data.attributes?.authenticationStrategy?.toUpperCase();
+    if (strategy === "LICENSE" || strategy === "MIXED") return;
+
+    const updateResponse = await fetch(url, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({
+        data: {
+          type: "policies",
+          id: policyId,
+          attributes: { authenticationStrategy: "MIXED" },
+        },
+      }),
+    });
+    if (!updateResponse.ok) {
+      throw new Error(
+        `Keygen policy could not enable license-key authentication (HTTP ${updateResponse.status}). Grant KEYGEN_ADMIN_TOKEN the policy.update permission, or set the policy strategy to MIXED in Keygen.`,
+      );
+    }
+    const updated = (await updateResponse.json()) as {
+      data?: { id?: string; attributes?: { authenticationStrategy?: string } };
+    };
+    const updatedStrategy = updated.data?.attributes?.authenticationStrategy?.toUpperCase();
+    if (updated.data?.id !== policyId || updatedStrategy !== "MIXED") {
+      throw new Error("Keygen did not confirm MIXED license authentication for the Peach policy.");
+    }
+  }
+
+  /**
+   * Repairs the three Peach policies idempotently. MIXED keeps existing
+   * license-token integrations working while enabling the desktop client's
+   * Authorization: License <key> machine API calls.
+   */
+  async ensurePeachPoliciesLicenseAuthentication(): Promise<void> {
+    const tiers: PeachTierId[] = ["PEACH_1_DEVICE", "PEACH_3_DEVICES", "PEACH_5_DEVICES"];
+    for (const tier of tiers) {
+      const policyId = this.policies[tier]?.trim();
+      if (!policyId) {
+        throw new Error(`Keygen policy ID is not configured for tier ${tier}.`);
+      }
+      await this.ensurePolicyLicenseKeyAuthentication(policyId);
+    }
+  }
+
   private async findLicenseByTransactionId(
     transactionId: string,
   ): Promise<{ licenseId: string; licenseKey: string } | null> {
@@ -456,6 +521,7 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
     if (!policyId) {
       throw new Error(`Keygen policy ID is not configured for tier ${input.tier}.`);
     }
+    await this.ensurePolicyLicenseKeyAuthentication(policyId);
     const existing = await this.findLicenseByTransactionId(input.transactionId);
     if (existing) {
       return existing;

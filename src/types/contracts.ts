@@ -216,7 +216,7 @@ export interface PersonalModePreset {
 
 export type QualityProfile = "auto" | "power-saver" | "balanced" | "high-performance";
 
-export type ScreenEdgeLightMode = "off" | "steady" | "beat-orbit";
+export type ScreenEdgeLightMode = "off" | "perimeter-ray";
 
 export type WallpaperCoverStyle =
   | "none"
@@ -224,9 +224,10 @@ export type WallpaperCoverStyle =
   | "moving-cover"
   | "animated-cover"
   | "oil-paint"
-  | "crumpled-paper";
+  | "crumpled-paper"
+  | "canvas";
 
-export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "video";
+export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "living-clock" | "video";
 
 export type AppFontStyle =
   | "sf-pro"
@@ -267,7 +268,9 @@ export interface AppSettings {
   appFontFamily: AppFontStyle;
   autoEdgeLightOnPlayback: boolean;
   wallpaperShowcaseMode: WallpaperShowcaseMode;
-  wallpaperYoutubeVideoUrl: string;
+  wallpaperVideoUrl?: string;
+  wallpaperVideoStartSeconds?: number;
+  wallpaperVideoLoopSeconds?: 5 | 10 | 15;
   launchOnStartup: boolean;
   wallpaperEditMode: boolean;
 }
@@ -360,4 +363,5 @@ export type AppNavTab =
   | "lyrics"
   | "widgets"
   | "studio"
+  | "listening"
   | "settings";

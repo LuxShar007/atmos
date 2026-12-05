@@ -121,14 +121,15 @@
 .atmos-lyric-sheen {
   background-image: linear-gradient(
     110deg,
-    rgba(255, 255, 255, 0.85) 35%,
-    var(--atmos-highlight) 50%,
-    rgba(255, 255, 255, 0.92) 65%
+    var(--lyrics-foreground, #F8FAFC) 35%,
+    var(--lyrics-accent, #D8B4FE) 50%,
+    var(--lyrics-foreground, #F8FAFC) 65%
   );
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 16px var(--lyrics-shadow, rgba(0,0,0,0.78)));
   animation: atmos-spotlight-sheen 4.2s linear infinite;
 }
 
@@ -203,4 +204,58 @@
       #191920 3px,
       #101014 4px
     );
+}
+
+
+/* Artwork-aware lyric contrast: sampled once per cover-art change, never per frame. */
+[data-lyrics-stage="true"] .atmos-lyric-foreground-text {
+  color: var(--lyrics-foreground, #F8FAFC) !important;
+  text-shadow: 0 2px 14px var(--lyrics-shadow, rgba(0,0,0,0.78));
+}
+[data-lyrics-stage="true"] .atmos-lyric-accent-text {
+  color: var(--lyrics-accent, #D8B4FE) !important;
+}
+[data-lyrics-stage="true"] .atmos-lyric-muted-text {
+  color: var(--lyrics-muted, rgba(248,250,252,0.76)) !important;
+}
+
+[data-lyrics-stage="true"] .text-white {
+  color: var(--lyrics-foreground, #F8FAFC) !important;
+}
+[data-lyrics-stage="true"] .text-white\/35 {
+  color: var(--lyrics-muted, rgba(248,250,252,0.72)) !important;
+}
+[data-lyrics-stage="true"] .atmos-lyric-word-lit {
+  color: var(--lyrics-foreground, #F8FAFC);
+  text-shadow: 0 0 22px var(--lyrics-shadow, rgba(0,0,0,0.78));
+}
+[data-lyrics-stage="true"] .atmos-lyric-word-sweep {
+  color: var(--lyrics-muted, rgba(248,250,252,0.72));
+  background-image: linear-gradient(
+    90deg,
+    var(--lyrics-foreground, #F8FAFC) 0%,
+    var(--lyrics-foreground, #F8FAFC) calc(max(0%, var(--w-fill, 0%) - 6%)),
+    var(--lyrics-accent, #D8B4FE) var(--w-fill, 0%),
+    var(--lyrics-muted, rgba(248,250,252,0.72)) calc(min(100%, var(--w-fill, 0%) + 6%))
+  );
+}
+
+
+[data-lyrics-stage="true"] .atmos-vocal-cue {
+  display: inline-flex;
+  align-items: center;
+  margin-inline: 0.22em;
+  font-size: 0.52em;
+  line-height: 1;
+  vertical-align: 0.16em;
+  opacity: 0.92;
+  filter: drop-shadow(0 2px 8px var(--lyrics-shadow, rgba(0,0,0,0.7)));
+  user-select: none;
+}
+
+
+.atmos-lyric-stage-sharp {
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
 }

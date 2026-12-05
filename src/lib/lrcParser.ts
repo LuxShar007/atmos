@@ -3,12 +3,14 @@ export interface LyricWord {
   startMs: number;
   endMs: number;
   explicitTiming: boolean;
+  explicitEndTiming: boolean;
 }
 
 export interface LyricLine {
   id: string;
   startMs: number;
   endMs: number;
+  explicitEndTiming: boolean;
   text: string;
   translation: string | null;
   words: LyricWord[];
@@ -24,8 +26,9 @@ export interface ParsedLyrics {
 }
 
 const LINE_TAG_RE = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
-const WORD_TAG_RE = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
+const WORD_TAG_RE = /<(end:)?(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
 const META_TAG_RE = /^\[(ti|ar|al|by|offset):([^\]]*)\]$/i;
+const LINE_END_TAG_RE = /\[line-end:(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 
 function parseTimestampMs(minStr: string, secStr: string, fracStr?: string): number {
   const minutes = Number.parseInt(minStr, 10) || 0;
@@ -46,23 +49,58 @@ function parseEnhancedWords(rawBody: string): { cleanText: string; words: LyricW
   }
 
   WORD_TAG_RE.lastIndex = 0;
-  const segments: Array<{ startMs: number; text: string }> = [];
+  const segments: Array<{
+    startMs: number;
+    text: string;
+    endMs: number | null;
+    explicitEndTiming: boolean;
+  }> = [];
   let match: RegExpExecArray | null;
   let lastIndex = 0;
   let pendingStartMs: number | null = null;
 
   while ((match = WORD_TAG_RE.exec(rawBody)) !== null) {
     const preceding = rawBody.slice(lastIndex, match.index);
-    if (pendingStartMs !== null && preceding.length > 0) {
-      segments.push({ startMs: pendingStartMs, text: preceding });
+    const timestamp = parseTimestampMs(match[2] ?? "0", match[3] ?? "0", match[4]);
+
+    if (match[1] === "end:") {
+      if (pendingStartMs !== null && preceding.length > 0) {
+        segments.push({
+          startMs: pendingStartMs,
+          text: preceding,
+          endMs: timestamp,
+          explicitEndTiming: true,
+        });
+        pendingStartMs = null;
+      } else if (segments.length > 0) {
+        const last = segments[segments.length - 1]!;
+        if (timestamp > last.startMs) {
+          last.endMs = timestamp;
+          last.explicitEndTiming = true;
+        }
+      }
+    } else {
+      if (pendingStartMs !== null && preceding.length > 0) {
+        segments.push({
+          startMs: pendingStartMs,
+          text: preceding,
+          endMs: null,
+          explicitEndTiming: false,
+        });
+      }
+      pendingStartMs = timestamp;
     }
-    pendingStartMs = parseTimestampMs(match[1] ?? "0", match[2] ?? "0", match[3]);
     lastIndex = match.index + match[0].length;
   }
 
   const trailing = rawBody.slice(lastIndex);
   if (pendingStartMs !== null && trailing.length > 0) {
-    segments.push({ startMs: pendingStartMs, text: trailing });
+    segments.push({
+      startMs: pendingStartMs,
+      text: trailing,
+      endMs: null,
+      explicitEndTiming: false,
+    });
   }
 
   if (segments.length === 0) {
@@ -74,8 +112,9 @@ function parseEnhancedWords(rawBody: string): { cleanText: string; words: LyricW
     return {
       text: seg.text,
       startMs: seg.startMs,
-      endMs: Math.max(seg.startMs + 80, nextStart),
+      endMs: Math.max(seg.startMs + 1, seg.endMs ?? nextStart),
       explicitTiming: true,
+      explicitEndTiming: seg.explicitEndTiming,
     };
   });
 
@@ -116,6 +155,7 @@ function buildEstimatedWords(text: string, startMs: number, endMs: number): Lyri
       startMs: wordStart,
       endMs: Math.max(wordStart + 60, wordEnd),
       explicitTiming: false,
+      explicitEndTiming: false,
     });
     cursorMs += share;
   }
@@ -132,6 +172,7 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
 
   const timedEntries: Array<{
     startMs: number;
+    endMs: number | null;
     text: string;
     explicitWords: LyricWord[] | null;
   }> = [];
@@ -169,7 +210,17 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
       continue;
     }
 
-    const rawBody = line.slice(bodyStartIndex).trim();
+    const rawBodyWithEnd = line.slice(bodyStartIndex);
+    LINE_END_TAG_RE.lastIndex = 0;
+    const lineEndMatch = LINE_END_TAG_RE.exec(rawBodyWithEnd);
+    const explicitLineEnd = lineEndMatch
+      ? parseTimestampMs(lineEndMatch[1] ?? "0", lineEndMatch[2] ?? "0", lineEndMatch[3])
+      : null;
+    const rawBody = rawBodyWithEnd.replace(LINE_END_TAG_RE, "").trim();
+    const lineEndMs =
+      explicitLineEnd !== null && timestamps.some((ts) => explicitLineEnd > ts)
+        ? explicitLineEnd
+        : null;
     const enhanced = parseEnhancedWords(rawBody);
     const cleanText = enhanced ? enhanced.cleanText : rawBody.replace(WORD_TAG_RE, "").trim();
     if (enhanced) {
@@ -179,7 +230,7 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
     if (!cleanText) {
       // Keep instrumental/interlude break marker if followed later by verses
       for (const ts of timestamps) {
-        timedEntries.push({ startMs: ts, text: "", explicitWords: null });
+        timedEntries.push({ startMs: ts, endMs: lineEndMs, text: "", explicitWords: null });
       }
       continue;
     }
@@ -187,6 +238,7 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
     for (const ts of timestamps) {
       timedEntries.push({
         startMs: ts,
+        endMs: lineEndMs,
         text: cleanText,
         explicitWords: enhanced ? enhanced.words : null,
       });
@@ -204,6 +256,7 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
         id: `plain-${idx}`,
         startMs: idx * 4000,
         endMs: (idx + 1) * 4000,
+        explicitEndTiming: false,
         text,
         translation: null,
         words: buildEstimatedWords(text, idx * 4000, (idx + 1) * 4000),
@@ -220,12 +273,17 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
     const prev = grouped[grouped.length - 1];
     if (prev && Math.abs(entry.startMs - prev.startMs) <= 25 && entry.text && prev.text && !prev.translation) {
       prev.translation = entry.text;
+      if (entry.endMs !== null && (!prev.explicitEndTiming || entry.endMs > prev.endMs)) {
+        prev.endMs = entry.endMs;
+        prev.explicitEndTiming = true;
+      }
       continue;
     }
     grouped.push({
       id: `lrc-${grouped.length}-${entry.startMs}`,
       startMs: entry.startMs,
-      endMs: entry.startMs + 4500,
+      endMs: entry.endMs ?? entry.startMs + 4500,
+      explicitEndTiming: entry.endMs !== null,
       text: entry.text,
       translation: null,
       words: entry.explicitWords ?? [],
@@ -239,12 +297,28 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
     const current = nonEmpty[i]!;
     const next = nonEmpty[i + 1];
     const maxLeadMs = current.startMs + Math.min(7500, Math.max(1800, current.text.length * 85));
-    current.endMs = next ? Math.min(next.startMs, maxLeadMs) : maxLeadMs;
+    if (!current.explicitEndTiming) {
+      current.endMs = next ? Math.min(next.startMs, maxLeadMs) : maxLeadMs;
+    }
     if (current.endMs <= current.startMs) {
       current.endMs = current.startMs + 1500;
     }
+    const finalWord = current.words[current.words.length - 1];
+    if (finalWord?.explicitEndTiming && finalWord.endMs > current.startMs) {
+      current.endMs = finalWord.endMs;
+      current.explicitEndTiming = true;
+    }
     if (current.words.length === 0 && current.text.length > 0) {
-      current.words = buildEstimatedWords(current.text, current.startMs, current.endMs);
+      // Standard LRC timestamps apply to the whole line. Do not invent word-level
+      // timestamps: render the line as one timed unit until enhanced LRC supplies
+      // explicit per-word timing.
+      current.words = [{
+        text: current.text,
+        startMs: current.startMs,
+        endMs: current.endMs,
+        explicitTiming: false,
+        explicitEndTiming: false,
+      }];
     }
   }
 
@@ -322,6 +396,12 @@ export function stripLrcTimestamps(raw: string): string[] {
   return raw
     .replace(/\r\n/g, "\n")
     .split("\n")
-    .map((line) => line.replace(LINE_TAG_RE, "").replace(WORD_TAG_RE, "").trim())
+    .map((line) =>
+      line
+        .replace(LINE_TAG_RE, "")
+        .replace(LINE_END_TAG_RE, "")
+        .replace(WORD_TAG_RE, "")
+        .trim(),
+    )
     .filter((line) => line.length > 0 && !META_TAG_RE.test(line));
 }

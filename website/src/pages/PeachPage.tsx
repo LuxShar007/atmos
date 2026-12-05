@@ -384,7 +384,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
         <div className="mt-4 grid grid-cols-1 gap-4 text-xs leading-relaxed text-white/70 md:grid-cols-2">
           <div>
             <div className="font-semibold text-white">Do all 3 tiers include the same features?</div>
-            <div>Yes. Every tier unlocks Aurora &amp; Pulse scenes, Beat-Orbit edge light, EQ bands, multi-monitor, advanced widgets, and Theme Studio. Only the active PC limit differs (1, 3, or 5).</div>
+            <div>Yes. Every tier unlocks Aurora &amp; Pulse scenes, animated perimeter ray, EQ bands, multi-monitor, advanced widgets, and Theme Studio. Only the active PC limit differs (1, 3, or 5).</div>
           </div>
           <div>
             <div className="font-semibold text-white">How do I receive &amp; activate my key?</div>

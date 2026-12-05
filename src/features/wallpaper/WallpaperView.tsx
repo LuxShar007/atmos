@@ -5,12 +5,15 @@ import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
-import { YouTubeVideoShowcase } from "@/features/wallpaper/YouTubeVideoShowcase";
+import { WallpaperVideoBackground } from "@/features/wallpaper/WallpaperVideoBackground";
+import { AtmosLivingClock } from "@/features/wallpaper/AtmosLivingClock";
+import { AtmosCanvasWallpaper } from "@/features/wallpaper/AtmosCanvasWallpaper";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
+import { useHighResolutionArtwork } from "@/features/wallpaper/useHighResolutionArtwork";
 import { formatFriendlyAppName } from "@/lib/formatters";
 import { getSleepTimerState, subscribeSleepTimer, type SleepTimerState } from "@/lib/sleepTimerStore";
 
@@ -19,6 +22,7 @@ export function WallpaperView() {
   const windowSuspended = useWindowSuspended();
   const media = snapshot?.media;
   const session = media?.activeSession;
+  const highResolutionArtwork = useHighResolutionArtwork(media);
 
   const { parsed, clockAnchor, getPlaybackMs } = useLyricsEngine(
     media ?? {
@@ -67,6 +71,7 @@ export function WallpaperView() {
     return null;
   }
 
+  const displayMedia = { ...snapshot.media, artworkDataUrl: highResolutionArtwork };
   const { settings, scene, pulse, widgets, themes } = snapshot;
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
@@ -77,13 +82,14 @@ export function WallpaperView() {
       : settings.wallpaperShowLyrics
         ? "lyrics"
         : "none";
-  const showLyricsStage = effectiveShowcase === "lyrics" && parsed !== null;
+  const videoShowcaseActive = effectiveShowcase === "video";
+  const showLyricsStage = (effectiveShowcase === "lyrics" || (videoShowcaseActive && settings.wallpaperShowLyrics)) && parsed !== null;
   const visibleWidgets = widgets.filter(
     (w) => w.visible && !(showLyricsStage && w.kind === "lyrics-sync"),
   );
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#09090B] select-none">
+    <div data-wallpaper-viewport className="fixed inset-0 h-full w-full overflow-hidden bg-[#09090B] select-none">
       {/* Full-Monitor GPU Shader & Particle Wallpaper */}
       <div className="pointer-events-none absolute inset-0">
         <SceneCanvas
@@ -100,23 +106,69 @@ export function WallpaperView() {
         />
       </div>
 
+      <AnimatePresence initial={false} mode="sync">
+        {videoShowcaseActive && (
+          <motion.div
+            key="video-wallpaper-background"
+            initial={settings.reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={settings.reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: settings.reducedMotion ? 0 : 0.62, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0"
+          >
+            <WallpaperVideoBackground
+              src={settings.wallpaperVideoUrl ?? ""}
+              poster={displayMedia.artworkDataUrl}
+              startSeconds={settings.wallpaperVideoStartSeconds ?? 0}
+              loopSeconds={settings.wallpaperVideoLoopSeconds ?? 10}
+              suspended={suspended}
+              reducedMotion={settings.reducedMotion}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* GPU Cover Art Background Modes (Fitted, Moving, Animated Canvas, Impasto Oil Paint, Crumpled) */}
-      {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
-        <CoverArtWallpaperEffect
-          artworkDataUrl={snapshot.media.artworkDataUrl}
-          styleMode={settings.wallpaperCoverStyle}
-          reducedMotion={settings.reducedMotion}
-          suspended={suspended}
-        />
+      {!videoShowcaseActive && settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
+        <AnimatePresence initial={false} mode="sync">
+          <motion.div
+            key={settings.wallpaperCoverStyle}
+            initial={settings.reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={settings.reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: settings.reducedMotion ? 0 : 0.72, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute inset-0"
+          >
+            <CoverArtWallpaperEffect
+              artworkDataUrl={displayMedia.artworkDataUrl}
+              styleMode={settings.wallpaperCoverStyle}
+              reducedMotion={settings.reducedMotion}
+              suspended={suspended}
+              targetFps={settings.targetFps}
+            />
+          </motion.div>
+        </AnimatePresence>
       ) : (
-        snapshot.media.artworkDataUrl &&
+        !videoShowcaseActive &&
+        displayMedia.artworkDataUrl &&
         scene.albumArtTint && (
           <img
-            src={snapshot.media.artworkDataUrl}
+            src={displayMedia.artworkDataUrl}
             alt=""
             className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-15 blur-3xl transition-opacity duration-1000"
           />
         )
+      )}
+
+      {!videoShowcaseActive && settings.wallpaperCoverStyle === "canvas" && (
+        <AtmosCanvasWallpaper
+          title={session?.title}
+          artist={session?.artist}
+          album={session?.album}
+          artworkDataUrl={displayMedia.artworkDataUrl}
+          reducedMotion={settings.reducedMotion}
+          suspended={suspended}
+        />
       )}
 
       {/* Widget layer itself is transparent to input; each widget opts into pointer input. */}
@@ -223,7 +275,7 @@ export function WallpaperView() {
               >
                 <WidgetRenderer
                   widget={widget}
-                  media={snapshot.media}
+                  media={displayMedia}
                   pulse={pulse}
                   activeSceneId={scene.activeSceneId}
                   onSelectScene={(id) => void setScene(id)}
@@ -274,6 +326,7 @@ export function WallpaperView() {
         >
           <LyricsStage
             parsed={parsed}
+            artworkDataUrl={displayMedia.artworkDataUrl}
             motionPreset={settings.lyricsMotionPreset}
             clockAnchor={clockAnchor}
             getPlaybackMs={getPlaybackMs}
@@ -295,19 +348,24 @@ export function WallpaperView() {
         </motion.div>
       )}
 
-      {/* Embedded official music video / visualizer. Audio remains with the native media player. */}
-      {effectiveShowcase === "video" && (
-        <YouTubeVideoShowcase
-          videoUrl={settings.wallpaperYoutubeVideoUrl}
-          suspended={suspended}
-        />
-      )}
-
       {/* Cover Art or Spinning Vinyl Desktop Showcase */}
       {(effectiveShowcase === "cover-art" || effectiveShowcase === "vinyl") && (
         <DesktopShowcaseView
           mode={effectiveShowcase}
-          media={snapshot.media}
+          media={displayMedia}
+          reducedMotion={settings.reducedMotion}
+          suspended={suspended}
+        />
+      )}
+
+      {effectiveShowcase === "living-clock" && (
+        <AtmosLivingClock
+          title={session?.title}
+          artist={session?.artist}
+          album={session?.album}
+          artworkDataUrl={displayMedia.artworkDataUrl}
+          accentHex={activeTheme?.colors.accent}
+          highlightHex={activeTheme?.colors.highlight}
           reducedMotion={settings.reducedMotion}
           suspended={suspended}
         />
@@ -341,9 +399,9 @@ export function WallpaperView() {
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="atmos-glass pointer-events-none fixed top-7 right-8 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3"
           >
-            {snapshot.media.artworkDataUrl ? (
+            {displayMedia.artworkDataUrl ? (
               <img
-                src={snapshot.media.artworkDataUrl}
+                src={displayMedia.artworkDataUrl}
                 alt={session.title}
                 className="h-11 w-11 shrink-0 rounded-xl border border-white/15 object-cover"
               />

@@ -10,7 +10,151 @@ use crate::scene::{SceneConfig, SceneId, ScenePatch};
 use crate::state::{AppSnapshot, AppState};
 use crate::storage::{AppSettings, AppSettingsPatch, PersonalModeId};
 use crate::widgets::WidgetConfig;
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_updater::UpdaterExt;
+use std::sync::{atomic::{AtomicU64, Ordering}, Arc};
+
+#[tauri::command]
+pub async fn check_for_app_updates(
+    app: AppHandle,
+    channel: String,
+) -> Result<crate::updater::AppUpdateCheck, String> {
+    use crate::updater::{resolve_published_manifest, AppUpdateCheck, AppUpdateInfo, UpdateChannel};
+
+    let update_channel = UpdateChannel::parse(&channel)?;
+    let channel_name = match update_channel {
+        UpdateChannel::Stable => "stable",
+        UpdateChannel::Beta => "beta",
+    };
+    let Some(manifest_url) = resolve_published_manifest(update_channel).await? else {
+        let message = match update_channel {
+            UpdateChannel::Stable => {
+                "No published stable update manifest is available yet. A stable release with latest.json must be published first."
+            }
+            UpdateChannel::Beta => {
+                "No published beta update manifest is available yet. Draft release candidates are not offered to installed apps."
+            }
+        };
+        return Ok(AppUpdateCheck {
+            channel: channel_name.to_string(),
+            manifest_available: false,
+            update: None,
+            message: Some(message.to_string()),
+        });
+    };
+
+    let endpoint = tauri::Url::parse(&manifest_url)
+        .map_err(|error| format!("The published update manifest URL is invalid: {error}"))?;
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![endpoint])
+        .map_err(|error| format!("Could not configure the update channel: {error}"))?
+        .build()
+        .map_err(|error| format!("Could not initialise the secure updater: {error}"))?;
+
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| format!("Could not check the published update manifest: {error}"))?;
+
+    let info = update.map(|update| AppUpdateInfo {
+        version: update.version,
+        body: update.body,
+        date: update.date.map(|date| date.to_string()),
+        manifest_url,
+        signature_present: !update.signature.trim().is_empty(),
+    });
+
+    Ok(AppUpdateCheck {
+        channel: channel_name.to_string(),
+        manifest_available: true,
+        update: info,
+        message: None,
+    })
+}
+
+#[tauri::command]
+pub async fn install_app_update(
+    app: AppHandle,
+    channel: String,
+    expected_version: String,
+) -> Result<(), String> {
+    use crate::updater::{resolve_published_manifest, AppUpdateProgress, UpdateChannel};
+
+    let update_channel = UpdateChannel::parse(&channel)?;
+    let Some(manifest_url) = resolve_published_manifest(update_channel).await? else {
+        return Err("The published update manifest is no longer available.".into());
+    };
+    let endpoint = tauri::Url::parse(&manifest_url)
+        .map_err(|error| format!("The published update manifest URL is invalid: {error}"))?;
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![endpoint])
+        .map_err(|error| format!("Could not configure the update channel: {error}"))?
+        .build()
+        .map_err(|error| format!("Could not initialise the secure updater: {error}"))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| format!("Could not re-check the update before installation: {error}"))?
+        .ok_or_else(|| "This release is no longer newer than the installed version.".to_string())?;
+
+    if update.version != expected_version {
+        return Err(format!(
+            "The available release changed from {expected_version} to {}. Check for updates again before installing.",
+            update.version
+        ));
+    }
+    if update.signature.trim().is_empty() {
+        return Err("The update has no signature. Installation was blocked for security.".into());
+    }
+
+    let progress_app = app.clone();
+    let finished_app = app.clone();
+    let downloaded_bytes = Arc::new(AtomicU64::new(0));
+    let progress_counter = Arc::clone(&downloaded_bytes);
+    let finished_counter = Arc::clone(&downloaded_bytes);
+    progress_app
+        .emit(
+            "atmos://updater-progress",
+            AppUpdateProgress {
+                stage: "started".into(),
+                downloaded_bytes: 0,
+                total_bytes: None,
+            },
+        )
+        .map_err(|error| format!("Could not start update progress reporting: {error}"))?;
+
+    update
+        .download_and_install(
+            move |chunk_length, total_bytes| {
+                let downloaded = progress_counter
+                    .fetch_add(chunk_length as u64, Ordering::Relaxed)
+                    .saturating_add(chunk_length as u64);
+                let _ = progress_app.emit(
+                    "atmos://updater-progress",
+                    AppUpdateProgress {
+                        stage: "progress".into(),
+                        downloaded_bytes: downloaded,
+                        total_bytes,
+                    },
+                );
+            },
+            move || {
+                let downloaded = finished_counter.load(Ordering::Relaxed);
+                let _ = finished_app.emit(
+                    "atmos://updater-progress",
+                    AppUpdateProgress {
+                        stage: "finished".into(),
+                        downloaded_bytes: downloaded,
+                        total_bytes: Some(downloaded),
+                    },
+                );
+            },
+        )
+        .await
+        .map_err(|error| format!("The signed update could not be downloaded or installed: {error}"))
+}
 
 #[tauri::command]
 pub fn get_license_state(state: State<'_, AppState>) -> LicenseState {
@@ -318,6 +462,7 @@ pub fn update_app_settings(
 ) -> Result<AppSettings, String> {
     let startup_changed = patch.launch_on_startup;
     let edit_mode_changed = patch.wallpaper_edit_mode;
+    let wallpaper_widgets_changed = patch.wallpaper_show_widgets;
     let monitor_changed = patch.wallpaper_monitor_index.is_some();
     if patch
         .wallpaper_monitor_index
@@ -342,9 +487,13 @@ pub fn update_app_settings(
         crate::platform::windows::windows_window::set_windows_startup_enabled(enabled);
     }
     #[cfg(windows)]
-    if let Some(edit_mode) = edit_mode_changed {
+    if edit_mode_changed.is_some() || wallpaper_widgets_changed.is_some() {
         if let Some(wp) = app.get_webview_window("wallpaper") {
-            crate::platform::windows::windows_window::set_wallpaper_edit_mode(&wp, edit_mode);
+            let input_enabled = settings.wallpaper_show_widgets || settings.wallpaper_edit_mode;
+            crate::platform::windows::windows_window::set_wallpaper_click_through(
+                &wp,
+                !input_enabled,
+            );
         }
     }
     if monitor_changed {
@@ -385,8 +534,8 @@ pub fn toggle_companion_internal(
     let target_visible = visible.unwrap_or(!current.companion_visible);
 
     if target_visible {
-        let orb_width = 408.0;
-        let orb_height = 510.0;
+        let orb_width = 88.0;
+        let orb_height = 88.0;
         let monitor = app.primary_monitor().ok().flatten().or_else(|| {
             app.get_webview_window("main")
                 .and_then(|w| w.current_monitor().ok().flatten())
@@ -433,6 +582,7 @@ pub fn toggle_companion_internal(
 
         #[cfg(windows)]
         {
+            crate::platform::windows::windows_window::set_companion_hit_region(&win);
             crate::platform::windows::windows_window::show_without_activating(&win);
             crate::platform::windows::windows_window::set_companion_click_through(
                 &win,
@@ -543,37 +693,49 @@ pub fn resolve_monitor_bounds(
     })
 }
 
+fn physical_monitor_rect(x: i32, y: i32, width: u32, height: u32) -> PhysicalMonitorRect {
+    PhysicalMonitorRect {
+        x,
+        y,
+        width: width.max(320),
+        height: height.max(240),
+    }
+}
+
 fn resolve_app_wallpaper_bounds(
     app: &AppHandle,
     requested_index: Option<usize>,
 ) -> PhysicalMonitorRect {
-    let primary_name = app
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .and_then(|m| m.name().cloned());
+    let primary = app.primary_monitor().ok().flatten();
     let list = app.available_monitors().unwrap_or_default();
-    let mut primary_index = None;
     let rects: Vec<PhysicalMonitorRect> = list
-        .into_iter()
-        .enumerate()
-        .map(|(idx, mon)| {
-            if primary_index.is_none() && primary_name.as_deref() == mon.name().map(|s| s.as_str())
-            {
-                primary_index = Some(idx);
-            }
-            let pos = mon.position();
-            let size = mon.size();
-            PhysicalMonitorRect {
-                x: pos.x,
-                y: pos.y,
-                width: size.width.max(320),
-                height: size.height.max(240),
-            }
+        .iter()
+        .map(|monitor| {
+            let position = monitor.position();
+            let size = monitor.size();
+            physical_monitor_rect(position.x, position.y, size.width, size.height)
         })
         .collect();
 
-    resolve_monitor_bounds(&rects, requested_index, primary_index)
+    // Only use an indexed display when the user explicitly selected one.
+    // Otherwise use the OS primary monitor directly, not list order or a possibly
+    // missing/duplicated monitor name. Sizes returned here are physical pixels.
+    if let Some(index) = requested_index {
+        if let Some(selected) = rects.get(index) {
+            return *selected;
+        }
+    }
+    if let Some(primary) = primary {
+        let position = primary.position();
+        let size = primary.size();
+        return physical_monitor_rect(position.x, position.y, size.width, size.height);
+    }
+    rects.first().copied().unwrap_or(PhysicalMonitorRect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+    })
 }
 
 #[tauri::command]
@@ -594,6 +756,11 @@ pub fn toggle_wallpaper_internal(
     let target_enabled = enabled.unwrap_or(!current.desktop_wallpaper_enabled);
 
     if target_enabled {
+        // Keep the separate floating Orb out of the desktop wallpaper surface.
+        // The wallpaper itself must never reveal or activate the companion overlay.
+        if let Some(companion) = app.get_webview_window("companion") {
+            let _ = companion.hide();
+        }
         let bounds = resolve_app_wallpaper_bounds(app, current.wallpaper_monitor_index);
 
         let win = if let Some(existing) = app.get_webview_window("wallpaper") {
@@ -626,7 +793,13 @@ pub fn toggle_wallpaper_internal(
         let _ = win.set_size(tauri::PhysicalSize::new(bounds.width, bounds.height));
 
         #[cfg(windows)]
-        crate::platform::windows::windows_window::pin_to_desktop_bottom(&win);
+        {
+            crate::platform::windows::windows_window::pin_to_desktop_bottom(&win);
+            crate::platform::windows::windows_window::set_wallpaper_click_through(
+                &win,
+                !(current.wallpaper_show_widgets || current.wallpaper_edit_mode),
+            );
+        }
         #[cfg(not(windows))]
         let _ = win.show();
 
@@ -654,6 +827,7 @@ pub fn toggle_wallpaper_internal(
 
     state.update_settings(AppSettingsPatch {
         desktop_wallpaper_enabled: Some(target_enabled),
+        companion_visible: if target_enabled { Some(false) } else { None },
         ..Default::default()
     })?;
 
@@ -661,72 +835,22 @@ pub fn toggle_wallpaper_internal(
     Ok(target_enabled)
 }
 
-#[tauri::command]
-pub async fn toggle_lockscreen_window(
-    app: AppHandle,
-    visible: Option<bool>,
-) -> Result<bool, String> {
-    toggle_lockscreen_internal(&app, visible)
-}
-
-pub fn toggle_lockscreen_internal(app: &AppHandle, visible: Option<bool>) -> Result<bool, String> {
-    let currently_visible = app
-        .get_webview_window("lockscreen")
-        .and_then(|w| w.is_visible().ok())
-        .unwrap_or(false);
-    let target_visible = visible.unwrap_or(!currently_visible);
-
-    if target_visible {
-        let win = if let Some(existing) = app.get_webview_window("lockscreen") {
-            existing
-        } else {
-            WebviewWindowBuilder::new(
-                app,
-                "lockscreen",
-                WebviewUrl::App("index.html?window=lockscreen".into()),
-            )
-            .on_navigation(crate::is_trusted_webview_url)
-            .title("Atmos Lock Screen")
-            .decorations(false)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .fullscreen(true)
-            .focused(true)
-            .visible(false)
-            .build()
-            .map_err(|e| format!("Failed to create lock screen window: {e}"))?
-        };
-
-        let _ = win.set_always_on_top(true);
-        let _ = win.set_skip_taskbar(true);
-        let _ = win.set_fullscreen(true);
-        let _ = win.show();
-        let _ = win.set_focus();
-
-        events::emit_window_visibility(
-            app,
-            &events::WindowVisibilityEvent {
-                window: "lockscreen".into(),
-                visible: true,
-                minimized: false,
-                focused: true,
-            },
-        );
-    } else if let Some(existing) = app.get_webview_window("lockscreen") {
-        let _ = existing.set_fullscreen(false);
-        let _ = existing.hide();
-        events::emit_window_visibility(
-            app,
-            &events::WindowVisibilityEvent {
-                window: "lockscreen".into(),
-                visible: false,
-                minimized: false,
-                focused: false,
-            },
-        );
+fn lyrics_quality(source: &str, raw_lrc: &str) -> u8 {
+    // A user-authored record is intentionally authoritative. Enhanced LRC word
+    // timing outranks provider line-sync, which outranks local line-sync and plain text.
+    if source == "manual" {
+        return 5;
     }
-
-    Ok(target_visible)
+    let has_word_timing = raw_lrc.contains("]<") || raw_lrc.contains("><");
+    if has_word_timing {
+        return 4;
+    }
+    match source {
+        "lrclib-lyricsfile" | "lrclib-synced" => 3,
+        value if value.starts_with("local:") => 2,
+        "lrclib-plain" => 1,
+        _ => 1,
+    }
 }
 
 #[tauri::command]
@@ -747,68 +871,106 @@ pub fn get_track_lyrics(
         };
     }
 
-    if let Some(cached) = state.store.load_lyrics(&track_key) {
-        return TrackLyricsLookupResult {
-            record: Some(cached),
-            message: None,
-        };
-    }
+    let force_online = force_online.unwrap_or(false);
+    let cached = state.store.load_lyrics(&track_key);
+    let mut fallback = cached.clone();
 
-    let app_lyrics_dir = app
-        .path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("atmos"))
-        .join("lyrics");
-    let search_dirs = default_music_search_dirs(app_lyrics_dir);
-    if let Some((raw_lrc, source)) = scan_local_lrc_for_track(&search_dirs, &title, &artist) {
-        if let Ok(saved) = state
-            .store
-            .save_lyrics(&track_key, &title, &artist, &raw_lrc, &source, 0)
-        {
-            return TrackLyricsLookupResult {
-                record: Some(saved),
-                message: None,
-            };
+    // Keep a manual record or already word-synced lyrics immediately. Otherwise
+    // retain the cached record on screen while LRCLIB checks for better word timing.
+    if !force_online {
+        if let Some(record) = fallback.as_ref() {
+            if lyrics_quality(&record.source, &record.raw_lrc) >= 4 {
+                return TrackLyricsLookupResult {
+                    record: Some(record.clone()),
+                    message: None,
+                };
+            }
         }
     }
 
-    let online_enabled = force_online.unwrap_or(false)
+    // Local .lrc files remain a fallback, not a reason to skip online lookup.
+    // Manual refresh intentionally bypasses local scanning and the cache.
+    if !force_online && fallback.is_none() {
+        let app_lyrics_dir = app
+            .path()
+            .app_data_dir()
+            .unwrap_or_else(|_| std::env::temp_dir().join("atmos"))
+            .join("lyrics");
+        let search_dirs = default_music_search_dirs(app_lyrics_dir);
+        if let Some((raw_lrc, source)) = scan_local_lrc_for_track(&search_dirs, &title, &artist) {
+            if let Ok(saved) = state
+                .store
+                .save_lyrics(&track_key, &title, &artist, &raw_lrc, &source, 0)
+            {
+                fallback = Some(saved);
+            }
+        }
+    }
+
+    let online_enabled = force_online
         || state
             .settings
             .lock()
-            .map(|g| g.lyrics_online_lookup)
+            .map(|settings| settings.lyrics_online_lookup)
             .unwrap_or(false);
 
     if !online_enabled {
         return TrackLyricsLookupResult {
-            record: None,
+            record: fallback,
             message: Some(
-                "No local .lrc found in Music or Atmos library. Import .lrc or enable online lookup."
+                "Online lyrics lookup is disabled; showing saved or local lyrics when available."
                     .into(),
             ),
         };
     }
 
     match fetch_lrclib_opt_in(&title, &artist, album.as_deref(), duration_secs) {
-        Ok(Some((raw_lrc, source))) => match state
-            .store
-            .save_lyrics(&track_key, &title, &artist, &raw_lrc, source, 0)
-        {
-            Ok(saved) => TrackLyricsLookupResult {
-                record: Some(saved),
-                message: None,
-            },
-            Err(e) => TrackLyricsLookupResult {
-                record: None,
-                message: Some(e),
-            },
-        },
+        Ok(Some((raw_lrc, source))) => {
+            let candidate_quality = lyrics_quality(source, &raw_lrc);
+            let fallback_quality = fallback
+                .as_ref()
+                .map(|record| lyrics_quality(&record.source, &record.raw_lrc))
+                .unwrap_or(0);
+
+            if fallback.is_some()
+                && (candidate_quality < fallback_quality
+                    || (!force_online && candidate_quality == fallback_quality))
+            {
+                TrackLyricsLookupResult {
+                    record: fallback,
+                    message: Some(
+                        "Keeping the saved lyrics; LRCLIB did not return a higher-quality synchronized version."
+                            .into(),
+                    ),
+                }
+            } else {
+                match state
+                    .store
+                    .save_lyrics(&track_key, &title, &artist, &raw_lrc, source, 0)
+                {
+                    Ok(saved) => TrackLyricsLookupResult {
+                        record: Some(saved),
+                        message: None,
+                    },
+                    Err(err) => TrackLyricsLookupResult {
+                        record: fallback,
+                        message: Some(format!(
+                            "Could not save refreshed lyrics ({err}); keeping the previous lyrics."
+                        )),
+                    },
+                }
+            }
+        }
         Ok(None) => TrackLyricsLookupResult {
-            record: None,
-            message: Some("No matching synced lyrics found on LRCLIB.".into()),
+            record: fallback.clone(),
+            message: Some(if fallback.is_some() {
+                "No better synchronized lyrics found on LRCLIB; keeping the saved lyrics.".into()
+            } else {
+                "No matching synchronized lyrics found on LRCLIB.".into()
+            }),
         },
         Err(err) => TrackLyricsLookupResult {
-            record: None,
+            record: fallback,
             message: Some(err),
         },
     }
@@ -870,6 +1032,35 @@ pub fn list_saved_lyrics(state: State<'_, AppState>) -> Vec<TrackLyricsRecord> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lyrics_quality_prefers_manual_and_word_timed_records_over_line_sync() {
+        assert_eq!(lyrics_quality("manual", "[00:01.00]plain line"), 5);
+        assert_eq!(
+            lyrics_quality("lrclib-lyricsfile", "[00:01.00]<00:01.00>Hello"),
+            4
+        );
+        assert_eq!(
+            lyrics_quality("local:/music/song.lrc", "[00:01.00]<00:01.00>Hello"),
+            4
+        );
+        assert_eq!(lyrics_quality("lrclib-synced", "[00:01.00]Hello"), 3);
+        assert_eq!(lyrics_quality("local:/music/song.lrc", "[00:01.00]Hello"), 2);
+        assert_eq!(lyrics_quality("lrclib-plain", "Hello"), 1);
+    }
+
+    #[test]
+    fn preserves_primary_monitor_physical_1080p_dimensions() {
+        assert_eq!(
+            physical_monitor_rect(0, 0, 1920, 1080),
+            PhysicalMonitorRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080,
+            }
+        );
+    }
 
     #[test]
     fn resolves_multi_monitor_bounds_and_handles_display_removal_and_restoration() {

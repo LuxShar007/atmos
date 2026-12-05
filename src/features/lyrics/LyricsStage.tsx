@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { LyricsEffectLayer } from "@/features/lyrics/LyricsEffectLayer";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
+import { extractPaletteFromDataUrl } from "@/lib/colorExtractor";
+import { createLyricsContrastPalette } from "@/features/lyrics/lyricsContrast";
 import { evaluateLyricsAtTime, type LyricLine, type ParsedLyrics } from "@/lib/lrcParser";
 import { cn } from "@/lib/utils";
 import type { LyricsMotionPreset } from "@/types/contracts";
 import type { LyricsClockAnchor } from "@/hooks/useLyricsEngine";
+import { getFisheyeVisualWords } from "./fisheyeWords";
+import { getVocalAnnotation } from "./vocalAnnotations";
 
 export type LyricsSizeScale = "compact" | "standard" | "stage";
 export type LyricsAlignment = "left" | "center" | "right";
@@ -28,6 +32,7 @@ interface LyricsStageProps {
   scaleMultiplier?: number;
   posX?: number;
   posY?: number;
+  artworkDataUrl?: string | null;
 }
 
 const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }> = {
@@ -35,6 +40,12 @@ const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }
   standard: { active: "text-[27px] leading-tight", inactive: "text-[21px] leading-snug" },
   stage: { active: "text-[38px] leading-[1.16]", inactive: "text-[25px] leading-snug" },
 };
+
+function VocalCue({ text }: { text: string }) {
+  const cue = getVocalAnnotation(text);
+  if (!cue) return null;
+  return <span className="atmos-vocal-cue" title={cue.label} aria-label={cue.label}>{cue.emoji}</span>;
+}
 
 export function LyricsStage({
   parsed,
@@ -55,6 +66,7 @@ export function LyricsStage({
   scaleMultiplier = 1.0,
   posX = 50,
   posY = 50,
+  artworkDataUrl = null,
 }: LyricsStageProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const starCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -62,11 +74,42 @@ export function LyricsStage({
   const lineRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const wordRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
   const interludeRef = useRef<HTMLDivElement | null>(null);
+  const [contrastPalette, setContrastPalette] = useState(() => createLyricsContrastPalette([]));
+  const activeContrastPalette = artworkDataUrl ? contrastPalette : createLyricsContrastPalette([]);
+  const contrastStyle = {
+    "--lyrics-foreground": activeContrastPalette.foreground,
+    "--lyrics-accent": activeContrastPalette.accent,
+    "--lyrics-muted": activeContrastPalette.muted,
+    "--lyrics-shadow": activeContrastPalette.shadow,
+  } as CSSProperties;
+  useEffect(() => {
+    let cancelled = false;
+    if (!artworkDataUrl) return;
+    void extractPaletteFromDataUrl(artworkDataUrl).then((colors) => {
+      if (!cancelled) setContrastPalette(createLyricsContrastPalette(colors));
+    });
+    return () => { cancelled = true; };
+  }, [artworkDataUrl]);
+
   const lastActiveRef = useRef<number>(-2);
   const lastInterludeRef = useRef<boolean>(false);
 
+  // Plain-text lyrics have no provider sync. Fisheye and Star Nodes use the
+  // parser's visual pacing estimates (four seconds per line) for visual motion
+  // only; these estimates are never presented as vocal-accurate synchronization.
+  const usesEstimatedVisualTimeline =
+    (motionPreset === "lens-fisheye" || motionPreset === "star-nodes") &&
+    !parsed.synced &&
+    parsed.lines.length > 0;
+  const evaluationLyrics = useMemo(
+    () => (usesEstimatedVisualTimeline ? { ...parsed, synced: true } : parsed),
+    [parsed, usesEstimatedVisualTimeline],
+  );
+
   const [activeIndex, setActiveIndex] = useState<number>(() =>
-    parsed.synced ? evaluateLyricsAtTime(parsed, clockAnchor.baseMs).activeIndex : -1,
+    evaluationLyrics.synced
+      ? evaluateLyricsAtTime(evaluationLyrics, clockAnchor.baseMs).activeIndex
+      : -1,
   );
   const [inInterlude, setInInterlude] = useState<boolean>(false);
   const [parallax, setParallax] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -80,7 +123,7 @@ export function LyricsStage({
       if (disposed) return;
 
       const playbackMs = getPlaybackMs();
-      const evalState = evaluateLyricsAtTime(parsed, playbackMs);
+      const evalState = evaluateLyricsAtTime(evaluationLyrics, playbackMs);
 
       if (evalState.activeIndex !== lastActiveRef.current) {
         lastActiveRef.current = evalState.activeIndex;
@@ -125,17 +168,28 @@ export function LyricsStage({
         );
       }
 
-      const activeLine = evalState.activeIndex >= 0 ? parsed.lines[evalState.activeIndex] : undefined;
-      if (activeLine && parsed.synced) {
+      const activeLine =
+        evalState.activeIndex >= 0
+          ? parsed.lines[evalState.activeIndex]
+          : motionPreset === "lens-fisheye" || motionPreset === "star-nodes"
+            ? parsed.lines[0]
+            : undefined;
+      if (activeLine && evaluationLyrics.synced) {
+        // Standard LRC only timestamps lines. For Fisheye, derive a visual-only
+        // per-word cursor across that line; enhanced word timings remain untouched.
+        const activeWords =
+          motionPreset === "lens-fisheye" || motionPreset === "star-nodes"
+            ? getFisheyeVisualWords(activeLine)
+            : activeLine.words;
         const adjustedMs = playbackMs + parsed.offsetMs;
         const timeSec = nowMs / 1000;
         const spacing = Math.max(0.6, Math.min(2.6, starNodeSpacing));
 
         // Continuous monotonic focal index across words & inter-word gaps so lens-fisheye glides smoothly bottom-to-top
         let currentWordIdx = 0;
-        const wordCount = activeLine.words.length;
+        const wordCount = activeWords.length;
         for (let i = 0; i < wordCount; i += 1) {
-          if (adjustedMs >= activeLine.words[i]!.startMs) {
+          if (adjustedMs >= activeWords[i]!.startMs) {
             currentWordIdx = i;
           } else {
             break;
@@ -143,8 +197,8 @@ export function LyricsStage({
         }
         let fisheyeCursor = currentWordIdx;
         if (wordCount > 0) {
-          const curWord = activeLine.words[currentWordIdx]!;
-          const nextWord = activeLine.words[currentWordIdx + 1];
+          const curWord = activeWords[currentWordIdx]!;
+          const nextWord = activeWords[currentWordIdx + 1];
           const wordSpan = Math.max(90, curWord.endMs - curWord.startMs);
           if (adjustedMs < curWord.startMs) {
             fisheyeCursor = 0;
@@ -160,8 +214,8 @@ export function LyricsStage({
         }
         const fisheyeCenterIdx = Math.round(fisheyeCursor);
 
-        for (let wIdx = 0; wIdx < activeLine.words.length; wIdx += 1) {
-          const word = activeLine.words[wIdx]!;
+        for (let wIdx = 0; wIdx < activeWords.length; wIdx += 1) {
+          const word = activeWords[wIdx]!;
           const el = wordRefs.current.get(`${activeLine.id}:${wIdx}`);
           if (!el) continue;
 
@@ -293,8 +347,8 @@ export function LyricsStage({
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
             const stageW = wrapperRef.current?.clientWidth ?? 640;
             const stageH = wrapperRef.current?.clientHeight ?? 360;
-            const totalWords = Math.max(1, activeLine.words.length - 1);
-            const normX = activeLine.words.length > 1 ? wIdx / totalWords - 0.5 : 0;
+            const totalWords = Math.max(1, activeWords.length - 1);
+            const normX = activeWords.length > 1 ? wIdx / totalWords - 0.5 : 0;
             const maxSpreadX = Math.min(stageW * 0.42, 185 * spacing);
             const maxSpreadY = Math.min(stageH * 0.36, 95 * spacing);
             const seed = wIdx * 2.31 + activeLine.startMs * 0.0017;
@@ -462,8 +516,8 @@ export function LyricsStage({
             ctx.clearRect(0, 0, wrapRect.width, wrapRect.height);
 
             const points: Array<{ x: number; y: number; active: boolean; current: boolean }> = [];
-            for (let wIdx = 0; wIdx < activeLine.words.length; wIdx += 1) {
-              const word = activeLine.words[wIdx]!;
+            for (let wIdx = 0; wIdx < activeWords.length; wIdx += 1) {
+              const word = activeWords[wIdx]!;
               // Constellation geometry contains only words already sung; never draw a
               // teaser node or edge toward a future word.
               if (adjustedMs < word.startMs) continue;
@@ -478,54 +532,65 @@ export function LyricsStage({
               });
             }
 
-            // Sequential constellation edges connecting sung words in real time
+            // Sequential constellation edges with a travelling light pulse.
+            if (typeof ctx.setLineDash === "function") {
+              ctx.setLineDash([4, 7]);
+              ctx.lineDashOffset = -timeSec * 18;
+            }
             for (let i = 0; i < points.length - 1; i += 1) {
               const a = points[i]!;
               const b = points[i + 1]!;
               if (!a.active && !b.active) continue;
               const lit = a.active && b.active;
               ctx.strokeStyle = lit
-                ? `rgba(232, 240, 255, ${(0.72 + bass * 0.25).toFixed(3)})`
-                : "rgba(184, 169, 255, 0.22)";
-              ctx.lineWidth = lit ? 1.5 + bass * 0.65 : 0.9;
+                ? `rgba(232, 240, 255, ${(0.62 + Math.sin(timeSec * 2.4 + i) * 0.16 + bass * 0.2).toFixed(3)})`
+                : "rgba(184, 169, 255, 0.18)";
+              ctx.lineWidth = lit ? 1.35 + bass * 0.55 : 0.8;
               ctx.beginPath();
               ctx.moveTo(a.x, a.y);
               ctx.lineTo(b.x, b.y);
               ctx.stroke();
             }
+            if (typeof ctx.setLineDash === "function") ctx.setLineDash([]);
 
-            // Star nodes + crosshair target reticle on active word
-            for (const pt of points) {
+            // Animated star nodes and a breathing crosshair on the active word.
+            for (let index = 0; index < points.length; index += 1) {
+              const pt = points[index]!;
               if (!pt.active) continue;
-              const r = pt.current ? 4.2 + bass * 2.0 : 2.6;
+              const pulse = 0.5 + 0.5 * Math.sin(timeSec * 2.8 + index * 0.72);
+              const driftX = Math.sin(timeSec * 0.85 + index * 1.7) * 1.6;
+              const driftY = Math.cos(timeSec * 0.72 + index * 1.3) * 1.4;
+              const x = pt.x + driftX;
+              const y = pt.y + driftY;
+              const r = pt.current ? 4.0 + bass * 1.8 + pulse * 1.2 : 2.2 + pulse * 0.8;
               ctx.fillStyle = pt.current
-                ? "rgba(255, 255, 255, 0.98)"
-                : "rgba(216, 206, 255, 0.82)";
+                ? `rgba(255, 255, 255, ${(0.82 + pulse * 0.18).toFixed(3)})`
+                : `rgba(216, 206, 255, ${(0.56 + pulse * 0.3).toFixed(3)})`;
               ctx.beginPath();
-              ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+              ctx.arc(x, y, r, 0, Math.PI * 2);
               ctx.fill();
 
               if (pt.current) {
-                const ringR = 14 + bass * 4.5;
-                const crossLen = 24 + bass * 6;
-                ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
-                ctx.lineWidth = 1.2;
+                const ringR = 12 + pulse * 5 + bass * 3.5;
+                const crossLen = 20 + pulse * 7 + bass * 4;
+                ctx.strokeStyle = `rgba(255, 255, 255, ${(0.48 + pulse * 0.38).toFixed(3)})`;
+                ctx.lineWidth = 1.1;
                 ctx.beginPath();
-                ctx.arc(pt.x, pt.y, ringR, 0, Math.PI * 2);
+                ctx.arc(x, y, ringR, 0, Math.PI * 2);
                 ctx.stroke();
 
-                ctx.strokeStyle = "rgba(255, 255, 255, 0.58)";
-                ctx.lineWidth = 1.0;
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.48)";
+                ctx.lineWidth = 0.9;
                 ctx.beginPath();
-                ctx.moveTo(pt.x - crossLen, pt.y);
-                ctx.lineTo(pt.x + crossLen, pt.y);
-                ctx.moveTo(pt.x, pt.y - crossLen);
-                ctx.lineTo(pt.x, pt.y + crossLen);
+                ctx.moveTo(x - crossLen, y);
+                ctx.lineTo(x + crossLen, y);
+                ctx.moveTo(x, y - crossLen);
+                ctx.lineTo(x, y + crossLen);
                 ctx.stroke();
 
-                ctx.fillStyle = "rgba(184, 169, 255, 0.34)";
+                ctx.fillStyle = `rgba(184, 169, 255, ${(0.12 + pulse * 0.2).toFixed(3)})`;
                 ctx.beginPath();
-                ctx.arc(pt.x, pt.y, r * 2.8, 0, Math.PI * 2);
+                ctx.arc(x, y, r * 3.2, 0, Math.PI * 2);
                 ctx.fill();
               }
             }
@@ -533,8 +598,13 @@ export function LyricsStage({
         }
       }
 
-      if (clockAnchor.playing && parsed.synced && !reducedMotion && !suspended) {
-        rafId = requestAnimationFrame(updateVisualFrame);
+      const shouldAnimateStarNodes = motionPreset === "star-nodes";
+      if (
+        !reducedMotion &&
+        !suspended &&
+        ((clockAnchor.playing && evaluationLyrics.synced) || shouldAnimateStarNodes)
+      ) {
+        rafId = window.requestAnimationFrame(updateVisualFrame);
       }
     };
 
@@ -549,6 +619,7 @@ export function LyricsStage({
     };
   }, [
     parsed,
+    evaluationLyrics,
     motionPreset,
     clockAnchor,
     getPlaybackMs,
@@ -583,7 +654,7 @@ export function LyricsStage({
   };
 
   if (desktopOneByOne) {
-    const waitingForVocal = parsed.synced && (activeIndex < 0 || inInterlude);
+    const waitingForVocal = evaluationLyrics.synced && (activeIndex < 0 || inInterlude);
     const activeLine: LyricLine | undefined = waitingForVocal
       ? undefined
       : activeIndex >= 0
@@ -592,11 +663,17 @@ export function LyricsStage({
     const safePosX = Math.max(8, Math.min(92, posX));
     const safePosY = Math.max(12, Math.min(88, posY));
     const safeScale = Math.max(0.6, Math.min(2.4, scaleMultiplier));
+    const activeLineWords = activeLine
+      ? motionPreset === "lens-fisheye" || motionPreset === "star-nodes"
+        ? getFisheyeVisualWords(activeLine)
+        : activeLine.words
+      : [];
 
     return (
       <div
         ref={wrapperRef}
         data-lyrics-stage="true"
+        style={contrastStyle}
         className="relative h-full w-full overflow-hidden"
       >
         <LyricsEffectLayer
@@ -656,9 +733,9 @@ export function LyricsStage({
               key={activeLine.id}
               data-lyrics-drag-surface="true"
               style={{ fontSize: `clamp(${40 * safeScale}px, ${4 * safeScale}vw, ${52 * safeScale}px)` }}
-              className="text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
+              className="atmos-lyric-foreground-text text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
             >
-              {parsed.synced && activeIndex >= 0 ? (
+              {evaluationLyrics.synced && activeIndex >= 0 ? (
                 <div className="relative">
                   {motionPreset === "lens-fisheye" && (
                     <div
@@ -674,7 +751,7 @@ export function LyricsStage({
                         "h-[340px] w-[min(82vw,520px)] overflow-visible sm:h-[380px]",
                     )}
                   >
-                    {activeLine.words.map((word, wIdx) => (
+                    {activeLineWords.map((word, wIdx) => (
                       <span
                         key={`${activeLine.id}-dk-${wIdx}`}
                         ref={(el) => {
@@ -696,17 +773,18 @@ export function LyricsStage({
                         )}
                       >
                         {motionPreset === "lens-fisheye" ? word.text.trim() : word.text}
+                        <VocalCue text={word.text} />
                       </span>
                     ))}
                   </p>
                 </div>
               ) : (
-                <p className="m-0">{activeLine.text}</p>
+                <p className="m-0">{activeLine.text}<VocalCue text={activeLine.text} /></p>
               )}
               {activeLine.translation && (
                 <p
                   style={{ fontSize: `${18 * safeScale}px` }}
-                  className="mt-3 font-medium text-[var(--atmos-highlight)]/90"
+                  className="atmos-lyric-accent-text mt-3 font-medium text-[var(--atmos-highlight)]/90"
                 >
                   {activeLine.translation}
                 </p>
@@ -734,6 +812,7 @@ export function LyricsStage({
         scaleMultiplier={scaleMultiplier}
         reducedMotion={reducedMotion}
         fullscreen={fullscreen}
+        contrastStyle={contrastStyle}
       />
     );
   }
@@ -741,6 +820,8 @@ export function LyricsStage({
   return (
     <div
       ref={wrapperRef}
+      data-lyrics-stage="true"
+      style={contrastStyle}
       className={cn(
         "relative w-full overflow-hidden",
         fullscreen ? "h-full max-w-4xl mx-auto" : "h-[430px]",
@@ -812,15 +893,22 @@ export function LyricsStage({
       >
         {parsed.lines.map((line, index) => {
           const distance = activeIndex >= 0 ? Math.abs(index - activeIndex) : 0;
-          const isActive = parsed.synced ? index === activeIndex : false;
-          const isPast = parsed.synced ? activeIndex >= 0 && index < activeIndex : false;
+          const isActive = evaluationLyrics.synced ? index === activeIndex : false;
+          const isFisheyeFocus =
+            motionPreset === "lens-fisheye" &&
+            (index === activeIndex || (activeIndex < 0 && index === 0));
+          const isPast = evaluationLyrics.synced ? activeIndex >= 0 && index < activeIndex : false;
+          const visualWords =
+            motionPreset === "lens-fisheye" || motionPreset === "star-nodes"
+              ? getFisheyeVisualWords(line)
+              : line.words;
 
           const blurPx =
-            !parsed.synced || !blurDepth || isActive || reducedMotion
+            !evaluationLyrics.synced || !blurDepth || isActive || reducedMotion
               ? 0
               : Math.min(4.2, distance * 1.15);
 
-          const opacity = !parsed.synced
+          const opacity = !evaluationLyrics.synced
             ? 0.88
             : isActive
               ? 1
@@ -856,7 +944,7 @@ export function LyricsStage({
                 isActive ? SIZE_CLASSES[sizeScale].active : SIZE_CLASSES[sizeScale].inactive,
               )}
             >
-              {isActive && parsed.synced ? (
+              {(isActive && evaluationLyrics.synced) || isFisheyeFocus ? (
                 <div className="relative">
                   {motionPreset === "lens-fisheye" && (
                     <div
@@ -872,7 +960,7 @@ export function LyricsStage({
                         "mx-auto h-[260px] w-full overflow-visible",
                     )}
                   >
-                    {line.words.map((word, wIdx) => (
+                    {visualWords.map((word, wIdx) => (
                       <span
                         key={`${line.id}-w-${wIdx}`}
                         ref={(el) => {
@@ -893,19 +981,20 @@ export function LyricsStage({
                         )}
                       >
                         {motionPreset === "lens-fisheye" ? word.text.trim() : word.text}
+                        <VocalCue text={word.text} />
                       </span>
                     ))}
                   </p>
                 </div>
               ) : (
-                <p className="m-0 text-white/90">{line.text}</p>
+                <p className="atmos-lyric-foreground-text m-0 text-white/90">{line.text}<VocalCue text={line.text} /></p>
               )}
 
               {line.translation && (
                 <p
                   className={cn(
                     "mt-1.5 text-[14px] font-normal tracking-normal",
-                    isActive ? "text-[var(--atmos-highlight)]/90" : "text-white/45",
+                    isActive ? "atmos-lyric-accent-text text-[var(--atmos-highlight)]/90" : "atmos-lyric-muted-text text-white/45",
                   )}
                 >
                   {line.translation}
@@ -932,6 +1021,7 @@ function SpotlightView({
   scaleMultiplier,
   reducedMotion,
   fullscreen,
+  contrastStyle,
 }: {
   parsed: ParsedLyrics;
   activeIndex: number;
@@ -944,6 +1034,7 @@ function SpotlightView({
   scaleMultiplier: number;
   reducedMotion: boolean;
   fullscreen: boolean;
+  contrastStyle: CSSProperties;
 }) {
   const waitingForVocal = parsed.synced && (activeIndex < 0 || inInterlude);
   const activeLine: LyricLine | undefined = waitingForVocal
@@ -951,6 +1042,7 @@ function SpotlightView({
     : activeIndex >= 0
       ? parsed.lines[activeIndex]
       : parsed.lines[0];
+  const activeFontSize = sizeScale === "compact" ? 26 : sizeScale === "stage" ? 44 : 34;
   const nextLine: LyricLine | undefined = waitingForVocal
     ? parsed.lines[activeIndex < 0 ? 0 : activeIndex + 1]
     : activeIndex >= 0
@@ -959,11 +1051,10 @@ function SpotlightView({
 
   return (
     <div
-      style={{
-        transform: scaleMultiplier !== 1 ? `scale(${scaleMultiplier.toFixed(3)})` : undefined,
-      }}
+      data-lyrics-stage="true"
+      style={contrastStyle}
       className={cn(
-        "flex flex-col justify-center px-8",
+        "atmos-lyric-stage-sharp flex flex-col justify-center px-8",
         alignment === "left"
           ? "items-start text-left"
           : alignment === "right"
@@ -987,16 +1078,10 @@ function SpotlightView({
       {activeLine && (
         <div
           key={activeLine.id}
-          className={cn(
-            "font-semibold tracking-[-0.025em] transition-all duration-500",
-            sizeScale === "compact"
-              ? "text-[26px]"
-              : sizeScale === "stage"
-                ? "text-[44px]"
-                : "text-[34px]",
-          )}
+          style={{ fontSize: `${activeFontSize * scaleMultiplier}px` }}
+          className="font-semibold tracking-[-0.025em] transition-all duration-500"
         >
-          <div className={reducedMotion ? "text-white" : "atmos-lyric-sheen"}>
+          <div className={cn("atmos-lyric-foreground-text", !reducedMotion && "atmos-lyric-sheen")}>
             {activeIndex >= 0 ? (
               activeLine.words.map((word, wIdx) => (
                 <span
@@ -1012,14 +1097,15 @@ function SpotlightView({
                   )}
                 >
                   {word.text}
+                  <VocalCue text={word.text} />
                 </span>
               ))
             ) : (
-              activeLine.text
+              <>{activeLine.text}<VocalCue text={activeLine.text} /></>
             )}
           </div>
           {activeLine.translation && (
-            <div className="mt-2.5 text-[16px] font-normal text-[var(--atmos-highlight)]/85">
+            <div style={{ fontSize: `${16 * scaleMultiplier}px` }} className="atmos-lyric-accent-text mt-2.5 font-normal text-[var(--atmos-highlight)]/85">
               {activeLine.translation}
             </div>
           )}
@@ -1027,7 +1113,7 @@ function SpotlightView({
       )}
 
       {nextLine && (
-        <div className="mt-7 max-w-2xl text-[17px] font-medium text-white/35 transition-opacity duration-300">
+        <div style={{ fontSize: `${17 * scaleMultiplier}px` }} className="atmos-lyric-muted-text mt-7 max-w-2xl font-medium text-white/35 transition-opacity duration-300">
           {nextLine.text}
         </div>
       )}

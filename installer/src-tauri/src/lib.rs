@@ -78,7 +78,50 @@ fn emit_progress(app: &AppHandle, percent: u8, stage: &str) {
     );
 }
 
+fn parse_registered_install_location(output: &str) -> Option<PathBuf> {
+    let line = output
+        .lines()
+        .find(|line| line.trim_start().starts_with("InstallLocation"))?;
+    let (_, value) = line.split_once("REG_SZ")?;
+    let value = value.trim();
+    if value.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(value))
+}
+
+#[cfg(windows)]
+fn existing_install_directory() -> Option<PathBuf> {
+    let output = std::process::Command::new("reg")
+        .args([
+            "query",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Atmos",
+            "/v",
+            "InstallLocation",
+        ])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+
+    let registered = parse_registered_install_location(&String::from_utf8_lossy(&output.stdout))?;
+    let install_dir = validate_install_dir(&registered.to_string_lossy()).ok()?;
+    install_dir
+        .join("Atmos.exe")
+        .is_file()
+        .then_some(install_dir)
+}
+
+#[cfg(not(windows))]
+fn existing_install_directory() -> Option<PathBuf> {
+    None
+}
+
 pub fn default_install_directory() -> PathBuf {
+    if let Some(existing) = existing_install_directory() {
+        return existing;
+    }
     if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
         return PathBuf::from(local_app_data).join("Atmos");
     }
@@ -411,22 +454,22 @@ fn launch_installed_app(exe_path: String) -> Result<(), String> {
 pub fn run_uninstall() -> Result<(), String> {
     #[cfg(windows)]
     {
+        let install_dir = default_install_directory();
         let _ = std::process::Command::new("taskkill")
             .args(["/IM", "Atmos.exe", "/F"])
             .output();
 
+        // Remove shortcuts and the per-user startup registration.
         if let Ok(appdata) = std::env::var("APPDATA") {
-            let lnk = PathBuf::from(appdata)
+            let programs = PathBuf::from(appdata)
                 .join("Microsoft")
                 .join("Windows")
                 .join("Start Menu")
-                .join("Programs")
-                .join("Atmos.lnk");
-            let _ = std::fs::remove_file(lnk);
+                .join("Programs");
+            let _ = std::fs::remove_file(programs.join("Atmos.lnk"));
         }
         if let Ok(profile) = std::env::var("USERPROFILE") {
-            let lnk = PathBuf::from(profile).join("Desktop").join("Atmos.lnk");
-            let _ = std::fs::remove_file(lnk);
+            let _ = std::fs::remove_file(PathBuf::from(profile).join("Desktop").join("Atmos.lnk"));
         }
 
         let _ = std::process::Command::new("reg")
@@ -446,13 +489,25 @@ pub fn run_uninstall() -> Result<(), String> {
             ])
             .output();
 
-        let install_dir = default_install_directory();
-        let _ = std::fs::remove_file(install_dir.join("Atmos.exe"));
-        let _ = std::fs::remove_file(install_dir.join("WebView2Loader.dll"));
+        // Uninstall.exe is running from this directory. Defer removal until
+        // this process exits; keep user settings and listening history intact.
+        if install_dir.exists() {
+            let script = "Start-Sleep -Milliseconds 900; if (Test-Path -LiteralPath $env:ATMOS_INSTALL_DIR) { Remove-Item -LiteralPath $env:ATMOS_INSTALL_DIR -Recurse -Force -ErrorAction SilentlyContinue }";
+            let _ = std::process::Command::new("powershell")
+                .env("ATMOS_INSTALL_DIR", &install_dir)
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-Command",
+                    script,
+                ])
+                .spawn();
+        }
     }
     Ok(())
 }
-
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -468,6 +523,17 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_existing_install_location_even_when_path_contains_spaces() {
+        let output = "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Atmos\n    InstallLocation    REG_SZ    C:\\Users\\Sharvin Mhatre\\AppData\\Local\\Atmos\n";
+        assert_eq!(
+            parse_registered_install_location(output),
+            Some(PathBuf::from(
+                r"C:\Users\Sharvin Mhatre\AppData\Local\Atmos"
+            ))
+        );
+    }
 
     #[test]
     fn validates_install_directories_safely() {

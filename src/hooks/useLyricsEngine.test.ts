@@ -42,6 +42,29 @@ describe("useLyricsEngine timeline synchronization", () => {
     expect(seekedBack.capturedAtMs).toBe(4_000);
   });
 
+  it("re-anchors short backward seeks instead of treating them as stale reports", () => {
+    const start: LyricsClockAnchor = {
+      baseMs: 60_000,
+      capturedAtMs: 1_000,
+      playing: true,
+      playbackRate: 1,
+      trackKey: "s1::Song A::Artist",
+    };
+
+    // A 500ms backward seek is below the 1.5s major-seek threshold.
+    const seeked = reconcileLyricsClockAnchor(
+      start,
+      59_500,
+      true,
+      1,
+      "s1::Song A::Artist",
+      1_350,
+      180,
+    );
+    expect(seeked.baseMs).toBe(59_500);
+    expect(seeked.capturedAtMs).toBe(1_350);
+  });
+
   it("ignores intermittent stale position reports while playing", () => {
     const start: LyricsClockAnchor = {
       baseMs: 30_000,

@@ -139,7 +139,7 @@ export function SettingsPage({
           />
 
           <ToggleSwitch
-            label="Auto Beat-Orbit Edge Light on Playback"
+            label="Auto Perimeter Ray on Playback"
             checked={settings.autoEdgeLightOnPlayback}
             onChange={(autoEdgeLightOnPlayback) =>
               void onUpdateSettings({ autoEdgeLightOnPlayback })
@@ -200,7 +200,7 @@ export function SettingsPage({
                 {updater.status === "checking"
                   ? "Checking for updates..."
                   : updater.status === "up-to-date"
-                    ? `Up to date (v${updater.currentVersion})`
+                    ? updater.errorMessage ?? `Up to date (v${updater.currentVersion})`
                     : updater.status === "available"
                       ? `Update v${updater.availableVersion} available`
                       : updater.status === "error" && updater.errorMessage

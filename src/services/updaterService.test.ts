@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  BETA_UPDATE_ENDPOINT,
-  STABLE_UPDATE_ENDPOINT,
+  TRUSTED_RELEASE_ASSET_PREFIX,
   classifyUpdateError,
+  compareSemver,
   resolveUpdaterChannel,
   validateUpdateCandidate,
 } from "./updaterService";
+
+const stableManifest =
+  TRUSTED_RELEASE_ASSET_PREFIX + "v1.0.1/latest.json";
+const betaManifest =
+  TRUSTED_RELEASE_ASSET_PREFIX + "v1.0.1-rc.2/latest-beta.json";
 
 describe("classifyUpdateError", () => {
   it("detects offline state and network failures", () => {
@@ -25,8 +30,12 @@ describe("classifyUpdateError", () => {
     expect(sigErr.kind).toBe("invalid-signature");
   });
 
-  it("classifies unavailable manifests, corrupted archive downloads, and install errors", () => {
-    const manifest = classifyUpdateError(new Error("HTTP 404 for latest.json"), "check", true);
+  it("classifies missing release manifests and download/install failures", () => {
+    const manifest = classifyUpdateError(
+      new Error("HTTP 404: latest.json was not found"),
+      "check",
+      true,
+    );
     expect(manifest.kind).toBe("manifest-unavailable");
 
     const dl = classifyUpdateError(new Error("corrupted archive stream interrupted"), "download", true);
@@ -37,109 +46,91 @@ describe("classifyUpdateError", () => {
   });
 });
 
+describe("compareSemver", () => {
+  it("distinguishes newer, equal and older installed versions", () => {
+    expect(compareSemver("1.0.2", "1.0.1")).toBe(1);
+    expect(compareSemver("1.0.1", "1.0.1")).toBe(0);
+    expect(compareSemver("1.0.0", "1.0.1")).toBe(-1);
+    expect(compareSemver("not-a-version", "1.0.1")).toBeNull();
+  });
+});
+
 describe("validateUpdateCandidate", () => {
-  it("allows valid stable-to-stable HTTPS signed updates", () => {
-    expect(resolveUpdaterChannel("0.1.0")).toBe("stable");
-    const res = validateUpdateCandidate({
-      channel: "stable",
-      currentVersion: "0.1.0",
-      targetVersion: "0.1.1",
-      endpointUrl: STABLE_UPDATE_ENDPOINT,
-      signaturePresent: true,
-      platform: "windows-x86_64",
-    });
-    expect(res).toEqual({ ok: true });
+  it("allows a published signed stable update from the stable manifest", () => {
+    expect(resolveUpdaterChannel("1.0.0")).toBe("stable");
+    expect(
+      validateUpdateCandidate({
+        channel: "stable",
+        currentVersion: "1.0.0",
+        targetVersion: "1.0.1",
+        endpointUrl: stableManifest,
+        signaturePresent: true,
+        platform: "windows-x86_64",
+      }),
+    ).toEqual({ ok: true });
   });
 
-  it("allows valid beta-to-beta updates on the persistent beta endpoint", () => {
-    expect(resolveUpdaterChannel("0.1.1-rc.1")).toBe("beta");
-    const res = validateUpdateCandidate({
-      channel: "beta",
-      currentVersion: "0.1.1-rc.1",
-      targetVersion: "0.1.1-rc.2",
-      endpointUrl: BETA_UPDATE_ENDPOINT,
-      signaturePresent: true,
-      platform: "windows-x86_64",
-    });
-    expect(res).toEqual({ ok: true });
+  it("allows a published signed beta update from the beta manifest", () => {
+    expect(resolveUpdaterChannel("1.0.1-rc.1")).toBe("beta");
+    expect(
+      validateUpdateCandidate({
+        channel: "beta",
+        currentVersion: "1.0.1-rc.1",
+        targetVersion: "1.0.1-rc.2",
+        endpointUrl: betaManifest,
+        signaturePresent: true,
+        platform: "windows-x86_64",
+      }),
+    ).toEqual({ ok: true });
   });
 
-  it("rejects beta/prerelease manifests on stable builds", () => {
-    const betaVersion = validateUpdateCandidate({
-      channel: "stable",
-      currentVersion: "0.1.0",
-      targetVersion: "0.1.1-rc.1",
-      endpointUrl: STABLE_UPDATE_ENDPOINT,
-      signaturePresent: true,
-      platform: "windows-x86_64",
-    });
-    expect(betaVersion.ok).toBe(false);
+  it("rejects beta manifests and prerelease versions on stable builds", () => {
+    expect(
+      validateUpdateCandidate({
+        channel: "stable",
+        currentVersion: "1.0.0",
+        targetVersion: "1.0.1-rc.1",
+        endpointUrl: stableManifest,
+        signaturePresent: true,
+        platform: "windows-x86_64",
+      }).ok,
+    ).toBe(false);
 
-    const betaEndpoint = validateUpdateCandidate({
-      channel: "stable",
-      currentVersion: "0.1.0",
-      targetVersion: "0.1.1",
-      endpointUrl: BETA_UPDATE_ENDPOINT,
-      signaturePresent: true,
-      platform: "windows-x86_64",
-    });
-    expect(betaEndpoint.ok).toBe(false);
+    expect(
+      validateUpdateCandidate({
+        channel: "stable",
+        currentVersion: "1.0.0",
+        targetVersion: "1.0.1",
+        endpointUrl: betaManifest,
+        signaturePresent: true,
+        platform: "windows-x86_64",
+      }).ok,
+    ).toBe(false);
   });
 
-  it("rejects unsigned updates, non-HTTPS sources, wrong platforms, invalid versions, and downgrades", () => {
+  it("rejects unsigned updates, untrusted URLs, wrong platforms, invalid versions, and downgrades", () => {
+    const base = {
+      channel: "stable" as const,
+      currentVersion: "1.0.0",
+      targetVersion: "1.0.1",
+      endpointUrl: stableManifest,
+      signaturePresent: true,
+      platform: "windows-x86_64",
+    };
+
+    expect(validateUpdateCandidate({ ...base, signaturePresent: false }).ok).toBe(false);
     expect(
       validateUpdateCandidate({
-        channel: "stable",
-        currentVersion: "0.1.0",
-        targetVersion: "0.1.1",
-        endpointUrl: STABLE_UPDATE_ENDPOINT,
-        signaturePresent: false,
-        platform: "windows-x86_64",
+        ...base,
+        endpointUrl: "https://evil.example/releases/latest.json",
       }).ok,
     ).toBe(false);
-
+    expect(validateUpdateCandidate({ ...base, platform: "linux-x86_64" }).ok).toBe(false);
     expect(
-      validateUpdateCandidate({
-        channel: "stable",
-        currentVersion: "0.1.0",
-        targetVersion: "0.1.1",
-        endpointUrl: "http://github.com/LuxShar007/atmos-releases/releases/latest/download/latest.json",
-        signaturePresent: true,
-        platform: "windows-x86_64",
-      }).ok,
+      validateUpdateCandidate({ ...base, currentVersion: "1.0.2", targetVersion: "1.0.1" }).ok,
     ).toBe(false);
-
     expect(
-      validateUpdateCandidate({
-        channel: "stable",
-        currentVersion: "0.1.0",
-        targetVersion: "0.1.1",
-        endpointUrl: STABLE_UPDATE_ENDPOINT,
-        signaturePresent: true,
-        platform: "linux-x86_64",
-      }).ok,
-    ).toBe(false);
-
-    expect(
-      validateUpdateCandidate({
-        channel: "stable",
-        currentVersion: "0.1.1",
-        targetVersion: "0.1.0",
-        endpointUrl: STABLE_UPDATE_ENDPOINT,
-        signaturePresent: true,
-        platform: "windows-x86_64",
-      }).ok,
-    ).toBe(false);
-
-    expect(
-      validateUpdateCandidate({
-        channel: "stable",
-        currentVersion: "0.1.0",
-        targetVersion: "not-a-version",
-        endpointUrl: STABLE_UPDATE_ENDPOINT,
-        signaturePresent: true,
-        platform: "windows-x86_64",
-      }).ok,
+      validateUpdateCandidate({ ...base, targetVersion: "not-a-version" }).ok,
     ).toBe(false);
   });
 });

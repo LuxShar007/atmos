@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AppWindow,
   Disc3,
@@ -13,8 +13,10 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosOrbCanvas } from "@/features/widgets/AtmosOrbCanvas";
+import { getCompanionWindowSize } from "./companionWindowLayout";
 import { SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
@@ -37,24 +39,81 @@ export function CompanionView() {
     updateSettings,
     toggleCompanion,
     toggleWallpaper,
-    toggleLockscreen,
   } = useAtmosApp();
   const windowSuspended = useWindowSuspended();
   const [expanded, setExpanded] = useState(false);
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
-  const [coverDrag, setCoverDrag] = useState<{
-    x: number;
-    y: number;
-    armed: boolean;
-  } | null>(null);
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     document.body.classList.remove("atmos-main-body");
     document.body.classList.add("atmos-companion-body");
     return subscribeSleepTimer(setSleepState);
   }, []);
+
+  // Keep the native overlay hit-test rectangle identical to the visible UI.
+  // A collapsed orb must not retain a large transparent window over other apps.
+  const miniDotWindow = Boolean(snapshot?.settings.companionMiniDot && !expanded);
+  useLayoutEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let disposed = false;
+    let resizeFrame = 0;
+
+    const resizeNativeWindow = async () => {
+      try {
+        const win = getCurrentWindow();
+        const [position, size, scale] = await Promise.all([
+          win.outerPosition(),
+          win.outerSize(),
+          win.scaleFactor(),
+        ]);
+        if (disposed) return;
+
+        const panelHeight = expanded
+          ? Math.max(
+              panelRef.current?.scrollHeight ?? 0,
+              Math.ceil(panelRef.current?.getBoundingClientRect().height ?? 0),
+            )
+          : 0;
+        const targetSize = getCompanionWindowSize(expanded, miniDotWindow, panelHeight);
+        const safeScale = Math.max(0.1, scale);
+        const currentLeft = position.x / safeScale;
+        const currentTop = position.y / safeScale;
+        const currentWidth = size.width / safeScale;
+        const centerX = currentLeft + currentWidth / 2;
+
+        // These calls are explicitly granted by capabilities/companion.json.
+        await win.setSize(new LogicalSize(targetSize.width, targetSize.height));
+        if (disposed) return;
+        await win.setPosition(new LogicalPosition(centerX - targetSize.width / 2, currentTop));
+      } catch (error) {
+        console.error("[Atmos Orb] Could not resize its native window.", error);
+      }
+    };
+
+    const scheduleResize = () => {
+      if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
+      resizeFrame = window.requestAnimationFrame(() => {
+        resizeFrame = 0;
+        void resizeNativeWindow();
+      });
+    };
+
+    scheduleResize();
+    const panelObserver =
+      expanded && panelRef.current && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(scheduleResize)
+        : null;
+    if (panelRef.current) panelObserver?.observe(panelRef.current);
+
+    return () => {
+      disposed = true;
+      if (resizeFrame) window.cancelAnimationFrame(resizeFrame);
+      panelObserver?.disconnect();
+    };
+  }, [expanded, miniDotWindow]);
 
   if (!snapshot) {
     return null;
@@ -95,41 +154,8 @@ export function CompanionView() {
     setExpanded((prev) => !prev);
   };
 
-  const handleCoverPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (clickThrough) return;
-    e.stopPropagation();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    setCoverDrag({ x: startX, y: startY, armed: false });
-
-    const onMove = (ev: PointerEvent) => {
-      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      setCoverDrag({ x: ev.clientX, y: ev.clientY, armed: dist > 36 });
-    };
-
-    const onUp = (ev: PointerEvent) => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      setCoverDrag(null);
-      if (dist > 36) {
-        void updateSettings({ wallpaperShowLyrics: true, wallpaperShowcaseMode: "lyrics" });
-        if (!snapshot.settings.desktopWallpaperEnabled) {
-          void toggleWallpaper(true);
-        }
-      }
-    };
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  };
-
-  const nextEdgeLightMode = (): ScreenEdgeLightMode => {
-    const cur = snapshot.settings.screenEdgeLight ?? "off";
-    if (cur === "off") return "steady";
-    if (cur === "steady") return "beat-orbit";
-    return "off";
-  };
+  const nextEdgeLightMode = (): ScreenEdgeLightMode =>
+    snapshot.settings.screenEdgeLight === "off" ? "perimeter-ray" : "off";
 
   const cycleShowcaseMode = () => {
     const cur: WallpaperShowcaseMode =
@@ -138,11 +164,15 @@ export function CompanionView() {
         : snapshot.settings.wallpaperShowLyrics
           ? "lyrics"
           : "none";
-    const order: WallpaperShowcaseMode[] = ["lyrics", "cover-art", "vinyl", "none"];
+    const order: WallpaperShowcaseMode[] = ["lyrics", "cover-art", "vinyl", "living-clock", "video", "none"];
     const next = order[(order.indexOf(cur) + 1) % order.length]!;
     void updateSettings({
       wallpaperShowcaseMode: next,
-      wallpaperShowLyrics: next === "lyrics",
+      wallpaperShowLyrics: next === "lyrics"
+        ? true
+        : next === "none"
+          ? false
+          : snapshot.settings.wallpaperShowLyrics,
     });
     if (next !== "none" && !snapshot.settings.desktopWallpaperEnabled) {
       void toggleWallpaper(true);
@@ -161,6 +191,8 @@ export function CompanionView() {
       <motion.button
         type="button"
         aria-label="Toggle Atmos orb controls"
+        aria-expanded={expanded}
+        aria-controls="atmos-orb-controls"
         onMouseDown={handleOrbMouseDown}
         onMouseMove={handleOrbMouseMove}
         onClick={handleOrbClick}
@@ -237,6 +269,8 @@ export function CompanionView() {
       <AnimatePresence>
         {expanded && (
           <motion.div
+            id="atmos-orb-controls"
+            ref={panelRef}
             layout={!reducedMotion}
             initial={reducedMotion ? false : { opacity: 0, y: -12, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -256,11 +290,7 @@ export function CompanionView() {
             {/* Now Playing + Media Controls (drag cover art to screen to enable desktop lyrics) */}
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div
-                  onPointerDown={handleCoverPointerDown}
-                  title="Drag cover art onto screen for Apple Music desktop lyrics"
-                  className="shrink-0 cursor-grab active:cursor-grabbing"
-                >
+                <div title="Current album artwork" className="shrink-0">
                   {snapshot.media.artworkDataUrl ? (
                     <img
                       src={snapshot.media.artworkDataUrl}
@@ -358,7 +388,11 @@ export function CompanionView() {
                         ? "Oil Paint"
                         : snapshot.settings.wallpaperCoverStyle === "default-cover"
                           ? "Fit Cover"
-                          : "Off"}
+                          : snapshot.settings.wallpaperCoverStyle === "crumpled-paper"
+                            ? "Crumpled Paper"
+                            : snapshot.settings.wallpaperCoverStyle === "canvas"
+                              ? "Canvas"
+                              : "Off"}
                 </span>
               </div>
               <div className="grid grid-cols-5 gap-1">
@@ -369,6 +403,8 @@ export function CompanionView() {
                     { id: "moving-cover", label: "Move" },
                     { id: "animated-cover", label: "Alive" },
                     { id: "oil-paint", label: "Oil" },
+                    { id: "crumpled-paper", label: "Paper" },
+                    { id: "canvas", label: "Canvas" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((c) => (
                   <button
@@ -448,7 +484,7 @@ export function CompanionView() {
               </button>
             </div>
 
-            {/* Wallpaper, Edge Light, Showcase, Lock Screen, Sleep & Open Atmos */}
+            {/* Wallpaper, Edge Light, Showcase, Sleep & Open Atmos */}
             <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
@@ -472,16 +508,12 @@ export function CompanionView() {
                 }`}
               >
                 <Sparkles className="h-3 w-3" />
-                {snapshot.settings.screenEdgeLight === "beat-orbit"
-                  ? "Orbit"
-                  : snapshot.settings.screenEdgeLight === "steady"
-                    ? "Glow"
-                    : "Edge"}
+                {snapshot.settings.screenEdgeLight === "off" ? "Edge" : "Ray"}
               </button>
               <button
                 type="button"
                 onClick={cycleShowcaseMode}
-                title="Cycle Showcase (Lyrics / Cover Art / Vinyl / Off)"
+                title="Cycle Showcase (Lyrics / Cover Art / Vinyl / Video / Off)"
                 className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                   snapshot.settings.wallpaperShowcaseMode !== "none" ||
                   snapshot.settings.wallpaperShowLyrics
@@ -492,20 +524,14 @@ export function CompanionView() {
                 <Disc3 className="h-3 w-3" />
                 {snapshot.settings.wallpaperShowcaseMode === "vinyl"
                   ? "Vinyl"
-                  : snapshot.settings.wallpaperShowcaseMode === "cover-art"
-                    ? "Cover"
-                    : snapshot.settings.wallpaperShowcaseMode === "lyrics" ||
-                        snapshot.settings.wallpaperShowLyrics
-                      ? "Lyrics"
-                      : "Stage"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void toggleLockscreen(true)}
-                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2 py-1.5 text-[11px] font-medium text-[var(--atmos-text-secondary)] transition-colors hover:text-white"
-              >
-                <Lock className="h-3 w-3" />
-                Lock
+                  : snapshot.settings.wallpaperShowcaseMode === "living-clock"
+                    ? "Living"
+                    : snapshot.settings.wallpaperShowcaseMode === "cover-art"
+                      ? "Cover"
+                      : snapshot.settings.wallpaperShowcaseMode === "lyrics" ||
+                          snapshot.settings.wallpaperShowLyrics
+                        ? "Lyrics"
+                        : "Stage"}
               </button>
               <button
                 type="button"
@@ -533,30 +559,6 @@ export function CompanionView() {
         )}
       </AnimatePresence>
 
-      {/* Floating Drag Ghost when pulling cover art onto screen for desktop lyrics */}
-      {coverDrag && (
-        <div
-          style={{
-            left: `${coverDrag.x - 22}px`,
-            top: `${coverDrag.y - 22}px`,
-          }}
-          className={`pointer-events-none fixed z-50 flex h-11 w-11 items-center justify-center rounded-xl border shadow-2xl transition-transform ${
-            coverDrag.armed
-              ? "scale-110 border-emerald-400 bg-emerald-400/20"
-              : "border-white/30 bg-white/10"
-          }`}
-        >
-          {snapshot.media.artworkDataUrl ? (
-            <img
-              src={snapshot.media.artworkDataUrl}
-              alt=""
-              className="h-9 w-9 rounded-lg object-cover"
-            />
-          ) : (
-            <Disc3 className="h-5 w-5 text-white" />
-          )}
-        </div>
-      )}
     </div>
   );
 }

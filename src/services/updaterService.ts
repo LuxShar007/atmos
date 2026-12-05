@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { check, type Update } from "@tauri-apps/plugin-updater";
 
 function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -41,14 +42,31 @@ export interface UpdaterSnapshot {
 }
 
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
-
 export type UpdateChannel = "stable" | "beta";
 
-export const STABLE_UPDATE_ENDPOINT =
-  "https://github.com/LuxShar007/atmos-releases/releases/latest/download/latest.json";
-export const BETA_UPDATE_ENDPOINT =
-  "https://github.com/LuxShar007/atmos-releases/releases/download/beta/latest-beta.json";
-const TRUSTED_RELEASE_ORIGIN = "https://github.com/LuxShar007/atmos-releases/";
+export const TRUSTED_RELEASE_ASSET_PREFIX =
+  "https://github.com/LuxShar007/atmos/releases/download/";
+
+interface NativeUpdateInfo {
+  version: string;
+  body: string | null;
+  date: string | null;
+  manifestUrl: string;
+  signaturePresent: boolean;
+}
+
+interface NativeUpdateCheck {
+  channel: UpdateChannel;
+  manifestAvailable: boolean;
+  update: NativeUpdateInfo | null;
+  message: string | null;
+}
+
+interface NativeUpdateProgress {
+  stage: "started" | "progress" | "finished";
+  downloadedBytes: number;
+  totalBytes: number | null;
+}
 
 export function resolveUpdaterChannel(version: string): UpdateChannel {
   return version.includes("-") ? "beta" : "stable";
@@ -94,22 +112,29 @@ export function validateUpdateCandidate(input: {
   signaturePresent: boolean;
   platform: string;
 }): { ok: true } | { ok: false; reason: string } {
-  if (!input.endpointUrl.startsWith("https://") || !input.endpointUrl.startsWith(TRUSTED_RELEASE_ORIGIN)) {
-    return { ok: false, reason: "Update source is not an official HTTPS Atmos release endpoint." };
+  const expectedManifest = input.channel === "beta" ? "/latest-beta.json" : "/latest.json";
+  if (
+    !input.endpointUrl.startsWith(TRUSTED_RELEASE_ASSET_PREFIX) ||
+    !input.endpointUrl.endsWith(expectedManifest)
+  ) {
+    return { ok: false, reason: "Update source is not the published Atmos manifest for this channel." };
   }
   if (!input.signaturePresent) {
     return { ok: false, reason: "Unsigned updates are blocked for security." };
   }
   if (input.platform !== "windows-x86_64") {
-    return { ok: false, reason: `Unsupported update platform: ${input.platform}` };
+    return { ok: false, reason: "Unsupported update platform: " + input.platform };
   }
   const target = parseSemver(input.targetVersion);
   const current = parseSemver(input.currentVersion);
   if (!target || !current) {
     return { ok: false, reason: "Invalid version metadata in update manifest." };
   }
-  if (input.channel === "stable" && (target.prerelease !== null || input.endpointUrl.includes("latest-beta.json"))) {
+  if (input.channel === "stable" && target.prerelease !== null) {
     return { ok: false, reason: "Stable builds reject beta or prerelease update manifests." };
+  }
+  if (input.channel === "beta" && target.prerelease === null) {
+    return { ok: false, reason: "Beta builds only consume published prerelease manifests." };
   }
   const cmp = compareSemver(input.targetVersion, input.currentVersion);
   if (cmp === null || cmp <= 0) {
@@ -127,40 +152,54 @@ export function classifyUpdateError(
     err instanceof Error ? err.message : typeof err === "string" ? err : "Unknown error";
   const lower = raw.toLowerCase();
 
-  if (!online || lower.includes("network") || lower.includes("dns") || lower.includes("timed out") || lower.includes("failed to connect")) {
+  if (
+    !online ||
+    lower.includes("network") ||
+    lower.includes("dns") ||
+    lower.includes("timed out") ||
+    lower.includes("failed to connect") ||
+    lower.includes("could not reach the atmos release service")
+  ) {
     return {
       kind: "offline",
       message: "Unable to reach the update server. Check your internet connection and try again.",
     };
   }
-  if (lower.includes("signature") || lower.includes("minisign") || lower.includes("pubkey") || lower.includes("public key")) {
-    if (lower.includes("replace_with_founder_public_key") || lower.includes("invalid pubkey")) {
-      return {
-        kind: "unconfigured",
-        message: "Updater signing key is not configured for this build.",
-      };
-    }
+  if (
+    lower.includes("signature") ||
+    lower.includes("minisign") ||
+    lower.includes("pubkey") ||
+    lower.includes("public key")
+  ) {
     return {
       kind: "invalid-signature",
       message: "Update package signature verification failed. Installation was blocked for security.",
     };
   }
-  if (stage === "check" && (lower.includes("404") || lower.includes("manifest") || lower.includes("latest.json") || lower.includes("status") || lower.includes("json"))) {
+  if (
+    stage === "check" &&
+    (lower.includes("404") ||
+      lower.includes("manifest") ||
+      lower.includes("latest.json") ||
+      lower.includes("release index") ||
+      lower.includes("http 403") ||
+      lower.includes("http 429"))
+  ) {
     return {
       kind: "manifest-unavailable",
-      message: "Release manifest is unavailable right now. Please try again later.",
+      message: raw || "The published Atmos update manifest is temporarily unavailable.",
     };
   }
   if (stage === "download") {
     return {
       kind: "download-failed",
-      message: "Failed to download the update package. Please try again.",
+      message: "Failed to download the update package: " + raw,
     };
   }
   if (stage === "install") {
     return {
       kind: "install-failed",
-      message: `Update installation failed: ${raw}`,
+      message: "Update installation failed: " + raw,
     };
   }
   return {
@@ -174,7 +213,7 @@ type Listener = (snapshot: UpdaterSnapshot) => void;
 class AtmosUpdaterController {
   private snapshot: UpdaterSnapshot = {
     status: "idle",
-    currentVersion: "0.1.0",
+    currentVersion: "1.0.0",
     availableVersion: null,
     releaseNotes: null,
     releaseDate: null,
@@ -187,7 +226,8 @@ class AtmosUpdaterController {
     dismissed: false,
   };
 
-  private pendingUpdate: Update | null = null;
+  private pendingUpdate: NativeUpdateInfo | null = null;
+  private pendingChannel: UpdateChannel | null = null;
   private listeners = new Set<Listener>();
   private initialized = false;
   private startupTimer: number | null = null;
@@ -220,7 +260,7 @@ class AtmosUpdaterController {
 
     if (isTauriRuntime()) {
       void getVersion()
-        .then((v) => this.emit({ currentVersion: v }))
+        .then((version) => this.emit({ currentVersion: version }))
         .catch(() => {});
 
       this.startupTimer = window.setTimeout(() => {
@@ -256,7 +296,11 @@ class AtmosUpdaterController {
       return;
     }
 
-    if (this.snapshot.status === "checking" || this.snapshot.status === "downloading" || this.snapshot.status === "installing") {
+    if (
+      this.snapshot.status === "checking" ||
+      this.snapshot.status === "downloading" ||
+      this.snapshot.status === "installing"
+    ) {
       return;
     }
 
@@ -270,9 +314,11 @@ class AtmosUpdaterController {
     try {
       const currentVersion = await getVersion().catch(() => this.snapshot.currentVersion);
       const channel = resolveUpdaterChannel(currentVersion);
-      const update = await check();
-      if (!update) {
+      const result = await invoke<NativeUpdateCheck>("check_for_app_updates", { channel });
+
+      if (!result.manifestAvailable) {
         this.pendingUpdate = null;
+        this.pendingChannel = null;
         this.emit({
           status: "up-to-date",
           currentVersion,
@@ -282,6 +328,57 @@ class AtmosUpdaterController {
           downloadProgressPct: null,
           downloadedBytes: 0,
           totalBytes: null,
+          errorKind: null,
+          errorMessage: result.message ?? ("No published " + channel + " update manifest is available yet."),
+          lastCheckedAt: Date.now(),
+        });
+        return;
+      }
+
+      if (!result.update) {
+        this.pendingUpdate = null;
+        this.pendingChannel = null;
+        this.emit({
+          status: "up-to-date",
+          currentVersion,
+          availableVersion: null,
+          releaseNotes: null,
+          releaseDate: null,
+          downloadProgressPct: null,
+          downloadedBytes: 0,
+          totalBytes: null,
+          errorKind: null,
+          errorMessage: null,
+          lastCheckedAt: Date.now(),
+        });
+        return;
+      }
+
+      const update = result.update;
+      const expectedManifest = channel === "beta" ? "/latest-beta.json" : "/latest.json";
+      const trustedManifest =
+        update.manifestUrl.startsWith(TRUSTED_RELEASE_ASSET_PREFIX) &&
+        update.manifestUrl.endsWith(expectedManifest);
+      const versionComparison = compareSemver(update.version, currentVersion);
+
+      // A trusted but older/equal published manifest is not a signature failure.
+      // This can happen when an installed test build is ahead of the public release.
+      if (trustedManifest && versionComparison !== null && versionComparison <= 0) {
+        this.pendingUpdate = null;
+        this.pendingChannel = null;
+        this.emit({
+          status: "up-to-date",
+          currentVersion,
+          availableVersion: null,
+          releaseNotes: null,
+          releaseDate: null,
+          downloadProgressPct: null,
+          downloadedBytes: 0,
+          totalBytes: null,
+          errorKind: null,
+          errorMessage: versionComparison === 0
+            ? "You're already on the latest published version."
+            : `You're running v${currentVersion}, which is newer than the latest published ${channel} release (v${update.version}).`,
           lastCheckedAt: Date.now(),
         });
         return;
@@ -291,36 +388,40 @@ class AtmosUpdaterController {
         channel,
         currentVersion,
         targetVersion: update.version,
-        endpointUrl: channel === "beta" ? BETA_UPDATE_ENDPOINT : STABLE_UPDATE_ENDPOINT,
-        signaturePresent: true,
+        endpointUrl: update.manifestUrl,
+        signaturePresent: update.signaturePresent,
         platform: "windows-x86_64",
       });
       if (!validation.ok) {
         this.pendingUpdate = null;
+        this.pendingChannel = null;
         this.emit({
-          status: background ? "idle" : "error",
-          errorKind: background ? null : "invalid-signature",
-          errorMessage: background ? null : validation.reason,
+          status: "error",
+          errorKind: "invalid-signature",
+          errorMessage: validation.reason,
           lastCheckedAt: Date.now(),
         });
         return;
       }
 
       this.pendingUpdate = update;
+      this.pendingChannel = channel;
       this.emit({
         status: "available",
         currentVersion,
         availableVersion: update.version,
-        releaseNotes: update.body ?? null,
-        releaseDate: update.date ?? null,
+        releaseNotes: update.body,
+        releaseDate: update.date,
         downloadProgressPct: null,
         downloadedBytes: 0,
         totalBytes: null,
+        errorKind: null,
+        errorMessage: null,
         lastCheckedAt: Date.now(),
         dismissed: false,
       });
-    } catch (err) {
-      const classified = classifyUpdateError(err, "check");
+    } catch (error) {
+      const classified = classifyUpdateError(error, "check");
       this.emit({
         status: background ? "idle" : "error",
         errorKind: background ? null : classified.kind,
@@ -332,13 +433,13 @@ class AtmosUpdaterController {
 
   async installAndRestart(): Promise<void> {
     const update = this.pendingUpdate;
-    if (!update) {
+    const channel = this.pendingChannel;
+    if (!update || !channel || !isTauriRuntime()) {
       return;
     }
 
-    let downloadedBytes = 0;
-    let totalBytes: number | null = null;
     let stage: "download" | "install" = "download";
+    let unlisten: UnlistenFn | null = null;
 
     this.emit({
       status: "downloading",
@@ -350,44 +451,47 @@ class AtmosUpdaterController {
     });
 
     try {
-      await update.downloadAndInstall((event) => {
-        if (event.event === "Started") {
-          totalBytes = event.data.contentLength ?? null;
-          this.emit({
-            status: "downloading",
-            totalBytes,
-            downloadedBytes: 0,
-            downloadProgressPct: 0,
-          });
-        } else if (event.event === "Progress") {
-          downloadedBytes += event.data.chunkLength;
-          const pct =
-            totalBytes && totalBytes > 0
-              ? Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
-              : null;
-          this.emit({
-            status: "downloading",
-            downloadedBytes,
-            totalBytes,
-            downloadProgressPct: pct,
-          });
-        } else if (event.event === "Finished") {
+      unlisten = await listen<NativeUpdateProgress>("atmos://updater-progress", ({ payload }) => {
+        const downloadedBytes = payload.downloadedBytes;
+        const totalBytes = payload.totalBytes;
+        if (payload.stage === "finished") {
           stage = "install";
           this.emit({
             status: "installing",
             downloadProgressPct: 100,
+            downloadedBytes,
+            totalBytes,
           });
+          return;
         }
+
+        const progress =
+          totalBytes && totalBytes > 0
+            ? Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
+            : null;
+        this.emit({
+          status: "downloading",
+          downloadedBytes,
+          totalBytes,
+          downloadProgressPct: progress,
+        });
+      });
+
+      await invoke<void>("install_app_update", {
+        channel,
+        expectedVersion: update.version,
       });
 
       await relaunch();
-    } catch (err) {
-      const classified = classifyUpdateError(err, stage);
+    } catch (error) {
+      const classified = classifyUpdateError(error, stage);
       this.emit({
         status: "error",
         errorKind: classified.kind,
         errorMessage: classified.message,
       });
+    } finally {
+      unlisten?.();
     }
   }
 }

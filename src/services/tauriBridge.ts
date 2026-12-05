@@ -314,13 +314,6 @@ export async function toggleWallpaperWindow(enabled?: boolean): Promise<boolean>
   return invoke<boolean>("toggle_wallpaper_window", { enabled: enabled ?? null });
 }
 
-export async function toggleLockscreenWindow(visible?: boolean): Promise<boolean> {
-  if (!isDesktopRuntime()) {
-    return visible ?? true;
-  }
-  return invoke<boolean>("toggle_lockscreen_window", { visible: visible ?? null });
-}
-
 export async function showMainWindow(): Promise<void> {
   if (!isDesktopRuntime()) return;
   await invoke("show_main_window_cmd");
@@ -756,7 +749,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     activeModeId: "listening",
     activeThemeId: "atmos-obsidian",
     autoModeOnPlayback: false,
-    lyricsOnlineLookup: false,
+    lyricsOnlineLookup: true,
     lyricsMotionPreset: "fluid-focus",
     lyricsStarNodeSpacing: 1.0,
     lyricsScale: 1.0,
@@ -774,7 +767,6 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     appFontFamily: "sf-pro",
     autoEdgeLightOnPlayback: false,
     wallpaperShowcaseMode: "none",
-    wallpaperYoutubeVideoUrl: "",
     launchOnStartup: false,
     wallpaperEditMode: false,
   };

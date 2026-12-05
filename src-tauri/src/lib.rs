@@ -9,6 +9,7 @@ pub mod scene;
 pub mod state;
 pub mod storage;
 pub mod themes;
+pub mod updater;
 pub mod widgets;
 
 use crate::scene::SceneId;
@@ -117,7 +118,8 @@ pub fn run() {
                 let _ = commands::toggle_wallpaper_internal(app.handle(), &state_ref, Some(true));
             }
 
-            if restore_companion {
+            // Do not auto-restore the floating Orb over an active desktop wallpaper.
+            if restore_companion && !restore_wallpaper {
                 let state_ref = app.state::<AppState>();
                 let _ = commands::toggle_companion_internal(app.handle(), &state_ref, Some(true));
             }
@@ -168,19 +170,6 @@ pub fn run() {
                             },
                         );
                         events::emit_snapshot(app, &state.snapshot());
-                    } else if window.label() == "lockscreen" && !state.is_exiting() {
-                        api.prevent_close();
-                        let _ = window.set_fullscreen(false);
-                        let _ = window.hide();
-                        events::emit_window_visibility(
-                            app,
-                            &events::WindowVisibilityEvent {
-                                window: "lockscreen".into(),
-                                visible: false,
-                                minimized: false,
-                                focused: false,
-                            },
-                        );
                     } else if window.label() == "wallpaper" && !state.is_exiting() {
                         api.prevent_close();
                         let _ = window.hide();
@@ -219,7 +208,21 @@ pub fn run() {
                         },
                     );
                 }
+                WindowEvent::ScaleFactorChanged { .. } => {
+                    #[cfg(windows)]
+                    if window.label() == "companion" {
+                        if let Some(companion) = app.get_webview_window("companion") {
+                            crate::platform::windows::windows_window::set_companion_hit_region(&companion);
+                        }
+                    }
+                }
                 WindowEvent::Resized(_) => {
+                    #[cfg(windows)]
+                    if window.label() == "companion" {
+                        if let Some(companion) = app.get_webview_window("companion") {
+                            crate::platform::windows::windows_window::set_companion_hit_region(&companion);
+                        }
+                    }
                     let minimized = window.is_minimized().unwrap_or(false);
                     let visible = window.is_visible().unwrap_or(true) && !minimized;
                     let focused = window.is_focused().unwrap_or(false);
@@ -257,7 +260,6 @@ pub fn run() {
             commands::show_main_window_cmd,
             commands::toggle_companion_window,
             commands::toggle_wallpaper_window,
-            commands::toggle_lockscreen_window,
             commands::list_monitors,
             commands::get_track_lyrics,
             commands::save_track_lyrics,
@@ -268,6 +270,8 @@ pub fn run() {
             commands::activate_peach_license,
             commands::deactivate_peach_device,
             commands::revalidate_peach_license,
+            commands::check_for_app_updates,
+            commands::install_app_update,
         ]);
 
     let app = builder
@@ -289,13 +293,6 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         app,
         "tray_wallpaper",
         "Toggle Desktop Wallpaper",
-        true,
-        None::<&str>,
-    )?;
-    let lockscreen_item = MenuItem::with_id(
-        app,
-        "tray_lockscreen",
-        "Open Lock Screen",
         true,
         None::<&str>,
     )?;
@@ -348,7 +345,6 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         &[
             &open_item,
             &wallpaper_item,
-            &lockscreen_item,
             &companion_item,
             &click_through_item,
             &scene_submenu,
@@ -368,9 +364,6 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 "tray_open" => show_main_window(app),
                 "tray_wallpaper" => {
                     let _ = commands::toggle_wallpaper_internal(app, &state, None);
-                }
-                "tray_lockscreen" => {
-                    let _ = commands::toggle_lockscreen_internal(app, Some(true));
                 }
                 "tray_companion" => {
                     let _ = commands::toggle_companion_internal(app, &state, None);

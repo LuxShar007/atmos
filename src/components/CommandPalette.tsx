@@ -27,7 +27,6 @@ interface CommandPaletteProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onToggleWallpaper: () => void;
   onToggleCompanion: () => void;
-  onToggleLockscreen: () => void;
 }
 
 export function CommandPalette({
@@ -40,7 +39,6 @@ export function CommandPalette({
   onUpdateSettings,
   onToggleWallpaper,
   onToggleCompanion,
-  onToggleLockscreen,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -92,28 +90,14 @@ export function CommandPalette({
         run: () => onUpdateSettings({ companionMiniDot: !snapshot.settings.companionMiniDot }),
       },
       {
-        id: "disp-lock",
-        group: "Display",
-        label: "Launch Live Lock Screen",
-        run: onToggleLockscreen,
-      },
-      {
-        id: "edge-orbit",
-        group: "Edge Light",
-        label: "Screen Edge Light: Beat Orbit",
-        run: () => onUpdateSettings({ screenEdgeLight: "beat-orbit" }),
-      },
-      {
-        id: "edge-steady",
-        group: "Edge Light",
-        label: "Screen Edge Light: Steady Glow",
-        run: () => onUpdateSettings({ screenEdgeLight: "steady" }),
-      },
-      {
-        id: "edge-off",
-        group: "Edge Light",
-        label: "Screen Edge Light: Off",
-        run: () => onUpdateSettings({ screenEdgeLight: "off" }),
+        id: "edge-ray",
+        group: "Screen Perimeter",
+        label: snapshot.settings.screenEdgeLight === "off"
+          ? "Turn On Perimeter Ray"
+          : "Turn Off Perimeter Ray",
+        run: () => onUpdateSettings({
+          screenEdgeLight: snapshot.settings.screenEdgeLight === "off" ? "perimeter-ray" : "off",
+        }),
       },
     ];
 
@@ -147,6 +131,7 @@ export function CommandPalette({
     return list;
   }, [
     snapshot.settings.desktopWallpaperEnabled,
+    snapshot.settings.screenEdgeLight,
     snapshot.settings.companionVisible,
     snapshot.settings.companionMiniDot,
     snapshot.themes,
@@ -156,7 +141,6 @@ export function CommandPalette({
     onUpdateSettings,
     onToggleWallpaper,
     onToggleCompanion,
-    onToggleLockscreen,
   ]);
 
   const filtered = useMemo(() => {

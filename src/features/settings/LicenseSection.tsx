@@ -27,8 +27,15 @@ interface LicenseSectionProps {
 }
 
 export function LicenseSection({ license: initialLicense, onLicenseUpdated }: LicenseSectionProps) {
-  const [localLicense, setLocalLicense] = useState<LicenseState | undefined>(initialLicense);
-  const license = localLicense ?? initialLicense;
+  const [localLicenseState, setLocalLicenseState] = useState<{
+    source: LicenseState | undefined;
+    value: LicenseState | undefined;
+  }>({ source: initialLicense, value: initialLicense });
+  // Accept new app snapshots without erasing an immediate local command result.
+  // The object identity changes when the app reports a newer backend snapshot.
+  const license = localLicenseState.source === initialLicense
+    ? localLicenseState.value
+    : initialLicense;
   const isPeach =
     license?.edition === "peach" &&
     (license.status === "activated" || license.status === "offline-grace");
@@ -38,7 +45,7 @@ export function LicenseSection({ license: initialLicense, onLicenseUpdated }: Li
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
   const applyLicense = (next: LicenseState) => {
-    setLocalLicense(next);
+    setLocalLicenseState({ source: initialLicense, value: next });
     onLicenseUpdated?.(next);
   };
 
@@ -143,7 +150,7 @@ export function LicenseSection({ license: initialLicense, onLicenseUpdated }: Li
                 </div>
                 <ul className="mt-2 space-y-1 text-[11px] text-[var(--atmos-text-secondary)]">
                   <li>• Aurora &amp; Pulse GPU reactive scenes</li>
-                  <li>• Volumetric Beat-Orbit perimeter light</li>
+                  <li>• Animated perimeter ray</li>
                   <li>• Multi-monitor, EQ bands, Pro widgets &amp; Theme Studio</li>
                 </ul>
               </div>

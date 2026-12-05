@@ -12,6 +12,7 @@ if (typeof HTMLCanvasElement !== "undefined") {
       moveTo: () => {},
       lineTo: () => {},
       bezierCurveTo: () => {},
+      quadraticCurveTo: () => {},
       arc: () => {},
       fill: () => {},
       stroke: () => {},

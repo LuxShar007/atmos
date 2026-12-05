@@ -1,7 +1,7 @@
 {
   "name": "atmos-desktop",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Atmos desktop experience engine (provisional product name) built with Tauri 2, Rust, React, and TypeScript.",
   "license": "MPL-2.0",
   "type": "module",

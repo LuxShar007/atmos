@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 
 interface AtmosOrbCanvasProps {
@@ -89,7 +89,7 @@ void main() {
     + vec3(1.0) * (spec1 * 0.95 + spec2);
 
   // Crystal transparency: clearer in center, luminous at rim & caustics
-  float alpha = clamp(0.46 + fresnel * 0.48 + caustic * 0.22 + spec1 * 0.45, 0.0, 0.96);
+  float alpha = clamp(0.66 + fresnel * 0.30 + caustic * 0.16 + spec1 * 0.24, 0.0, 0.98);
   float edgeAA = 1.0 - smoothstep(0.955, 1.0, r);
 
   outColor = vec4(color, alpha * edgeAA);
@@ -104,10 +104,36 @@ export function AtmosOrbCanvas({
   size = 72,
 }: AtmosOrbCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [contextGeneration, setContextGeneration] = useState(0);
+  const livePropsRef = useRef({ accentHex, highlightHex, playing, reducedMotion, suspended, size });
+  livePropsRef.current = { accentHex, highlightHex, playing, reducedMotion, suspended, size };
+  const animationRef = useRef<{
+    rafId: number;
+    draw: ((nowMs: number) => void) | null;
+  }>({ rafId: 0, draw: null });
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    let disposed = false;
+    let contextLost = false;
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      applyFallbackAppearance();
+    };
+    const onContextRestored = () => {
+      if (!disposed) setContextGeneration((value) => value + 1);
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost, false);
+    canvas.addEventListener("webglcontextrestored", onContextRestored, false);
+
+    const applyFallbackAppearance = () => {
+      canvas.style.background = `radial-gradient(ellipse at 28% 20%, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.20) 11%, transparent 28%), radial-gradient(ellipse at 68% 78%, ${highlightHex ?? "rgba(190,180,255,0.72)"} 0%, transparent 42%), radial-gradient(circle at 48% 54%, ${accentHex ?? "rgba(82,110,170,0.84)"} 0%, rgba(12,18,34,0.9) 72%)`;
+      canvas.style.boxShadow = "inset 0 0 0 1px rgba(255,255,255,0.42), inset 0 -9px 18px rgba(0,0,0,0.28)";
+      canvas.style.borderRadius = "50%";
+    };
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(size * dpr);
@@ -121,6 +147,8 @@ export function AtmosOrbCanvas({
     });
 
     if (!gl) {
+      // CSS remains visible on systems without WebGL2.
+      applyFallbackAppearance();
       // Graceful 2D fallback if WebGL2 is unavailable
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -142,6 +170,7 @@ export function AtmosOrbCanvas({
       gl.shaderSource(sh, source);
       gl.compileShader(sh);
       if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error("[Atmos Orb] WebGL shader compilation failed.", gl.getShaderInfoLog(sh));
         gl.deleteShader(sh);
         return null;
       }
@@ -153,18 +182,24 @@ export function AtmosOrbCanvas({
     if (!vs || !fs) {
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
+      applyFallbackAppearance();
       return;
     }
 
     const program = gl.createProgram();
-    if (!program) return;
+    if (!program) {
+      applyFallbackAppearance();
+      return;
+    }
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error("[Atmos Orb] WebGL program linking failed.", gl.getProgramInfoLog(program));
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
+      applyFallbackAppearance();
       return;
     }
 
@@ -184,16 +219,28 @@ export function AtmosOrbCanvas({
     const uAccent = gl.getUniformLocation(program, "u_accent");
     const uHighlight = gl.getUniformLocation(program, "u_highlight");
 
-    const accentRgb = hexToRgbNorm(accentHex, [0.56, 0.72, 1.0]);
-    const highlightRgb = hexToRgbNorm(highlightHex, [0.86, 0.92, 1.0]);
 
-    let rafId = 0;
-    let disposed = false;
+
+    let lastFrameMs = 0;
     const startMs = performance.now();
+    const animation = animationRef.current;
 
     const draw = (nowMs: number) => {
-      if (disposed) return;
-      const elapsed = reducedMotion ? 1.2 : (nowMs - startMs) / 1000;
+      const latest = livePropsRef.current;
+      if (disposed || contextLost || gl.isContextLost()) {
+        animation.rafId = 0;
+        return;
+      }
+      if (document.visibilityState === "hidden" || latest.suspended) {
+        animation.rafId = 0;
+        return;
+      }
+      if (!latest.reducedMotion && nowMs - lastFrameMs < 1000 / 60) {
+        animation.rafId = requestAnimationFrame(draw);
+        return;
+      }
+      lastFrameMs = nowMs;
+      const elapsed = latest.reducedMotion ? 1.2 : (nowMs - startMs) / 1000;
       const audio = getLatestAudioFeatures();
 
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -210,29 +257,73 @@ export function AtmosOrbCanvas({
       gl.uniform1f(uTime, elapsed);
       gl.uniform1f(uBass, audio ? audio.bass : 0);
       gl.uniform1f(uMid, audio ? audio.mid : 0);
-      gl.uniform1f(uPlaying, playing ? 1 : 0);
+      const accentRgb = hexToRgbNorm(latest.accentHex, [0.56, 0.72, 1.0]);
+      const highlightRgb = hexToRgbNorm(latest.highlightHex, [0.86, 0.92, 1.0]);
+      gl.uniform1f(uPlaying, latest.playing ? 1 : 0);
       gl.uniform3f(uAccent, accentRgb[0], accentRgb[1], accentRgb[2]);
       gl.uniform3f(uHighlight, highlightRgb[0], highlightRgb[1], highlightRgb[2]);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-      if (!reducedMotion && !suspended) {
-        rafId = requestAnimationFrame(draw);
+      if (!latest.reducedMotion && !latest.suspended) {
+        animation.rafId = requestAnimationFrame(draw);
+      } else {
+        animation.rafId = 0;
       }
     };
+    animation.draw = draw;
 
-    const startId = window.setTimeout(() => draw(performance.now()), 0);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        cancelAnimationFrame(animation.rafId);
+        animation.rafId = 0;
+        return;
+      }
+      const latest = livePropsRef.current;
+      if (latest.suspended || !animation.draw) return;
+      if (latest.reducedMotion) {
+        animation.draw(performance.now());
+      } else if (!animation.rafId) {
+        animation.rafId = requestAnimationFrame(animation.draw);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       disposed = true;
-      window.clearTimeout(startId);
-      cancelAnimationFrame(rafId);
-      gl.deleteBuffer(buf);
-      gl.deleteProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
+      cancelAnimationFrame(animation.rafId);
+      animation.rafId = 0;
+      animation.draw = null;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
+      if (!gl.isContextLost()) {
+        gl.deleteBuffer(buf);
+        gl.deleteProgram(program);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+      }
     };
-  }, [accentHex, highlightHex, playing, reducedMotion, suspended, size]);
+  }, [size, contextGeneration]);
+
+  // Suspend/resume the existing renderer without destroying its WebGL resources.
+  useEffect(() => {
+    const animation = animationRef.current;
+    if (suspended || document.visibilityState === "hidden" || !animation.draw) {
+      cancelAnimationFrame(animation.rafId);
+      animation.rafId = 0;
+      return;
+    }
+    if (reducedMotion) {
+      cancelAnimationFrame(animation.rafId);
+      animation.rafId = 0;
+      animation.draw(performance.now());
+      return;
+    }
+    if (!animation.rafId) {
+      animation.rafId = requestAnimationFrame(animation.draw);
+    }
+  }, [accentHex, highlightHex, playing, reducedMotion, suspended, size, contextGeneration]);
 
   return (
     <canvas
