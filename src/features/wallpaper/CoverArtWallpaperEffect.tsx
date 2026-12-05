@@ -167,9 +167,10 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px, float time) {
   }
   vec2 stepUv = 16.0 / max(u_imgSize, vec2(64.0));
   float counts = 0.0;
-  for (int j = 0; j <= 2; j++) {
-    for (int i = 0; i <= 2; i++) {
-      if (i == 0 && j == 0) continue;
+  // Four samples per quadrant preserve the Kuwahara structure with half the
+  // previous texture reads, which matters at 3840x2160 output resolution.
+  for (int j = 1; j <= 2; j++) {
+    for (int i = 1; i <= 2; i++) {
       vec2 baseOff = vec2(float(i) * 1.35, float(j) * 0.82) * stepUv;
       vec2 o0 = rot * baseOff;
       vec2 o1 = rot * vec2(-baseOff.x, baseOff.y);
@@ -202,8 +203,12 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px, float time) {
   }
 
   vec3 source = texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
-  // Keep edges recognizable, but let the painterly region mean dominate.
-  paintCol = mix(paintCol, source, 0.12);
+  // Preserve high-contrast edges (faces, line art and lettering) while allowing
+  // low-detail regions to retain the stronger painterly pigment treatment.
+  float edgeStrength = length(vec2(gx, gy));
+  float edgeProtection = smoothstep(0.028, 0.14, edgeStrength);
+  float sourceRetention = mix(0.16, 0.72, edgeProtection);
+  paintCol = mix(paintCol, source, sourceRetention);
   float lum = luma(paintCol);
   paintCol = mix(vec3(lum), paintCol, 1.12);
 
@@ -479,7 +484,9 @@ export function CoverArtWallpaperEffect({
     let smoothMid = 0;
     let lastTs = startMs;
     let lastFrameMs = 0;
-    const frameIntervalMs = getWallpaperFrameInterval(targetFps);
+    const frameIntervalMs = getWallpaperFrameInterval(
+      styleMode === "oil-paint" ? Math.min(targetFps, 30) : targetFps,
+    );
 
     const render = (now: number) => {
       if (disposed) return;
