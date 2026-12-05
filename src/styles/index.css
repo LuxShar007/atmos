@@ -227,3 +227,16 @@
     var(--lyrics-muted, rgba(248,250,252,0.72)) calc(min(100%, var(--w-fill, 0%) + 6%))
   );
 }
+
+
+[data-lyrics-stage="true"] .atmos-vocal-cue {
+  display: inline-flex;
+  align-items: center;
+  margin-inline: 0.22em;
+  font-size: 0.52em;
+  line-height: 1;
+  vertical-align: 0.16em;
+  opacity: 0.92;
+  filter: drop-shadow(0 2px 8px var(--lyrics-shadow, rgba(0,0,0,0.7)));
+  user-select: none;
+}
