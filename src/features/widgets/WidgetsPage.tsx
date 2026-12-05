@@ -99,11 +99,6 @@ export function WidgetsPage({
     void listMonitors().then(setMonitors).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    setVideoUrlDraft(settings.wallpaperVideoUrl ?? "");
-    setVideoUrlError("");
-  }, [settings.wallpaperVideoUrl]);
-
   const handleDragStart = (widget: WidgetConfig, e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest("button, input, select, [data-resize-handle='true']")) return;
@@ -678,7 +673,7 @@ export function WidgetsPage({
                   Music video background
                 </div>
                 <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                  Use a direct HTTPS MP4, WebM, M4V or MOV file that you own or are licensed to use. YouTube/Spotify pages and DRM streams are not accepted.
+                  Use a direct HTTPS video file or an official YouTube link. Only use media you own or are licensed to use; Atmos does not download protected streams.
                 </p>
                 <input
                   aria-label="Direct wallpaper video URL"
@@ -735,10 +730,11 @@ export function WidgetsPage({
                   onClick={() => {
                     const trimmed = videoUrlDraft.trim();
                     if (trimmed && !isSupportedWallpaperVideoUrl(trimmed)) {
-                      setVideoUrlError("Enter a direct HTTPS video file URL ending in .mp4, .webm, .m4v or .mov.");
+                      setVideoUrlError("Enter a direct HTTPS video file URL or a valid official YouTube link.");
                       return;
                     }
                     setVideoUrlError("");
+                    setVideoUrlDraft(trimmed);
                     void onUpdateSettings({ wallpaperVideoUrl: trimmed });
                     if (!settings.desktopWallpaperEnabled) void onToggleWallpaper(true);
                   }}
