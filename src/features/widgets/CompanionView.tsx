@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { AtmosOrbCanvas } from "@/features/widgets/AtmosOrbCanvas";
 import { SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
@@ -55,6 +56,38 @@ export function CompanionView() {
     document.body.classList.add("atmos-companion-body");
     return subscribeSleepTimer(setSleepState);
   }, []);
+
+  // Keep the transparent native window no larger than its visible content.
+  // This prevents the old 408x510 companion surface from swallowing clicks
+  // even when the orb itself is only 24px or 72px wide.
+  const compactWindowSize = snapshot?.settings.companionMiniDot ? 48 : 84;
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    const companionWindow = getCurrentWindow();
+    const width = expanded ? 408 : compactWindowSize;
+    const height = expanded ? 510 : compactWindowSize;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const monitor = await companionWindow.currentMonitor();
+        if (cancelled) return;
+        await companionWindow.setSize(new LogicalSize(width, height));
+        if (monitor) {
+          const scale = Math.max(1, monitor.scaleFactor);
+          const x = monitor.position.x / scale + (monitor.size.width / scale - width) / 2;
+          const y = monitor.position.y / scale + 12;
+          await companionWindow.setPosition(new LogicalPosition(x, y));
+        }
+      } catch {
+        // Preserve the companion window if a platform rejects runtime resizing.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, compactWindowSize]);
 
   if (!snapshot) {
     return null;
