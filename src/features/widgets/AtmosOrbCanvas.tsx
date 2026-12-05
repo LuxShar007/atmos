@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 
 interface AtmosOrbCanvasProps {
@@ -104,10 +104,24 @@ export function AtmosOrbCanvas({
   size = 72,
 }: AtmosOrbCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [contextGeneration, setContextGeneration] = useState(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    let disposed = false;
+    let contextLost = false;
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      applyFallbackAppearance();
+    };
+    const onContextRestored = () => {
+      if (!disposed) setContextGeneration((value) => value + 1);
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost, false);
+    canvas.addEventListener("webglcontextrestored", onContextRestored, false);
 
     const applyFallbackAppearance = () => {
       canvas.style.background = `radial-gradient(ellipse at 28% 20%, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.20) 11%, transparent 28%), radial-gradient(ellipse at 68% 78%, ${highlightHex ?? "rgba(190,180,255,0.72)"} 0%, transparent 42%), radial-gradient(circle at 48% 54%, ${accentHex ?? "rgba(82,110,170,0.84)"} 0%, rgba(12,18,34,0.9) 72%)`;
@@ -203,11 +217,17 @@ export function AtmosOrbCanvas({
     const highlightRgb = hexToRgbNorm(highlightHex, [0.86, 0.92, 1.0]);
 
     let rafId = 0;
-    let disposed = false;
+    let lastFrameMs = 0;
     const startMs = performance.now();
 
     const draw = (nowMs: number) => {
-      if (disposed) return;
+      if (disposed || contextLost || gl.isContextLost()) return;
+      if (document.visibilityState === "hidden" || suspended) return;
+      if (!reducedMotion && nowMs - lastFrameMs < 1000 / 60) {
+        rafId = requestAnimationFrame(draw);
+        return;
+      }
+      lastFrameMs = nowMs;
       const elapsed = reducedMotion ? 1.2 : (nowMs - startMs) / 1000;
       const audio = getLatestAudioFeatures();
 
@@ -236,18 +256,32 @@ export function AtmosOrbCanvas({
       }
     };
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        return;
+      }
+      if (!suspended && !reducedMotion && !rafId) rafId = requestAnimationFrame(draw);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     const startId = window.setTimeout(() => draw(performance.now()), 0);
 
     return () => {
       disposed = true;
       window.clearTimeout(startId);
       cancelAnimationFrame(rafId);
-      gl.deleteBuffer(buf);
-      gl.deleteProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
+      if (!gl.isContextLost()) {
+        gl.deleteBuffer(buf);
+        gl.deleteProgram(program);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+      }
     };
-  }, [accentHex, highlightHex, playing, reducedMotion, suspended, size]);
+  }, [accentHex, highlightHex, playing, reducedMotion, suspended, size, contextGeneration]);
 
   return (
     <canvas
