@@ -5,7 +5,11 @@ export interface LyricsContrastPalette {
   shadow: string;
 }
 
-function parseHex(hex: string): [number, number, number] | null {
+type RGB = [number, number, number];
+const LIGHT_TEXT = "#F8FAFC";
+const DARK_TEXT = "#111827";
+
+function parseHex(hex: string): RGB | null {
   const normalized = hex.trim().replace(/^#/, "");
   if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return null;
   return [
@@ -15,7 +19,7 @@ function parseHex(hex: string): [number, number, number] | null {
   ];
 }
 
-function luminance([r, g, b]: [number, number, number]): number {
+function luminance([r, g, b]: RGB): number {
   const linear = [r, g, b].map((channel) => {
     const value = channel / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
@@ -27,18 +31,19 @@ function toHex(value: number): string {
   return Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, "0");
 }
 
-function complementaryColor([r, g, b]: [number, number, number]): string {
-  const max = Math.max(r, g, b) / 255;
-  const min = Math.min(r, g, b) / 255;
+function complementaryColor([r, g, b]: RGB): string {
+  const channels = [r / 255, g / 255, b / 255];
+  const max = Math.max(...channels);
+  const min = Math.min(...channels);
   const delta = max - min;
   let hue = 0;
   const lightness = (max + min) / 2;
   const saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
 
   if (delta !== 0) {
-    if (max === r / 255) hue = ((g - b) / 255 / delta) % 6;
-    else if (max === g / 255) hue = (b - r) / 255 / delta + 2;
-    else hue = (r - g) / 255 / delta + 4;
+    if (max === channels[0]) hue = ((channels[1]! - channels[2]!) / delta) % 6;
+    else if (max === channels[1]) hue = (channels[2]! - channels[0]!) / delta + 2;
+    else hue = (channels[0]! - channels[1]!) / delta + 4;
     hue = (hue * 60 + 360) % 360;
   }
 
@@ -47,14 +52,14 @@ function complementaryColor([r, g, b]: [number, number, number]): string {
   const x = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
   const m = lightness - chroma / 2;
   const sector = Math.floor(hue / 60);
-  const channels: [number, number, number] =
+  const out: RGB =
     sector === 0 ? [chroma, x, 0] :
     sector === 1 ? [x, chroma, 0] :
     sector === 2 ? [0, chroma, x] :
     sector === 3 ? [0, x, chroma] :
     sector === 4 ? [x, 0, chroma] : [chroma, 0, x];
 
-  return `#${toHex((channels[0] + m) * 255)}${toHex((channels[1] + m) * 255)}${toHex((channels[2] + m) * 255)}`;
+  return "#" + out.map((channel) => toHex((channel + m) * 255)).join("");
 }
 
 function contrastRatio(a: number, b: number): number {
@@ -63,30 +68,43 @@ function contrastRatio(a: number, b: number): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+function minimumPaletteContrast(color: string, backgrounds: RGB[]): number {
+  const parsed = parseHex(color);
+  if (!parsed || backgrounds.length === 0) return 0;
+  const fg = luminance(parsed);
+  return Math.min(...backgrounds.map((background) => contrastRatio(fg, luminance(background))));
+}
+
 export function createLyricsContrastPalette(colors: string[]): LyricsContrastPalette {
-  const rgb = colors.map(parseHex).find((value): value is [number, number, number] => value !== null);
-  if (!rgb) {
+  const backgrounds = colors
+    .map(parseHex)
+    .filter((value): value is RGB => value !== null)
+    .slice(0, 8);
+
+  if (backgrounds.length === 0) {
     return {
-      foreground: "#F8FAFC",
+      foreground: LIGHT_TEXT,
       accent: "#D8B4FE",
-      muted: "rgba(248,250,252,0.72)",
-      shadow: "rgba(0,0,0,0.78)",
+      muted: "rgba(248,250,252,0.76)",
+      shadow: "rgba(0,0,0,0.82)",
     };
   }
 
-  const backgroundLuminance = luminance(rgb);
-  const useDarkText = contrastRatio(backgroundLuminance, luminance([248, 250, 252])) <
-    contrastRatio(backgroundLuminance, luminance([17, 24, 39]));
-  const foreground = useDarkText ? "#111827" : "#F8FAFC";
-  const complementary = complementaryColor(rgb);
-  const complementaryRgb = parseHex(complementary)!;
-  const accent = contrastRatio(luminance(complementaryRgb), backgroundLuminance) >= 3
-    ? complementary
+  // Score both foregrounds against every extracted palette swatch, not just
+  // the first one. This is more robust for mixed-lightness portraits and covers.
+  const lightScore = minimumPaletteContrast(LIGHT_TEXT, backgrounds);
+  const darkScore = minimumPaletteContrast(DARK_TEXT, backgrounds);
+  const useDarkText = darkScore > lightScore;
+  const foreground = useDarkText ? DARK_TEXT : LIGHT_TEXT;
+  const accentCandidate = complementaryColor(backgrounds[0]!);
+  const accent = minimumPaletteContrast(accentCandidate, backgrounds) >= 3
+    ? accentCandidate
     : foreground;
+
   return {
     foreground,
     accent,
-    muted: useDarkText ? "rgba(17,24,39,0.72)" : "rgba(248,250,252,0.72)",
-    shadow: useDarkText ? "rgba(255,255,255,0.28)" : "rgba(0,0,0,0.78)",
+    muted: useDarkText ? "rgba(17,24,39,0.76)" : "rgba(248,250,252,0.76)",
+    shadow: useDarkText ? "rgba(255,255,255,0.26)" : "rgba(0,0,0,0.82)",
   };
 }
