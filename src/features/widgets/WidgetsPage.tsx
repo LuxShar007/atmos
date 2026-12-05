@@ -10,6 +10,7 @@ import { setFocusTimerDurationMinutes } from "@/lib/focusTimerStore";
 import { clamp } from "@/lib/formatters";
 import { listMonitors } from "@/services/tauriBridge";
 import { extractYouTubeVideoId } from "@/lib/youtube";
+import { extractSpotifyTrackId } from "@/lib/spotify";
 import type {
   AppSettings,
   MediaCommandAction,
@@ -97,6 +98,8 @@ export function WidgetsPage({
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0] ?? null;
   const youtubeVideoId = extractYouTubeVideoId(youtubeVideoUrl);
+  const spotifyTrackId = extractSpotifyTrackId(youtubeVideoUrl);
+  const hasSupportedVideoSource = Boolean(youtubeVideoId || spotifyTrackId);
 
   useEffect(() => {
     void listMonitors().then(setMonitors).catch(() => {});
@@ -667,20 +670,20 @@ export function WidgetsPage({
             <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
               <label className="block space-y-1.5">
                 <span className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
-                  Official music video or visualizer
+                  Spotify track or YouTube music video
                 </span>
                 <input
                   type="url"
                   value={youtubeVideoUrl}
                   onChange={(event) => setYoutubeVideoUrl(event.target.value)}
-                  placeholder="Paste a YouTube video link"
+                  placeholder="Paste a Spotify track or YouTube video link"
                   className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
                 />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={!youtubeVideoId}
+                  disabled={!hasSupportedVideoSource}
                   onClick={async () => {
                     await onUpdateSettings({
                       wallpaperYoutubeVideoUrl: youtubeVideoUrl.trim(),
@@ -708,7 +711,7 @@ export function WidgetsPage({
                 </button>
               </div>
               <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                The official YouTube player stays visible with its controls. Atmos mutes the embedded video so your music player remains the audio source, and loops the full video. YouTube does not provide custom 5–15 second excerpt loops.
+                YouTube videos run muted so your desktop player remains the audio source. Spotify track embeds use Spotify's own player and automatically show its music-video experience when that track is eligible; start playback inside the embed and pause the desktop player to avoid duplicate audio.
               </p>
               {media.activeSession && (
                 <a
@@ -720,9 +723,9 @@ export function WidgetsPage({
                   Search current song on YouTube
                 </a>
               )}
-              {youtubeVideoUrl.trim().length > 0 && !youtubeVideoId && (
+              {youtubeVideoUrl.trim().length > 0 && !hasSupportedVideoSource && (
                 <p className="text-[10px] text-amber-200/90">
-                  Enter a valid YouTube watch, youtu.be, Shorts, or embed link.
+                  Enter a valid Spotify track link or YouTube watch, youtu.be, Shorts, or embed link.
                 </p>
               )}
             </div>
