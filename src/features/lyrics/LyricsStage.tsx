@@ -804,6 +804,7 @@ export function LyricsStage({
         scaleMultiplier={scaleMultiplier}
         reducedMotion={reducedMotion}
         fullscreen={fullscreen}
+        contrastStyle={contrastStyle}
       />
     );
   }
@@ -1009,6 +1010,7 @@ function SpotlightView({
   scaleMultiplier,
   reducedMotion,
   fullscreen,
+  contrastStyle,
 }: {
   parsed: ParsedLyrics;
   activeIndex: number;
@@ -1021,6 +1023,7 @@ function SpotlightView({
   scaleMultiplier: number;
   reducedMotion: boolean;
   fullscreen: boolean;
+  contrastStyle: CSSProperties;
 }) {
   const waitingForVocal = parsed.synced && (activeIndex < 0 || inInterlude);
   const activeLine: LyricLine | undefined = waitingForVocal
@@ -1036,7 +1039,9 @@ function SpotlightView({
 
   return (
     <div
+      data-lyrics-stage="true"
       style={{
+        ...contrastStyle,
         transform: scaleMultiplier !== 1 ? `scale(${scaleMultiplier.toFixed(3)})` : undefined,
       }}
       className={cn(
