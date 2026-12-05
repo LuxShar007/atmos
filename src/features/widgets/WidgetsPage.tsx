@@ -90,7 +90,13 @@ export function WidgetsPage({
 }: WidgetsPageProps) {
   const [selectedId, setSelectedId] = useState<string>(widgets[0]?.id ?? "w-now-playing");
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
-  const [videoUrlDraft, setVideoUrlDraft] = useState(settings.wallpaperVideoUrl ?? "");
+  const [videoUrlDraftState, setVideoUrlDraftState] = useState({
+    source: settings.wallpaperVideoUrl,
+    value: settings.wallpaperVideoUrl ?? "",
+  });
+  const videoUrlDraft = videoUrlDraftState.source === settings.wallpaperVideoUrl
+    ? videoUrlDraftState.value
+    : settings.wallpaperVideoUrl ?? "";
   const [videoUrlError, setVideoUrlError] = useState("");
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0] ?? null;
@@ -680,7 +686,7 @@ export function WidgetsPage({
                   type="url"
                   value={videoUrlDraft}
                   onChange={(event) => {
-                    setVideoUrlDraft(event.target.value);
+                    setVideoUrlDraftState({ source: settings.wallpaperVideoUrl, value: event.target.value });
                     setVideoUrlError("");
                   }}
                   placeholder="https://cdn.example.com/visualizer.mp4"
@@ -734,7 +740,7 @@ export function WidgetsPage({
                       return;
                     }
                     setVideoUrlError("");
-                    setVideoUrlDraft(trimmed);
+                    setVideoUrlDraftState({ source: settings.wallpaperVideoUrl, value: trimmed });
                     void onUpdateSettings({ wallpaperVideoUrl: trimmed });
                     if (!settings.desktopWallpaperEnabled) void onToggleWallpaper(true);
                   }}
