@@ -96,7 +96,7 @@ function segmentLyricWords(text: string): string[] {
     for (const part of segments) {
       if (part.isWordLike) {
         tokens.push(part.segment);
-      } else if (/^\\s+$/u.test(part.segment)) {
+      } else if (/^\s+$/u.test(part.segment)) {
         if (tokens.length > 0) {
           tokens[tokens.length - 1] += part.segment;
         }
@@ -112,7 +112,7 @@ function segmentLyricWords(text: string): string[] {
   }
 
   // Older WebView fallback: preserve whitespace-separated words.
-  return text.split(/(\\s+)/).filter((token) => token.trim().length > 0);
+  return text.split(/(\s+)/).filter((token) => token.length > 0);
 }
 
 function buildEstimatedWords(text: string, startMs: number, endMs: number): LyricWord[] {
