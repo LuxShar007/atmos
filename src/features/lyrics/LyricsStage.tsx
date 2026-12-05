@@ -75,18 +75,16 @@ export function LyricsStage({
   const wordRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
   const interludeRef = useRef<HTMLDivElement | null>(null);
   const [contrastPalette, setContrastPalette] = useState(() => createLyricsContrastPalette([]));
+  const activeContrastPalette = artworkDataUrl ? contrastPalette : createLyricsContrastPalette([]);
   const contrastStyle = {
-    "--lyrics-foreground": contrastPalette.foreground,
-    "--lyrics-accent": contrastPalette.accent,
-    "--lyrics-muted": contrastPalette.muted,
-    "--lyrics-shadow": contrastPalette.shadow,
+    "--lyrics-foreground": activeContrastPalette.foreground,
+    "--lyrics-accent": activeContrastPalette.accent,
+    "--lyrics-muted": activeContrastPalette.muted,
+    "--lyrics-shadow": activeContrastPalette.shadow,
   } as CSSProperties;
   useEffect(() => {
     let cancelled = false;
-    if (!artworkDataUrl) {
-      setContrastPalette(createLyricsContrastPalette([]));
-      return;
-    }
+    if (!artworkDataUrl) return;
     void extractPaletteFromDataUrl(artworkDataUrl).then((colors) => {
       if (!cancelled) setContrastPalette(createLyricsContrastPalette(colors));
     });
