@@ -756,6 +756,11 @@ pub fn toggle_wallpaper_internal(
     let target_enabled = enabled.unwrap_or(!current.desktop_wallpaper_enabled);
 
     if target_enabled {
+        // Keep the separate floating Orb out of the desktop wallpaper surface.
+        // The wallpaper itself must never reveal or activate the companion overlay.
+        if let Some(companion) = app.get_webview_window("companion") {
+            let _ = companion.hide();
+        }
         let bounds = resolve_app_wallpaper_bounds(app, current.wallpaper_monitor_index);
 
         let win = if let Some(existing) = app.get_webview_window("wallpaper") {
@@ -822,6 +827,7 @@ pub fn toggle_wallpaper_internal(
 
     state.update_settings(AppSettingsPatch {
         desktop_wallpaper_enabled: Some(target_enabled),
+        companion_visible: if target_enabled { Some(false) } else { None },
         ..Default::default()
     })?;
 
