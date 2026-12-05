@@ -80,7 +80,8 @@ export function createYouTubeLoopEmbedUrl(
   const url = new URL("https://www.youtube-nocookie.com/embed/" + videoId);
   url.searchParams.set("autoplay", "1");
   url.searchParams.set("mute", "1");
-  url.searchParams.set("controls", "1");
+  url.searchParams.set("controls", "0");
+  url.searchParams.set("disablekb", "1");
   url.searchParams.set("loop", "1");
   url.searchParams.set("playlist", videoId);
   url.searchParams.set("playsinline", "1");
