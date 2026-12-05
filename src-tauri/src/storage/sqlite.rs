@@ -103,6 +103,10 @@ fn default_showcase_mode() -> String {
     "none".into()
 }
 
+fn default_wallpaper_video_loop_seconds() -> u16 {
+    10
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AppSettings {
@@ -155,6 +159,12 @@ pub struct AppSettings {
     #[serde(default = "default_showcase_mode")]
     pub wallpaper_showcase_mode: String,
     #[serde(default)]
+    pub wallpaper_video_url: String,
+    #[serde(default)]
+    pub wallpaper_video_start_seconds: f64,
+    #[serde(default = "default_wallpaper_video_loop_seconds")]
+    pub wallpaper_video_loop_seconds: u16,
+    #[serde(default)]
     pub launch_on_startup: bool,
     #[serde(default)]
     pub wallpaper_edit_mode: bool,
@@ -192,6 +202,9 @@ impl Default for AppSettings {
             app_font_family: default_app_font(),
             auto_edge_light_on_playback: false,
             wallpaper_showcase_mode: default_showcase_mode(),
+            wallpaper_video_url: String::new(),
+            wallpaper_video_start_seconds: 0.0,
+            wallpaper_video_loop_seconds: default_wallpaper_video_loop_seconds(),
             launch_on_startup: false,
             wallpaper_edit_mode: false,
         }
@@ -230,6 +243,9 @@ pub struct AppSettingsPatch {
     pub app_font_family: Option<String>,
     pub auto_edge_light_on_playback: Option<bool>,
     pub wallpaper_showcase_mode: Option<String>,
+    pub wallpaper_video_url: Option<String>,
+    pub wallpaper_video_start_seconds: Option<f64>,
+    pub wallpaper_video_loop_seconds: Option<u16>,
     pub launch_on_startup: Option<bool>,
     pub wallpaper_edit_mode: Option<bool>,
 }
