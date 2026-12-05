@@ -20,6 +20,7 @@ export function WallpaperVideoBackground({
   startSeconds = 0,
   loopSeconds = 10,
   suspended = false,
+  reducedMotion = false,
 }: WallpaperVideoBackgroundProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [failed, setFailed] = useState(false);
@@ -28,7 +29,7 @@ export function WallpaperVideoBackground({
   const syncPlayback = useCallback(async () => {
     const video = videoRef.current;
     if (!video || !supported || failed) return;
-    if (suspended || document.visibilityState === "hidden") {
+    if (suspended || reducedMotion || document.visibilityState === "hidden") {
       video.pause();
       return;
     }
@@ -38,7 +39,7 @@ export function WallpaperVideoBackground({
     } catch {
       // Muted autoplay may be blocked by OS/browser policy; poster remains visible.
     }
-  }, [failed, supported, suspended]);
+  }, [failed, supported, suspended, reducedMotion]);
 
   useEffect(() => {
     setFailed(false);
@@ -52,7 +53,7 @@ export function WallpaperVideoBackground({
       return;
     }
     void syncPlayback();
-  }, [src, supported, failed, suspended, syncPlayback]);
+  }, [src, supported, failed, suspended, reducedMotion, syncPlayback]);
 
   useEffect(() => {
     const onVisibilityChange = () => void syncPlayback();
@@ -103,7 +104,7 @@ export function WallpaperVideoBackground({
         ref={videoRef}
         src={src}
         poster={poster ?? undefined}
-        autoPlay
+        autoPlay={!suspended && !reducedMotion}
         muted
         playsInline
         preload="auto"
