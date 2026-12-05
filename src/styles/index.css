@@ -121,14 +121,15 @@
 .atmos-lyric-sheen {
   background-image: linear-gradient(
     110deg,
-    rgba(255, 255, 255, 0.85) 35%,
-    var(--atmos-highlight) 50%,
-    rgba(255, 255, 255, 0.92) 65%
+    var(--lyrics-foreground, #F8FAFC) 35%,
+    var(--lyrics-accent, #D8B4FE) 50%,
+    var(--lyrics-foreground, #F8FAFC) 65%
   );
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 16px var(--lyrics-shadow, rgba(0,0,0,0.78)));
   animation: atmos-spotlight-sheen 4.2s linear infinite;
 }
 
@@ -207,6 +208,17 @@
 
 
 /* Artwork-aware lyric contrast: sampled once per cover-art change, never per frame. */
+[data-lyrics-stage="true"] .atmos-lyric-foreground-text {
+  color: var(--lyrics-foreground, #F8FAFC) !important;
+  text-shadow: 0 2px 14px var(--lyrics-shadow, rgba(0,0,0,0.78));
+}
+[data-lyrics-stage="true"] .atmos-lyric-accent-text {
+  color: var(--lyrics-accent, #D8B4FE) !important;
+}
+[data-lyrics-stage="true"] .atmos-lyric-muted-text {
+  color: var(--lyrics-muted, rgba(248,250,252,0.76)) !important;
+}
+
 [data-lyrics-stage="true"] .text-white {
   color: var(--lyrics-foreground, #F8FAFC) !important;
 }
