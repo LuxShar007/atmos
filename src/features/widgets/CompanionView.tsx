@@ -168,7 +168,11 @@ export function CompanionView() {
     const next = order[(order.indexOf(cur) + 1) % order.length]!;
     void updateSettings({
       wallpaperShowcaseMode: next,
-      wallpaperShowLyrics: next === "lyrics",
+      wallpaperShowLyrics: next === "lyrics"
+        ? true
+        : next === "none"
+          ? false
+          : snapshot.settings.wallpaperShowLyrics,
     });
     if (next !== "none" && !snapshot.settings.desktopWallpaperEnabled) {
       void toggleWallpaper(true);
@@ -509,7 +513,7 @@ export function CompanionView() {
               <button
                 type="button"
                 onClick={cycleShowcaseMode}
-                title="Cycle Showcase (Lyrics / Cover Art / Vinyl / Off)"
+                title="Cycle Showcase (Lyrics / Cover Art / Vinyl / Video / Off)"
                 className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                   snapshot.settings.wallpaperShowcaseMode !== "none" ||
                   snapshot.settings.wallpaperShowLyrics
