@@ -290,6 +290,7 @@ export function WallpaperView() {
         >
           <LyricsStage
             parsed={parsed}
+            artworkDataUrl={displayMedia.artworkDataUrl}
             motionPreset={settings.lyricsMotionPreset}
             clockAnchor={clockAnchor}
             getPlaybackMs={getPlaybackMs}
