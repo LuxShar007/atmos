@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { LyricsEffectLayer } from "@/features/lyrics/LyricsEffectLayer";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
+import { extractPaletteFromDataUrl } from "@/lib/colorExtractor";
+import { createLyricsContrastPalette } from "@/features/lyrics/lyricsContrast";
 import { evaluateLyricsAtTime, type LyricLine, type ParsedLyrics } from "@/lib/lrcParser";
 import { cn } from "@/lib/utils";
 import type { LyricsMotionPreset } from "@/types/contracts";
@@ -29,6 +31,7 @@ interface LyricsStageProps {
   scaleMultiplier?: number;
   posX?: number;
   posY?: number;
+  artworkDataUrl?: string | null;
 }
 
 const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }> = {
@@ -56,6 +59,7 @@ export function LyricsStage({
   scaleMultiplier = 1.0,
   posX = 50,
   posY = 50,
+  artworkDataUrl = null,
 }: LyricsStageProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const starCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -63,6 +67,25 @@ export function LyricsStage({
   const lineRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const wordRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
   const interludeRef = useRef<HTMLDivElement | null>(null);
+  const [contrastPalette, setContrastPalette] = useState(() => createLyricsContrastPalette([]));
+  const contrastStyle = {
+    "--lyrics-foreground": contrastPalette.foreground,
+    "--lyrics-accent": contrastPalette.accent,
+    "--lyrics-muted": contrastPalette.muted,
+    "--lyrics-shadow": contrastPalette.shadow,
+  } as CSSProperties;
+  useEffect(() => {
+    let cancelled = false;
+    if (!artworkDataUrl) {
+      setContrastPalette(createLyricsContrastPalette([]));
+      return;
+    }
+    void extractPaletteFromDataUrl(artworkDataUrl).then((colors) => {
+      if (!cancelled) setContrastPalette(createLyricsContrastPalette(colors));
+    });
+    return () => { cancelled = true; };
+  }, [artworkDataUrl]);
+
   const lastActiveRef = useRef<number>(-2);
   const lastInterludeRef = useRef<boolean>(false);
 
@@ -643,6 +666,7 @@ export function LyricsStage({
       <div
         ref={wrapperRef}
         data-lyrics-stage="true"
+        style={contrastStyle}
         className="relative h-full w-full overflow-hidden"
       >
         <LyricsEffectLayer
@@ -788,6 +812,7 @@ export function LyricsStage({
     <div
       ref={wrapperRef}
       data-lyrics-stage="true"
+      style={contrastStyle}
       className={cn(
         "relative w-full overflow-hidden",
         fullscreen ? "h-full max-w-4xl mx-auto" : "h-[430px]",
