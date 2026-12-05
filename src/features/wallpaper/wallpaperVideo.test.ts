@@ -21,7 +21,8 @@ describe("wallpaper video source validation", () => {
   it("builds a muted official player URL with visible controls and a loop segment", () => {
     const embed = new URL(createYouTubeLoopEmbedUrl("abcdefghijk", 14, 10));
     expect(embed.hostname).toBe("www.youtube-nocookie.com");
-    expect(embed.searchParams.get("controls")).toBe("1");
+    expect(embed.searchParams.get("controls")).toBe("0");
+    expect(embed.searchParams.get("disablekb")).toBe("1");
     expect(embed.searchParams.get("mute")).toBe("1");
     expect(embed.searchParams.get("start")).toBe("14");
     expect(embed.searchParams.get("end")).toBe("24");
