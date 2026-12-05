@@ -528,8 +528,10 @@ export function LyricsStage({
             }
 
             // Sequential constellation edges with a travelling light pulse.
-            ctx.setLineDash([4, 7]);
-            ctx.lineDashOffset = -timeSec * 18;
+            if (typeof ctx.setLineDash === "function") {
+              ctx.setLineDash([4, 7]);
+              ctx.lineDashOffset = -timeSec * 18;
+            }
             for (let i = 0; i < points.length - 1; i += 1) {
               const a = points[i]!;
               const b = points[i + 1]!;
