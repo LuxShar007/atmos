@@ -43,11 +43,6 @@ export function CompanionView() {
   const windowSuspended = useWindowSuspended();
   const [expanded, setExpanded] = useState(false);
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
-  const [coverDrag, setCoverDrag] = useState<{
-    x: number;
-    y: number;
-    armed: boolean;
-  } | null>(null);
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -157,35 +152,6 @@ export function CompanionView() {
       return;
     }
     setExpanded((prev) => !prev);
-  };
-
-  const handleCoverPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (clickThrough) return;
-    e.stopPropagation();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    setCoverDrag({ x: startX, y: startY, armed: false });
-
-    const onMove = (ev: PointerEvent) => {
-      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      setCoverDrag({ x: ev.clientX, y: ev.clientY, armed: dist > 36 });
-    };
-
-    const onUp = (ev: PointerEvent) => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      setCoverDrag(null);
-      if (dist > 36) {
-        void updateSettings({ wallpaperShowLyrics: true, wallpaperShowcaseMode: "lyrics" });
-        if (!snapshot.settings.desktopWallpaperEnabled) {
-          void toggleWallpaper(true);
-        }
-      }
-    };
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
   };
 
   const nextEdgeLightMode = (): ScreenEdgeLightMode =>
@@ -320,11 +286,7 @@ export function CompanionView() {
             {/* Now Playing + Media Controls (drag cover art to screen to enable desktop lyrics) */}
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div
-                  onPointerDown={handleCoverPointerDown}
-                  title="Drag cover art onto screen for Apple Music desktop lyrics"
-                  className="shrink-0 cursor-grab active:cursor-grabbing"
-                >
+                <div title="Current album artwork" className="shrink-0">
                   {snapshot.media.artworkDataUrl ? (
                     <img
                       src={snapshot.media.artworkDataUrl}
@@ -593,30 +555,6 @@ export function CompanionView() {
         )}
       </AnimatePresence>
 
-      {/* Floating Drag Ghost when pulling cover art onto screen for desktop lyrics */}
-      {coverDrag && (
-        <div
-          style={{
-            left: `${coverDrag.x - 22}px`,
-            top: `${coverDrag.y - 22}px`,
-          }}
-          className={`pointer-events-none fixed z-50 flex h-11 w-11 items-center justify-center rounded-xl border shadow-2xl transition-transform ${
-            coverDrag.armed
-              ? "scale-110 border-emerald-400 bg-emerald-400/20"
-              : "border-white/30 bg-white/10"
-          }`}
-        >
-          {snapshot.media.artworkDataUrl ? (
-            <img
-              src={snapshot.media.artworkDataUrl}
-              alt=""
-              className="h-9 w-9 rounded-lg object-cover"
-            />
-          ) : (
-            <Disc3 className="h-5 w-5 text-white" />
-          )}
-        </div>
-      )}
     </div>
   );
 }
