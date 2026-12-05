@@ -524,12 +524,21 @@ mod wallpaper_video_url_tests {
     use super::is_supported_wallpaper_video_url;
 
     #[test]
-    fn accepts_secure_direct_video_assets_with_query_strings() {
+    fn accepts_secure_direct_video_assets_and_official_youtube_links() {
         assert!(is_supported_wallpaper_video_url(
             "https://cdn.example.com/visualizer.mp4?token=abc"
         ));
         assert!(is_supported_wallpaper_video_url(
             "https://media.example.com/scene.WEBM"
+        ));
+        assert!(is_supported_wallpaper_video_url(
+            "https://www.youtube.com/watch?v=abcdefghijk"
+        ));
+        assert!(is_supported_wallpaper_video_url(
+            "https://youtu.be/abcdefghijk"
+        ));
+        assert!(is_supported_wallpaper_video_url(
+            "https://www.youtube-nocookie.com/embed/abcdefghijk"
         ));
     }
 
