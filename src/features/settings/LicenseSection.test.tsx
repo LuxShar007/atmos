@@ -52,6 +52,15 @@ const PEACH_LICENSE: LicenseState = {
 };
 
 describe("LicenseSection", () => {
+  it("adopts a newer license snapshot supplied by the app", () => {
+    const { rerender } = render(<LicenseSection license={FREE_LICENSE} />);
+    expect(screen.getByText("Atmos Free")).toBeInTheDocument();
+
+    rerender(<LicenseSection license={PEACH_LICENSE} />);
+    expect(screen.getByText("Atmos Peach — Activated")).toBeInTheDocument();
+    expect(screen.getByText("Tier: 3 Devices")).toBeInTheDocument();
+  });
+
   it("renders Atmos Free state and handles activation success and errors", async () => {
     const activateSpy = vi
       .spyOn(tauriBridge, "activatePeachLicense")
