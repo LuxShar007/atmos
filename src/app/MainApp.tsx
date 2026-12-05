@@ -47,6 +47,10 @@ const StudioPage = lazy(async () => {
   const m = await import("@/features/studio/StudioPage");
   return { default: m.StudioPage };
 });
+const ListeningIntelligencePage = lazy(async () => {
+  const m = await import("@/features/listening/ListeningIntelligencePage");
+  return { default: m.ListeningIntelligencePage };
+});
 const SettingsPage = lazy(async () => {
   const m = await import("@/features/settings/SettingsPage");
   return { default: m.SettingsPage };
@@ -67,6 +71,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { id: "lyrics", label: "Lyrics", icon: Music2 },
   { id: "widgets", label: "Widgets", icon: LayoutGrid },
   { id: "studio", label: "Studio", icon: Palette },
+  { id: "listening", label: "Listening", icon: Activity },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
@@ -417,6 +422,7 @@ export function MainApp() {
                 onUpdateSceneOptions={updateSceneOptions}
               />
             )}
+            {activeTab === "listening" && <ListeningIntelligencePage />}
             {activeTab === "settings" && (
               <SettingsPage
                 snapshot={snapshot}
