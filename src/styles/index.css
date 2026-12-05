@@ -240,3 +240,10 @@
   filter: drop-shadow(0 2px 8px var(--lyrics-shadow, rgba(0,0,0,0.7)));
   user-select: none;
 }
+
+
+.atmos-lyric-stage-sharp {
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+}
