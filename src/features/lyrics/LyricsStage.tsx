@@ -733,7 +733,7 @@ export function LyricsStage({
               key={activeLine.id}
               data-lyrics-drag-surface="true"
               style={{ fontSize: `clamp(${40 * safeScale}px, ${4 * safeScale}vw, ${52 * safeScale}px)` }}
-              className="text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
+              className="atmos-lyric-foreground-text text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
             >
               {evaluationLyrics.synced && activeIndex >= 0 ? (
                 <div className="relative">
@@ -784,7 +784,7 @@ export function LyricsStage({
               {activeLine.translation && (
                 <p
                   style={{ fontSize: `${18 * safeScale}px` }}
-                  className="mt-3 font-medium text-[var(--atmos-highlight)]/90"
+                  className="atmos-lyric-accent-text mt-3 font-medium text-[var(--atmos-highlight)]/90"
                 >
                   {activeLine.translation}
                 </p>
@@ -985,14 +985,14 @@ export function LyricsStage({
                   </p>
                 </div>
               ) : (
-                <p className="m-0 text-white/90">{line.text}<VocalCue text={line.text} /></p>
+                <p className="atmos-lyric-foreground-text m-0 text-white/90">{line.text}<VocalCue text={line.text} /></p>
               )}
 
               {line.translation && (
                 <p
                   className={cn(
                     "mt-1.5 text-[14px] font-normal tracking-normal",
-                    isActive ? "text-[var(--atmos-highlight)]/90" : "text-white/45",
+                    isActive ? "atmos-lyric-accent-text text-[var(--atmos-highlight)]/90" : "atmos-lyric-muted-text text-white/45",
                   )}
                 >
                   {line.translation}
@@ -1103,7 +1103,7 @@ function SpotlightView({
             )}
           </div>
           {activeLine.translation && (
-            <div style={{ fontSize: `${16 * scaleMultiplier}px` }} className="mt-2.5 font-normal text-[var(--atmos-highlight)]/85">
+            <div style={{ fontSize: `${16 * scaleMultiplier}px` }} className="atmos-lyric-accent-text mt-2.5 font-normal text-[var(--atmos-highlight)]/85">
               {activeLine.translation}
             </div>
           )}
@@ -1111,7 +1111,7 @@ function SpotlightView({
       )}
 
       {nextLine && (
-        <div style={{ fontSize: `${17 * scaleMultiplier}px` }} className="mt-7 max-w-2xl font-medium text-white/35 transition-opacity duration-300">
+        <div style={{ fontSize: `${17 * scaleMultiplier}px` }} className="atmos-lyric-muted-text mt-7 max-w-2xl font-medium text-white/35 transition-opacity duration-300">
           {nextLine.text}
         </div>
       )}
