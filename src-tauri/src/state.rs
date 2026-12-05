@@ -15,6 +15,36 @@ use std::sync::{
     Arc, Mutex,
 };
 
+fn is_supported_wallpaper_video_url(value: &str) -> bool {
+    let value = value.trim();
+    if !value.starts_with("https://") {
+        return false;
+    }
+    let lower = value.to_ascii_lowercase();
+    let authority_and_path = lower.trim_start_matches("https://");
+    let host = authority_and_path
+        .split(|c: char| c == '/' || c == '?' || c == '#')
+        .next()
+        .unwrap_or("");
+    if host == "youtube.com"
+        || host.ends_with(".youtube.com")
+        || host == "youtu.be"
+        || host == "spotify.com"
+        || host.ends_with(".spotify.com")
+        || host == "googlevideo.com"
+        || host.ends_with(".googlevideo.com")
+    {
+        return false;
+    }
+    let path = authority_and_path
+        .split(|c: char| c == '?' || c == '#')
+        .next()
+        .unwrap_or("");
+    [".mp4", ".webm", ".m4v", ".mov"]
+        .iter()
+        .any(|ext| path.ends_with(ext))
+}
+
 #[cfg(not(windows))]
 use crate::platform::fallback::{
     UnsupportedAudioEngine as WindowsAudioEngine, UnsupportedMediaAdapter as WindowsMediaAdapter,
@@ -346,8 +376,24 @@ impl AppState {
             guard.auto_edge_light_on_playback = auto_edge;
         }
         if let Some(showcase) = patch.wallpaper_showcase_mode {
-            if matches!(showcase.as_str(), "none" | "lyrics" | "cover-art" | "vinyl" | "living-clock") {
+            if matches!(showcase.as_str(), "none" | "lyrics" | "cover-art" | "vinyl" | "living-clock" | "video") {
                 guard.wallpaper_showcase_mode = showcase;
+            }
+        }
+        if let Some(video_url) = patch.wallpaper_video_url {
+            let trimmed = video_url.trim();
+            if trimmed.is_empty() || is_supported_wallpaper_video_url(trimmed) {
+                guard.wallpaper_video_url = trimmed.to_string();
+            }
+        }
+        if let Some(start_seconds) = patch.wallpaper_video_start_seconds {
+            if start_seconds.is_finite() {
+                guard.wallpaper_video_start_seconds = start_seconds.clamp(0.0, 86_400.0);
+            }
+        }
+        if let Some(loop_seconds) = patch.wallpaper_video_loop_seconds {
+            if matches!(loop_seconds, 5 | 10 | 15) {
+                guard.wallpaper_video_loop_seconds = loop_seconds;
             }
         }
         if let Some(startup) = patch.launch_on_startup {
