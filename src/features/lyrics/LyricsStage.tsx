@@ -1079,7 +1079,7 @@ function SpotlightView({
           style={{ fontSize: `${activeFontSize * scaleMultiplier}px` }}
           className="font-semibold tracking-[-0.025em] transition-all duration-500"
         >
-          <div className={reducedMotion ? "text-white" : "atmos-lyric-sheen"}>
+          <div className={cn("atmos-lyric-foreground-text", !reducedMotion && "atmos-lyric-sheen")}>
             {activeIndex >= 0 ? (
               activeLine.words.map((word, wIdx) => (
                 <span
@@ -1099,7 +1099,7 @@ function SpotlightView({
                 </span>
               ))
             ) : (
-              activeLine.text
+              <>{activeLine.text}<VocalCue text={activeLine.text} /></>
             )}
           </div>
           {activeLine.translation && (
