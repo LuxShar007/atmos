@@ -5,6 +5,7 @@ import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
+import { WallpaperVideoBackground } from "@/features/wallpaper/WallpaperVideoBackground";
 import { AtmosLivingClock } from "@/features/wallpaper/AtmosLivingClock";
 import { AtmosCanvasWallpaper } from "@/features/wallpaper/AtmosCanvasWallpaper";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
@@ -81,7 +82,8 @@ export function WallpaperView() {
       : settings.wallpaperShowLyrics
         ? "lyrics"
         : "none";
-  const showLyricsStage = effectiveShowcase === "lyrics" && parsed !== null;
+  const videoShowcaseActive = effectiveShowcase === "video";
+  const showLyricsStage = (effectiveShowcase === "lyrics" || (videoShowcaseActive && settings.wallpaperShowLyrics)) && parsed !== null;
   const visibleWidgets = widgets.filter(
     (w) => w.visible && !(showLyricsStage && w.kind === "lyrics-sync"),
   );
@@ -104,8 +106,18 @@ export function WallpaperView() {
         />
       </div>
 
+      {videoShowcaseActive && (
+        <WallpaperVideoBackground
+          src={settings.wallpaperVideoUrl ?? ""}
+          poster={displayMedia.artworkDataUrl}
+          startSeconds={settings.wallpaperVideoStartSeconds ?? 0}
+          loopSeconds={settings.wallpaperVideoLoopSeconds ?? 10}
+          suspended={suspended}
+        />
+      )}
+
       {/* GPU Cover Art Background Modes (Fitted, Moving, Animated Canvas, Impasto Oil Paint, Crumpled) */}
-      {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
+      {!videoShowcaseActive && settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
         <AnimatePresence initial={false} mode="sync">
           <motion.div
             key={settings.wallpaperCoverStyle}
@@ -125,6 +137,7 @@ export function WallpaperView() {
           </motion.div>
         </AnimatePresence>
       ) : (
+        !videoShowcaseActive &&
         displayMedia.artworkDataUrl &&
         scene.albumArtTint && (
           <img
@@ -135,7 +148,7 @@ export function WallpaperView() {
         )
       )}
 
-      {settings.wallpaperCoverStyle === "canvas" && (
+      {!videoShowcaseActive && settings.wallpaperCoverStyle === "canvas" && (
         <AtmosCanvasWallpaper
           title={session?.title}
           artist={session?.artist}
