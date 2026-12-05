@@ -118,7 +118,8 @@ pub fn run() {
                 let _ = commands::toggle_wallpaper_internal(app.handle(), &state_ref, Some(true));
             }
 
-            if restore_companion {
+            // Do not auto-restore the floating Orb over an active desktop wallpaper.
+            if restore_companion && !restore_wallpaper {
                 let state_ref = app.state::<AppState>();
                 let _ = commands::toggle_companion_internal(app.handle(), &state_ref, Some(true));
             }
