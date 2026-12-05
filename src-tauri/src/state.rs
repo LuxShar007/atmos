@@ -26,13 +26,45 @@ fn is_supported_wallpaper_video_url(value: &str) -> bool {
         .split(|c: char| c == '/' || c == '?' || c == '#')
         .next()
         .unwrap_or("");
+    let path_and_query = authority_and_path.split('#').next().unwrap_or("");
+    let path = path_and_query.split('?').next().unwrap_or("");
+    let valid_youtube_id = |candidate: &str| {
+        candidate.len() == 11
+            && candidate
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    };
+    if host == "youtu.be" {
+        let candidate = path.trim_start_matches('/').split('/').next().unwrap_or("");
+        return valid_youtube_id(candidate);
+    }
     if host == "youtube.com"
         || host.ends_with(".youtube.com")
-        || host == "youtu.be"
-        || host == "spotify.com"
-        || host.ends_with(".spotify.com")
-        || host == "googlevideo.com"
-        || host.ends_with(".googlevideo.com")
+        || host == "youtube-nocookie.com"
+        || host.ends_with(".youtube-nocookie.com")
+    {
+        if path == "/watch" {
+            if let Some(candidate) = path_and_query
+                .split('?')
+                .nth(1)
+                .and_then(|query| query.split('&').find_map(|part| part.strip_prefix("v=")))
+            {
+                return valid_youtube_id(candidate);
+            }
+            return false;
+        }
+        let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+        if parts.len() >= 2 && ["embed", "shorts", "live"].contains(&parts[0]) {
+            return valid_youtube_id(parts[1]);
+        }
+        return false;
+    }
+    let host = authority_and_path
+        .split(|c: char| c == '/' || c == '?' || c == '#')
+        .next()
+        .unwrap_or("");
+    if host == "spotify.com" || host.ends_with(".spotify.com")
+        || host == "googlevideo.com" || host.ends_with(".googlevideo.com")
     {
         return false;
     }
