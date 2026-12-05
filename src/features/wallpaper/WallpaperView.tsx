@@ -106,13 +106,24 @@ export function WallpaperView() {
 
       {/* GPU Cover Art Background Modes (Fitted, Moving, Animated Canvas, Impasto Oil Paint, Crumpled) */}
       {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
-        <CoverArtWallpaperEffect
-          artworkDataUrl={displayMedia.artworkDataUrl}
-          styleMode={settings.wallpaperCoverStyle}
-          reducedMotion={settings.reducedMotion}
-          suspended={suspended}
-          targetFps={settings.targetFps}
-        />
+        <AnimatePresence initial={false} mode="sync">
+          <motion.div
+            key={settings.wallpaperCoverStyle}
+            initial={settings.reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={settings.reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: settings.reducedMotion ? 0 : 0.72, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute inset-0"
+          >
+            <CoverArtWallpaperEffect
+              artworkDataUrl={displayMedia.artworkDataUrl}
+              styleMode={settings.wallpaperCoverStyle}
+              reducedMotion={settings.reducedMotion}
+              suspended={suspended}
+              targetFps={settings.targetFps}
+            />
+          </motion.div>
+        </AnimatePresence>
       ) : (
         displayMedia.artworkDataUrl &&
         scene.albumArtTint && (
