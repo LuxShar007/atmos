@@ -1,23 +1,25 @@
 import { extractYouTubeVideoId } from "@/lib/youtube";
+import { extractSpotifyTrackId } from "@/lib/spotify";
 
-interface YouTubeVideoShowcaseProps {
+interface MusicVideoShowcaseProps {
   videoUrl: string;
   suspended?: boolean;
 }
 
-export function YouTubeVideoShowcase({
+export function MusicVideoShowcase({
   videoUrl,
   suspended = false,
-}: YouTubeVideoShowcaseProps) {
+}: MusicVideoShowcaseProps) {
   const videoId = extractYouTubeVideoId(videoUrl);
+  const spotifyTrackId = extractSpotifyTrackId(videoUrl);
 
-  if (!videoId) {
+  if (!videoId && !spotifyTrackId) {
     return (
       <div className="pointer-events-none absolute inset-0 z-[2] grid place-items-center bg-[#08080B]">
         <div className="max-w-md px-6 text-center">
-          <div className="text-sm font-semibold text-white">Add a YouTube music video</div>
+          <div className="text-sm font-semibold text-white">Add a music-video source</div>
           <p className="mt-2 text-xs leading-relaxed text-white/60">
-            Paste the official music video or visualizer link in Widgets → Desktop Wallpaper.
+            Paste a Spotify track link or a YouTube music-video link in Widgets → Desktop Wallpaper.
           </p>
         </div>
       </div>
@@ -25,6 +27,25 @@ export function YouTubeVideoShowcase({
   }
 
   if (suspended) return null;
+
+  if (spotifyTrackId) {
+    const spotifyEmbedUrl = new URL(`https://open.spotify.com/embed/track/${spotifyTrackId}`);
+    spotifyEmbedUrl.searchParams.set("utm_source", "generator");
+    spotifyEmbedUrl.searchParams.set("theme", "0");
+
+    return (
+      <div className="absolute inset-0 z-[2] overflow-hidden bg-black">
+        <iframe
+          title="Atmos Spotify music video"
+          src={spotifyEmbedUrl.toString()}
+          className="h-full w-full border-0"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
+        />
+      </div>
+    );
+  }
 
   const embedUrl = new URL(`https://www.youtube-nocookie.com/embed/${videoId}`);
   embedUrl.searchParams.set("autoplay", "1");

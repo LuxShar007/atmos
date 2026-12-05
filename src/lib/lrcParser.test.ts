@@ -39,6 +39,13 @@ describe("lrcParser", () => {
     expect(parsed.lines[0]?.words[1]?.explicitTiming).toBe(true);
   });
 
+  it("segments lyrics without spaces and advances estimated unsynced lines", () => {
+    const plain = parseLrcContent("こんにちは世界\n次の歌詞");
+    expect(plain.synced).toBe(false);
+    expect(plain.lines[0]?.words.length).toBeGreaterThan(1);
+    expect(evaluateLyricsAtTime(plain, 4100).activeIndex).toBe(1);
+  });
+
   it("falls back cleanly for unsynced plain lyrics and supports timestamp helpers", () => {
     const plain = `Line one here\nLine two here`;
     const parsed = parseLrcContent(plain);

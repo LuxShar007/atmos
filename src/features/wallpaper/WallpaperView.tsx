@@ -5,7 +5,7 @@ import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
-import { YouTubeVideoShowcase } from "@/features/wallpaper/YouTubeVideoShowcase";
+import { MusicVideoShowcase } from "@/features/wallpaper/YouTubeVideoShowcase";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
@@ -297,7 +297,7 @@ export function WallpaperView() {
 
       {/* Embedded official music video / visualizer. Audio remains with the native media player. */}
       {effectiveShowcase === "video" && (
-        <YouTubeVideoShowcase
+        <MusicVideoShowcase
           videoUrl={settings.wallpaperYoutubeVideoUrl}
           suspended={suspended}
         />

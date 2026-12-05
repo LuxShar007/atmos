@@ -369,10 +369,12 @@ export function CoverArtWallpaperEffect({
       const w = parent?.clientWidth || window.innerWidth || 1280;
       const h = parent?.clientHeight || window.innerHeight || 720;
       const deviceDpr = window.devicePixelRatio || 1;
-      // Crisp output on high-density displays, with a 3840px maximum backing-store edge.
+      // Animated modes can use a 4K backing-store edge. Oil Paint targets a
+      // crisp 1920x1080 reference surface to avoid the old 1440px-wide cap.
       const pixelBudgetDpr = 3840 / Math.max(1, w, h);
+      const fullHdDpr = Math.min(1920 / Math.max(1, w), 1080 / Math.max(1, h));
       const dpr = styleMode === "oil-paint"
-        ? Math.min(deviceDpr, 1.0, 1440 / Math.max(1, w))
+        ? Math.min(deviceDpr, pixelBudgetDpr, fullHdDpr)
         : Math.min(deviceDpr, 2.0, pixelBudgetDpr);
       canvas.width = Math.max(1, Math.floor(w * dpr));
       canvas.height = Math.max(1, Math.floor(h * dpr));
