@@ -105,6 +105,12 @@ export function AtmosOrbCanvas({
 }: AtmosOrbCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [contextGeneration, setContextGeneration] = useState(0);
+  const livePropsRef = useRef({ accentHex, highlightHex, playing, reducedMotion, suspended, size });
+  livePropsRef.current = { accentHex, highlightHex, playing, reducedMotion, suspended, size };
+  const animationRef = useRef<{
+    rafId: number;
+    draw: ((nowMs: number) => void) | null;
+  }>({ rafId: 0, draw: null });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -213,22 +219,28 @@ export function AtmosOrbCanvas({
     const uAccent = gl.getUniformLocation(program, "u_accent");
     const uHighlight = gl.getUniformLocation(program, "u_highlight");
 
-    const accentRgb = hexToRgbNorm(accentHex, [0.56, 0.72, 1.0]);
-    const highlightRgb = hexToRgbNorm(highlightHex, [0.86, 0.92, 1.0]);
 
-    let rafId = 0;
+
     let lastFrameMs = 0;
     const startMs = performance.now();
+    const animation = animationRef.current;
 
     const draw = (nowMs: number) => {
-      if (disposed || contextLost || gl.isContextLost()) return;
-      if (document.visibilityState === "hidden" || suspended) return;
-      if (!reducedMotion && nowMs - lastFrameMs < 1000 / 60) {
-        rafId = requestAnimationFrame(draw);
+      const latest = livePropsRef.current;
+      if (disposed || contextLost || gl.isContextLost()) {
+        animation.rafId = 0;
+        return;
+      }
+      if (document.visibilityState === "hidden" || latest.suspended) {
+        animation.rafId = 0;
+        return;
+      }
+      if (!latest.reducedMotion && nowMs - lastFrameMs < 1000 / 60) {
+        animation.rafId = requestAnimationFrame(draw);
         return;
       }
       lastFrameMs = nowMs;
-      const elapsed = reducedMotion ? 1.2 : (nowMs - startMs) / 1000;
+      const elapsed = latest.reducedMotion ? 1.2 : (nowMs - startMs) / 1000;
       const audio = getLatestAudioFeatures();
 
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -245,32 +257,43 @@ export function AtmosOrbCanvas({
       gl.uniform1f(uTime, elapsed);
       gl.uniform1f(uBass, audio ? audio.bass : 0);
       gl.uniform1f(uMid, audio ? audio.mid : 0);
-      gl.uniform1f(uPlaying, playing ? 1 : 0);
+      const accentRgb = hexToRgbNorm(latest.accentHex, [0.56, 0.72, 1.0]);
+      const highlightRgb = hexToRgbNorm(latest.highlightHex, [0.86, 0.92, 1.0]);
+      gl.uniform1f(uPlaying, latest.playing ? 1 : 0);
       gl.uniform3f(uAccent, accentRgb[0], accentRgb[1], accentRgb[2]);
       gl.uniform3f(uHighlight, highlightRgb[0], highlightRgb[1], highlightRgb[2]);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-      if (!reducedMotion && !suspended) {
-        rafId = requestAnimationFrame(draw);
+      if (!latest.reducedMotion && !latest.suspended) {
+        animation.rafId = requestAnimationFrame(draw);
+      } else {
+        animation.rafId = 0;
       }
     };
+    animation.draw = draw;
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
+        cancelAnimationFrame(animation.rafId);
+        animation.rafId = 0;
         return;
       }
-      if (!suspended && !reducedMotion && !rafId) rafId = requestAnimationFrame(draw);
+      const latest = livePropsRef.current;
+      if (latest.suspended || !animation.draw) return;
+      if (latest.reducedMotion) {
+        animation.draw(performance.now());
+      } else if (!animation.rafId) {
+        animation.rafId = requestAnimationFrame(animation.draw);
+      }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
-    const startId = window.setTimeout(() => draw(performance.now()), 0);
 
     return () => {
       disposed = true;
-      window.clearTimeout(startId);
-      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(animation.rafId);
+      animation.rafId = 0;
+      animation.draw = null;
       document.removeEventListener("visibilitychange", onVisibilityChange);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
@@ -281,6 +304,25 @@ export function AtmosOrbCanvas({
         gl.deleteShader(fs);
       }
     };
+  }, [size, contextGeneration]);
+
+  // Suspend/resume the existing renderer without destroying its WebGL resources.
+  useEffect(() => {
+    const animation = animationRef.current;
+    if (suspended || document.visibilityState === "hidden" || !animation.draw) {
+      cancelAnimationFrame(animation.rafId);
+      animation.rafId = 0;
+      return;
+    }
+    if (reducedMotion) {
+      cancelAnimationFrame(animation.rafId);
+      animation.rafId = 0;
+      animation.draw(performance.now());
+      return;
+    }
+    if (!animation.rafId) {
+      animation.rafId = requestAnimationFrame(animation.draw);
+    }
   }, [accentHex, highlightHex, playing, reducedMotion, suspended, size, contextGeneration]);
 
   return (
