@@ -42,14 +42,17 @@ export function WallpaperVideoBackground({
 
   useEffect(() => {
     setFailed(false);
+  }, [src]);
+
+  useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
-    if (suspended) {
+    if (!video || !supported || failed) return;
+    if (suspended || document.visibilityState === "hidden") {
       video.pause();
       return;
     }
     void syncPlayback();
-  }, [src, suspended, syncPlayback]);
+  }, [src, supported, failed, suspended, syncPlayback]);
 
   useEffect(() => {
     const onVisibilityChange = () => void syncPlayback();
