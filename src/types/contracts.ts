@@ -227,7 +227,7 @@ export type WallpaperCoverStyle =
   | "crumpled-paper"
   | "canvas";
 
-export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "living-clock";
+export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "living-clock" | "video";
 
 export type AppFontStyle =
   | "sf-pro"
@@ -268,6 +268,9 @@ export interface AppSettings {
   appFontFamily: AppFontStyle;
   autoEdgeLightOnPlayback: boolean;
   wallpaperShowcaseMode: WallpaperShowcaseMode;
+  wallpaperVideoUrl?: string;
+  wallpaperVideoStartSeconds?: number;
+  wallpaperVideoLoopSeconds?: 5 | 10 | 15;
   launchOnStartup: boolean;
   wallpaperEditMode: boolean;
 }
