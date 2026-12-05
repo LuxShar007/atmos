@@ -165,13 +165,13 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px, float time) {
     m[q] = vec3(0.0);
     s[q] = vec3(0.0);
   }
-  vec2 stepUv = 16.0 / max(u_imgSize, vec2(64.0));
+  vec2 stepUv = 12.0 / max(u_imgSize, vec2(64.0));
   float counts = 0.0;
-  // Four samples per quadrant preserve the Kuwahara structure with half the
-  // previous texture reads, which matters at 3840x2160 output resolution.
-  for (int j = 1; j <= 2; j++) {
-    for (int i = 1; i <= 2; i++) {
-      vec2 baseOff = vec2(float(i) * 1.35, float(j) * 0.82) * stepUv;
+  // Nine source-space samples per quadrant give the directional Kuwahara pass
+  // a denser local variance estimate while keeping brush size stable at 1080p.
+  for (int j = 1; j <= 3; j++) {
+    for (int i = 1; i <= 3; i++) {
+      vec2 baseOff = vec2(float(i) * 0.95, float(j) * 0.72) * stepUv;
       vec2 o0 = rot * baseOff;
       vec2 o1 = rot * vec2(-baseOff.x, baseOff.y);
       vec2 o2 = rot * vec2(-baseOff.x, -baseOff.y);
@@ -465,7 +465,7 @@ export function CoverArtWallpaperEffect({
       const parent = canvas.parentElement;
       const w = parent?.clientWidth || window.innerWidth || 1280;
       const h = parent?.clientHeight || window.innerHeight || 720;
-      // Preserve a true 4K backing store on standard 2x logical desktop displays.
+      // Use a 1920px long-edge backing store by default; CSS scales it to the monitor.
       const size = getWallpaperCanvasSize(w, h, window.devicePixelRatio || 1);
       canvas.width = size.width;
       canvas.height = size.height;

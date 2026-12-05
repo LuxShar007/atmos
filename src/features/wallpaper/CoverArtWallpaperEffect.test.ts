@@ -39,27 +39,27 @@ describe("CoverArtWallpaperEffect", () => {
     });
   });
 
-  it("renders a 4K backing store from a 1080p logical display at 2x DPI", () => {
+  it("keeps a 1080p backing store on a 2x-DPI 1920x1080 desktop", () => {
     expect(getWallpaperCanvasSize(1920, 1080, 2)).toEqual({
-      width: 3840,
-      height: 2160,
-      dpr: 2,
-    });
-  });
-
-  it("caps high-density 4K displays to a 3840px maximum backing-store edge", () => {
-    expect(getWallpaperCanvasSize(3840, 2160, 2)).toEqual({
-      width: 3840,
-      height: 2160,
+      width: 1920,
+      height: 1080,
       dpr: 1,
     });
   });
 
-  it("preserves aspect ratio and caps ultrawide output without stretching", () => {
+  it("keeps 4K monitor wallpaper output at the default 1920x1080 render size", () => {
+    expect(getWallpaperCanvasSize(3840, 2160, 2)).toEqual({
+      width: 1920,
+      height: 1080,
+      dpr: 0.5,
+    });
+  });
+
+  it("preserves ultrawide aspect ratio while keeping the 1920px long-edge budget", () => {
     const result = getWallpaperCanvasSize(3440, 1440, 2);
-    expect(result.width).toBe(3840);
-    expect(result.height).toBe(1607);
-    expect(result.dpr).toBeCloseTo(3840 / 3440);
+    expect(result.width).toBe(1920);
+    expect(result.height).toBe(802);
+    expect(result.dpr).toBeCloseTo(1920 / 3440);
   });
 
   it("uses safe fallback dimensions for invalid display metrics", () => {

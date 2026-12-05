@@ -104,7 +104,8 @@ export function WallpaperVideoBackground({
           title="Atmos official music video"
           src={embedUrl}
           className="absolute inset-0 h-full w-full border-0"
-          allow="autoplay; encrypted-media; picture-in-picture; web-share"
+          allow="autoplay; encrypted-media; picture-in-picture; web-share; fullscreen"
+          loading="eager"
           referrerPolicy="strict-origin-when-cross-origin"
           allowFullScreen
         />
@@ -119,11 +120,18 @@ export function WallpaperVideoBackground({
           <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-75" />
         )}
         <div className="absolute inset-0 bg-black/35" />
-        {!poster && (
-          <div className="absolute inset-0 flex items-center justify-center text-center text-sm text-white/55">
-            Add a direct HTTPS video file or official YouTube URL in Widgets → Desktop Wallpaper
+        <div className="absolute inset-0 flex items-center justify-center px-8 text-center">
+          <div className="max-w-xl rounded-2xl border border-white/15 bg-black/55 px-6 py-5 text-white shadow-2xl backdrop-blur-xl">
+            <div className="text-sm font-semibold">
+              {!src.trim() ? "Video wallpaper needs a video source" : failed ? "This video could not be played" : "Unsupported video source"}
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-white/70">
+              {!src.trim()
+                ? "Atmos receives the current track, playback state and album artwork from Spotify or Apple Music, but not their protected music-video stream. Add an official YouTube link or a direct HTTPS MP4/WebM file in Widgets → Desktop Wallpaper."
+                : "Check that the link is publicly playable, uses HTTPS, and points to an official YouTube video or a direct MP4/WebM file."}
+            </p>
           </div>
-        )}
+        </div>
       </div>
     );
   }

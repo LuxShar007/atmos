@@ -178,7 +178,7 @@ export function LyricsStage({
         // Standard LRC only timestamps lines. For Fisheye, derive a visual-only
         // per-word cursor across that line; enhanced word timings remain untouched.
         const activeWords =
-          motionPreset === "lens-fisheye"
+          motionPreset === "lens-fisheye" || motionPreset === "star-nodes"
             ? getFisheyeVisualWords(activeLine)
             : activeLine.words;
         const adjustedMs = playbackMs + parsed.offsetMs;
@@ -347,8 +347,8 @@ export function LyricsStage({
             const crest = isCurrent ? Math.sin(fill * Math.PI) : 0;
             const stageW = wrapperRef.current?.clientWidth ?? 640;
             const stageH = wrapperRef.current?.clientHeight ?? 360;
-            const totalWords = Math.max(1, activeLine.words.length - 1);
-            const normX = activeLine.words.length > 1 ? wIdx / totalWords - 0.5 : 0;
+            const totalWords = Math.max(1, activeWords.length - 1);
+            const normX = activeWords.length > 1 ? wIdx / totalWords - 0.5 : 0;
             const maxSpreadX = Math.min(stageW * 0.42, 185 * spacing);
             const maxSpreadY = Math.min(stageH * 0.36, 95 * spacing);
             const seed = wIdx * 2.31 + activeLine.startMs * 0.0017;
@@ -516,8 +516,8 @@ export function LyricsStage({
             ctx.clearRect(0, 0, wrapRect.width, wrapRect.height);
 
             const points: Array<{ x: number; y: number; active: boolean; current: boolean }> = [];
-            for (let wIdx = 0; wIdx < activeLine.words.length; wIdx += 1) {
-              const word = activeLine.words[wIdx]!;
+            for (let wIdx = 0; wIdx < activeWords.length; wIdx += 1) {
+              const word = activeWords[wIdx]!;
               // Constellation geometry contains only words already sung; never draw a
               // teaser node or edge toward a future word.
               if (adjustedMs < word.startMs) continue;
@@ -664,7 +664,7 @@ export function LyricsStage({
     const safePosY = Math.max(12, Math.min(88, posY));
     const safeScale = Math.max(0.6, Math.min(2.4, scaleMultiplier));
     const activeLineWords = activeLine
-      ? motionPreset === "lens-fisheye"
+      ? motionPreset === "lens-fisheye" || motionPreset === "star-nodes"
         ? getFisheyeVisualWords(activeLine)
         : activeLine.words
       : [];
@@ -899,7 +899,9 @@ export function LyricsStage({
             (index === activeIndex || (activeIndex < 0 && index === 0));
           const isPast = evaluationLyrics.synced ? activeIndex >= 0 && index < activeIndex : false;
           const visualWords =
-            motionPreset === "lens-fisheye" ? getFisheyeVisualWords(line) : line.words;
+            motionPreset === "lens-fisheye" || motionPreset === "star-nodes"
+              ? getFisheyeVisualWords(line)
+              : line.words;
 
           const blurPx =
             !evaluationLyrics.synced || !blurDepth || isActive || reducedMotion

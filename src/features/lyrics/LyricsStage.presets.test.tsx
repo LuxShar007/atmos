@@ -266,4 +266,117 @@ describe("desktop lyrics motion presets", () => {
     unmount();
   });
 
+  it("runs Star Nodes word-to-word for ordinary line-synced lyrics without enhanced timestamps", async () => {
+    queuedFrames = [];
+    nextFrameId = 0;
+    const scheduleFrame = (callback: FrameRequestCallback) => {
+      queuedFrames.push(callback);
+      nextFrameId += 1;
+      return nextFrameId;
+    };
+    vi.stubGlobal("requestAnimationFrame", scheduleFrame);
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(scheduleFrame);
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(vi.fn());
+
+    const lineTimedLyrics = parseLrcContent(
+      "[00:01.00]Under neon, lights fade away[line-end:00:06.00]",
+    );
+    expect(lineTimedLyrics.synced).toBe(true);
+    expect(lineTimedLyrics.hasWordTiming).toBe(false);
+    expect(lineTimedLyrics.lines[0]?.words).toHaveLength(1);
+
+    const { container, unmount } = render(
+      <LyricsStage
+        parsed={lineTimedLyrics}
+        motionPreset="star-nodes"
+        clockAnchor={{ ...clockAnchor, baseMs: 5_900 }}
+        getPlaybackMs={() => 5_900}
+        blurDepth
+        wordSweep
+        beatReactive
+        motionIntensity={1}
+        sizeScale="standard"
+        alignment="center"
+        reducedMotion={false}
+        fullscreen
+        desktopOneByOne
+        starNodeSpacing={1}
+      />,
+    );
+
+    await waitFor(() => expect(queuedFrames.length).toBeGreaterThan(0));
+    act(() => {
+      const frameCallbacks = queuedFrames.splice(0);
+      for (const callback of frameCallbacks) callback(1_600);
+    });
+
+    const words = Array.from(
+      container.querySelectorAll<HTMLElement>("[data-lyrics-stage] p span"),
+    );
+    expect(words.map((word) => word.textContent)).toEqual([
+      "Under ",
+      "neon, ",
+      "lights ",
+      "fade ",
+      "away",
+    ]);
+    expect(words.every((word) => word.style.visibility === "visible")).toBe(true);
+    expect(words.every((word) => word.style.transform.trim().length > 0)).toBe(true);
+    expect(container.querySelector("[data-lyrics-stage] canvas")).not.toBeNull();
+
+    unmount();
+  });
+
+  it("uses visual-only Star Nodes pacing for plain unsynced Japanese lyrics", async () => {
+    queuedFrames = [];
+    nextFrameId = 0;
+    const scheduleFrame = (callback: FrameRequestCallback) => {
+      queuedFrames.push(callback);
+      nextFrameId += 1;
+      return nextFrameId;
+    };
+    vi.stubGlobal("requestAnimationFrame", scheduleFrame);
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(scheduleFrame);
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(vi.fn());
+
+    const plainLyrics = parseLrcContent("光の中で夢を見る");
+    expect(plainLyrics.synced).toBe(false);
+
+    const { container, unmount } = render(
+      <LyricsStage
+        parsed={plainLyrics}
+        motionPreset="star-nodes"
+        clockAnchor={{ ...clockAnchor, baseMs: 3_900 }}
+        getPlaybackMs={() => 3_900}
+        blurDepth
+        wordSweep
+        beatReactive
+        motionIntensity={1}
+        sizeScale="standard"
+        alignment="center"
+        reducedMotion={false}
+        fullscreen
+        desktopOneByOne
+        starNodeSpacing={1}
+      />,
+    );
+
+    await waitFor(() => expect(queuedFrames.length).toBeGreaterThan(0));
+    act(() => {
+      const frameCallbacks = queuedFrames.splice(0);
+      for (const callback of frameCallbacks) callback(1_600);
+    });
+
+    const words = Array.from(
+      container.querySelectorAll<HTMLElement>("[data-lyrics-stage] p span"),
+    );
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.every((word) => word.style.visibility === "visible")).toBe(true);
+    expect(words.every((word) => word.style.transform.trim().length > 0)).toBe(true);
+
+    unmount();
+  });
+
 });

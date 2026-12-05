@@ -208,6 +208,14 @@ pub fn run() {
                         },
                     );
                 }
+                WindowEvent::ScaleFactorChanged { .. } => {
+                    #[cfg(windows)]
+                    if window.label() == "companion" {
+                        if let Some(companion) = app.get_webview_window("companion") {
+                            crate::platform::windows::windows_window::set_companion_hit_region(&companion);
+                        }
+                    }
+                }
                 WindowEvent::Resized(_) => {
                     #[cfg(windows)]
                     if window.label() == "companion" {
