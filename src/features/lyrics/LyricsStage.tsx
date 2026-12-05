@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { LyricsMotionPreset } from "@/types/contracts";
 import type { LyricsClockAnchor } from "@/hooks/useLyricsEngine";
 import { getFisheyeVisualWords } from "./fisheyeWords";
+import { getVocalAnnotation } from "./vocalAnnotations";
 
 export type LyricsSizeScale = "compact" | "standard" | "stage";
 export type LyricsAlignment = "left" | "center" | "right";
@@ -39,6 +40,12 @@ const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }
   standard: { active: "text-[27px] leading-tight", inactive: "text-[21px] leading-snug" },
   stage: { active: "text-[38px] leading-[1.16]", inactive: "text-[25px] leading-snug" },
 };
+
+function VocalCue({ text }: { text: string }) {
+  const cue = getVocalAnnotation(text);
+  if (!cue) return null;
+  return <span className="atmos-vocal-cue" title={cue.label} aria-label={cue.label}>{cue.emoji}</span>;
+}
 
 export function LyricsStage({
   parsed,
@@ -768,12 +775,13 @@ export function LyricsStage({
                         )}
                       >
                         {motionPreset === "lens-fisheye" ? word.text.trim() : word.text}
+                        <VocalCue text={word.text} />
                       </span>
                     ))}
                   </p>
                 </div>
               ) : (
-                <p className="m-0">{activeLine.text}</p>
+                <p className="m-0">{activeLine.text}<VocalCue text={activeLine.text} /></p>
               )}
               {activeLine.translation && (
                 <p
@@ -973,12 +981,13 @@ export function LyricsStage({
                         )}
                       >
                         {motionPreset === "lens-fisheye" ? word.text.trim() : word.text}
+                        <VocalCue text={word.text} />
                       </span>
                     ))}
                   </p>
                 </div>
               ) : (
-                <p className="m-0 text-white/90">{line.text}</p>
+                <p className="m-0 text-white/90">{line.text}<VocalCue text={line.text} /></p>
               )}
 
               {line.translation && (
@@ -1096,6 +1105,7 @@ function SpotlightView({
                   )}
                 >
                   {word.text}
+                  <VocalCue text={word.text} />
                 </span>
               ))
             ) : (
