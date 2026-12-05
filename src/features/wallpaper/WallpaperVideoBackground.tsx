@@ -83,11 +83,19 @@ export function WallpaperVideoBackground({
 
   if (youtubeId && supported && !failed) {
     const embedUrl = createYouTubeLoopEmbedUrl(youtubeId, startSeconds, loopSeconds);
+    if (suspended || reducedMotion) {
+      return (
+        <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden bg-[#09090b]">
+          {poster && <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+          <div className="absolute inset-0 bg-black/25" />
+        </div>
+      );
+    }
     return (
       <div className="absolute inset-0 z-[1] overflow-hidden bg-black">
         <iframe
           title="Atmos official music video"
-          src={suspended || reducedMotion ? undefined : embedUrl}
+          src={embedUrl}
           className="h-full w-full border-0"
           allow="autoplay; encrypted-media; picture-in-picture; web-share"
           referrerPolicy="strict-origin-when-cross-origin"
