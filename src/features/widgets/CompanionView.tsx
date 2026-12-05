@@ -58,6 +58,7 @@ export function CompanionView() {
     return subscribeSleepTimer(setSleepState);
   }, []);
 
+  // Tauri exposes currentMonitor as a module-level API, not a Window instance method.
   // Keep the transparent native window no larger than its visible content.
   // This prevents the old 408x510 companion surface from swallowing clicks
   // even when the orb itself is only 24px or 72px wide.
