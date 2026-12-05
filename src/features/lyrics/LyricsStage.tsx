@@ -66,14 +66,16 @@ export function LyricsStage({
   const lastActiveRef = useRef<number>(-2);
   const lastInterludeRef = useRef<boolean>(false);
 
-  // Plain-text lyrics have no provider sync. For Fisheye only, use the parser's
-  // visual pacing estimates (four seconds per line) so the lens still animates,
-  // without presenting those estimates as vocal-accurate synchronization.
-  const usesEstimatedFisheyeTimeline =
-    motionPreset === "lens-fisheye" && !parsed.synced && parsed.lines.length > 0;
+  // Plain-text lyrics have no provider sync. Fisheye and Star Nodes use the
+  // parser's visual pacing estimates (four seconds per line) for visual motion
+  // only; these estimates are never presented as vocal-accurate synchronization.
+  const usesEstimatedVisualTimeline =
+    (motionPreset === "lens-fisheye" || motionPreset === "star-nodes") &&
+    !parsed.synced &&
+    parsed.lines.length > 0;
   const evaluationLyrics = useMemo(
-    () => (usesEstimatedFisheyeTimeline ? { ...parsed, synced: true } : parsed),
-    [parsed, usesEstimatedFisheyeTimeline],
+    () => (usesEstimatedVisualTimeline ? { ...parsed, synced: true } : parsed),
+    [parsed, usesEstimatedVisualTimeline],
   );
 
   const [activeIndex, setActiveIndex] = useState<number>(() =>
@@ -141,7 +143,7 @@ export function LyricsStage({
       const activeLine =
         evalState.activeIndex >= 0
           ? parsed.lines[evalState.activeIndex]
-          : motionPreset === "lens-fisheye"
+          : motionPreset === "lens-fisheye" || motionPreset === "star-nodes"
             ? parsed.lines[0]
             : undefined;
       if (activeLine && evaluationLyrics.synced) {
@@ -502,54 +504,63 @@ export function LyricsStage({
               });
             }
 
-            // Sequential constellation edges connecting sung words in real time
+            // Sequential constellation edges with a travelling light pulse.
+            ctx.setLineDash([4, 7]);
+            ctx.lineDashOffset = -timeSec * 18;
             for (let i = 0; i < points.length - 1; i += 1) {
               const a = points[i]!;
               const b = points[i + 1]!;
               if (!a.active && !b.active) continue;
               const lit = a.active && b.active;
               ctx.strokeStyle = lit
-                ? `rgba(232, 240, 255, ${(0.72 + bass * 0.25).toFixed(3)})`
-                : "rgba(184, 169, 255, 0.22)";
-              ctx.lineWidth = lit ? 1.5 + bass * 0.65 : 0.9;
+                ? `rgba(232, 240, 255, ${(0.62 + Math.sin(timeSec * 2.4 + i) * 0.16 + bass * 0.2).toFixed(3)})`
+                : "rgba(184, 169, 255, 0.18)";
+              ctx.lineWidth = lit ? 1.35 + bass * 0.55 : 0.8;
               ctx.beginPath();
               ctx.moveTo(a.x, a.y);
               ctx.lineTo(b.x, b.y);
               ctx.stroke();
             }
+            ctx.setLineDash([]);
 
-            // Star nodes + crosshair target reticle on active word
-            for (const pt of points) {
+            // Animated star nodes and a breathing crosshair on the active word.
+            for (let index = 0; index < points.length; index += 1) {
+              const pt = points[index]!;
               if (!pt.active) continue;
-              const r = pt.current ? 4.2 + bass * 2.0 : 2.6;
+              const pulse = 0.5 + 0.5 * Math.sin(timeSec * 2.8 + index * 0.72);
+              const driftX = Math.sin(timeSec * 0.85 + index * 1.7) * 1.6;
+              const driftY = Math.cos(timeSec * 0.72 + index * 1.3) * 1.4;
+              const x = pt.x + driftX;
+              const y = pt.y + driftY;
+              const r = pt.current ? 4.0 + bass * 1.8 + pulse * 1.2 : 2.2 + pulse * 0.8;
               ctx.fillStyle = pt.current
-                ? "rgba(255, 255, 255, 0.98)"
-                : "rgba(216, 206, 255, 0.82)";
+                ? `rgba(255, 255, 255, ${(0.82 + pulse * 0.18).toFixed(3)})`
+                : `rgba(216, 206, 255, ${(0.56 + pulse * 0.3).toFixed(3)})`;
               ctx.beginPath();
-              ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+              ctx.arc(x, y, r, 0, Math.PI * 2);
               ctx.fill();
 
               if (pt.current) {
-                const ringR = 14 + bass * 4.5;
-                const crossLen = 24 + bass * 6;
-                ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
-                ctx.lineWidth = 1.2;
+                const ringR = 12 + pulse * 5 + bass * 3.5;
+                const crossLen = 20 + pulse * 7 + bass * 4;
+                ctx.strokeStyle = `rgba(255, 255, 255, ${(0.48 + pulse * 0.38).toFixed(3)})`;
+                ctx.lineWidth = 1.1;
                 ctx.beginPath();
-                ctx.arc(pt.x, pt.y, ringR, 0, Math.PI * 2);
+                ctx.arc(x, y, ringR, 0, Math.PI * 2);
                 ctx.stroke();
 
-                ctx.strokeStyle = "rgba(255, 255, 255, 0.58)";
-                ctx.lineWidth = 1.0;
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.48)";
+                ctx.lineWidth = 0.9;
                 ctx.beginPath();
-                ctx.moveTo(pt.x - crossLen, pt.y);
-                ctx.lineTo(pt.x + crossLen, pt.y);
-                ctx.moveTo(pt.x, pt.y - crossLen);
-                ctx.lineTo(pt.x, pt.y + crossLen);
+                ctx.moveTo(x - crossLen, y);
+                ctx.lineTo(x + crossLen, y);
+                ctx.moveTo(x, y - crossLen);
+                ctx.lineTo(x, y + crossLen);
                 ctx.stroke();
 
-                ctx.fillStyle = "rgba(184, 169, 255, 0.34)";
+                ctx.fillStyle = `rgba(184, 169, 255, ${(0.12 + pulse * 0.2).toFixed(3)})`;
                 ctx.beginPath();
-                ctx.arc(pt.x, pt.y, r * 2.8, 0, Math.PI * 2);
+                ctx.arc(x, y, r * 3.2, 0, Math.PI * 2);
                 ctx.fill();
               }
             }
@@ -557,7 +568,12 @@ export function LyricsStage({
         }
       }
 
-      if (clockAnchor.playing && evaluationLyrics.synced && !reducedMotion && !suspended) {
+      const shouldAnimateStarNodes = motionPreset === "star-nodes";
+      if (
+        !reducedMotion &&
+        !suspended &&
+        ((clockAnchor.playing && evaluationLyrics.synced) || shouldAnimateStarNodes)
+      ) {
         rafId = window.requestAnimationFrame(updateVisualFrame);
       }
     };
