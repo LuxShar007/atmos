@@ -40,7 +40,7 @@ describe("lrcParser", () => {
   });
 
   it("segments lyrics without spaces and advances estimated unsynced lines", () => {
-    const plain = parseLrcContent("こんにちは世界\\n次の歌詞");
+    const plain = parseLrcContent("こんにちは世界\n次の歌詞");
     expect(plain.synced).toBe(false);
     expect(plain.lines[0]?.words.length).toBeGreaterThan(1);
     expect(evaluateLyricsAtTime(plain, 4100).activeIndex).toBe(1);
