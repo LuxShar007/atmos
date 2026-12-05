@@ -1,15 +1,15 @@
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { extractSpotifyTrackId } from "@/lib/spotify";
 
-interface YouTubeVideoShowcaseProps {
+interface MusicVideoShowcaseProps {
   videoUrl: string;
   suspended?: boolean;
 }
 
-export function YouTubeVideoShowcase({
+export function MusicVideoShowcase({
   videoUrl,
   suspended = false,
-}: YouTubeVideoShowcaseProps) {
+}: MusicVideoShowcaseProps) {
   const videoId = extractYouTubeVideoId(videoUrl);
   const spotifyTrackId = extractSpotifyTrackId(videoUrl);
 
