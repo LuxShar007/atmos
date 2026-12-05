@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   TRUSTED_RELEASE_ASSET_PREFIX,
   classifyUpdateError,
+  compareSemver,
   resolveUpdaterChannel,
   validateUpdateCandidate,
 } from "./updaterService";
@@ -42,6 +43,15 @@ describe("classifyUpdateError", () => {
 
     const inst = classifyUpdateError(new Error("NSIS exit code 2"), "install", true);
     expect(inst.kind).toBe("install-failed");
+  });
+});
+
+describe("compareSemver", () => {
+  it("distinguishes newer, equal and older installed versions", () => {
+    expect(compareSemver("1.0.2", "1.0.1")).toBe(1);
+    expect(compareSemver("1.0.1", "1.0.1")).toBe(0);
+    expect(compareSemver("1.0.0", "1.0.1")).toBe(-1);
+    expect(compareSemver("not-a-version", "1.0.1")).toBeNull();
   });
 });
 
