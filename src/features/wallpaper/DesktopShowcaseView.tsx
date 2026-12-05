@@ -46,12 +46,14 @@ export function DesktopShowcaseView({
             className="relative flex h-full w-full items-center justify-center px-[6vw] pb-[8vh] pt-[4vh]"
           >
             {media.artworkDataUrl ? (
-              <img
-                src={media.artworkDataUrl}
-                alt={session?.title ?? "Album artwork"}
-                draggable={false}
-                className="max-h-[78vh] max-w-[78vw] object-contain drop-shadow-[0_32px_72px_rgba(0,0,0,0.72)]"
-              />
+              <div className="flex h-[78vh] w-[82vw] items-center justify-center">
+                <img
+                  src={media.artworkDataUrl}
+                  alt={session?.title ?? "Album artwork"}
+                  draggable={false}
+                  className="h-full w-full object-contain drop-shadow-[0_32px_72px_rgba(0,0,0,0.72)]"
+                />
+              </div>
             ) : (
               <div className="flex h-[42vh] w-[42vh] max-h-[70vw] max-w-[70vw] items-center justify-center rounded-[2rem] border border-white/15 bg-white/[0.05] text-[var(--atmos-highlight)] shadow-2xl backdrop-blur-2xl">
                 <Disc3 className="h-20 w-20 opacity-65" />
