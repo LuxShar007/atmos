@@ -360,4 +360,5 @@ export type AppNavTab =
   | "lyrics"
   | "widgets"
   | "studio"
+  | "listening"
   | "settings";
