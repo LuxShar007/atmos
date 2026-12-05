@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main, master]
 
+concurrency:
+  group: atmos-windows-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -75,113 +79,6 @@ jobs:
           $publicKey = $env:ATMOS_KEYGEN_PUBLIC_KEY
           $validPublicKey = $false
           if ($publicKey -match '^[0-9a-fA-F]{64}$') {
-            $validPublicKey = $true
-          } else {
-            try {
-              $validPublicKey = [Convert]::FromBase64String($publicKey).Length -eq 32
-            } catch {
-              $validPublicKey = $false
-            }
-          }
-          if (-not $validPublicKey) {
-            throw 'ATMOS_KEYGEN_PUBLIC_KEY must be a 32-byte Ed25519 hex or Base64 public key.'
-          }
-          Write-Output 'Keygen account and Ed25519 verification key are configured for this app build.'
-          npm run tauri build -- --no-bundle
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Install NSIS packaging tool
-        shell: pwsh
-        run: |
-          $programFilesX86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
-          $candidates = @(
-            (Join-Path $programFilesX86 "NSIS\makensis.exe"),
-            (Join-Path $env:ProgramFiles "NSIS\makensis.exe")
-          )
-          $makensis = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-          if (-not $makensis) {
-            if (-not (Get-Command choco.exe -ErrorAction SilentlyContinue)) {
-              throw "Chocolatey is unavailable on the Windows runner; cannot install NSIS."
-            }
-            choco install nsis --yes --no-progress
-            if ($LASTEXITCODE -ne 0) {
-              throw "Failed to install NSIS through Chocolatey (exit $LASTEXITCODE)."
-            }
-          }
-          $makensis = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-          if (-not $makensis) {
-            $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
-          }
-          if (-not $makensis) {
-            throw "NSIS installation completed, but makensis.exe could not be located."
-          }
-          Write-Output "NSIS compiler ready: $makensis"
-
-      - name: Build branded Atmos custom setup with embedded app
-        shell: pwsh
-        run: |
-          $env:ATMOS_REQUIRE_EMBEDDED_PAYLOAD = "1"
-          Push-Location installer
-          npm ci
-          npx tauri build --no-bundle
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-          $setupExe = (Resolve-Path "src-tauri/target/release/atmos-setup.exe").Path
-          if ((Get-Item $setupExe).Length -le 0) {
-            throw "Custom setup executable is empty: $setupExe"
-          }
-
-          $verifyProc = Start-Process -FilePath $setupExe -ArgumentList @("--verify-payload") -Wait -PassThru -NoNewWindow
-          if ($verifyProc.ExitCode -ne 0) {
-            throw "Embedded Atmos payload verification failed (exit $($verifyProc.ExitCode))"
-          }
-
-          $smokeDir = Join-Path $env:RUNNER_TEMP "atmos-custom-setup-smoke"
-          if (Test-Path $smokeDir) { Remove-Item $smokeDir -Recurse -Force }
-          $smokeProc = Start-Process -FilePath $setupExe -ArgumentList @("--smoke-install", $smokeDir) -Wait -PassThru -NoNewWindow
-          if ($smokeProc.ExitCode -ne 0) {
-            throw "Custom setup smoke install failed (exit $($smokeProc.ExitCode))"
-          }
-          $smokedApp = Join-Path $smokeDir "Atmos.exe"
-          if (-not (Test-Path $smokedApp) -or ((Get-Item $smokedApp).Length -le 0)) {
-            throw "Custom setup did not produce a valid Atmos.exe at $smokedApp"
-          }
-          Remove-Item $smokeDir -Recurse -Force
-
-          $programFilesX86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
-          $makensisCandidates = @(
-            (Join-Path $programFilesX86 "NSIS\makensis.exe"),
-            (Join-Path $env:ProgramFiles "NSIS\makensis.exe")
-          )
-          $makensis = $makensisCandidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-          if (-not $makensis) {
-            $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
-          }
-          if (-not $makensis) { throw "NSIS was installed but makensis.exe could not be located." }
-
-          $nsisArgs = @()
-          if (Test-Path "src-tauri/target/release/WebView2Loader.dll") {
-            $nsisArgs += "/DINCLUDE_WEBVIEW2_LOADER"
-          }
-          $nsisArgs += "package-setup.nsi"
-          & $makensis @nsisArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Pop-Location
-
-          $customSetup = "installer/Atmos-Setup.exe"
-          if (-not (Test-Path $customSetup) -or ((Get-Item $customSetup).Length -le 0)) {
-            throw "Branded Atmos-Setup.exe was not generated."
-          }
-          Get-FileHash $customSetup -Algorithm SHA256 | Format-List
-
-      - name: Upload branded Atmos custom setup
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: atmos-custom-setup-installer
-          path: installer/Atmos-Setup.exe
-          if-no-files-found: error
-          retention-days: 14
-) {
             $validPublicKey = $true
           } else {
             try {
