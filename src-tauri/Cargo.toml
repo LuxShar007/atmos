@@ -1,6 +1,6 @@
 [package]
 name = "atmos-desktop"
-version = "1.0.1"
+version = "1.0.2"
 description = "Atmos desktop experience engine (provisional product name)"
 authors = ["Project Atmos Contributors"]
 license = "MPL-2.0"
