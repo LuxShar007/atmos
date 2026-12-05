@@ -6,6 +6,7 @@ import {
 } from "@/lib/audioFeatureBus";
 import { extractPaletteFromDataUrl } from "@/lib/colorExtractor";
 import { publishLyricsUpdated } from "@/lib/lyricsBus";
+import { recordListeningSnapshot } from "@/lib/listeningHistory";
 import { setSleepCompleteHandler } from "@/lib/sleepTimerStore";
 import { applyThemeCssVariables } from "@/lib/themeValidator";
 import { publishWindowVisibility } from "@/lib/windowActivity";
@@ -117,6 +118,7 @@ export function useAtmosApp(): UseAtmosAppResult {
         const initial = await bridge.getInitialSnapshot();
         if (!mounted) return;
         setSnapshot(initial);
+        recordListeningSnapshot(initial.media);
         setLoading(false);
 
         unlisten = await bridge.subscribeAtmosEvents({
@@ -126,6 +128,7 @@ export function useAtmosApp(): UseAtmosAppResult {
           },
           onMedia: (media) => {
             if (!mounted) return;
+            recordListeningSnapshot(media);
             setSnapshot((prev) => {
               if (!prev) return prev;
               const previousSession = prev.media.activeSession;
