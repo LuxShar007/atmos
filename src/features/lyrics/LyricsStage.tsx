@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { LyricsEffectLayer } from "@/features/lyrics/LyricsEffectLayer";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 import { evaluateLyricsAtTime, type LyricLine, type ParsedLyrics } from "@/lib/lrcParser";
