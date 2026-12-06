@@ -931,7 +931,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
       mediaAdapterStatus: "Unavailable",
       audioAdapterStatus: "Unavailable",
       lyricsStatus: "Unavailable",
-      appVersion: "0.1.0",
+      appVersion: "1.1.0",
     },
   };
 }
