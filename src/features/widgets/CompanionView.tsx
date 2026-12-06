@@ -391,10 +391,10 @@ export function CompanionView() {
                     ? "Animated"
                     : snapshot.settings.wallpaperCoverStyle === "moving-cover"
                       ? "Moving"
-                      : snapshot.settings.wallpaperCoverStyle === "oil-paint"
-                        ? "Oil Paint"
+                      : snapshot.settings.wallpaperCoverStyle === "crumpled-paper"
+                        ? "Crumpled"
                         : snapshot.settings.wallpaperCoverStyle === "default-cover"
-                          ? "Fit Cover"
+                          ? "Fill"
                           : "Off"}
                 </span>
               </div>
@@ -402,10 +402,9 @@ export function CompanionView() {
                 {(
                   [
                     { id: "none", label: "Off" },
-                    { id: "default-cover", label: "Fit" },
+                    { id: "default-cover", label: "Fill" },
                     { id: "moving-cover", label: "Move" },
                     { id: "animated-cover", label: "Flow" },
-                    { id: "oil-paint", label: "Oil" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((c) => (
                   <button
