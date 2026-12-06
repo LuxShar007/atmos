@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 import type { QualityProfile, WallpaperCoverStyle, WallpaperMotionDirection } from "@/types/contracts";
 
@@ -342,8 +342,8 @@ export function CoverArtWallpaperEffect({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
 
-  const directionVector = motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : motionDirection === "up-left" ? [-0.707, -0.707] : motionDirection === "up-right" ? [0.707, -0.707] : motionDirection === "down-left" ? [-0.707, 0.707] : motionDirection === "down-right" || motionDirection === "diagonal" ? [0.707, 0.707] : [1, 0];
-  const tintRgb = hexToRgbNorm(accentColor);
+  const directionVector = useMemo<[number, number]>(() => motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : motionDirection === "up-left" ? [-0.707, -0.707] : motionDirection === "up-right" ? [0.707, -0.707] : motionDirection === "down-left" ? [-0.707, 0.707] : motionDirection === "down-right" || motionDirection === "diagonal" ? [0.707, 0.707] : [1, 0], [motionDirection]);
+  const tintRgb = useMemo(() => hexToRgbNorm(accentColor), [accentColor]);
 
   useEffect(() => {
     if (styleMode === "none" || !artworkDataUrl) return;
@@ -528,7 +528,7 @@ export function CoverArtWallpaperEffect({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [artworkDataUrl, styleMode, reducedMotion, suspended, motionBlurEnabled, motionBlurIntensity, qualityProfile, motionDirection, accentColor]);
+  }, [artworkDataUrl, styleMode, reducedMotion, suspended, motionBlurEnabled, motionBlurIntensity, qualityProfile, motionDirection, accentColor, directionVector, tintRgb]);
 
   if (styleMode === "none" || !artworkDataUrl) {
     return null;
