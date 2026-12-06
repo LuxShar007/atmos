@@ -32,19 +32,22 @@ pub struct SystemMetrics {
     pub gpu_adapter_name: Option<String>,
 }
 
+#[derive(Debug, Default)]
+struct BatteryStatus {
+    battery_present: Option<bool>,
+    battery_percent: Option<u8>,
+    ac_connected: Option<bool>,
+    charging: Option<bool>,
+    battery_saver: Option<bool>,
+}
+
 #[cfg(windows)]
-fn read_battery_status() -> (
-    Option<bool>,
-    Option<u8>,
-    Option<bool>,
-    Option<bool>,
-    Option<bool>,
-) {
+fn read_battery_status() -> BatteryStatus {
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 
     let mut status = SYSTEM_POWER_STATUS::default();
     if unsafe { GetSystemPowerStatus(&mut status) }.is_err() {
-        return (None, None, None, None, None);
+        return BatteryStatus::default();
     }
 
     let battery_present = match status.BatteryFlag {
@@ -69,24 +72,18 @@ fn read_battery_status() -> (
     };
     let battery_saver = Some(status.SystemStatusFlag != 0);
 
-    (
-        battery_present,
-        battery_percent,
-        ac_connected,
-        charging,
-        battery_saver,
-    )
+    BatteryStatus {
+        battery_present: battery.battery_present,
+        battery_percent: battery.battery_percent,
+        ac_connected: battery.ac_connected,
+        charging: battery.charging,
+        battery_saver: battery.battery_saver,
+    }
 }
 
 #[cfg(not(windows))]
-fn read_battery_status() -> (
-    Option<bool>,
-    Option<u8>,
-    Option<bool>,
-    Option<bool>,
-    Option<bool>,
-) {
-    (None, None, None, None, None)
+fn read_battery_status() -> BatteryStatus {
+    BatteryStatus::default()
 }
 
 #[cfg(windows)]
@@ -171,8 +168,7 @@ pub fn get_system_metrics() -> SystemMetrics {
     };
     system.refresh_cpu();
     system.refresh_memory();
-    let (battery_present, battery_percent, ac_connected, charging, battery_saver) =
-        read_battery_status();
+    let battery = read_battery_status();
     let (gpu_memory_used_bytes, gpu_memory_budget_bytes, gpu_adapter_name) =
         read_gpu_memory_status();
     SystemMetrics {
