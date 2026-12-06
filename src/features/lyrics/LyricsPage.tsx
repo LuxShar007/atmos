@@ -656,6 +656,7 @@ export function LyricsPage({
         <div className="relative">
           {parsed ? (
             <LyricsStage
+              accentHex={settings.lyricsAccentColor}
               parsed={parsed}
               motionPreset={motionPreset}
               clockAnchor={clockAnchor}
@@ -832,6 +833,7 @@ export function LyricsPage({
             reducedMotion={settings.reducedMotion}
             suspended={windowSuspended}
             motionDirection={settings.wallpaperMotionDirection}
+            accentColor={settings.wallpaperAccentColor}
           />
 
           <div className="relative z-10 flex h-full w-full flex-col bg-black/20">
@@ -867,6 +869,7 @@ export function LyricsPage({
                 ))}
             {parsed ? (
               <LyricsStage
+              accentHex={settings.lyricsAccentColor}
                 parsed={parsed}
                 motionPreset={motionPreset}
                 clockAnchor={clockAnchor}
