@@ -366,7 +366,7 @@ impl AppState {
             }
         }
         if let Some(direction) = patch.wallpaper_motion_direction {
-            if matches!(direction.as_str(), "auto" | "left" | "right" | "up" | "down" | "diagonal") {
+            if matches!(direction.as_str(), "auto" | "left" | "right" | "up" | "down" | "up-left" | "up-right" | "down-left" | "down-right" | "diagonal") {
                 guard.wallpaper_motion_direction = direction;
             }
         }
