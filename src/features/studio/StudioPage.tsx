@@ -18,11 +18,14 @@ import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { hasEntitlement } from "@/lib/entitlements";
 import { applyThemeCssVariables, validateAtmosThemeJson } from "@/lib/themeValidator";
 import type {
+  AppSettings,
   AppSnapshot,
   AtmosTheme,
   PersonalModeId,
+  SceneId,
   ThemeFontFamily,
 } from "@/types/contracts";
+import { createExperiencePreset, parseExperiencePreset } from "@/lib/experiencePresets";
 
 interface StudioPageProps {
   snapshot: AppSnapshot;
@@ -32,6 +35,8 @@ interface StudioPageProps {
   onExportTheme: (themeId: string) => Promise<string>;
   onExportThemeFile: (themeId: string) => Promise<string | null>;
   onUpdateSceneOptions: (patch: { intensity?: number; speed?: number; albumArtTint?: boolean }) => Promise<void>;
+  onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  onSelectScene: (sceneId: SceneId) => void;
 }
 
 function slugifyThemeId(name: string): string {
@@ -43,6 +48,95 @@ function slugifyThemeId(name: string): string {
   return cleaned.length >= 2 ? cleaned : "custom-theme";
 }
 
+interface AtmosVisualPack {
+  id: string;
+  name: string;
+  description: string;
+  sceneId: SceneId;
+  themeId: string;
+  intensity: number;
+  speed: number;
+  settings: Partial<AppSettings>;
+}
+
+const ATMOS_VISUAL_PACKS: readonly AtmosVisualPack[] = [
+  {
+    id: "midnight-cinema",
+    name: "Midnight Cinema",
+    description: "Deep contrast, drifting cover art and a restrained filmic sweep.",
+    sceneId: "drift",
+    themeId: "atmos-obsidian",
+    intensity: 0.82,
+    speed: 0.72,
+    settings: {
+      wallpaperDepthEnabled: true, wallpaperAuraEnabled: true, wallpaperCinematicEnabled: true,
+      wallpaperParticlesEnabled: true, wallpaperParticleStyle: "dust", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "cinema", wallpaperParallaxIntensity: 0.48, motionBlurEnabled: true,
+      motionBlurIntensity: 0.72, wallpaperCoverStyle: "moving-cover", screenEdgeLight: "steady",
+    },
+  },
+  {
+    id: "aurora-dream",
+    name: "Aurora Dream",
+    description: "Glacial colour, firefly particles and slow atmospheric movement.",
+    sceneId: "aurora",
+    themeId: "nordic-aurora",
+    intensity: 1.0,
+    speed: 0.86,
+    settings: {
+      wallpaperDepthEnabled: true, wallpaperAuraEnabled: true, wallpaperCinematicEnabled: true,
+      wallpaperParticlesEnabled: true, wallpaperParticleStyle: "fireflies", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "listening", wallpaperParallaxIntensity: 0.78, motionBlurEnabled: true,
+      motionBlurIntensity: 0.58, wallpaperCoverStyle: "animated-cover", screenEdgeLight: "beat-orbit",
+    },
+  },
+  {
+    id: "rain-room",
+    name: "Rain Room",
+    description: "Soft rain, cool light and a quiet reflective desktop.",
+    sceneId: "still",
+    themeId: "nordic-aurora",
+    intensity: 0.68,
+    speed: 0.52,
+    settings: {
+      wallpaperDepthEnabled: true, wallpaperAuraEnabled: true, wallpaperCinematicEnabled: true,
+      wallpaperParticlesEnabled: true, wallpaperParticleStyle: "rain", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "night", wallpaperParallaxIntensity: 0.24, motionBlurEnabled: true,
+      motionBlurIntensity: 0.38, wallpaperCoverStyle: "default-cover", screenEdgeLight: "off",
+    },
+  },
+  {
+    id: "monochrome-focus",
+    name: "Monochrome Focus",
+    description: "Minimal motion, quiet contrast and a clean work surface.",
+    sceneId: "focus",
+    themeId: "quiet-still",
+    intensity: 0.42,
+    speed: 0.35,
+    settings: {
+      wallpaperDepthEnabled: false, wallpaperAuraEnabled: false, wallpaperCinematicEnabled: false,
+      wallpaperParticlesEnabled: false, wallpaperParticleStyle: "dust", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "focus", wallpaperParallaxIntensity: 0.08, motionBlurEnabled: true,
+      motionBlurIntensity: 0.24, wallpaperCoverStyle: "default-cover", screenEdgeLight: "off",
+    },
+  },
+  {
+    id: "afterhours",
+    name: "Afterhours",
+    description: "A dark late-night atmosphere with gentle glow and star-like particles.",
+    sceneId: "pulse",
+    themeId: "atmos-obsidian",
+    intensity: 0.9,
+    speed: 0.6,
+    settings: {
+      wallpaperDepthEnabled: true, wallpaperAuraEnabled: true, wallpaperCinematicEnabled: true,
+      wallpaperParticlesEnabled: true, wallpaperParticleStyle: "stars", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "night", wallpaperParallaxIntensity: 0.38, motionBlurEnabled: true,
+      motionBlurIntensity: 0.52, wallpaperCoverStyle: "animated-cover", screenEdgeLight: "off",
+    },
+  },
+];
+
 export function StudioPage({
   snapshot,
   onSelectMode,
@@ -51,6 +145,8 @@ export function StudioPage({
   onExportTheme,
   onExportThemeFile,
   onUpdateSceneOptions,
+  onUpdateSettings,
+  onSelectScene,
 }: StudioPageProps) {
   const [importText, setImportText] = useState("");
   const [statusMessage, setStatusMessage] = useState<{ ok: boolean; message: string } | null>(null);
@@ -61,6 +157,59 @@ export function StudioPage({
   const activeRecord = snapshot.themes.find(
     (t) => t.theme.id === snapshot.settings.activeThemeId,
   );
+
+  const [presetStatus, setPresetStatus] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const handleApplyVisualPack = async (pack: AtmosVisualPack) => {
+    try {
+      await onUpdateSettings(pack.settings);
+      await onUpdateSceneOptions({ intensity: pack.intensity, speed: pack.speed, albumArtTint: true });
+      onSelectScene(pack.sceneId);
+      if (snapshot.themes.some((entry) => entry.theme.id === pack.themeId)) {
+        await onSelectTheme(pack.themeId);
+      }
+      setPresetStatus({ ok: true, message: "Applied " + pack.name + "." });
+    } catch (error) {
+      setPresetStatus({ ok: false, message: error instanceof Error ? error.message : "Could not apply visual pack." });
+    }
+  };
+
+  const handleExportExperience = () => {
+    const preset = createExperiencePreset(snapshot, "Atmos Experience");
+    const blob = new Blob([JSON.stringify(preset, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "atmos-experience.atmos-scene.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setPresetStatus({ ok: true, message: "Exported atmos-experience.atmos-scene.json" });
+  };
+
+  const handleImportExperience = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const result = parseExperiencePreset(raw);
+      if (!result.valid || !result.preset) {
+        setPresetStatus({ ok: false, message: result.errors.join(" ") });
+        return;
+      }
+      const preset = result.preset;
+      await onUpdateSettings(preset.settings);
+      await onUpdateSceneOptions(preset.scene);
+      onSelectScene(preset.scene.id);
+      if (snapshot.themes.some((entry) => entry.theme.id === preset.themeId)) {
+        await onSelectTheme(preset.themeId);
+      }
+      setPresetStatus({ ok: true, message: "Imported " + preset.name + "." });
+    } catch (error) {
+      setPresetStatus({ ok: false, message: error instanceof Error ? error.message : "Could not import this preset." });
+    } finally {
+      event.target.value = "";
+    }
+  };
 
   const handleImportSubmit = async () => {
     const check = validateAtmosThemeJson(importText);
@@ -147,6 +296,82 @@ export function StudioPage({
           </button>
         }
       />
+
+      {hasEntitlement(snapshot, "peach.scene_studio") ? (
+        <GlassSurface className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">Atmos Peach · Scene Studio</div>
+              <p className="mt-1 text-[10px] text-[var(--atmos-text-secondary)]">Tune the ambient desktop, then carry the whole experience to another install with a portable preset.</p>
+            </div>
+            <span className="rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-1 text-[9px] font-semibold text-amber-200">PEACH</span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <ToggleSwitch label="Depth Parallax" checked={snapshot.settings.wallpaperDepthEnabled} onChange={(wallpaperDepthEnabled) => void onUpdateSettings({ wallpaperDepthEnabled })} />
+            <ToggleSwitch label="Aura Ambient Lighting" checked={snapshot.settings.wallpaperAuraEnabled} onChange={(wallpaperAuraEnabled) => void onUpdateSettings({ wallpaperAuraEnabled })} />
+            <ToggleSwitch label="Cinematic Finish" checked={snapshot.settings.wallpaperCinematicEnabled} onChange={(wallpaperCinematicEnabled) => void onUpdateSettings({ wallpaperCinematicEnabled })} />
+            <ToggleSwitch label="Environmental Particles" checked={snapshot.settings.wallpaperParticlesEnabled} onChange={(wallpaperParticlesEnabled) => void onUpdateSettings({ wallpaperParticlesEnabled })} />
+            <ToggleSwitch label="Adaptive Day / Night" checked={snapshot.settings.adaptiveDesktopEnabled} onChange={(adaptiveDesktopEnabled) => void onUpdateSettings({ adaptiveDesktopEnabled })} />
+            <ToggleSwitch label="Motion Blur" checked={snapshot.settings.motionBlurEnabled} onChange={(motionBlurEnabled) => void onUpdateSettings({ motionBlurEnabled })} />
+          </div>
+          <div className="space-y-2 rounded-xl border border-white/10 bg-black/15 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[12px] font-semibold text-[var(--atmos-text-primary)]">Atmos Signature Packs</div>
+                <div className="text-[10px] text-[var(--atmos-text-secondary)]">One-click combinations of scene, lighting, particles and motion</div>
+              </div>
+              <span className="text-[9px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">Peach</span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {ATMOS_VISUAL_PACKS.map((pack) => (
+                <button
+                  key={pack.id}
+                  type="button"
+                  onClick={() => void handleApplyVisualPack(pack)}
+                  className="group rounded-xl border border-white/10 bg-white/[0.025] p-3 text-left transition hover:border-[rgba(var(--atmos-accent-rgb),0.55)] hover:bg-white/[0.06]"
+                >
+                  <div className="text-[11px] font-semibold text-white group-hover:text-[var(--atmos-highlight)]">{pack.name}</div>
+                  <div className="mt-1 text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">{pack.description}</div>
+                  <div className="mt-2 text-[9px] font-medium text-white/35">Apply visual pack →</div>
+                </button>
+              ))}
+            </div>
+          </div>
+          <SliderControl label="Parallax Depth" value={snapshot.settings.wallpaperParallaxIntensity} min={0} max={1} step={0.05} valueLabel={Math.round(snapshot.settings.wallpaperParallaxIntensity * 100) + "%"} onChange={(wallpaperParallaxIntensity) => void onUpdateSettings({ wallpaperParallaxIntensity })} />
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <label className="space-y-1 text-[10px] text-[var(--atmos-text-secondary)]">Experience mode
+              <select value={snapshot.settings.desktopExperienceMode} onChange={(event) => void onUpdateSettings({ desktopExperienceMode: event.target.value })} className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white">
+                <option value="auto">Auto</option><option value="listening">Listening</option><option value="focus">Focus</option><option value="cinema">Cinema</option><option value="night">Night</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-[10px] text-[var(--atmos-text-secondary)]">Particle field
+              <select value={snapshot.settings.wallpaperParticleStyle} onChange={(event) => void onUpdateSettings({ wallpaperParticleStyle: event.target.value })} className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white">
+                <option value="dust">Dust</option><option value="snow">Snow</option><option value="rain">Rain</option><option value="fireflies">Fireflies</option><option value="stars">Stars</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-[10px] text-[var(--atmos-text-secondary)]">Wallpaper
+              <select value={snapshot.settings.wallpaperCoverStyle} onChange={(event) => void onUpdateSettings({ wallpaperCoverStyle: event.target.value as AppSettings["wallpaperCoverStyle"] })} className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white">
+                <option value="none">Off</option><option value="default-cover">Fit</option><option value="moving-cover">Move</option><option value="animated-cover">Alive</option><option value="oil-paint">Oil Paint</option><option value="crumpled-paper">Crumpled</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <div className="text-[10px] text-[var(--atmos-text-secondary)]">Portable scene file · theme, scene and effect settings · no cloud account required</div>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--atmos-border-subtle)] bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/[0.08]">
+                <Upload className="h-3 w-3" /> Import preset
+                <input type="file" accept=".json,.atmos-scene.json" onChange={(event) => void handleImportExperience(event)} className="hidden" />
+              </label>
+              <button type="button" onClick={handleExportExperience} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--atmos-accent)] px-3 py-1.5 text-[11px] font-semibold text-white">
+                <Download className="h-3 w-3" /> Export preset
+              </button>
+            </div>
+          </div>
+          {presetStatus && <div className={"text-[11px] " + (presetStatus.ok ? "text-emerald-300" : "text-amber-300")}>{presetStatus.message}</div>}
+        </GlassSurface>
+      ) : (
+        <PeachNotice feature="Atmos Peach Scene Studio and portable experience presets" />
+      )}
 
       {/* Personal Modes */}
       <GlassSurface className="p-5">

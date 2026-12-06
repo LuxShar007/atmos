@@ -10,6 +10,7 @@ import { setFocusTimerDurationMinutes } from "@/lib/focusTimerStore";
 import { clamp } from "@/lib/formatters";
 import { listMonitors } from "@/services/tauriBridge";
 import { extractYouTubeVideoId } from "@/lib/youtube";
+import { extractSpotifyTrackId } from "@/lib/spotify";
 import type {
   AppSettings,
   MediaCommandAction,
@@ -20,6 +21,7 @@ import type {
   ScreenEdgeLightMode,
   WallpaperCoverStyle,
   WallpaperShowcaseMode,
+  WallpaperMotionDirection,
   WidgetConfig,
   WidgetKind,
 } from "@/types/contracts";
@@ -44,6 +46,24 @@ const WIDGET_SUB_OPTIONS: Partial<
     { id: "seconds", label: "Seconds" },
     { id: "minimal", label: "Minimal" },
     { id: "macos-lock", label: "macOS" },
+    { id: "flip", label: "Flip" },
+    { id: "analog", label: "Analog" },
+    { id: "orbital", label: "Orbital" },
+    { id: "editorial", label: "Editorial" },
+    { id: "world", label: "World" },
+  ],
+  "calendar-agenda": [
+    { id: "month", label: "Month" },
+    { id: "agenda", label: "Agenda" },
+    { id: "editorial", label: "Editorial" },
+  ],
+  "system-hud": [
+    { id: "compact", label: "Compact" },
+    { id: "detailed", label: "Detailed" },
+  ],
+  battery: [
+    { id: "compact", label: "Compact" },
+    { id: "detailed", label: "Detailed" },
   ],
   "audio-waveform": [
     { id: "bars", label: "Bars" },
@@ -93,18 +113,24 @@ export function WidgetsPage({
 }: WidgetsPageProps) {
   const [selectedId, setSelectedId] = useState<string>(widgets[0]?.id ?? "w-now-playing");
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
-  const [youtubeVideoUrl, setYoutubeVideoUrl] = useState(settings.wallpaperYoutubeVideoUrl ?? "");
+  const savedYoutubeVideoUrl = settings.wallpaperYoutubeVideoUrl ?? "";
+  const [youtubeVideoDraft, setYoutubeVideoDraft] = useState({
+    source: savedYoutubeVideoUrl,
+    value: savedYoutubeVideoUrl,
+  });
+  const youtubeVideoUrl =
+    youtubeVideoDraft.source === savedYoutubeVideoUrl
+      ? youtubeVideoDraft.value
+      : savedYoutubeVideoUrl;
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0] ?? null;
   const youtubeVideoId = extractYouTubeVideoId(youtubeVideoUrl);
+  const spotifyTrackId = extractSpotifyTrackId(youtubeVideoUrl);
+  const hasSupportedVideoSource = Boolean(youtubeVideoId || spotifyTrackId);
 
   useEffect(() => {
     void listMonitors().then(setMonitors).catch(() => {});
   }, []);
-
-  useEffect(() => {
-    setYoutubeVideoUrl(settings.wallpaperYoutubeVideoUrl ?? "");
-  }, [settings.wallpaperYoutubeVideoUrl]);
 
   const handleDragStart = (widget: WidgetConfig, e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -314,6 +340,7 @@ export function WidgetsPage({
                   }`}
                 >
                   <WidgetRenderer
+                    qualityProfile={settings.qualityProfile}
                     widget={widget}
                     media={media}
                     pulse={pulse}
@@ -481,11 +508,11 @@ export function WidgetsPage({
                 onChange={(useThemeAccent) => void onSaveWidget({ ...selected, useThemeAccent })}
               />
 
-              {(selected.kind === "personal-quote" || selected.kind === "focus-timer") && (
+              {(selected.kind === "personal-quote" || selected.kind === "focus-timer" || selected.kind === "weather") && (
                 <div className="space-y-2">
                   <label className="block space-y-1.5">
                     <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
-                      {selected.kind === "focus-timer" ? "Minutes" : "Text"}
+                      {selected.kind === "focus-timer" ? "Minutes" : selected.kind === "weather" ? "City / town" : "Text"}
                     </span>
                     <input
                       type={selected.kind === "focus-timer" ? "number" : "text"}
@@ -667,27 +694,31 @@ export function WidgetsPage({
             <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
               <label className="block space-y-1.5">
                 <span className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
-                  Official music video or visualizer
+                  Spotify track or YouTube music video
                 </span>
                 <input
                   type="url"
                   value={youtubeVideoUrl}
-                  onChange={(event) => setYoutubeVideoUrl(event.target.value)}
-                  placeholder="Paste a YouTube video link"
+                  onChange={(event) =>
+                    setYoutubeVideoDraft({ source: savedYoutubeVideoUrl, value: event.target.value })
+                  }
+                  placeholder="Paste a Spotify track or YouTube video link"
                   className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
                 />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={!youtubeVideoId}
-                  onClick={async () => {
-                    await onUpdateSettings({
-                      wallpaperYoutubeVideoUrl: youtubeVideoUrl.trim(),
-                      wallpaperShowcaseMode: "video",
-                      wallpaperShowLyrics: false,
-                    });
-                    if (!settings.desktopWallpaperEnabled) await onToggleWallpaper(true);
+                  disabled={!hasSupportedVideoSource}
+                  onClick={() => {
+                    void (async () => {
+                      await onUpdateSettings({
+                        wallpaperYoutubeVideoUrl: youtubeVideoUrl.trim(),
+                        wallpaperShowcaseMode: "video",
+                        wallpaperShowLyrics: false,
+                      });
+                      if (!settings.desktopWallpaperEnabled) await onToggleWallpaper(true);
+                    })();
                   }}
                   className="cursor-pointer rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.18)] px-3 py-1.5 text-[11px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -695,9 +726,9 @@ export function WidgetsPage({
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    setYoutubeVideoUrl("");
-                    await onUpdateSettings({
+                  onClick={() => {
+                    setYoutubeVideoDraft({ source: savedYoutubeVideoUrl, value: "" });
+                    void onUpdateSettings({
                       wallpaperYoutubeVideoUrl: "",
                       wallpaperShowcaseMode: settings.wallpaperShowcaseMode === "video" ? "none" : settings.wallpaperShowcaseMode,
                     });
@@ -708,7 +739,7 @@ export function WidgetsPage({
                 </button>
               </div>
               <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                The official YouTube player stays visible with its controls. Atmos mutes the embedded video so your music player remains the audio source, and loops the full video. YouTube does not provide custom 5–15 second excerpt loops.
+                YouTube videos run muted so your desktop player remains the audio source. Spotify track embeds use Spotify's own player and automatically show its music-video experience when that track is eligible; start playback inside the embed and pause the desktop player to avoid duplicate audio.
               </p>
               {media.activeSession && (
                 <a
@@ -720,9 +751,9 @@ export function WidgetsPage({
                   Search current song on YouTube
                 </a>
               )}
-              {youtubeVideoUrl.trim().length > 0 && !youtubeVideoId && (
+              {youtubeVideoUrl.trim().length > 0 && !hasSupportedVideoSource && (
                 <p className="text-[10px] text-amber-200/90">
-                  Enter a valid YouTube watch, youtu.be, Shorts, or embed link.
+                  Enter a valid Spotify track link or YouTube watch, youtu.be, Shorts, or embed link.
                 </p>
               )}
             </div>
@@ -764,7 +795,7 @@ export function WidgetsPage({
                 </span>
               </div>
               <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                Fit, Move and Alive preserve the full source cover instead of zoom-cropping it. Sharpness is limited by the artwork supplied by your music player.
+                Fit, Move and Flow keep the full artwork visible in a Full-HD gallery composition with softly blurred edge-fill. Sharpness depends on the artwork supplied by your music player.
               </p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
@@ -772,7 +803,7 @@ export function WidgetsPage({
                     { id: "none", label: "Off" },
                     { id: "default-cover", label: "Fit" },
                     { id: "moving-cover", label: "Move" },
-                    { id: "animated-cover", label: "Alive" },
+                    { id: "animated-cover", label: "Flow" },
                     { id: "oil-paint", label: "Oil Paint" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
@@ -796,6 +827,36 @@ export function WidgetsPage({
                   </button>
                 ))}
               </div>
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2.5 py-2 text-[11px] text-[var(--atmos-text-secondary)]">
+                <span>Cover motion direction</span>
+                <select
+                  aria-label="Cover motion direction"
+                  value={settings.wallpaperMotionDirection ?? "auto"}
+                  onChange={(event) => void onUpdateSettings({ wallpaperMotionDirection: event.target.value as WallpaperMotionDirection })}
+                  className="rounded-md border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
+                >
+                  <option value="auto">Auto</option>
+                  <option value="left">Left</option>
+                  <option value="right">Right</option>
+                  <option value="up">Up</option>
+                  <option value="down">Down</option>
+                  <option value="up-left">Up-left</option>
+                  <option value="up-right">Up-right</option>
+                  <option value="down-left">Down-left</option>
+                  <option value="down-right">Down-right</option>
+                  <option value="diagonal">Diagonal</option>
+                </select>
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2.5 py-2 text-[11px] text-[var(--atmos-text-secondary)]">
+                <span>Wallpaper RGB tint</span>
+                <input
+                  type="color"
+                  aria-label="Wallpaper RGB tint"
+                  value={settings.wallpaperAccentColor ?? "#8B5CF6"}
+                  onChange={(event) => void onUpdateSettings({ wallpaperAccentColor: event.target.value.toUpperCase() })}
+                  className="h-8 w-8 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_18px_rgba(139,92,246,0.22)]"
+                />
+              </label>
             </div>
             {monitors.length > 0 && (
               <div className="flex items-center justify-between gap-2 pt-1">

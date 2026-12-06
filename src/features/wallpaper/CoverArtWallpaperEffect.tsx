@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
-import type { WallpaperCoverStyle } from "@/types/contracts";
+import type { QualityProfile, WallpaperCoverStyle, WallpaperMotionDirection } from "@/types/contracts";
 
 interface CoverArtWallpaperEffectProps {
   artworkDataUrl: string | null;
   styleMode: WallpaperCoverStyle;
   reducedMotion?: boolean;
   suspended?: boolean;
+  motionBlurEnabled?: boolean;
+  motionBlurIntensity?: number;
+  qualityProfile?: QualityProfile;
+  depthEnabled?: boolean;
+  motionDirection?: WallpaperMotionDirection;
+  accentColor?: string;
 }
 
 const VERT_SRC = `#version 300 es
@@ -29,6 +35,11 @@ uniform float u_time;
 uniform float u_bass;
 uniform float u_mid;
 uniform int u_mode; // 0=default-cover, 1=moving-cover, 2=animated-cover, 3=oil-paint, 4=crumpled-paper
+uniform float u_motionBlur;
+uniform int u_blurSamples;
+uniform vec2 u_direction;
+uniform float u_autoDirection;
+uniform vec3 u_tint;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -81,6 +92,26 @@ vec3 sampleBlurred(vec2 uv, float spread) {
   sum += texture(u_tex, clamp(uv + vec2(0.0, spread), 0.01, 0.99)).rgb * 0.18;
   sum += texture(u_tex, clamp(uv - vec2(0.0, spread), 0.01, 0.99)).rgb * 0.18;
   return sum;
+}
+
+// Symmetric shutter integration along the texture-space motion vector.
+// Samples the existing artwork texture; no history texture or extra framebuffer is allocated.
+vec3 sampleMotionBlur(vec2 uv, vec2 motionVector) {
+  if (u_motionBlur <= 0.001 || u_blurSamples <= 1) {
+    return texture(u_tex, clamp(uv, 0.002, 0.998)).rgb;
+  }
+  float halfSamples = float(u_blurSamples - 1) * 0.5;
+  vec3 accumulated = vec3(0.0);
+  float weightSum = 0.0;
+  for (int i = -4; i <= 4; i++) {
+    if (abs(float(i)) > halfSamples) continue;
+    float t = halfSamples > 0.0 ? float(i) / halfSamples : 0.0;
+    float weight = 1.0 - abs(t) * 0.16;
+    vec2 sampleUv = clamp(uv + motionVector * (0.5 * t), 0.002, 0.998);
+    accumulated += texture(u_tex, sampleUv).rgb * weight;
+    weightSum += weight;
+  }
+  return accumulated / max(weightSum, 0.001);
 }
 
 // Mode 3: True Structure-Aligned Kuwahara + 3D Impasto Relief Oil Painting
@@ -174,6 +205,9 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px) {
 void main() {
   vec2 texUv = vec2(v_uv.x, 1.0 - v_uv.y);
   vec2 px = 1.0 / max(vec2(64.0), u_res);
+  vec2 activeDirection = u_autoDirection > 0.5
+    ? normalize(vec2(cos(u_time * 0.13), sin(u_time * 0.17)))
+    : u_direction;
 
   if (u_mode == 0) {
     // 0: True contain. Keep the source cover at its original aspect ratio;
@@ -182,7 +216,7 @@ void main() {
     vec2 boxUv = clamp(contained.xy, 0.002, 0.998);
     vec3 front = texture(u_tex, boxUv).rgb;
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = vec3(0.018, 0.019, 0.029);
+    vec3 backdrop = mix(sampleBlurred(fitCoverUv(texUv, u_res, u_imgSize), 0.03), u_tint, 0.12);
     float rim = (1.0 - smoothstep(0.0, 0.004, abs(contained.z))) * 0.18;
     outColor = vec4(mix(backdrop, front, mask) + vec3(1.0) * rim, 1.0);
     return;
@@ -191,11 +225,12 @@ void main() {
   if (u_mode == 1) {
     // 1: Gentle pan with the full cover kept inside the frame.
     // Motion is intentionally small so no edge of the source artwork is cropped.
-    vec2 pan = vec2(sin(u_time * 0.18), cos(u_time * 0.14)) * 0.006;
+    vec2 pan = activeDirection * sin(u_time * 0.18) * 0.006;
+    vec2 panVelocity = activeDirection * (0.006 * 0.18 * cos(u_time * 0.18));
     vec4 contained = fitContainUv(texUv - pan, u_res, u_imgSize, 0.96);
-    vec3 front = texture(u_tex, clamp(contained.xy, 0.002, 0.998)).rgb;
+    vec3 front = sampleMotionBlur(contained.xy, panVelocity * (u_motionBlur * 16.0));
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = vec3(0.018, 0.019, 0.029);
+    vec3 backdrop = mix(sampleBlurred(fitCoverUv(texUv, u_res, u_imgSize), 0.03), u_tint, 0.12);
     outColor = vec4(mix(backdrop, front, mask), 1.0);
     return;
   }
@@ -212,7 +247,7 @@ void main() {
 
     // Dual-layer seamless looping advection along local edges + curl swirl
     float nFlow = noise(baseUv * 3.5 + vec2(u_time * 0.08, -u_time * 0.06)) - 0.5;
-    vec2 tangent = vec2(-gy, gx) * 1.4 + vec2(cos(nFlow * 6.283), sin(nFlow * 6.283)) * 0.14;
+    vec2 tangent = vec2(-gy, gx) * 1.4 + vec2(cos(nFlow * 6.283), sin(nFlow * 6.283)) * 0.14 + activeDirection * 0.12;
     float flowStrength = (0.022 + u_bass * 0.02 + u_mid * 0.012);
 
     float p0 = fract(u_time * 0.14);
@@ -221,8 +256,9 @@ void main() {
 
     vec2 uvA = clamp(baseUv - tangent * (p0 * flowStrength), 0.002, 0.998);
     vec2 uvB = clamp(baseUv - tangent * (p1 * flowStrength), 0.002, 0.998);
-    vec3 colA = texture(u_tex, uvA).rgb;
-    vec3 colB = texture(u_tex, uvB).rgb;
+    vec2 flowVelocity = tangent * flowStrength * 4.0;
+    vec3 colA = sampleMotionBlur(uvA, flowVelocity * u_motionBlur);
+    vec3 colB = sampleMotionBlur(uvB, flowVelocity * u_motionBlur);
     vec3 alive = mix(colA, colB, blend);
 
     // Subtle iridescent ambient sheen sweep & vignette for depth
@@ -230,30 +266,49 @@ void main() {
     vec3 aura = sampleBlurred(baseUv, 0.012);
     alive = mix(alive, alive + aura * 0.14, sweep * (0.18 + u_bass * 0.22));
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = vec3(0.018, 0.019, 0.029);
+    vec3 backdrop = mix(sampleBlurred(fitCoverUv(texUv, u_res, u_imgSize), 0.03), u_tint, 0.12);
     outColor = vec4(mix(backdrop, clamp(alive, 0.0, 1.0), mask), 1.0);
     return;
   }
 
+  // Oil Paint and Crumpled Paper share the same Full-HD gallery composition:
+  // a softly moving, blurred edge-fill behind a sharp, aspect-correct full cover.
+  vec2 backdropUv = fitCoverUv(texUv, u_res, u_imgSize);
+  vec3 backdrop = sampleBlurred(backdropUv, 0.026);
+  backdrop = mix(backdrop, vec3(0.012, 0.014, 0.022), 0.22);
+  backdrop = mix(backdrop, u_tint, 0.14);
+  vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.94);
+  vec2 artUv = clamp(contained.xy, 0.002, 0.998);
+  float artMask = 1.0 - smoothstep(-0.003, 0.008, contained.z);
+
   if (u_mode == 3) {
-    // 3: Impasto Oil Painting (matching gallery painterly swirl + thick 3D ridges)
-    vec2 covUv = fitCoverUv((texUv - 0.5) * 0.96 + 0.5, u_res, u_imgSize);
-    vec3 oil = renderOilPaint(covUv, px);
-    float vig = 1.0 - smoothstep(0.48, 0.98, length(v_uv - 0.5)) * 0.28;
-    outColor = vec4(oil * vig, 0.96);
+    // 3: Impasto Oil Painting on a contained gallery canvas.
+    vec3 oil = renderOilPaint(artUv, px);
+    float vig = 1.0 - smoothstep(0.48, 0.98, length((artUv - 0.5) * 1.3)) * 0.22;
+    vec3 gallery = mix(backdrop, oil * vig, artMask);
+    float rim = (1.0 - smoothstep(0.0, 0.006, abs(contained.z))) * artMask * 0.16;
+    outColor = vec4(gallery + vec3(1.0) * rim, 1.0);
     return;
   }
 
-  // 4: Crumpled tactile art paper
-  vec2 covUv = fitCoverUv(texUv, u_res, u_imgSize);
+  // 4: Crumpled tactile art paper, retaining the complete source artwork.
   float crease1 = noise(v_uv * vec2(7.0, 5.0));
   float crease2 = noise(v_uv * vec2(15.0, 13.0) + 4.2);
   vec2 distort = vec2(crease1 - 0.5, crease2 - 0.5) * 0.018;
-  vec3 base = texture(u_tex, clamp(covUv + distort, 0.002, 0.998)).rgb;
+  vec3 base = texture(u_tex, clamp(artUv + distort, 0.002, 0.998)).rgb;
   float fold = abs(crease1 - 0.5) * 2.0;
   float paperShade = 0.85 + fold * 0.28 - (crease2 - 0.5) * 0.14;
-  outColor = vec4(clamp(base * paperShade, 0.0, 1.0), 0.9);
+  vec3 paper = clamp(base * paperShade, 0.0, 1.0);
+  float paperRim = (1.0 - smoothstep(0.0, 0.008, abs(contained.z))) * artMask * 0.12;
+  outColor = vec4(mix(backdrop, paper, artMask) + vec3(1.0) * paperRim, 1.0);
 }`;
+
+function hexToRgbNorm(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "").trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [0.545, 0.361, 0.965];
+  const value = Number.parseInt(clean, 16);
+  return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+}
 
 function modeToInt(mode: WallpaperCoverStyle): number {
   switch (mode) {
@@ -277,9 +332,18 @@ export function CoverArtWallpaperEffect({
   styleMode,
   reducedMotion = false,
   suspended = false,
+  motionBlurEnabled = true,
+  motionBlurIntensity = 0.65,
+  qualityProfile = "auto",
+  depthEnabled = false,
+  motionDirection = "auto",
+  accentColor = "#8B5CF6",
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
+
+  const directionVector = motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : motionDirection === "up-left" ? [-0.707, -0.707] : motionDirection === "up-right" ? [0.707, -0.707] : motionDirection === "down-left" ? [-0.707, 0.707] : motionDirection === "down-right" || motionDirection === "diagonal" ? [0.707, 0.707] : [1, 0];
+  const tintRgb = hexToRgbNorm(accentColor);
 
   useEffect(() => {
     if (styleMode === "none" || !artworkDataUrl) return;
@@ -363,17 +427,22 @@ export function CoverArtWallpaperEffect({
     const uBass = gl.getUniformLocation(program, "u_bass");
     const uMid = gl.getUniformLocation(program, "u_mid");
     const uMode = gl.getUniformLocation(program, "u_mode");
+  const uMotionBlur = gl.getUniformLocation(program, "u_motionBlur");
+  const uBlurSamples = gl.getUniformLocation(program, "u_blurSamples");
+  const uDirection = gl.getUniformLocation(program, "u_direction");
+  const uAutoDirection = gl.getUniformLocation(program, "u_autoDirection");
+  const uTint = gl.getUniformLocation(program, "u_tint");
 
     const resize = () => {
       const parent = canvas.parentElement;
       const w = parent?.clientWidth || window.innerWidth || 1280;
       const h = parent?.clientHeight || window.innerHeight || 720;
       const deviceDpr = window.devicePixelRatio || 1;
-      // Crisp output on high-density displays, with a 3840px maximum backing-store edge.
-      const pixelBudgetDpr = 3840 / Math.max(1, w, h);
-      const dpr = styleMode === "oil-paint"
-        ? Math.min(deviceDpr, 1.0, 1440 / Math.max(1, w))
-        : Math.min(deviceDpr, 2.0, pixelBudgetDpr);
+      // Render every cover mode on a Full-HD reference surface. The browser
+      // composites it at native display size; this avoids 4K overdraw and keeps
+      // the shader's pixel workload predictable on laptop GPUs.
+      const fullHdDpr = Math.min(1920 / Math.max(1, w), 1080 / Math.max(1, h));
+      const dpr = Math.max(0.5, Math.min(deviceDpr, fullHdDpr));
       canvas.width = Math.max(1, Math.floor(w * dpr));
       canvas.height = Math.max(1, Math.floor(h * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -416,6 +485,19 @@ export function CoverArtWallpaperEffect({
         gl.uniform1f(uBass, reducedMotion ? 0 : smoothBass);
         gl.uniform1f(uMid, reducedMotion ? 0 : smoothMid);
         gl.uniform1i(uMode, modeToInt(styleMode));
+        const blurStrength = motionBlurEnabled && !reducedMotion
+          ? Math.max(0.1, Math.min(1, motionBlurIntensity))
+          : 0;
+        const blurSamples = qualityProfile === "power-saver"
+          ? 3
+          : qualityProfile === "high-performance"
+            ? 9
+            : 7;
+        gl.uniform1f(uMotionBlur, blurStrength);
+        gl.uniform1i(uBlurSamples, blurSamples);
+        gl.uniform2f(uDirection, directionVector[0]!, directionVector[1]!);
+        gl.uniform1f(uAutoDirection, motionDirection === "auto" ? 1 : 0);
+        gl.uniform3f(uTint, tintRgb[0], tintRgb[1], tintRgb[2]);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
@@ -446,7 +528,7 @@ export function CoverArtWallpaperEffect({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [artworkDataUrl, styleMode, reducedMotion, suspended]);
+  }, [artworkDataUrl, styleMode, reducedMotion, suspended, motionBlurEnabled, motionBlurIntensity, qualityProfile, motionDirection, accentColor]);
 
   if (styleMode === "none" || !artworkDataUrl) {
     return null;
@@ -454,15 +536,18 @@ export function CoverArtWallpaperEffect({
 
   if (fallbackMode) {
     return (
-      <div className="pointer-events-none absolute inset-0 overflow-hidden bg-black">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#080910]">
         <img
           src={artworkDataUrl}
           alt=""
-          className={
-            styleMode === "default-cover"
-              ? "h-full w-full object-contain"
-              : "h-full w-full object-contain"
-          }
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-[48px]"
+        />
+        <div className="absolute inset-0 bg-black/25" />
+        <img
+          src={artworkDataUrl}
+          alt=""
+          className="relative z-10 h-full w-full object-contain drop-shadow-[0_32px_72px_rgba(0,0,0,0.72)]"
         />
       </div>
     );
@@ -472,7 +557,7 @@ export function CoverArtWallpaperEffect({
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-[1] h-full w-full"
+      className={`pointer-events-none absolute inset-0 z-[1] h-full w-full ${depthEnabled && !reducedMotion ? "atmos-depth-canvas" : ""}`}
     />
   );
 }

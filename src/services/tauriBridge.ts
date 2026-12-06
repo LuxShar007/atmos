@@ -20,6 +20,7 @@ import type {
   TrackLyricsRecord,
   WidgetConfig,
   WindowVisibilityPayload,
+  SystemMetrics,
 } from "@/types/contracts";
 
 export const ATMOS_EVENTS = {
@@ -190,6 +191,11 @@ export async function refreshAudioDevices(): Promise<PulseState> {
     };
   }
   return invoke<PulseState>("refresh_audio_devices");
+}
+
+export async function getSystemMetrics(): Promise<SystemMetrics | null> {
+  if (!isDesktopRuntime()) return null;
+  return invoke<SystemMetrics>("get_system_metrics");
 }
 
 export async function saveWidgetConfig(widget: WidgetConfig): Promise<WidgetConfig[]> {
@@ -737,6 +743,58 @@ function defaultWidgets(): WidgetConfig[] {
       customText: null,
       useThemeAccent: true,
     },
+    {
+      id: "w-weather",
+      kind: "weather",
+      title: "Weather",
+      visible: false,
+      x: 684,
+      y: 20,
+      width: 240,
+      height: 124,
+      opacity: 0.88,
+      customText: "Navi Mumbai",
+      useThemeAccent: true,
+    },
+    {
+      id: "w-calendar",
+      kind: "calendar-agenda",
+      title: "Calendar",
+      visible: false,
+      x: 684,
+      y: 158,
+      width: 260,
+      height: 240,
+      opacity: 0.88,
+      customText: "month",
+      useThemeAccent: true,
+    },
+    {
+      id: "w-system-hud",
+      kind: "system-hud",
+      title: "System HUD",
+      visible: false,
+      x: 20,
+      y: 460,
+      width: 312,
+      height: 124,
+      opacity: 0.88,
+      customText: "compact",
+      useThemeAccent: true,
+    },
+    {
+      id: "w-battery",
+      kind: "battery",
+      title: "Battery",
+      visible: false,
+      x: 348,
+      y: 460,
+      width: 220,
+      height: 112,
+      opacity: 0.88,
+      customText: "compact",
+      useThemeAccent: true,
+    },
   ];
 }
 
@@ -748,6 +806,16 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     targetFps: 60,
     qualityProfile: "auto",
     reducedMotion: false,
+    motionBlurEnabled: true,
+    motionBlurIntensity: 0.65,
+    wallpaperDepthEnabled: true,
+    wallpaperAuraEnabled: true,
+    wallpaperCinematicEnabled: false,
+    wallpaperParticlesEnabled: false,
+    wallpaperParticleStyle: "dust",
+    adaptiveDesktopEnabled: true,
+    desktopExperienceMode: "auto",
+    wallpaperParallaxIntensity: 0.55,
     minimizeToTray: true,
     companionVisible: false,
     companionAlwaysOnTop: true,
@@ -771,6 +839,9 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     companionMiniDot: false,
     wallpaperMonitorIndex: null,
     wallpaperCoverStyle: "none",
+    wallpaperMotionDirection: "auto",
+    wallpaperAccentColor: "#8B5CF6",
+    lyricsAccentColor: "#B8A9FF",
     appFontFamily: "sf-pro",
     autoEdgeLightOnPlayback: false,
     wallpaperShowcaseMode: "none",
@@ -860,7 +931,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
       mediaAdapterStatus: "Unavailable",
       audioAdapterStatus: "Unavailable",
       lyricsStatus: "Unavailable",
-      appVersion: "0.1.0",
+      appVersion: "1.1.0",
     },
   };
 }

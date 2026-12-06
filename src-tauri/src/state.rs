@@ -58,6 +58,12 @@ pub struct AppState {
     pub should_exit: AtomicBool,
 }
 
+fn is_valid_hex_color(value: &str) -> bool {
+    value.len() == 7
+        && value.starts_with('#')
+        && value[1..].chars().all(|ch| ch.is_ascii_hexdigit())
+}
+
 impl AppState {
     pub fn new(
         store: SqliteStore,
@@ -216,6 +222,32 @@ impl AppState {
         if let Some(rm) = patch.reduced_motion {
             guard.reduced_motion = rm;
         }
+        if let Some(enabled) = patch.motion_blur_enabled {
+            guard.motion_blur_enabled = enabled;
+        }
+        if let Some(intensity) = patch.motion_blur_intensity {
+            if intensity.is_finite() {
+                guard.motion_blur_intensity = intensity.clamp(0.1, 1.0);
+            }
+        }
+        if let Some(value) = patch.wallpaper_depth_enabled { guard.wallpaper_depth_enabled = value; }
+        if let Some(value) = patch.wallpaper_aura_enabled { guard.wallpaper_aura_enabled = value; }
+        if let Some(value) = patch.wallpaper_cinematic_enabled { guard.wallpaper_cinematic_enabled = value; }
+        if let Some(value) = patch.wallpaper_particles_enabled { guard.wallpaper_particles_enabled = value; }
+        if let Some(style) = patch.wallpaper_particle_style {
+            if matches!(style.as_str(), "dust" | "snow" | "rain" | "fireflies" | "stars") {
+                guard.wallpaper_particle_style = style;
+            }
+        }
+        if let Some(value) = patch.adaptive_desktop_enabled { guard.adaptive_desktop_enabled = value; }
+        if let Some(mode) = patch.desktop_experience_mode {
+            if matches!(mode.as_str(), "auto" | "listening" | "focus" | "cinema" | "night") {
+                guard.desktop_experience_mode = mode;
+            }
+        }
+        if let Some(value) = patch.wallpaper_parallax_intensity {
+            if value.is_finite() { guard.wallpaper_parallax_intensity = value.clamp(0.0, 1.0); }
+        }
         if let Some(tray) = patch.minimize_to_tray {
             guard.minimize_to_tray = tray;
         }
@@ -331,6 +363,21 @@ impl AppState {
                     | "crumpled-paper"
             ) {
                 guard.wallpaper_cover_style = cover_style;
+            }
+        }
+        if let Some(direction) = patch.wallpaper_motion_direction {
+            if matches!(direction.as_str(), "auto" | "left" | "right" | "up" | "down" | "up-left" | "up-right" | "down-left" | "down-right" | "diagonal") {
+                guard.wallpaper_motion_direction = direction;
+            }
+        }
+        if let Some(color) = patch.wallpaper_accent_color {
+            if is_valid_hex_color(&color) {
+                guard.wallpaper_accent_color = color;
+            }
+        }
+        if let Some(color) = patch.lyrics_accent_color {
+            if is_valid_hex_color(&color) {
+                guard.lyrics_accent_color = color;
             }
         }
         if let Some(font_family) = patch.app_font_family {

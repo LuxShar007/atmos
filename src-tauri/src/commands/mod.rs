@@ -10,7 +10,174 @@ use crate::scene::{SceneConfig, SceneId, ScenePatch};
 use crate::state::{AppSnapshot, AppState};
 use crate::storage::{AppSettings, AppSettingsPatch, PersonalModeId};
 use crate::widgets::WidgetConfig;
+use serde::Serialize;
+use std::sync::{Mutex, OnceLock};
+use sysinfo::System;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemMetrics {
+    pub cpu_usage_percent: f32,
+    pub used_memory_bytes: u64,
+    pub total_memory_bytes: u64,
+    pub core_count: usize,
+    pub battery_present: Option<bool>,
+    pub battery_percent: Option<u8>,
+    pub ac_connected: Option<bool>,
+    pub charging: Option<bool>,
+    pub battery_saver: Option<bool>,
+    pub gpu_memory_used_bytes: Option<u64>,
+    pub gpu_memory_budget_bytes: Option<u64>,
+    pub gpu_adapter_name: Option<String>,
+}
+
+#[cfg(windows)]
+fn read_battery_status() -> (Option<bool>, Option<u8>, Option<bool>, Option<bool>, Option<bool>) {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+
+    let mut status = SYSTEM_POWER_STATUS::default();
+    if unsafe { GetSystemPowerStatus(&mut status) }.is_err() {
+        return (None, None, None, None, None);
+    }
+
+    let battery_present = match status.BatteryFlag {
+        128 => Some(false),
+        255 => None,
+        _ => Some(true),
+    };
+    let battery_percent = if battery_present == Some(true) && status.BatteryLifePercent <= 100 {
+        Some(status.BatteryLifePercent)
+    } else {
+        None
+    };
+    let ac_connected = match status.ACLineStatus {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    };
+    let charging = if battery_present == Some(true) {
+        Some(status.BatteryFlag & 8 != 0)
+    } else {
+        None
+    };
+    let battery_saver = Some(status.SystemStatusFlag != 0);
+
+    (battery_present, battery_percent, ac_connected, charging, battery_saver)
+}
+
+#[cfg(not(windows))]
+fn read_battery_status() -> (Option<bool>, Option<u8>, Option<bool>, Option<bool>, Option<bool>) {
+    (None, None, None, None, None)
+}
+
+#[cfg(windows)]
+fn read_gpu_memory_status() -> (Option<u64>, Option<u64>, Option<String>) {
+    use windows::core::Interface;
+    use windows::Win32::Graphics::Dxgi::{
+        CreateDXGIFactory1, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_QUERY_VIDEO_MEMORY_INFO,
+        IDXGIAdapter3, IDXGIFactory1,
+    };
+
+    let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else {
+        return (None, None, None);
+    };
+
+    let mut adapter_index = 0;
+    let mut best: Option<(u64, u64, String)> = None;
+    loop {
+        let Ok(adapter) = (unsafe { factory.EnumAdapters1(adapter_index) }) else {
+            break;
+        };
+        adapter_index += 1;
+
+        let Ok(description) = (unsafe { adapter.GetDesc1() }) else {
+            continue;
+        };
+        let Ok(adapter3) = adapter.cast::<IDXGIAdapter3>() else {
+            continue;
+        };
+
+        let mut info = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
+        if unsafe {
+            adapter3.QueryVideoMemoryInfo(
+                0,
+                DXGI_MEMORY_SEGMENT_GROUP_LOCAL,
+                &mut info,
+            )
+        }
+        .is_err()
+            || info.Budget == 0
+        {
+            continue;
+        }
+
+        let should_replace = match &best {
+            Some((best_usage, _, _)) => info.CurrentUsage > *best_usage,
+            None => true,
+        };
+        if should_replace {
+            let adapter_name = String::from_utf16_lossy(&description.Description)
+                .trim_end_matches('\0')
+                .trim()
+                .to_string();
+            best = Some((info.CurrentUsage, info.Budget, adapter_name));
+        }
+    }
+
+    match best {
+        Some((used, budget, name)) => (Some(used), Some(budget), Some(name)),
+        None => (None, None, None),
+    }
+}
+
+#[cfg(not(windows))]
+fn read_gpu_memory_status() -> (Option<u64>, Option<u64>, Option<String>) {
+    (None, None, None)
+}
+
+static SYSTEM_METRICS: OnceLock<Mutex<System>> = OnceLock::new();
+
+#[tauri::command]
+pub fn get_system_metrics() -> SystemMetrics {
+    let sampler = SYSTEM_METRICS.get_or_init(|| Mutex::new(System::new()));
+    let Ok(mut system) = sampler.lock() else {
+        return SystemMetrics {
+            cpu_usage_percent: 0.0,
+            used_memory_bytes: 0,
+            total_memory_bytes: 0,
+            core_count: 0,
+            battery_present: None,
+            battery_percent: None,
+            ac_connected: None,
+            charging: None,
+            battery_saver: None,
+            gpu_memory_used_bytes: None,
+            gpu_memory_budget_bytes: None,
+            gpu_adapter_name: None,
+        };
+    };
+    system.refresh_cpu();
+    system.refresh_memory();
+    let (battery_present, battery_percent, ac_connected, charging, battery_saver) =
+        read_battery_status();
+    let (gpu_memory_used_bytes, gpu_memory_budget_bytes, gpu_adapter_name) =
+        read_gpu_memory_status();
+    SystemMetrics {
+        cpu_usage_percent: system.global_cpu_info().cpu_usage().clamp(0.0, 100.0),
+        used_memory_bytes: system.used_memory(),
+        total_memory_bytes: system.total_memory(),
+        core_count: system.cpus().len(),
+        battery_present,
+        battery_percent,
+        ac_connected,
+        charging,
+        battery_saver,
+        gpu_memory_used_bytes,
+        gpu_memory_budget_bytes,
+        gpu_adapter_name,
+    }
+}
 
 #[tauri::command]
 pub fn get_license_state(state: State<'_, AppState>) -> LicenseState {
@@ -178,6 +345,10 @@ pub fn save_widget_config(
             | crate::widgets::WidgetKind::SceneSwitcher
             | crate::widgets::WidgetKind::PersonalQuote
             | crate::widgets::WidgetKind::LyricsSync
+            | crate::widgets::WidgetKind::Weather
+            | crate::widgets::WidgetKind::CalendarAgenda
+            | crate::widgets::WidgetKind::SystemHud
+            | crate::widgets::WidgetKind::Battery
     ) {
         state
             .license
@@ -385,8 +556,11 @@ pub fn toggle_companion_internal(
     let target_visible = visible.unwrap_or(!current.companion_visible);
 
     if target_visible {
-        let orb_width = 408.0;
-        let orb_height = 510.0;
+        // Start with a tight hit target. CompanionView expands the native
+        // window only while its controls are open, avoiding an invisible
+        // always-on-top rectangle intercepting clicks across the desktop.
+        let orb_width = 84.0;
+        let orb_height = 84.0;
         let monitor = app.primary_monitor().ok().flatten().or_else(|| {
             app.get_webview_window("main")
                 .and_then(|w| w.current_monitor().ok().flatten())

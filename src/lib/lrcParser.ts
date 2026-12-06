@@ -25,6 +25,8 @@ export interface ParsedLyrics {
 
 const LINE_TAG_RE = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 const WORD_TAG_RE = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
+const WORD_END_TAG_RE = /<end:\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/gi;
+const LINE_END_TAG_RE = /\[line-end:\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/gi;
 const META_TAG_RE = /^\[(ti|ar|al|by|offset):([^\]]*)\]$/i;
 
 function parseTimestampMs(minStr: string, secStr: string, fracStr?: string): number {
@@ -85,14 +87,44 @@ function parseEnhancedWords(rawBody: string): { cleanText: string; words: LyricW
   };
 }
 
+function segmentLyricWords(text: string): string[] {
+  // Intl.Segmenter handles scripts without whitespace word boundaries (for
+  // example Japanese, Chinese and Thai) instead of treating an entire line
+  // as one enormous "word".
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    const segments = new Intl.Segmenter(undefined, { granularity: "word" }).segment(text);
+    const tokens: string[] = [];
+
+    for (const part of segments) {
+      if (part.isWordLike) {
+        tokens.push(part.segment);
+      } else if (/^\s+$/u.test(part.segment)) {
+        if (tokens.length > 0) {
+          tokens[tokens.length - 1] += part.segment;
+        }
+      } else if (tokens.length > 0) {
+        // Attach punctuation to the preceding spoken token.
+        tokens[tokens.length - 1] += part.segment;
+      } else {
+        tokens.push(part.segment);
+      }
+    }
+
+    return tokens.filter((token) => token.trim().length > 0);
+  }
+
+  // Older WebView fallback: preserve whitespace-separated words.
+  return text.split(/(\s+)/).filter((token) => token.length > 0);
+}
+
 function buildEstimatedWords(text: string, startMs: number, endMs: number): LyricWord[] {
-  const tokens = text.split(/(\s+)/).filter((t) => t.length > 0);
+  const tokens = segmentLyricWords(text);
   if (tokens.length === 0) return [];
 
-  const speakTokens = tokens.filter((t) => t.trim().length > 0);
+  const speakTokens = tokens.filter((token) => token.trim().length > 0);
   const totalWeight = Math.max(
     1,
-    speakTokens.reduce((sum, t) => sum + Math.max(1, t.length), 0),
+    speakTokens.reduce((sum, token) => sum + Math.max(1, Array.from(token.trim()).length), 0),
   );
   const spanMs = Math.max(400, endMs - startMs);
 
@@ -108,7 +140,7 @@ function buildEstimatedWords(text: string, startMs: number, endMs: number): Lyri
       }
       continue;
     }
-    const share = (Math.max(1, token.length) / totalWeight) * spanMs;
+    const share = (Math.max(1, Array.from(token.trim()).length) / totalWeight) * spanMs;
     const wordStart = Math.round(cursorMs);
     const wordEnd = Math.round(cursorMs + share);
     result.push({
@@ -138,7 +170,7 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
   const plainLines: string[] = [];
 
   for (const rawLine of linesRaw) {
-    const line = rawLine.trim();
+    const line = rawLine.replace(LINE_END_TAG_RE, "").trim();
     if (!line) continue;
 
     const meta = META_TAG_RE.exec(line);
@@ -165,13 +197,15 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
     }
 
     if (timestamps.length === 0) {
-      plainLines.push(line);
+      plainLines.push(line.replace(WORD_END_TAG_RE, "").trim());
       continue;
     }
 
     const rawBody = line.slice(bodyStartIndex).trim();
-    const enhanced = parseEnhancedWords(rawBody);
-    const cleanText = enhanced ? enhanced.cleanText : rawBody.replace(WORD_TAG_RE, "").trim();
+    // Closing timestamps supplied by some lyric providers are metadata, never visible lyric tokens.
+    const lyricBody = rawBody.replace(WORD_END_TAG_RE, "").trim();
+    const enhanced = parseEnhancedWords(lyricBody);
+    const cleanText = enhanced ? enhanced.cleanText : lyricBody.replace(WORD_TAG_RE, "").trim();
     if (enhanced) {
       hasWordTiming = true;
     }
@@ -266,7 +300,10 @@ export interface ActiveLyricState {
 }
 
 export function evaluateLyricsAtTime(parsed: ParsedLyrics, playbackMs: number): ActiveLyricState {
-  if (!parsed.synced || parsed.lines.length === 0) {
+  // Unsynced text receives estimated line/word timestamps during parsing.
+  // Evaluate those timelines too, so animated lyrics and Star Nodes remain
+  // active even when the source does not contain official LRC timestamps.
+  if (parsed.lines.length === 0) {
     return { activeIndex: -1, lineProgress: 0, inInterlude: false, interludeProgress: 0 };
   }
 
@@ -322,6 +359,13 @@ export function stripLrcTimestamps(raw: string): string[] {
   return raw
     .replace(/\r\n/g, "\n")
     .split("\n")
-    .map((line) => line.replace(LINE_TAG_RE, "").replace(WORD_TAG_RE, "").trim())
+    .map((line) =>
+      line
+        .replace(LINE_TAG_RE, "")
+        .replace(WORD_TAG_RE, "")
+        .replace(WORD_END_TAG_RE, "")
+        .replace(LINE_END_TAG_RE, "")
+        .trim(),
+    )
     .filter((line) => line.length > 0 && !META_TAG_RE.test(line));
 }

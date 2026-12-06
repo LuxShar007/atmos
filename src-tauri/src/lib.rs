@@ -247,6 +247,7 @@ pub fn run() {
             commands::update_pulse_config,
             commands::refresh_audio_devices,
             commands::save_widget_config,
+            commands::get_system_metrics,
             commands::reset_widgets_layout,
             commands::apply_personal_mode,
             commands::select_theme,

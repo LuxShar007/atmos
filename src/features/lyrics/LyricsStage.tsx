@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { LyricsEffectLayer } from "@/features/lyrics/LyricsEffectLayer";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 import { evaluateLyricsAtTime, type LyricLine, type ParsedLyrics } from "@/lib/lrcParser";
@@ -21,6 +21,7 @@ interface LyricsStageProps {
   sizeScale: LyricsSizeScale;
   alignment: LyricsAlignment;
   reducedMotion: boolean;
+  motionBlurEnabled?: boolean;
   suspended?: boolean;
   fullscreen?: boolean;
   desktopOneByOne?: boolean;
@@ -28,6 +29,7 @@ interface LyricsStageProps {
   scaleMultiplier?: number;
   posX?: number;
   posY?: number;
+  accentHex?: string;
 }
 
 const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }> = {
@@ -48,6 +50,7 @@ export function LyricsStage({
   sizeScale,
   alignment,
   reducedMotion,
+  motionBlurEnabled = false,
   suspended = false,
   fullscreen = false,
   desktopOneByOne = false,
@@ -55,6 +58,7 @@ export function LyricsStage({
   scaleMultiplier = 1.0,
   posX = 50,
   posY = 50,
+  accentHex,
 }: LyricsStageProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const starCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -66,7 +70,7 @@ export function LyricsStage({
   const lastInterludeRef = useRef<boolean>(false);
 
   const [activeIndex, setActiveIndex] = useState<number>(() =>
-    parsed.synced ? evaluateLyricsAtTime(parsed, clockAnchor.baseMs).activeIndex : -1,
+    evaluateLyricsAtTime(parsed, clockAnchor.baseMs).activeIndex,
   );
   const [inInterlude, setInInterlude] = useState<boolean>(false);
   const [parallax, setParallax] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -126,7 +130,7 @@ export function LyricsStage({
       }
 
       const activeLine = evalState.activeIndex >= 0 ? parsed.lines[evalState.activeIndex] : undefined;
-      if (activeLine && parsed.synced) {
+      if (activeLine) {
         const adjustedMs = playbackMs + parsed.offsetMs;
         const timeSec = nowMs / 1000;
         const spacing = Math.max(0.6, Math.min(2.6, starNodeSpacing));
@@ -533,7 +537,7 @@ export function LyricsStage({
         }
       }
 
-      if (clockAnchor.playing && parsed.synced && !reducedMotion && !suspended) {
+      if (clockAnchor.playing && !suspended) {
         rafId = requestAnimationFrame(updateVisualFrame);
       }
     };
@@ -583,7 +587,7 @@ export function LyricsStage({
   };
 
   if (desktopOneByOne) {
-    const waitingForVocal = parsed.synced && (activeIndex < 0 || inInterlude);
+    const waitingForVocal = activeIndex < 0 || inInterlude;
     const activeLine: LyricLine | undefined = waitingForVocal
       ? undefined
       : activeIndex >= 0
@@ -596,6 +600,7 @@ export function LyricsStage({
     return (
       <div
         ref={wrapperRef}
+        style={{ "--atmos-highlight": accentHex ?? "var(--atmos-highlight)", "--atmos-accent": accentHex ?? "var(--atmos-accent)" } as CSSProperties}
         data-lyrics-stage="true"
         className="relative h-full w-full overflow-hidden"
       >
@@ -656,9 +661,13 @@ export function LyricsStage({
               key={activeLine.id}
               data-lyrics-drag-surface="true"
               style={{ fontSize: `clamp(${40 * safeScale}px, ${4 * safeScale}vw, ${52 * safeScale}px)` }}
-              className="text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
+              className={cn(
+                "text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]",
+                motionBlurEnabled && clockAnchor.playing && !reducedMotion &&
+                  (motionPreset === "lens-fisheye" ? "atmos-motion-blur-y" : "atmos-motion-blur-lyric-x"),
+              )}
             >
-              {parsed.synced && activeIndex >= 0 ? (
+              {activeIndex >= 0 && activeLine.words.length > 0 ? (
                 <div className="relative">
                   {motionPreset === "lens-fisheye" && (
                     <div
@@ -741,6 +750,7 @@ export function LyricsStage({
   return (
     <div
       ref={wrapperRef}
+      style={{ "--atmos-highlight": accentHex ?? "var(--atmos-highlight)", "--atmos-accent": accentHex ?? "var(--atmos-accent)" } as CSSProperties}
       className={cn(
         "relative w-full overflow-hidden",
         fullscreen ? "h-full max-w-4xl mx-auto" : "h-[430px]",
@@ -854,6 +864,8 @@ export function LyricsStage({
               className={cn(
                 "font-semibold tracking-[-0.02em] select-text",
                 isActive ? SIZE_CLASSES[sizeScale].active : SIZE_CLASSES[sizeScale].inactive,
+                motionBlurEnabled && clockAnchor.playing && !reducedMotion && isActive &&
+                  (motionPreset === "lens-fisheye" ? "atmos-motion-blur-y" : "atmos-motion-blur-lyric-x"),
               )}
             >
               {isActive && parsed.synced ? (

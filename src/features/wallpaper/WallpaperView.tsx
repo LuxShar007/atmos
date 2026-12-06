@@ -5,8 +5,10 @@ import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
-import { YouTubeVideoShowcase } from "@/features/wallpaper/YouTubeVideoShowcase";
+import { MusicVideoShowcase } from "@/features/wallpaper/YouTubeVideoShowcase";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
+import { MotionBlurFilters } from "@/components/MotionBlurFilters";
+import { AtmosWallpaperEffects } from "@/features/wallpaper/AtmosWallpaperEffects";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
@@ -83,9 +85,24 @@ export function WallpaperView() {
   );
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#09090B] select-none">
+    <div
+      className="relative h-screen w-screen overflow-hidden bg-[#09090B] select-none"
+      onPointerMove={(event) => {
+        if (!settings.wallpaperDepthEnabled || settings.reducedMotion || suspended) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+        const y = ((event.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+        event.currentTarget.style.setProperty("--atmos-depth-x", (x * settings.wallpaperParallaxIntensity * 8).toFixed(2) + "px");
+        event.currentTarget.style.setProperty("--atmos-depth-y", (y * settings.wallpaperParallaxIntensity * 8).toFixed(2) + "px");
+      }}
+      onPointerLeave={(event) => {
+        event.currentTarget.style.setProperty("--atmos-depth-x", "0px");
+        event.currentTarget.style.setProperty("--atmos-depth-y", "0px");
+      }}
+    >
+      <MotionBlurFilters intensity={settings.motionBlurIntensity} />
       {/* Full-Monitor GPU Shader & Particle Wallpaper */}
-      <div className="pointer-events-none absolute inset-0">
+      <div className={`pointer-events-none absolute inset-0 ${settings.wallpaperDepthEnabled && !settings.reducedMotion ? "atmos-depth-layer" : ""}`}>
         <SceneCanvas
           sceneId={scene.activeSceneId}
           intensity={scene.intensity * (1 - sleepState.fadeProgress * 0.55)}
@@ -107,6 +124,12 @@ export function WallpaperView() {
           styleMode={settings.wallpaperCoverStyle}
           reducedMotion={settings.reducedMotion}
           suspended={suspended}
+          motionBlurEnabled={settings.motionBlurEnabled}
+          motionBlurIntensity={settings.motionBlurIntensity}
+          qualityProfile={settings.qualityProfile}
+          depthEnabled={settings.wallpaperDepthEnabled}
+          motionDirection={settings.wallpaperMotionDirection}
+          accentColor={settings.wallpaperAccentColor}
         />
       ) : (
         snapshot.media.artworkDataUrl &&
@@ -118,6 +141,22 @@ export function WallpaperView() {
           />
         )
       )}
+
+      <AtmosWallpaperEffects
+        enabled={settings.wallpaperAuraEnabled || settings.wallpaperCinematicEnabled || settings.wallpaperParticlesEnabled}
+        aura={settings.wallpaperAuraEnabled}
+        cinematic={settings.wallpaperCinematicEnabled}
+        particles={settings.wallpaperParticlesEnabled}
+        particleStyle={settings.wallpaperParticleStyle}
+        qualityProfile={settings.qualityProfile}
+        reducedMotion={settings.reducedMotion}
+        suspended={suspended}
+        playing={snapshot.media.activeSession?.playbackStatus === "playing"}
+        adaptive={settings.adaptiveDesktopEnabled}
+        experienceMode={settings.desktopExperienceMode}
+        accentHex={activeTheme?.colors.accent ?? "#8b78ff"}
+        highlightHex={activeTheme?.colors.highlight ?? "#c9b8ff"}
+      />
 
       {/* Widget layer itself is transparent to input; each widget opts into pointer input. */}
       {settings.wallpaperShowWidgets && (
@@ -215,13 +254,15 @@ export function WallpaperView() {
                   maxWidth: "calc(100vw - 40px)",
                   height: `${widget.height}px`,
                 }}
-                className={
+                className={[
                   settings.wallpaperEditMode
                     ? "pointer-events-auto cursor-grab active:cursor-grabbing rounded-2xl ring-2 ring-[var(--atmos-accent)]"
-                    : "pointer-events-auto"
-                }
+                    : "pointer-events-auto",
+                  settings.motionBlurEnabled && !settings.reducedMotion ? "atmos-motion-blur-ui-entry" : "",
+                ].filter(Boolean).join(" ")}
               >
                 <WidgetRenderer
+                  qualityProfile={settings.qualityProfile}
                   widget={widget}
                   media={snapshot.media}
                   pulse={pulse}
@@ -273,6 +314,7 @@ export function WallpaperView() {
           }}
         >
           <LyricsStage
+              accentHex={settings.lyricsAccentColor}
             parsed={parsed}
             motionPreset={settings.lyricsMotionPreset}
             clockAnchor={clockAnchor}
@@ -291,13 +333,14 @@ export function WallpaperView() {
             suspended={suspended}
             fullscreen
             desktopOneByOne
+            motionBlurEnabled={settings.motionBlurEnabled}
           />
         </motion.div>
       )}
 
       {/* Embedded official music video / visualizer. Audio remains with the native media player. */}
       {effectiveShowcase === "video" && (
-        <YouTubeVideoShowcase
+        <MusicVideoShowcase
           videoUrl={settings.wallpaperYoutubeVideoUrl}
           suspended={suspended}
         />
@@ -339,7 +382,7 @@ export function WallpaperView() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={settings.reducedMotion ? undefined : { opacity: 0, y: -12, scale: 0.96 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="atmos-glass pointer-events-none fixed top-7 right-8 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3"
+            className={`atmos-glass pointer-events-none fixed top-7 right-8 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3 ${settings.motionBlurEnabled && !settings.reducedMotion ? "atmos-motion-blur-ui-entry" : ""}`}
           >
             {snapshot.media.artworkDataUrl ? (
               <img

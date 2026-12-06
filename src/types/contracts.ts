@@ -146,7 +146,11 @@ export type WidgetKind =
   | "audio-waveform"
   | "scene-switcher"
   | "personal-quote"
-  | "lyrics-sync";
+  | "lyrics-sync"
+  | "weather"
+  | "calendar-agenda"
+  | "system-hud"
+  | "battery";
 
 export type LyricsAlignmentMode = "left" | "center" | "right";
 
@@ -228,6 +232,8 @@ export type WallpaperCoverStyle =
 
 export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "video";
 
+export type WallpaperMotionDirection = "auto" | "left" | "right" | "up" | "down" | "up-left" | "up-right" | "down-left" | "down-right" | "diagonal";
+
 export type AppFontStyle =
   | "sf-pro"
   | "geometric"
@@ -241,6 +247,16 @@ export interface AppSettings {
   targetFps: TargetFps;
   qualityProfile: QualityProfile;
   reducedMotion: boolean;
+  motionBlurEnabled: boolean;
+  motionBlurIntensity: number;
+  wallpaperDepthEnabled: boolean;
+  wallpaperAuraEnabled: boolean;
+  wallpaperCinematicEnabled: boolean;
+  wallpaperParticlesEnabled: boolean;
+  wallpaperParticleStyle: string;
+  adaptiveDesktopEnabled: boolean;
+  desktopExperienceMode: string;
+  wallpaperParallaxIntensity: number;
   minimizeToTray: boolean;
   companionVisible: boolean;
   companionAlwaysOnTop: boolean;
@@ -264,6 +280,9 @@ export interface AppSettings {
   companionMiniDot: boolean;
   wallpaperMonitorIndex: number | null;
   wallpaperCoverStyle: WallpaperCoverStyle;
+  wallpaperMotionDirection: WallpaperMotionDirection;
+  wallpaperAccentColor: string;
+  lyricsAccentColor: string;
   appFontFamily: AppFontStyle;
   autoEdgeLightOnPlayback: boolean;
   wallpaperShowcaseMode: WallpaperShowcaseMode;
@@ -337,6 +356,21 @@ export interface LicenseState {
   offlineGraceRemainingDays: number | null;
   lastValidatedAt: number | null;
   lastError: string | null;
+}
+
+export interface SystemMetrics {
+  cpuUsagePercent: number;
+  usedMemoryBytes: number;
+  totalMemoryBytes: number;
+  coreCount: number;
+  batteryPresent: boolean | null;
+  batteryPercent: number | null;
+  acConnected: boolean | null;
+  charging: boolean | null;
+  batterySaver: boolean | null;
+  gpuMemoryUsedBytes: number | null;
+  gpuMemoryBudgetBytes: number | null;
+  gpuAdapterName: string | null;
 }
 
 export interface AppSnapshot {

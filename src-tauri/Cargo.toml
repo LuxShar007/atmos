@@ -1,6 +1,6 @@
 [package]
 name = "atmos-desktop"
-version = "1.0.0"
+version = "1.1.0"
 description = "Atmos desktop experience engine (provisional product name)"
 authors = ["Project Atmos Contributors"]
 license = "MPL-2.0"
@@ -21,6 +21,7 @@ rusqlite = { version = "0.43.0", features = ["bundled"] }
 rustfft = "6.4.1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sysinfo = { version = "0.30.13", default-features = false }
 tauri = { version = "2.13.0", features = ["tray-icon", "image-png"] }
 tauri-plugin-process = "2.3.1"
 tauri-plugin-updater = "2.12.0"
@@ -37,9 +38,11 @@ windows = { version = "0.62.2", features = [
   "Storage_Streams",
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
+  "Win32_Graphics_Dxgi",
   "Win32_Networking_WinHttp",
   "Win32_Security_Cryptography",
   "Win32_System_Com",
+  "Win32_System_Power",
   "Win32_System_Threading",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",

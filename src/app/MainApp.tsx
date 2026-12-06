@@ -19,6 +19,7 @@ import { MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
 import { UpdateModal } from "@/components/UpdateModal";
+import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { HomePage } from "@/features/home/HomePage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
@@ -145,6 +146,7 @@ export function MainApp() {
       reducedMotion={reducedMotion ? "always" : "user"}
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
     >
+    <MotionBlurFilters intensity={snapshot.settings.motionBlurIntensity} />
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atmos-bg)] text-[var(--atmos-text-primary)]">
       <AtmosIntroOverlay reducedMotion={reducedMotion} />
       <UpdateModal />
@@ -247,7 +249,7 @@ export function MainApp() {
         initial={reducedMotion ? false : { opacity: 0, x: -12 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="atmos-glass-sidebar relative z-10 flex w-16 lg:w-52 shrink-0 flex-col justify-between px-2 py-4 lg:px-3.5 lg:py-5"
+        className={`atmos-glass-sidebar relative z-10 flex w-16 lg:w-52 shrink-0 flex-col justify-between px-2 py-4 lg:px-3.5 lg:py-5 ${snapshot.settings.motionBlurEnabled && !reducedMotion ? "atmos-motion-blur-ui-entry" : ""}`}
       >
         <div className="space-y-5">
           <div className="flex items-center justify-center lg:justify-between gap-2 lg:px-2">
@@ -390,9 +392,10 @@ export function MainApp() {
         <Suspense fallback={null}>
         <motion.div
           key={activeTab}
-          initial={reducedMotion ? false : { opacity: 0.6 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: reducedMotion ? 0 : 0.08 }}
+          initial={reducedMotion ? false : { opacity: 0.6, x: 12 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className={snapshot.settings.motionBlurEnabled && !reducedMotion ? "atmos-motion-blur-ui-entry" : undefined}
         >
             {activeTab === "home" && (
               <HomePage
@@ -459,6 +462,8 @@ export function MainApp() {
                 onExportTheme={exportTheme}
                 onExportThemeFile={exportThemeFile}
                 onUpdateSceneOptions={updateSceneOptions}
+                onUpdateSettings={updateSettings}
+                onSelectScene={(id) => void setScene(id)}
               />
             )}
             {activeTab === "settings" && (
