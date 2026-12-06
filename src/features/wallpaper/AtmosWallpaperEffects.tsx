@@ -47,9 +47,10 @@ export function AtmosWallpaperEffects({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
+    if (suspended) return;
     const id = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [suspended]);
 
   const mode = resolveMode(adaptive, experienceMode, playing, now);
   const particleCount = qualityProfile === "power-saver" ? 24 : qualityProfile === "high-performance" ? 72 : 44;
@@ -57,7 +58,7 @@ export function AtmosWallpaperEffects({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !enabled || !particles || reducedMotion || suspended || document.visibilityState === "hidden") return;
+    if (!canvas || !enabled || !particles || mode === "focus" || reducedMotion || suspended || document.visibilityState === "hidden") return;
     const context = canvas.getContext("2d", { alpha: true });
     if (!context) return;
     let disposed = false;
@@ -144,11 +145,11 @@ export function AtmosWallpaperEffects({
   const effectiveCinema = cinematic || mode === "cinema";
   return (
     <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" style={{ ["--atmos-aura-accent" as string]: accentHex, ["--atmos-aura-highlight" as string]: highlightHex } as React.CSSProperties}>
-      {aura && <div className={"absolute inset-[-4%] atmos-aura-layer" + (reducedMotion ? " atmos-aura-static" : "")} />}
+      {aura && <div className={"absolute inset-[-4%] atmos-aura-layer" + (reducedMotion || suspended ? " atmos-aura-static" : "")} />}
       {effectiveCinema && <div className="absolute inset-0 atmos-cinema-vignette" />}
-      {effectiveCinema && !reducedMotion && <div className="absolute inset-[-25%] atmos-cinema-sweep" />}
+      {effectiveCinema && !reducedMotion && !suspended && <div className="absolute inset-[-25%] atmos-cinema-sweep" />}
       {modeOverlay !== "transparent" && <div className="absolute inset-0" style={{ background: modeOverlay }} />}
-      {particles && <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />}
+      {particles && !reducedMotion && !suspended && mode !== "focus" && <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />}
     </div>
   );
 }

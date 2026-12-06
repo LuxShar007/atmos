@@ -29,7 +29,7 @@ export const ENTITLEMENTS: Record<
   "peach.advanced_widgets": {
     id: "peach.advanced_widgets",
     label: "Advanced Widgets & Layouts",
-    description: "Audio Waveform, Scene Switcher, Personal Quote, Lyrics Sync, Weather, Calendar, and System HUD widgets.",
+    description: "Audio Waveform, Scene Switcher, Personal Quote, Lyrics Sync, Weather, Calendar, System HUD, and Battery widgets.",
   },
   "peach.theme_studio": {
     id: "peach.theme_studio",

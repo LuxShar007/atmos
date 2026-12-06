@@ -14,6 +14,7 @@ pub enum WidgetKind {
     Weather,
     CalendarAgenda,
     SystemHud,
+    Battery,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -186,6 +187,19 @@ pub fn default_widgets() -> Vec<WidgetConfig> {
             y: 460,
             width: 312,
             height: 124,
+            opacity: 0.88,
+            custom_text: Some("compact".into()),
+            use_theme_accent: true,
+        },
+        WidgetConfig {
+            id: "w-battery".into(),
+            kind: WidgetKind::Battery,
+            title: "Battery".into(),
+            visible: false,
+            x: 348,
+            y: 460,
+            width: 220,
+            height: 112,
             opacity: 0.88,
             custom_text: Some("compact".into()),
             use_theme_accent: true,

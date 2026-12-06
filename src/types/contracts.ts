@@ -149,7 +149,8 @@ export type WidgetKind =
   | "lyrics-sync"
   | "weather"
   | "calendar-agenda"
-  | "system-hud";
+  | "system-hud"
+  | "battery";
 
 export type LyricsAlignmentMode = "left" | "center" | "right";
 
@@ -357,6 +358,11 @@ export interface SystemMetrics {
   usedMemoryBytes: number;
   totalMemoryBytes: number;
   coreCount: number;
+  batteryPresent: boolean | null;
+  batteryPercent: number | null;
+  acConnected: boolean | null;
+  charging: boolean | null;
+  batterySaver: boolean | null;
 }
 
 export interface AppSnapshot {

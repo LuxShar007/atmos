@@ -60,6 +60,10 @@ const WIDGET_SUB_OPTIONS: Partial<
     { id: "compact", label: "Compact" },
     { id: "detailed", label: "Detailed" },
   ],
+  battery: [
+    { id: "compact", label: "Compact" },
+    { id: "detailed", label: "Detailed" },
+  ],
   "audio-waveform": [
     { id: "bars", label: "Bars" },
     { id: "mirror", label: "Mirror" },

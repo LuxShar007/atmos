@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Battery,
+  BatteryCharging,
   Disc3,
   Music2,
   Pause,
@@ -97,6 +99,7 @@ export function WidgetRenderer({
       {widget.kind === "weather" && <WeatherWidgetContent city={widget.customText ?? "Navi Mumbai"} suspended={suspended} />}
       {widget.kind === "calendar-agenda" && <CalendarAgendaContent styleMode={widget.customText ?? "month"} />}
       {widget.kind === "system-hud" && <SystemHudContent suspended={suspended} compact={widget.customText !== "detailed"} />}
+      {widget.kind === "battery" && <BatteryWidgetContent suspended={suspended} detailed={widget.customText === "detailed"} />}
       {widget.kind === "focus-timer" && (
         <FocusTimerContent key={widget.customText ?? "25"} defaultMinutes={widget.customText} />
       )}
@@ -567,6 +570,64 @@ function SystemHudContent({ suspended, compact }: { suspended: boolean; compact:
     </div>
     {!compact && <div className="text-[9px] text-white/35">GPU load and temperature require a separate adapter-specific provider.</div>}
   </div>;
+}
+
+function BatteryWidgetContent({ suspended, detailed }: { suspended: boolean; detailed: boolean }) {
+  const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
+  const [available, setAvailable] = useState(true);
+
+  useEffect(() => {
+    if (suspended) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const next = await getSystemMetrics();
+        if (active) {
+          setMetrics(next);
+          setAvailable(next !== null);
+        }
+      } catch {
+        if (active) setAvailable(false);
+      }
+    };
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), 30_000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [suspended]);
+
+  if (suspended) return <div className="text-[11px] text-white/45">Battery monitor paused</div>;
+  if (!available) return <div className="text-[11px] text-white/50">Battery telemetry requires the Windows desktop runtime.</div>;
+  if (metrics?.batteryPresent === false) {
+    return <div className="flex h-full flex-col justify-center gap-1"><div className="flex items-center gap-2 text-white/80"><Battery className="h-5 w-5" /><span className="text-[12px] font-semibold">No battery detected</span></div><span className="text-[10px] text-white/40">{metrics.acConnected === true ? "Running on AC power" : "Desktop power source"}</span></div>;
+  }
+  if (!metrics || metrics.batteryPercent === null) {
+    return <div className="flex h-full flex-col justify-center gap-1"><div className="flex items-center gap-2 text-white/80"><Battery className="h-5 w-5" /><span className="text-[12px] font-semibold">Battery status unavailable</span></div><span className="text-[10px] text-white/40">Windows did not report a battery level</span></div>;
+  }
+
+  const level = Math.max(0, Math.min(100, metrics.batteryPercent));
+  const charging = metrics.charging === true;
+  const low = level <= 20;
+  const status = charging ? "Charging" : metrics.acConnected === true ? "Plugged in" : "On battery";
+  return (
+    <div className="flex h-full flex-col justify-between">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">Battery</span>
+        <span className="inline-flex items-center gap-1 text-[9px] text-white/50">
+          {charging ? <BatteryCharging className="h-3.5 w-3.5 text-[var(--atmos-highlight)]" /> : <Battery className="h-3.5 w-3.5" />}
+          {status}
+        </span>
+      </div>
+      <div className="flex items-end justify-between gap-2">
+        <div className="font-mono text-[30px] font-semibold leading-none tabular-nums text-white">{level}%</div>
+        {metrics.batterySaver === true && <span className="rounded-md border border-amber-300/20 bg-amber-300/10 px-2 py-1 text-[9px] font-medium text-amber-100">Battery Saver</span>}
+        {metrics.batterySaver === false && detailed && <span className="text-[9px] text-white/35">Saver off</span>}
+      </div>
+      <div className="h-2 overflow-hidden rounded-full border border-white/10 bg-white/[0.08]">
+        <div className={"h-full rounded-full transition-[width] duration-700 " + (low ? "bg-rose-400" : "bg-gradient-to-r from-[var(--atmos-accent)] to-[var(--atmos-highlight)]")} style={{ width: level + "%" }} />
+      </div>
+      {detailed && <div className="flex justify-between text-[9px] text-white/40"><span>{metrics.acConnected === true ? "AC connected" : metrics.acConnected === false ? "AC disconnected" : "Power status unknown"}</span><span>{charging ? "Charging" : "Battery level"}</span></div>}
+    </div>
+  );
 }
 
 function FocusTimerContent({ defaultMinutes }: { defaultMinutes: string | null }) {

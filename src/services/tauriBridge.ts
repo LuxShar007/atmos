@@ -782,6 +782,19 @@ function defaultWidgets(): WidgetConfig[] {
       customText: "compact",
       useThemeAccent: true,
     },
+    {
+      id: "w-battery",
+      kind: "battery",
+      title: "Battery",
+      visible: false,
+      x: 348,
+      y: 460,
+      width: 220,
+      height: 112,
+      opacity: 0.88,
+      customText: "compact",
+      useThemeAccent: true,
+    },
   ];
 }
 

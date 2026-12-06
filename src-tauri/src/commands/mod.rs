@@ -22,6 +22,50 @@ pub struct SystemMetrics {
     pub used_memory_bytes: u64,
     pub total_memory_bytes: u64,
     pub core_count: usize,
+    pub battery_present: Option<bool>,
+    pub battery_percent: Option<u8>,
+    pub ac_connected: Option<bool>,
+    pub charging: Option<bool>,
+    pub battery_saver: Option<bool>,
+}
+
+#[cfg(windows)]
+fn read_battery_status() -> (Option<bool>, Option<u8>, Option<bool>, Option<bool>, Option<bool>) {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+
+    let mut status = SYSTEM_POWER_STATUS::default();
+    if unsafe { GetSystemPowerStatus(&mut status) }.is_err() {
+        return (None, None, None, None, None);
+    }
+
+    let battery_present = match status.BatteryFlag {
+        128 => Some(false),
+        255 => None,
+        _ => Some(true),
+    };
+    let battery_percent = if battery_present == Some(true) && status.BatteryLifePercent <= 100 {
+        Some(status.BatteryLifePercent)
+    } else {
+        None
+    };
+    let ac_connected = match status.ACLineStatus {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    };
+    let charging = if battery_present == Some(true) {
+        Some(status.BatteryFlag & 8 != 0)
+    } else {
+        None
+    };
+    let battery_saver = Some(status.SystemStatusFlag != 0);
+
+    (battery_present, battery_percent, ac_connected, charging, battery_saver)
+}
+
+#[cfg(not(windows))]
+fn read_battery_status() -> (Option<bool>, Option<u8>, Option<bool>, Option<bool>, Option<bool>) {
+    (None, None, None, None, None)
 }
 
 static SYSTEM_METRICS: OnceLock<Mutex<System>> = OnceLock::new();
@@ -30,15 +74,32 @@ static SYSTEM_METRICS: OnceLock<Mutex<System>> = OnceLock::new();
 pub fn get_system_metrics() -> SystemMetrics {
     let sampler = SYSTEM_METRICS.get_or_init(|| Mutex::new(System::new()));
     let Ok(mut system) = sampler.lock() else {
-        return SystemMetrics { cpu_usage_percent: 0.0, used_memory_bytes: 0, total_memory_bytes: 0, core_count: 0 };
+        return SystemMetrics {
+            cpu_usage_percent: 0.0,
+            used_memory_bytes: 0,
+            total_memory_bytes: 0,
+            core_count: 0,
+            battery_present: None,
+            battery_percent: None,
+            ac_connected: None,
+            charging: None,
+            battery_saver: None,
+        };
     };
     system.refresh_cpu();
     system.refresh_memory();
+    let (battery_present, battery_percent, ac_connected, charging, battery_saver) =
+        read_battery_status();
     SystemMetrics {
         cpu_usage_percent: system.global_cpu_info().cpu_usage().clamp(0.0, 100.0),
         used_memory_bytes: system.used_memory(),
         total_memory_bytes: system.total_memory(),
         core_count: system.cpus().len(),
+        battery_present,
+        battery_percent,
+        ac_connected,
+        charging,
+        battery_saver,
     }
 }
 
@@ -211,6 +272,7 @@ pub fn save_widget_config(
             | crate::widgets::WidgetKind::Weather
             | crate::widgets::WidgetKind::CalendarAgenda
             | crate::widgets::WidgetKind::SystemHud
+            | crate::widgets::WidgetKind::Battery
     ) {
         state
             .license

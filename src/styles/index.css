@@ -239,6 +239,11 @@
 
 .atmos-depth-layer { transform-origin: center; }
 
+.atmos-aura-static {
+  animation: none !important;
+  transform: none !important;
+}
+
 .atmos-aura-layer {
   background:
     radial-gradient(ellipse at 22% 24%, color-mix(in srgb, var(--atmos-aura-accent) 26%, transparent), transparent 48%),
