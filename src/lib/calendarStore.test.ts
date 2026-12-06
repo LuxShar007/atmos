@@ -116,7 +116,7 @@ describe("calendar ICS import", () => {
       "SUMMARY:Month end",
       "END:VEVENT",
       "END:VCALENDAR",
-    ].join("\\n");
+    ].join("\n");
 
     const referenceNow = new Date(2026, 11, 31).getTime();
     const events = parseCalendarIcs(source, 20, referenceNow);
