@@ -106,6 +106,31 @@ describe("calendar ICS import", () => {
     expect(days).toEqual([6, 10, 12]);
   });
 
+  it("supports negative BYMONTHDAY values for daily last-day recurrence", () => {
+    const source = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:month-end",
+      "DTSTART;VALUE=DATE:20261231",
+      "RRULE:FREQ=DAILY;BYMONTHDAY=-1",
+      "SUMMARY:Month end",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\\n");
+
+    const referenceNow = new Date(2026, 11, 31).getTime();
+    const events = parseCalendarIcs(source, 20, referenceNow);
+    const dates = events.map((event) => {
+      const date = new Date(event.startAt);
+      return [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+    });
+    expect(dates).toEqual([
+      [2026, 12, 31],
+      [2027, 1, 31],
+      [2027, 2, 28],
+    ]);
+  });
+
   it("honours UNTIL and expands the final occurrence", () => {
     const source = [
       "BEGIN:VCALENDAR",
