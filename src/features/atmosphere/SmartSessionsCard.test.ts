@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getSessionRecipe } from "@/features/atmosphere/SmartSessionsCard";
+import { getSessionRecipe } from "@/lib/smartSessions";
 import type { AppSnapshot } from "@/types/contracts";
 
 function snapshot(pulseStatus: "active" | "disabled" = "disabled", peach = false) {
