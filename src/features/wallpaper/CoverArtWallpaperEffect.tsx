@@ -216,35 +216,58 @@ export function CoverArtWallpaperEffect({
       return () => window.clearTimeout(id);
     }
 
+    const deferFallback = () => {
+      const id = window.setTimeout(() => setFallbackMode(true), 0);
+      return () => window.clearTimeout(id);
+    };
+
     const compile = (type: number, src: string) => {
-      const s = gl.createShader(type);
-      if (!s) return null;
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-        gl.deleteShader(s);
+      const shader = gl.createShader(type);
+      if (!shader) return null;
+      gl.shaderSource(shader, src);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error("Atmos cover-art shader compilation failed:", gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
         return null;
       }
-      return s;
+      return shader;
     };
 
     const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
     const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
     if (!vs || !fs) {
-      const id = window.setTimeout(() => setFallbackMode(true), 0);
-      return () => window.clearTimeout(id);
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      return deferFallback();
     }
     const program = gl.createProgram();
-    if (!program) return;
+    if (!program) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return deferFallback();
+    }
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error("Atmos cover-art shader program failed to link:", gl.getProgramInfoLog(program));
       gl.deleteProgram(program);
-      return;
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return deferFallback();
     }
 
     const vbo = gl.createBuffer();
+    const tex = gl.createTexture();
+    if (!vbo || !tex) {
+      if (vbo) gl.deleteBuffer(vbo);
+      if (tex) gl.deleteTexture(tex);
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return deferFallback();
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.bufferData(
       gl.ARRAY_BUFFER,
@@ -253,7 +276,6 @@ export function CoverArtWallpaperEffect({
     );
     const posLoc = gl.getAttribLocation(program, "a_pos");
 
-    const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -274,6 +296,12 @@ export function CoverArtWallpaperEffect({
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       imageReady = true;
+    };
+    img.onerror = () => {
+      if (!disposed) {
+        console.error("Atmos cover-art image could not be decoded; switching to the CSS fallback.");
+        setFallbackMode(true);
+      }
     };
     img.src = artworkDataUrl;
 
@@ -308,6 +336,15 @@ export function CoverArtWallpaperEffect({
         ? new ResizeObserver(resize)
         : null;
     if (canvas.parentElement) resizeObserver?.observe(canvas.parentElement);
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      if (!disposed) {
+        console.error("Atmos cover-art WebGL context was lost; switching to the CSS fallback.");
+        setFallbackMode(true);
+      }
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
 
     const startMs = performance.now();
     let smoothBass = 0;
@@ -376,6 +413,7 @@ export function CoverArtWallpaperEffect({
       window.clearTimeout(startId);
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       resizeObserver?.disconnect();
       gl.deleteTexture(tex);
       gl.deleteBuffer(vbo);
