@@ -831,6 +831,7 @@ export function LyricsPage({
             styleMode={settings.wallpaperCoverStyle ?? "none"}
             reducedMotion={settings.reducedMotion}
             suspended={windowSuspended}
+            motionDirection={settings.wallpaperMotionDirection}
           />
 
           <div className="relative z-10 flex h-full w-full flex-col bg-black/20">
