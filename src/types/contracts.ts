@@ -232,7 +232,7 @@ export type WallpaperCoverStyle =
 
 export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "video";
 
-export type WallpaperMotionDirection = "auto" | "left" | "right" | "up" | "down" | "diagonal";
+export type WallpaperMotionDirection = "auto" | "left" | "right" | "up" | "down" | "up-left" | "up-right" | "down-left" | "down-right" | "diagonal";
 
 export type AppFontStyle =
   | "sf-pro"
