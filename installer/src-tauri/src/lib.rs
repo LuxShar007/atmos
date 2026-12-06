@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter};
+
+static UNINSTALL_MODE: AtomicBool = AtomicBool::new(false);
 
 #[cfg(atmos_embedded_payload)]
 const EMBEDDED_APP_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/atmos-desktop.exe"));
@@ -47,7 +50,10 @@ pub fn run_smoke_install(target_dir: &str) -> Result<PathBuf, String> {
 #[serde(rename_all = "camelCase")]
 pub struct SetupDefaults {
     pub version: String,
+    pub publisher: String,
+    pub mode: String,
     pub default_install_dir: String,
+    pub existing_install_dir: Option<String>,
     pub has_embedded_payload: bool,
     pub webview2_ready: bool,
 }
@@ -184,11 +190,61 @@ pub fn check_webview2_installed() -> bool {
     }
 }
 
+#[cfg(windows)]
+fn read_registered_install_dir() -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let out = std::process::Command::new("reg")
+        .args([
+            "query",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Atmos",
+            "/v",
+            "InstallLocation",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    for line in text.lines() {
+        if line.contains("InstallLocation") && line.contains("REG_SZ") {
+            if let Some(val) = line.split("REG_SZ").nth(1) {
+                let trimmed = val.trim();
+                if !trimmed.is_empty() && PathBuf::from(trimmed).join("Atmos.exe").is_file() {
+                    return Some(trimmed.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(not(windows))]
+fn read_registered_install_dir() -> Option<String> {
+    None
+}
+
 #[tauri::command]
 fn get_setup_defaults() -> SetupDefaults {
+    let default_dir = default_install_directory();
+    let existing_install_dir = read_registered_install_dir().or_else(|| {
+        default_dir
+            .join("Atmos.exe")
+            .is_file()
+            .then(|| default_dir.to_string_lossy().to_string())
+    });
     SetupDefaults {
         version: env!("CARGO_PKG_VERSION").to_string(),
-        default_install_dir: default_install_directory().to_string_lossy().to_string(),
+        publisher: "A5mos Studio".to_string(),
+        mode: if UNINSTALL_MODE.load(Ordering::SeqCst) {
+            "uninstall".to_string()
+        } else {
+            "install".to_string()
+        },
+        default_install_dir: default_dir.to_string_lossy().to_string(),
+        existing_install_dir,
         has_embedded_payload: cfg!(atmos_embedded_payload),
         webview2_ready: check_webview2_installed(),
     }
@@ -327,7 +383,7 @@ fn register_windows_apps(
     let entries = [
         ("DisplayName", "REG_SZ", "Atmos"),
         ("DisplayVersion", "REG_SZ", version),
-        ("Publisher", "REG_SZ", "Project Atmos Contributors"),
+        ("Publisher", "REG_SZ", "A5mos Studio"),
         ("InstallLocation", "REG_SZ", &install_dir.to_string_lossy()),
         ("DisplayIcon", "REG_SZ", &target_exe.to_string_lossy()),
         ("UninstallString", "REG_SZ", &uninstall_cmd),
@@ -429,21 +485,47 @@ fn launch_installed_app(exe_path: String) -> Result<(), String> {
     Ok(())
 }
 
-pub fn run_uninstall() -> Result<(), String> {
+fn perform_uninstall(app: Option<&AppHandle>, remove_user_data: bool) -> Result<(), String> {
     #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+        if let Some(app) = app {
+            emit_progress(app, 18, "Stopping running Atmos processes...");
+        }
         let _ = std::process::Command::new("taskkill")
-            .args(["/IM", "Atmos.exe", "/F"])
+            .args(["/IM", "Atmos.exe", "/T"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let _ = std::process::Command::new("taskkill")
+            .args(["/F", "/IM", "Atmos.exe", "/T"])
+            .creation_flags(CREATE_NO_WINDOW)
             .output();
 
+        let install_dir = read_registered_install_dir()
+            .map(PathBuf::from)
+            .unwrap_or_else(default_install_directory);
+
+        if let Some(app) = app {
+            emit_progress(app, 42, "Removing shortcuts and startup entries...");
+        }
         if let Ok(appdata) = std::env::var("APPDATA") {
-            let lnk = PathBuf::from(appdata)
+            let lnk = PathBuf::from(&appdata)
                 .join("Microsoft")
                 .join("Windows")
                 .join("Start Menu")
                 .join("Programs")
                 .join("Atmos.lnk");
             let _ = std::fs::remove_file(lnk);
+
+            if remove_user_data {
+                let app_data_dir = PathBuf::from(&appdata).join("app.atmos.desktop");
+                if app_data_dir.is_dir() {
+                    let _ = std::fs::remove_dir_all(&app_data_dir);
+                }
+            }
         }
         if let Ok(profile) = std::env::var("USERPROFILE") {
             let lnk = PathBuf::from(profile).join("Desktop").join("Atmos.lnk");
@@ -458,6 +540,7 @@ pub fn run_uninstall() -> Result<(), String> {
                 "Atmos",
                 "/f",
             ])
+            .creation_flags(CREATE_NO_WINDOW)
             .output();
         let _ = std::process::Command::new("reg")
             .args([
@@ -465,25 +548,70 @@ pub fn run_uninstall() -> Result<(), String> {
                 r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Atmos",
                 "/f",
             ])
+            .creation_flags(CREATE_NO_WINDOW)
             .output();
 
-        let install_dir = default_install_directory();
+        if let Some(app) = app {
+            emit_progress(app, 78, "Removing Atmos application files...");
+        }
         let _ = std::fs::remove_file(install_dir.join("Atmos.exe"));
         let _ = std::fs::remove_file(install_dir.join("WebView2Loader.dll"));
+
+        // If invoked from the installed Uninstall.exe, schedule self-removal after exit
+        if let Ok(self_exe) = std::env::current_exe() {
+            if self_exe
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.eq_ignore_ascii_case("Uninstall.exe"))
+            {
+                let cmd = format!(
+                    "ping 127.0.0.1 -n 3 > NUL & del /F /Q \"{}\" & rmdir \"{}\"",
+                    self_exe.display(),
+                    install_dir.display()
+                );
+                let _ = std::process::Command::new("cmd")
+                    .args(["/C", &cmd])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn();
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = remove_user_data;
+    }
+
+    if let Some(app) = app {
+        emit_progress(app, 100, "Atmos has been uninstalled");
     }
     Ok(())
 }
 
-pub fn run() {
+pub fn run_uninstall() -> Result<(), String> {
+    perform_uninstall(None, false)
+}
+
+#[tauri::command]
+async fn run_uninstall_ui(app: AppHandle, remove_user_data: bool) -> Result<(), String> {
+    perform_uninstall(Some(&app), remove_user_data)
+}
+
+pub fn run_with_mode(uninstall: bool) {
+    UNINSTALL_MODE.store(uninstall, Ordering::SeqCst);
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             get_setup_defaults,
             pick_install_folder,
             run_install,
+            run_uninstall_ui,
             launch_installed_app
         ])
         .run(tauri::generate_context!())
         .expect("error while running Atmos Setup");
+}
+
+pub fn run() {
+    run_with_mode(false);
 }
 
 #[cfg(test)]

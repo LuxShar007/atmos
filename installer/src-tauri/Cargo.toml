@@ -1,8 +1,8 @@
 [package]
 name = "atmos-setup"
-version = "1.0.0"
-description = "Custom Atmos Setup installer for Windows"
-authors = ["Project Atmos Contributors"]
+version = "1.1.0"
+description = "Custom Atmos Setup installer for Windows by A5mos Studio"
+authors = ["A5mos Studio"]
 license = "MPL-2.0"
 edition = "2021"
 rust-version = "1.77.2"

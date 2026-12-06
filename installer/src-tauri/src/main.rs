@@ -34,9 +34,22 @@ fn main() {
     }
 
     if args.iter().any(|arg| arg == "--uninstall") {
-        let _ = atmos_setup_lib::run_uninstall();
+        if args.iter().any(|arg| arg == "--silent") {
+            let _ = atmos_setup_lib::run_uninstall();
+            return;
+        }
+        atmos_setup_lib::run_with_mode(true);
         return;
     }
 
-    atmos_setup_lib::run();
+    let invoked_as_uninstaller = std::env::current_exe()
+        .ok()
+        .and_then(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|s| s.eq_ignore_ascii_case("Uninstall.exe"))
+        })
+        .unwrap_or(false);
+
+    atmos_setup_lib::run_with_mode(invoked_as_uninstaller);
 }

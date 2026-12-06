@@ -30,9 +30,9 @@ export interface PublishedReleaseInfo {
 }
 
 export const STABLE_FALLBACK_RELEASE: PublishedReleaseInfo = {
-  version: "1.0.0",
-  tag: "v1.0.0",
-  publishedDate: "2026-12-03",
+  version: "1.1.0",
+  tag: "v1.1.0",
+  publishedDate: "2026-12-06",
   architecture: "Windows x86_64 (64-bit)",
   installerFormat: "Atmos Setup (.exe)",
   installerSizeBytes: 13_406_960,
@@ -67,6 +67,16 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.1.0",
+    date: "2026-12-06",
+    channel: "Stable",
+    highlights: [
+      "Atmos Dreamscapes, Smart Sessions, and private local Listening Intelligence.",
+      "Full-bleed 1920x1080 cover-art shaders with quality-aware FPS throttling and occluded-scene pause.",
+      "Crystal-clear Atmos Orb with persistent WebGL2 transitions, double-click Play/Pause, and custom uninstaller.",
+    ],
+  },
   {
     version: "1.0.0",
     date: "2026-12-03",

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { GlassSurface } from "@/components/GlassSurface";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -7,6 +8,7 @@ import { MediaSessionsPanel } from "@/features/media/MediaSessionsPanel";
 import { LicenseSection } from "@/features/settings/LicenseSection";
 import { useHardwareCapabilities } from "@/hooks/useHardwareCapabilities";
 import { resolveQualitySettings, type HardwareCapabilities } from "@/lib/hardwareCapabilities";
+import { getSystemMetrics, isDesktopRuntime } from "@/services/tauriBridge";
 import { updaterService, useUpdaterState } from "@/services/updaterService";
 import type {
   AppFontStyle,
@@ -14,6 +16,7 @@ import type {
   AppSnapshot,
   MediaCommandAction,
   QualityProfile,
+  SystemMetrics,
 } from "@/types/contracts";
 
 interface SettingsPageProps {
@@ -49,6 +52,23 @@ export function SettingsPage({
   const capabilities = useHardwareCapabilities();
   const effectiveQuality = resolveQualitySettings(settings.qualityProfile, capabilities);
   const updater = useUpdaterState();
+  const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
+
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let active = true;
+    const sample = () => {
+      void getSystemMetrics().then((next) => {
+        if (active && next) setMetrics(next);
+      });
+    };
+    sample();
+    const id = window.setInterval(sample, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -227,6 +247,20 @@ export function SettingsPage({
             label="Frame Target"
             value={`${effectiveQuality.targetFps} FPS (${capabilities.displayRefreshHz} Hz)`}
           />
+          {metrics && (
+            <SettingRow
+              label="Resource Telemetry"
+              value={[
+                `CPU ${Math.round(metrics.cpuUsagePercent)}%`,
+                `RAM ${(metrics.usedMemoryBytes / 1024 ** 3).toFixed(1)}/${(metrics.totalMemoryBytes / 1024 ** 3).toFixed(1)} GB`,
+                metrics.gpuMemoryUsedBytes != null && metrics.gpuMemoryBudgetBytes
+                  ? `VRAM ${Math.round(metrics.gpuMemoryUsedBytes / 1024 ** 2)}/${Math.round(metrics.gpuMemoryBudgetBytes / 1024 ** 2)} MB`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          )}
           <SettingRow label="Media Integration" value={runtime.mediaAdapterStatus} />
           <SettingRow label="Audio Engine" value={runtime.audioAdapterStatus} />
           <SettingRow label="Lyrics" value={runtime.lyricsStatus} />
