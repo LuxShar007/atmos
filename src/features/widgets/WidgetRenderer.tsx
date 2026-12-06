@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import {
   Battery,
   BatteryCharging,
@@ -553,7 +554,9 @@ function WeatherWidgetContent({ city, suspended }: { city: string; suspended: bo
   const sunset = weather.sunset?.slice(11, 16) ?? null;
   const toMinutes = (value: string | null) => {
     if (!value) return null;
-    const [hours, minutes] = value.split(":").map(Number);
+    if (!/^\d{2}:\d{2}$/.test(value)) return null;
+    const hours = Number(value.slice(0, 2));
+    const minutes = Number(value.slice(3, 5));
     return Number.isFinite(hours) && Number.isFinite(minutes) ? hours * 60 + minutes : null;
   };
   const sunriseMinutes = toMinutes(sunrise);
@@ -602,7 +605,7 @@ function CalendarAgendaContent({ styleMode }: { styleMode: string }) {
   const days = Array.from({ length: 42 }, (_, index) => index - mondayOffset + 1);
   const upcoming = getUpcomingCalendarEvents(events, now.getTime(), 4);
 
-  const handleImport = async (event: import("react").ChangeEvent<HTMLInputElement>) => {
+  const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     try {

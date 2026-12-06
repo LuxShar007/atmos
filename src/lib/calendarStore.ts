@@ -97,22 +97,26 @@ function parseIcsDate(header: string, rawValue: string): { date: Date; allDay: b
   const dateTime = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/i.exec(value);
   if (!dateTime) return null;
   const [, y, m, d, hh, mm, ss, utc] = dateTime;
-  const numbers = [y, m, d, hh, mm, ss].map(Number);
-  const [year, month, day, hour, minute, second] = numbers;
+  const year = Number(y);
+  const month = Number(m);
+  const day = Number(d);
+  const hour = Number(hh);
+  const minute = Number(mm);
+  const second = Number(ss);
   if (![year, month, day, hour, minute, second].every(Number.isFinite)) return null;
 
   if (utc) {
-    return { date: new Date(Date.UTC(year!, month! - 1, day!, hour!, minute!, second!)), allDay: false };
+    return { date: new Date(Date.UTC(year, month - 1, day, hour, minute, second)), allDay: false };
   }
   const tzid = /(?:^|;)TZID=([^;:]+)/i.exec(header)?.[1]?.replace(/^"(.*)"$/, "$1");
   if (tzid) {
     try {
-      return { date: zonedDate(year!, month!, day!, hour!, minute!, second!, tzid), allDay: false };
+      return { date: zonedDate(year, month, day, hour, minute, second, tzid), allDay: false };
     } catch {
       // Invalid/unsupported TZID falls back to the device's local timezone.
     }
   }
-  return { date: new Date(year!, month! - 1, day!, hour!, minute!, second!), allDay: false };
+  return { date: new Date(year, month - 1, day, hour, minute, second), allDay: false };
 }
 
 export function parseCalendarIcs(source: string, maxEvents = MAX_EVENTS): ImportedCalendarEvent[] {
