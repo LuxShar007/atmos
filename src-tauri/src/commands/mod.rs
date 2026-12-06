@@ -33,7 +33,13 @@ pub struct SystemMetrics {
 }
 
 #[cfg(windows)]
-fn read_battery_status() -> (Option<bool>, Option<u8>, Option<bool>, Option<bool>, Option<bool>) {
+fn read_battery_status() -> (
+    Option<bool>,
+    Option<u8>,
+    Option<bool>,
+    Option<bool>,
+    Option<bool>,
+) {
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 
     let mut status = SYSTEM_POWER_STATUS::default();
@@ -63,11 +69,23 @@ fn read_battery_status() -> (Option<bool>, Option<u8>, Option<bool>, Option<bool
     };
     let battery_saver = Some(status.SystemStatusFlag != 0);
 
-    (battery_present, battery_percent, ac_connected, charging, battery_saver)
+    (
+        battery_present,
+        battery_percent,
+        ac_connected,
+        charging,
+        battery_saver,
+    )
 }
 
 #[cfg(not(windows))]
-fn read_battery_status() -> (Option<bool>, Option<u8>, Option<bool>, Option<bool>, Option<bool>) {
+fn read_battery_status() -> (
+    Option<bool>,
+    Option<u8>,
+    Option<bool>,
+    Option<bool>,
+    Option<bool>,
+) {
     (None, None, None, None, None)
 }
 
@@ -75,8 +93,8 @@ fn read_battery_status() -> (Option<bool>, Option<u8>, Option<bool>, Option<bool
 fn read_gpu_memory_status() -> (Option<u64>, Option<u64>, Option<String>) {
     use windows::core::Interface;
     use windows::Win32::Graphics::Dxgi::{
-        CreateDXGIFactory1, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_QUERY_VIDEO_MEMORY_INFO,
-        IDXGIAdapter3, IDXGIFactory1,
+        CreateDXGIFactory1, IDXGIAdapter3, IDXGIFactory1, DXGI_MEMORY_SEGMENT_GROUP_LOCAL,
+        DXGI_QUERY_VIDEO_MEMORY_INFO,
     };
 
     let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else {
@@ -99,14 +117,8 @@ fn read_gpu_memory_status() -> (Option<u64>, Option<u64>, Option<String>) {
         };
 
         let mut info = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
-        if unsafe {
-            adapter3.QueryVideoMemoryInfo(
-                0,
-                DXGI_MEMORY_SEGMENT_GROUP_LOCAL,
-                &mut info,
-            )
-        }
-        .is_err()
+        if unsafe { adapter3.QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &mut info) }
+            .is_err()
             || info.Budget == 0
         {
             continue;
@@ -159,7 +171,13 @@ pub fn get_system_metrics() -> SystemMetrics {
     };
     system.refresh_cpu();
     system.refresh_memory();
-    let (battery_present, battery_percent, ac_connected, charging, battery_saver) =
+    let (
+        battery_present,
+        battery_percent,
+        ac_connected,
+        charging,
+        battery_saver,
+    ) =
         read_battery_status();
     let (gpu_memory_used_bytes, gpu_memory_budget_bytes, gpu_adapter_name) =
         read_gpu_memory_status();
