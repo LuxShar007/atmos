@@ -212,7 +212,7 @@ void main() {
     vec2 boxUv = clamp(contained.xy, 0.002, 0.998);
     vec3 front = texture(u_tex, boxUv).rgb;
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = mix(vec3(0.018, 0.019, 0.029), u_tint, 0.16);
+    vec3 backdrop = mix(sampleBlurred(fitCoverUv(texUv, u_res, u_imgSize), 0.03), u_tint, 0.12);
     float rim = (1.0 - smoothstep(0.0, 0.004, abs(contained.z))) * 0.18;
     outColor = vec4(mix(backdrop, front, mask) + vec3(1.0) * rim, 1.0);
     return;
@@ -226,7 +226,7 @@ void main() {
     vec4 contained = fitContainUv(texUv - pan, u_res, u_imgSize, 0.96);
     vec3 front = sampleMotionBlur(contained.xy, panVelocity * (u_motionBlur * 16.0));
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = mix(vec3(0.018, 0.019, 0.029), u_tint, 0.16);
+    vec3 backdrop = mix(sampleBlurred(fitCoverUv(texUv, u_res, u_imgSize), 0.03), u_tint, 0.12);
     outColor = vec4(mix(backdrop, front, mask), 1.0);
     return;
   }
@@ -262,7 +262,7 @@ void main() {
     vec3 aura = sampleBlurred(baseUv, 0.012);
     alive = mix(alive, alive + aura * 0.14, sweep * (0.18 + u_bass * 0.22));
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = mix(vec3(0.018, 0.019, 0.029), u_tint, 0.16);
+    vec3 backdrop = mix(sampleBlurred(fitCoverUv(texUv, u_res, u_imgSize), 0.03), u_tint, 0.12);
     outColor = vec4(mix(backdrop, clamp(alive, 0.0, 1.0), mask), 1.0);
     return;
   }
