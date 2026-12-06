@@ -316,6 +316,15 @@ fn execute_command(
     Ok(())
 }
 
+fn matches_preferred_session(session_id: &str, app_id: &str, preferred: &str) -> bool {
+    if session_id == preferred || app_id == preferred {
+        return true;
+    }
+    preferred
+        .split_once(':')
+        .is_some_and(|(_, preferred_app)| !preferred_app.is_empty() && preferred_app == app_id)
+}
+
 fn resolve_target_session(
     manager: &GlobalSystemMediaTransportControlsSessionManager,
     preferred_session_id: Option<&str>,
@@ -323,6 +332,7 @@ fn resolve_target_session(
     if let Some(target_id) = preferred_session_id {
         if let Ok(list) = manager.GetSessions() {
             let count = list.Size().unwrap_or(0);
+            let mut app_fallback: Option<GlobalSystemMediaTransportControlsSession> = None;
             for idx in 0..count {
                 if let Ok(s) = list.GetAt(idx) {
                     let app_id = s
@@ -330,10 +340,17 @@ fn resolve_target_session(
                         .unwrap_or_else(|_| HSTRING::from(""))
                         .to_string_lossy();
                     let sid = format!("{idx}:{app_id}");
-                    if sid == target_id || app_id == target_id {
+                    if sid == target_id {
                         return Some(s);
                     }
+                    if app_fallback.is_none() && matches_preferred_session(&sid, &app_id, target_id)
+                    {
+                        app_fallback = Some(s);
+                    }
                 }
+            }
+            if app_fallback.is_some() {
+                return app_fallback;
             }
         }
     }
@@ -410,9 +427,10 @@ fn read_manager_snapshot(
             is_current,
         };
 
-        let is_preferred = preferred_session_id == Some(session_id.as_str())
-            || preferred_session_id == Some(app_id.as_str());
-        if is_preferred || (chosen.is_none() && is_current) {
+        let is_exact_preferred = preferred_session_id == Some(session_id.as_str());
+        let is_preferred = preferred_session_id
+            .is_some_and(|pref| matches_preferred_session(&session_id, &app_id, pref));
+        if is_exact_preferred || is_preferred || (chosen.is_none() && is_current) {
             chosen = Some((session_id, session));
         }
 
@@ -588,5 +606,34 @@ fn map_playback_status(
         GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing => PlaybackStatus::Playing,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused => PlaybackStatus::Paused,
         _ => PlaybackStatus::Unknown,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::matches_preferred_session;
+
+    #[test]
+    fn matches_preferred_session_across_index_shifts() {
+        assert!(matches_preferred_session(
+            "0:Spotify.exe",
+            "Spotify.exe",
+            "0:Spotify.exe"
+        ));
+        assert!(matches_preferred_session(
+            "0:Spotify.exe",
+            "Spotify.exe",
+            "2:Spotify.exe"
+        ));
+        assert!(matches_preferred_session(
+            "1:Spotify.exe",
+            "Spotify.exe",
+            "Spotify.exe"
+        ));
+        assert!(!matches_preferred_session(
+            "0:msedge.exe",
+            "msedge.exe",
+            "1:Spotify.exe"
+        ));
     }
 }

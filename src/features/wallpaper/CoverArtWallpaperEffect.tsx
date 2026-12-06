@@ -350,13 +350,33 @@ export function CoverArtWallpaperEffect({
     let smoothBass = 0;
     let smoothMid = 0;
     let lastTs = startMs;
+    const minFrameMs =
+      qualityProfile === "power-saver"
+        ? 1000 / 24
+        : qualityProfile === "high-performance"
+          ? 1000 / 60
+          : 1000 / 45;
+    let lastDrawMs = 0;
 
     const render = (now: number) => {
       if (disposed) return;
+
+      const needsContinuous =
+        !imageReady ||
+        (!reducedMotion &&
+          !suspended &&
+          (styleMode === "moving-cover" || styleMode === "animated-cover"));
+
+      if (imageReady && lastDrawMs !== 0 && needsContinuous && now - lastDrawMs < minFrameMs) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
       if (imageReady) {
+        lastDrawMs = now;
         const audio = getLatestAudioFeatures();
         const k = 1 - Math.exp(-dt * 10);
         smoothBass += ((audio?.bass ?? 0) - smoothBass) * k;
@@ -394,11 +414,6 @@ export function CoverArtWallpaperEffect({
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
 
-      const needsContinuous =
-        !imageReady ||
-        (!reducedMotion &&
-          !suspended &&
-          (styleMode === "moving-cover" || styleMode === "animated-cover"));
       if (needsContinuous) {
         rafId = requestAnimationFrame(render);
       }

@@ -174,7 +174,7 @@ type Listener = (snapshot: UpdaterSnapshot) => void;
 class AtmosUpdaterController {
   private snapshot: UpdaterSnapshot = {
     status: "idle",
-    currentVersion: "0.1.0",
+    currentVersion: "1.1.0",
     availableVersion: null,
     releaseNotes: null,
     releaseDate: null,

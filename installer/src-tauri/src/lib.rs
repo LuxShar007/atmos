@@ -222,9 +222,30 @@ fn pick_install_folder(current_dir: String) -> Option<String> {
     }
 }
 
+#[cfg(windows)]
+fn stop_running_atmos_if_needed(target_exe: &Path) {
+    if !target_exe.exists() {
+        return;
+    }
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let _ = std::process::Command::new("taskkill")
+        .args(["/IM", "Atmos.exe", "/T"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+    std::thread::sleep(std::time::Duration::from_millis(350));
+    let _ = std::process::Command::new("taskkill")
+        .args(["/F", "/IM", "Atmos.exe", "/T"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+}
+
 fn write_payload_files(install_dir: &Path, target_exe: &Path) -> Result<(), String> {
     let target_loader = install_dir.join("WebView2Loader.dll");
     let _current_exe = std::env::current_exe().ok();
+
+    #[cfg(windows)]
+    stop_running_atmos_if_needed(target_exe);
 
     #[cfg(atmos_embedded_payload)]
     {
