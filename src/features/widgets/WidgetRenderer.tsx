@@ -667,7 +667,7 @@ function CalendarAgendaContent({ styleMode }: { styleMode: string }) {
           )}
         </div>
         {importStatus && <div className="mt-1 truncate text-[9px] text-[var(--atmos-highlight)]">{importStatus}</div>}
-        <div className="mt-1 text-[8px] text-white/30">Stored on this device · recurring rules are not expanded</div>
+        <div className="mt-1 text-[8px] text-white/30">Stored locally · daily, weekly, monthly and yearly recurrences expanded</div>
       </div>
     );
   }

@@ -61,6 +61,67 @@ describe("calendar ICS import", () => {
     expect(events[0]?.title).toBe("Kept");
   });
 
+  it("expands weekly recurring events and respects BYDAY and COUNT", () => {
+    const source = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:weekly-class",
+      "DTSTART:20261206T090000Z",
+      "DTEND:20261206T100000Z",
+      "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5",
+      "SUMMARY:Weekly class",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\n");
+
+    const referenceNow = Date.UTC(2026, 11, 6, 0, 0, 0);
+    const events = parseCalendarIcs(source, 20, referenceNow);
+    const dates = events.map((event) => new Date(event.startAt).toISOString());
+    expect(dates).toEqual([
+      "2026-12-06T09:00:00.000Z",
+      "2026-12-07T09:00:00.000Z",
+      "2026-12-09T09:00:00.000Z",
+      "2026-12-14T09:00:00.000Z",
+      "2026-12-16T09:00:00.000Z",
+    ]);
+    expect(events.every((event) => event.endAt === event.startAt + 60 * 60 * 1000)).toBe(true);
+  });
+
+  it("expands interval rules and excludes EXDATE dates", () => {
+    const source = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:alternate-days",
+      "DTSTART;VALUE=DATE:20261206",
+      "RRULE:FREQ=DAILY;INTERVAL=2;COUNT=4",
+      "EXDATE;VALUE=DATE:20261208",
+      "SUMMARY:Alternate days",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\n");
+
+    const referenceNow = new Date(2026, 11, 6).getTime();
+    const events = parseCalendarIcs(source, 20, referenceNow);
+    const days = events.map((event) => new Date(event.startAt).getDate());
+    expect(days).toEqual([6, 10, 12]);
+  });
+
+  it("honours UNTIL and expands the final occurrence", () => {
+    const source = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:daily-standup",
+      "DTSTART:20261206T090000Z",
+      "RRULE:FREQ=DAILY;UNTIL=20261208T090000Z",
+      "SUMMARY:Standup",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\n");
+
+    const events = parseCalendarIcs(source, 20, Date.UTC(2026, 11, 6));
+    expect(events.map((event) => new Date(event.startAt).getUTCDate())).toEqual([6, 7, 8]);
+  });
+
   it("returns upcoming and currently active events in chronological order", () => {
     const events = [
       { id: "past", title: "Past", startAt: 10, endAt: 20, allDay: false },
