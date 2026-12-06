@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
-import type { QualityProfile, WallpaperCoverStyle } from "@/types/contracts";
+import type { QualityProfile, WallpaperCoverStyle, WallpaperMotionDirection } from "@/types/contracts";
 
 interface CoverArtWallpaperEffectProps {
   artworkDataUrl: string | null;
@@ -11,6 +11,7 @@ interface CoverArtWallpaperEffectProps {
   motionBlurIntensity?: number;
   qualityProfile?: QualityProfile;
   depthEnabled?: boolean;
+  motionDirection?: WallpaperMotionDirection;
 }
 
 const VERT_SRC = `#version 300 es
@@ -35,6 +36,7 @@ uniform float u_mid;
 uniform int u_mode; // 0=default-cover, 1=moving-cover, 2=animated-cover, 3=oil-paint, 4=crumpled-paper
 uniform float u_motionBlur;
 uniform int u_blurSamples;
+uniform vec2 u_direction;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -217,11 +219,8 @@ void main() {
   if (u_mode == 1) {
     // 1: Gentle pan with the full cover kept inside the frame.
     // Motion is intentionally small so no edge of the source artwork is cropped.
-    vec2 pan = vec2(sin(u_time * 0.18), cos(u_time * 0.14)) * 0.006;
-    vec2 panVelocity = vec2(
-      0.006 * 0.18 * cos(u_time * 0.18),
-      -0.006 * 0.14 * sin(u_time * 0.14)
-    );
+    vec2 pan = u_direction * sin(u_time * 0.18) * 0.006;
+    vec2 panVelocity = u_direction * (0.006 * 0.18 * cos(u_time * 0.18));
     vec4 contained = fitContainUv(texUv - pan, u_res, u_imgSize, 0.96);
     vec3 front = sampleMotionBlur(contained.xy, panVelocity * (u_motionBlur * 16.0));
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
@@ -242,7 +241,7 @@ void main() {
 
     // Dual-layer seamless looping advection along local edges + curl swirl
     float nFlow = noise(baseUv * 3.5 + vec2(u_time * 0.08, -u_time * 0.06)) - 0.5;
-    vec2 tangent = vec2(-gy, gx) * 1.4 + vec2(cos(nFlow * 6.283), sin(nFlow * 6.283)) * 0.14;
+    vec2 tangent = vec2(-gy, gx) * 1.4 + vec2(cos(nFlow * 6.283), sin(nFlow * 6.283)) * 0.14 + u_direction * 0.12;
     float flowStrength = (0.022 + u_bass * 0.02 + u_mid * 0.012);
 
     float p0 = fract(u_time * 0.14);
@@ -323,9 +322,12 @@ export function CoverArtWallpaperEffect({
   motionBlurIntensity = 0.65,
   qualityProfile = "auto",
   depthEnabled = false,
+  motionDirection = "auto",
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
+
+  const directionVector = motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : motionDirection === "diagonal" ? [0.707, 0.707] : [0.707, 0.707];
 
   useEffect(() => {
     if (styleMode === "none" || !artworkDataUrl) return;
@@ -411,6 +413,7 @@ export function CoverArtWallpaperEffect({
     const uMode = gl.getUniformLocation(program, "u_mode");
   const uMotionBlur = gl.getUniformLocation(program, "u_motionBlur");
   const uBlurSamples = gl.getUniformLocation(program, "u_blurSamples");
+  const uDirection = gl.getUniformLocation(program, "u_direction");
 
     const resize = () => {
       const parent = canvas.parentElement;
@@ -474,6 +477,7 @@ export function CoverArtWallpaperEffect({
             : 7;
         gl.uniform1f(uMotionBlur, blurStrength);
         gl.uniform1i(uBlurSamples, blurSamples);
+        gl.uniform2f(uDirection, directionVector[0]!, directionVector[1]!);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
@@ -504,7 +508,7 @@ export function CoverArtWallpaperEffect({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [artworkDataUrl, styleMode, reducedMotion, suspended, motionBlurEnabled, motionBlurIntensity, qualityProfile]);
+  }, [artworkDataUrl, styleMode, reducedMotion, suspended, motionBlurEnabled, motionBlurIntensity, qualityProfile, motionDirection]);
 
   if (styleMode === "none" || !artworkDataUrl) {
     return null;
