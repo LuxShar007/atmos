@@ -227,7 +227,6 @@ export type WallpaperCoverStyle =
   | "default-cover"
   | "moving-cover"
   | "animated-cover"
-  | "oil-paint"
   | "crumpled-paper";
 
 export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "video";
@@ -391,6 +390,7 @@ export type AppNavTab =
   | "home"
   | "atmosphere"
   | "pulse"
+  | "insights"
   | "lyrics"
   | "widgets"
   | "studio"

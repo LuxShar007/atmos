@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Activity,
+  BarChart3,
   AppWindow,
   Home,
   LayoutGrid,
@@ -25,6 +26,8 @@ import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { getEdition } from "@/lib/entitlements";
 import { updaterService } from "@/services/updaterService";
+import { useListeningTracker } from "@/lib/listeningIntelligence";
+import { useSmartSessionsScheduler } from "@/lib/smartSessions";
 
 const CommandPalette = lazy(async () => {
   const m = await import("@/components/CommandPalette");
@@ -34,6 +37,10 @@ const CommandPalette = lazy(async () => {
 const AtmospherePage = lazy(async () => {
   const m = await import("@/features/atmosphere/AtmospherePage");
   return { default: m.AtmospherePage };
+});
+const ListeningInsightsPage = lazy(async () => {
+  const module = await import("@/features/insights/ListeningInsightsPage");
+  return { default: module.ListeningInsightsPage };
 });
 const PulsePage = lazy(async () => {
   const m = await import("@/features/pulse/PulsePage");
@@ -68,6 +75,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { id: "home", label: "Home", icon: Home },
   { id: "atmosphere", label: "Atmosphere", icon: Sparkles },
   { id: "pulse", label: "Pulse", icon: Activity },
+  { id: "insights", label: "Insights", icon: BarChart3 },
   { id: "lyrics", label: "Lyrics", icon: Music2 },
   { id: "widgets", label: "Widgets", icon: LayoutGrid },
   { id: "studio", label: "Studio", icon: Palette },
@@ -116,6 +124,9 @@ export function MainApp() {
     toggleLockscreen,
     clearError,
   } = useAtmosApp();
+
+  useListeningTracker(snapshot?.media);
+  useSmartSessionsScheduler(snapshot, setScene, updateSceneOptions);
 
   useEffect(() => {
     document.body.classList.remove("atmos-companion-body");
@@ -262,7 +273,11 @@ export function MainApp() {
             <button
               type="button"
               onClick={() => setActiveTab("settings")}
-              title={getEdition(snapshot) === "peach" ? "Atmos Peach Active · v1.0.0" : "Atmos Free · v1.0.0"}
+              title={
+                getEdition(snapshot) === "peach"
+                  ? `Atmos Peach Active · v${snapshot.runtime.appVersion}`
+                  : `Atmos Free · v${snapshot.runtime.appVersion}`
+              }
               className={cn(
                 "hidden lg:inline-flex cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide border transition-colors",
                 getEdition(snapshot) === "peach"
@@ -270,7 +285,9 @@ export function MainApp() {
                   : "border-white/12 bg-white/[0.05] text-[var(--atmos-text-secondary)] hover:text-white",
               )}
             >
-              {getEdition(snapshot) === "peach" ? "Peach · 1.0" : "1.0.0"}
+              {getEdition(snapshot) === "peach"
+                ? `Peach · ${snapshot.runtime.appVersion}`
+                : snapshot.runtime.appVersion}
             </button>
           </div>
 
@@ -418,6 +435,9 @@ export function MainApp() {
                 onControlMedia={(action) => void controlMedia(action)}
                 onTogglePulse={(enabled) => void togglePulse(enabled)}
               />
+            )}
+            {activeTab === "insights" && (
+              <ListeningInsightsPage media={snapshot.media} />
             )}
             {activeTab === "pulse" && (
               <PulsePage

@@ -73,6 +73,9 @@ export function WallpaperView() {
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
+  const coverArtActive =
+    Boolean(settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none") &&
+    Boolean(snapshot.media.artworkDataUrl);
   const effectiveShowcase =
     settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
       ? settings.wallpaperShowcaseMode
@@ -113,11 +116,11 @@ export function WallpaperView() {
           highlightHex={activeTheme?.colors.highlight}
           paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
           pulseActive={pulse.status === "active"}
-          suspended={suspended}
+          suspended={suspended || coverArtActive}
         />
       </div>
 
-      {/* GPU Cover Art Background Modes (Fitted, Moving, Animated Canvas, Impasto Oil Paint, Crumpled) */}
+      {/* Full-bleed cover-art modes rendered on a capped Full-HD surface. */}
       {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
         <CoverArtWallpaperEffect
           artworkDataUrl={snapshot.media.artworkDataUrl}

@@ -7,10 +7,75 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { SmartSessionsCard } from "@/features/atmosphere/SmartSessionsCard";
 import { getSceneDescriptor, SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
 import { FREE_SCENES, isSceneUnlocked } from "@/lib/entitlements";
 import { isDesktopRuntime } from "@/services/tauriBridge";
 import type { AppSnapshot, MediaCommandAction, SceneId } from "@/types/contracts";
+
+type DreamscapePreset = {
+  id: string;
+  name: string;
+  mood: string;
+  sceneId: SceneId;
+  intensity: number;
+  speed: number;
+  albumArtTint: boolean;
+  colors: [string, string, string];
+};
+
+const DREAMSCAPES: readonly DreamscapePreset[] = [
+  {
+    id: "midnight-cinema",
+    name: "Midnight Cinema",
+    mood: "Deep contrast · slow drifting light",
+    sceneId: "drift",
+    intensity: 0.82,
+    speed: 0.68,
+    albumArtTint: true,
+    colors: ["#08070D", "#6D4AFF", "#D5C7FF"],
+  },
+  {
+    id: "aurora-dream",
+    name: "Aurora Dream",
+    mood: "Liquid ribbons · spectral glow",
+    sceneId: "aurora",
+    intensity: 0.92,
+    speed: 0.72,
+    albumArtTint: true,
+    colors: ["#061018", "#22B8A5", "#B7F3E5"],
+  },
+  {
+    id: "rain-room",
+    name: "Rain Room",
+    mood: "Quiet horizon · low stimulation",
+    sceneId: "still",
+    intensity: 0.46,
+    speed: 0.42,
+    albumArtTint: false,
+    colors: ["#080B12", "#506A86", "#A9C6D8"],
+  },
+  {
+    id: "afterhours",
+    name: "Afterhours",
+    mood: "Bass-led energy · restrained pulse",
+    sceneId: "pulse",
+    intensity: 0.88,
+    speed: 0.86,
+    albumArtTint: true,
+    colors: ["#10070F", "#E34D9A", "#F6B7D7"],
+  },
+  {
+    id: "monochrome-focus",
+    name: "Monochrome Focus",
+    mood: "Soft graphite · distraction-free",
+    sceneId: "focus",
+    intensity: 0.34,
+    speed: 0.3,
+    albumArtTint: false,
+    colors: ["#08090B", "#555B66", "#D6D9DF"],
+  },
+];
 
 interface AtmospherePageProps {
   snapshot: AppSnapshot;
@@ -67,6 +132,16 @@ export function AtmospherePage({
   const isPlaying = session?.playbackStatus === "playing";
   const speed = snapshot.scene.speed ?? 1.0;
 
+  const applyDreamscape = (preset: DreamscapePreset) => {
+    if (!isSceneUnlocked(snapshot, preset.sceneId)) return;
+    onSelectScene(preset.sceneId);
+    onUpdateSceneOptions({
+      intensity: preset.intensity,
+      speed: preset.speed,
+      albumArtTint: preset.albumArtTint,
+    });
+  };
+
   return (
     <div className="space-y-6">
       <SectionHeader
@@ -118,6 +193,77 @@ export function AtmospherePage({
         </div>
       </GlassSurface>
 
+      <GlassSurface className="space-y-4 p-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <div className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+              Dreamscapes
+            </div>
+            <p className="mt-1 text-[11px] text-[var(--atmos-text-secondary)]">
+              One-tap atmosphere recipes. Each preset tunes scene, intensity, flow and album-art response together.
+            </p>
+          </div>
+          <span className="rounded-full border border-[rgba(var(--atmos-accent-rgb),0.35)] bg-[rgba(var(--atmos-accent-rgb),0.1)] px-2.5 py-1 text-[10px] font-medium text-[var(--atmos-highlight)]">
+            5 curated moods
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
+          {DREAMSCAPES.map((preset) => {
+            const unlocked = isSceneUnlocked(snapshot, preset.sceneId);
+            const selected =
+              snapshot.scene.activeSceneId === preset.sceneId &&
+              Math.abs(snapshot.scene.intensity - preset.intensity) < 0.03 &&
+              Math.abs(speed - preset.speed) < 0.03 &&
+              snapshot.scene.albumArtTint === preset.albumArtTint;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                disabled={!unlocked}
+                onClick={() => applyDreamscape(preset)}
+                aria-pressed={selected}
+                className={`group relative min-h-[116px] overflow-hidden rounded-xl border p-3 text-left transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-55 ${
+                  selected
+                    ? "border-[rgba(var(--atmos-accent-rgb),0.75)] shadow-[0_0_24px_rgba(var(--atmos-accent-rgb),0.16)]"
+                    : "border-[var(--atmos-border-subtle)] hover:-translate-y-0.5 hover:border-white/25"
+                }`}
+                style={{
+                  backgroundImage: `radial-gradient(circle at 82% 15%, ${preset.colors[2]}55, transparent 48%), linear-gradient(135deg, ${preset.colors[0]}, ${preset.colors[1]}55 72%, #09090B)`,
+                }}
+              >
+                <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                  style={{ background: "linear-gradient(115deg, transparent 25%, rgba(255,255,255,0.12) 48%, transparent 70%)" }}
+                />
+                <div className="relative flex h-full flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1">
+                      {preset.colors.map((color) => (
+                        <span key={color} className="h-2 w-2 rounded-full border border-white/25" style={{ backgroundColor: color }} />
+                      ))}
+                    </div>
+                    {!unlocked ? (
+                      <span className="rounded-full border border-amber-200/30 bg-black/30 px-1.5 py-0.5 text-[9px] font-semibold text-amber-100">Peach</span>
+                    ) : selected ? (
+                      <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-semibold text-white">Active</span>
+                    ) : null}
+                  </div>
+                  <div>
+                    <div className="text-[12px] font-semibold text-white">{preset.name}</div>
+                    <div className="mt-1 text-[10px] leading-relaxed text-white/65">{preset.mood}</div>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </GlassSurface>
+
+      <SmartSessionsCard
+        snapshot={snapshot}
+        onSelectScene={onSelectScene}
+        onUpdateSceneOptions={onUpdateSceneOptions}
+      />
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <GlassSurface className="lg:col-span-8 space-y-5 p-5">
           <div>
@@ -136,8 +282,11 @@ export function AtmospherePage({
                   <button
                     key={scene.id}
                     type="button"
-                    onClick={() => onSelectScene(scene.id)}
-                    className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
+                    disabled={!isSceneUnlocked(snapshot, scene.id)}
+                    onClick={() => {
+                      if (isSceneUnlocked(snapshot, scene.id)) onSelectScene(scene.id);
+                    }}
+                    className={`cursor-pointer rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                       selected
                         ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.16)]"
                         : "border-[var(--atmos-border-subtle)] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"

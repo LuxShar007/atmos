@@ -106,7 +106,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             Your desktop, in tune with your world.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/65 sm:text-lg">
-            Real-time WebGL2 atmospheric scenes, GPU animated &amp; oil-paint cover wallpapers,
+            Real-time WebGL2 atmospheric scenes, full-bleed animated cover wallpapers,
             synced lyrics, transparent glass widgets, and the Crystal Orb for Windows.
           </p>
 

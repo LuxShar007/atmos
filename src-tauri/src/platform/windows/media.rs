@@ -206,7 +206,8 @@ fn run_worker_loop(
     let mut preferred_id: Option<String> = None;
     let mut artwork_cache = ArtworkCache::default();
 
-    let initial_state = read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
+    let initial_state =
+        read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
     if let Ok(mut guard) = latest.lock() {
         *guard = initial_state.clone();
     }
@@ -218,7 +219,8 @@ fn run_worker_loop(
                 if preferred.is_some() {
                     preferred_id = preferred;
                 }
-                let state = read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
+                let state =
+                    read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
                 if let Ok(mut guard) = latest.lock() {
                     *guard = state.clone();
                 }
@@ -228,7 +230,8 @@ fn run_worker_loop(
                 on_change(state);
             }
             WorkerMsg::PollTick => {
-                let state = read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
+                let state =
+                    read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
                 let mut event_state = state.clone();
                 let changed = if let Ok(mut guard) = latest.lock() {
                     let track_key = |s: &MediaState| {
@@ -276,7 +279,8 @@ fn run_worker_loop(
                     preferred_id = preferred_session_id;
                 }
                 let res = execute_command(&manager, action, preferred_id.as_deref());
-                let state = read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
+                let state =
+                    read_manager_snapshot(&manager, preferred_id.as_deref(), &mut artwork_cache);
                 if let Ok(mut guard) = latest.lock() {
                     *guard = state.clone();
                 }
@@ -440,7 +444,12 @@ fn read_manager_snapshot(
     let (position_secs, duration_secs) = read_timeline(&chosen_session, is_playing, playback_rate);
     let track_key = active_info
         .as_ref()
-        .map(|info| format!("{}::{}::{}::{}::{}", chosen_id, info.app_id, info.title, info.artist, info.album))
+        .map(|info| {
+            format!(
+                "{}::{}::{}::{}::{}",
+                chosen_id, info.app_id, info.title, info.artist, info.album
+            )
+        })
         .unwrap_or_else(|| chosen_id.clone());
     let artwork_data_url = artwork_cache.load_for_track(&track_key, &chosen_session);
 

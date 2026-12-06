@@ -795,16 +795,15 @@ export function WidgetsPage({
                 </span>
               </div>
               <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                Fit, Move and Flow keep the full artwork visible in a Full-HD gallery composition with softly blurred edge-fill. Sharpness depends on the artwork supplied by your music player.
+                Fill, Move and Flow cover the Full-HD surface edge-to-edge without stretching. Square and portrait artwork is cropped as needed; sharpness depends on the artwork supplied by your music player.
               </p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
                     { id: "none", label: "Off" },
-                    { id: "default-cover", label: "Fit" },
+                    { id: "default-cover", label: "Fill" },
                     { id: "moving-cover", label: "Move" },
                     { id: "animated-cover", label: "Flow" },
-                    { id: "oil-paint", label: "Oil Paint" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((opt) => (

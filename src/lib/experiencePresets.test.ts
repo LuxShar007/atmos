@@ -55,4 +55,14 @@ describe("Atmos experience presets", () => {
     expect(result.preset?.settings.wallpaperParallaxIntensity).toBe(1);
     expect(result.preset?.settings.motionBlurIntensity).toBe(1);
   });
+
+  it("migrates legacy oil-paint cover style to default-cover", () => {
+    const legacy = {
+      ...validPreset,
+      settings: { ...validPreset.settings, wallpaperCoverStyle: "oil-paint" },
+    };
+    const result = parseExperiencePreset(JSON.stringify(legacy));
+    expect(result.valid).toBe(true);
+    expect(result.preset?.settings.wallpaperCoverStyle).toBe("default-cover");
+  });
 });

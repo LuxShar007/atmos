@@ -258,7 +258,7 @@ export function SettingsPage({
         </GlassSurface>
       </div>
 
-      <LicenseSection license={snapshot.license} />
+      <LicenseSection license={snapshot.license} appVersion={runtime.appVersion} />
 
       <MediaSessionsPanel
         media={snapshot.media}

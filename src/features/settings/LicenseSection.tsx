@@ -23,12 +23,23 @@ function formatTierLabel(tier: PeachTier | null | undefined, maxDevices?: number
 
 interface LicenseSectionProps {
   license?: LicenseState;
+  appVersion?: string;
   onLicenseUpdated?: (next: LicenseState) => void;
 }
 
-export function LicenseSection({ license: initialLicense, onLicenseUpdated }: LicenseSectionProps) {
-  const [localLicense, setLocalLicense] = useState<LicenseState | undefined>(initialLicense);
-  const license = localLicense ?? initialLicense;
+export function LicenseSection({
+  license: initialLicense,
+  appVersion = "1.1.0",
+  onLicenseUpdated,
+}: LicenseSectionProps) {
+  const [overrideState, setOverrideState] = useState<{
+    base: LicenseState | undefined;
+    value: LicenseState;
+  } | null>(null);
+  const license =
+    overrideState && overrideState.base === initialLicense
+      ? overrideState.value
+      : initialLicense;
   const isPeach =
     license?.edition === "peach" &&
     (license.status === "activated" || license.status === "offline-grace");
@@ -38,7 +49,7 @@ export function LicenseSection({ license: initialLicense, onLicenseUpdated }: Li
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
   const applyLicense = (next: LicenseState) => {
-    setLocalLicense(next);
+    setOverrideState({ base: initialLicense, value: next });
     onLicenseUpdated?.(next);
   };
 
@@ -135,7 +146,7 @@ export function LicenseSection({ license: initialLicense, onLicenseUpdated }: Li
                     Atmos Peach
                   </span>
                   <span className="rounded-full border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-                    v1.0.0
+                    v{appVersion}
                   </span>
                 </div>
                 <div className="mt-0.5 text-[12px] text-[var(--atmos-text-secondary)]">
