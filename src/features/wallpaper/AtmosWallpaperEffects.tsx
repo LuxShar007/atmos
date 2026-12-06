@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { QualityProfile } from "@/types/contracts";
 
 type ExperienceMode = "auto" | "listening" | "focus" | "cinema" | "night";
@@ -144,7 +144,7 @@ export function AtmosWallpaperEffects({
   const effectiveCinema = cinematic || mode === "cinema";
   return (
     <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" style={{ ["--atmos-aura-accent" as string]: accentHex, ["--atmos-aura-highlight" as string]: highlightHex } as React.CSSProperties}>
-      {aura && <div className={"absolute inset-[-4%] atmos-aura-layer" + (reducedMotion ? " ![animation:none]" : "")} />}
+      {aura && <div className={"absolute inset-[-4%] atmos-aura-layer" + (reducedMotion ? " atmos-aura-static" : "")} />}
       {effectiveCinema && <div className="absolute inset-0 atmos-cinema-vignette" />}
       {effectiveCinema && !reducedMotion && <div className="absolute inset-[-25%] atmos-cinema-sweep" />}
       {modeOverlay !== "transparent" && <div className="absolute inset-0" style={{ background: modeOverlay }} />}

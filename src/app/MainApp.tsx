@@ -462,6 +462,8 @@ export function MainApp() {
                 onExportTheme={exportTheme}
                 onExportThemeFile={exportThemeFile}
                 onUpdateSceneOptions={updateSceneOptions}
+                onUpdateSettings={updateSettings}
+                onSelectScene={(id) => void setScene(id)}
               />
             )}
             {activeTab === "settings" && (
