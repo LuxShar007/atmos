@@ -404,7 +404,7 @@ export function CompanionView() {
                     { id: "none", label: "Off" },
                     { id: "default-cover", label: "Fit" },
                     { id: "moving-cover", label: "Move" },
-                    { id: "animated-cover", label: "Alive" },
+                    { id: "animated-cover", label: "Flow" },
                     { id: "oil-paint", label: "Oil" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((c) => (
