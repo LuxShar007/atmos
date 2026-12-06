@@ -48,7 +48,8 @@ describe("lrcParser", () => {
     expect(parsed.lines).toHaveLength(1);
     expect(parsed.lines[0]?.text).toBe("might");
     expect(parsed.lines[0]?.words.map((word) => word.text).join("")).toBe("might");
-    expect(parsed.lines[0]?.text).not.toMatch(/<end:|\\[line-end:/i);
+    expect(parsed.lines[0]?.text).not.toContain("<end:");
+    expect(parsed.lines[0]?.text).not.toContain("[line-end:");
     expect(stripLrcTimestamps(sample)).toEqual(["might"]);
   });
 
