@@ -39,6 +39,28 @@ describe("lrcParser", () => {
     expect(parsed.lines[0]?.words[1]?.explicitTiming).toBe(true);
   });
 
+  it("removes enhanced LRC word-end and line-end annotations from Star Nodes text", () => {
+    const sample = "[01:02.80]<01:02.80>might<end:01:02.860>[line-end:01:02.860]";
+    const parsed = parseLrcContent(sample);
+
+    expect(parsed.synced).toBe(true);
+    expect(parsed.hasWordTiming).toBe(true);
+    expect(parsed.lines).toHaveLength(1);
+    expect(parsed.lines[0]?.text).toBe("might");
+    expect(parsed.lines[0]?.words.map((word) => word.text).join("")).toBe("might");
+    expect(parsed.lines[0]?.text).not.toMatch(/<end:|\\[line-end:/i);
+    expect(stripLrcTimestamps(sample)).toEqual(["might"]);
+  });
+
+  it("removes closing timing annotations when a provider only supplies line timestamps", () => {
+    const sample = "[01:02.80]I might<end:01:02.860>[line-end:01:02.860]";
+    const parsed = parseLrcContent(sample);
+
+    expect(parsed.lines[0]?.text).toBe("I might");
+    expect(parsed.lines[0]?.words.map((word) => word.text).join("")).toBe("I might");
+    expect(stripLrcTimestamps(sample)).toEqual(["I might"]);
+  });
+
   it("segments lyrics without spaces and advances estimated unsynced lines", () => {
     const plain = parseLrcContent("こんにちは世界\n次の歌詞");
     expect(plain.synced).toBe(false);

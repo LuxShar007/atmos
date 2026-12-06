@@ -25,6 +25,8 @@ export interface ParsedLyrics {
 
 const LINE_TAG_RE = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 const WORD_TAG_RE = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
+const WORD_END_TAG_RE = /<end:\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/gi;
+const LINE_END_TAG_RE = /\[line-end:\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/gi;
 const META_TAG_RE = /^\[(ti|ar|al|by|offset):([^\]]*)\]$/i;
 
 function parseTimestampMs(minStr: string, secStr: string, fracStr?: string): number {
@@ -168,7 +170,7 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
   const plainLines: string[] = [];
 
   for (const rawLine of linesRaw) {
-    const line = rawLine.trim();
+    const line = rawLine.replace(LINE_END_TAG_RE, "").trim();
     if (!line) continue;
 
     const meta = META_TAG_RE.exec(line);
@@ -195,13 +197,15 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
     }
 
     if (timestamps.length === 0) {
-      plainLines.push(line);
+      plainLines.push(line.replace(WORD_END_TAG_RE, "").trim());
       continue;
     }
 
     const rawBody = line.slice(bodyStartIndex).trim();
-    const enhanced = parseEnhancedWords(rawBody);
-    const cleanText = enhanced ? enhanced.cleanText : rawBody.replace(WORD_TAG_RE, "").trim();
+    // Closing timestamps supplied by some lyric providers are metadata, never visible lyric tokens.
+    const lyricBody = rawBody.replace(WORD_END_TAG_RE, "").trim();
+    const enhanced = parseEnhancedWords(lyricBody);
+    const cleanText = enhanced ? enhanced.cleanText : lyricBody.replace(WORD_TAG_RE, "").trim();
     if (enhanced) {
       hasWordTiming = true;
     }
@@ -355,6 +359,13 @@ export function stripLrcTimestamps(raw: string): string[] {
   return raw
     .replace(/\r\n/g, "\n")
     .split("\n")
-    .map((line) => line.replace(LINE_TAG_RE, "").replace(WORD_TAG_RE, "").trim())
+    .map((line) =>
+      line
+        .replace(LINE_TAG_RE, "")
+        .replace(WORD_TAG_RE, "")
+        .replace(WORD_END_TAG_RE, "")
+        .replace(LINE_END_TAG_RE, "")
+        .trim(),
+    )
     .filter((line) => line.length > 0 && !META_TAG_RE.test(line));
 }
