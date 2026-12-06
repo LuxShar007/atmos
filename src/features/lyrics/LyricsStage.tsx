@@ -29,6 +29,7 @@ interface LyricsStageProps {
   scaleMultiplier?: number;
   posX?: number;
   posY?: number;
+  accentHex?: string;
 }
 
 const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }> = {
@@ -57,6 +58,7 @@ export function LyricsStage({
   scaleMultiplier = 1.0,
   posX = 50,
   posY = 50,
+  accentHex,
 }: LyricsStageProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const starCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -598,6 +600,7 @@ export function LyricsStage({
     return (
       <div
         ref={wrapperRef}
+        style={{ "--atmos-highlight": accentHex ?? "var(--atmos-highlight)", "--atmos-accent": accentHex ?? "var(--atmos-accent)" } as CSSProperties}
         data-lyrics-stage="true"
         className="relative h-full w-full overflow-hidden"
       >
@@ -747,6 +750,7 @@ export function LyricsStage({
   return (
     <div
       ref={wrapperRef}
+      style={{ "--atmos-highlight": accentHex ?? "var(--atmos-highlight)", "--atmos-accent": accentHex ?? "var(--atmos-accent)" } as CSSProperties}
       className={cn(
         "relative w-full overflow-hidden",
         fullscreen ? "h-full max-w-4xl mx-auto" : "h-[430px]",
