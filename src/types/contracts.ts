@@ -391,6 +391,7 @@ export type AppNavTab =
   | "home"
   | "atmosphere"
   | "pulse"
+  | "insights"
   | "lyrics"
   | "widgets"
   | "studio"
