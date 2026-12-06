@@ -2,9 +2,10 @@ name: Atmos Windows CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, feat/atmos-dreamscapes]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, feat/atmos-visual-engine-2]
+  workflow_dispatch:
 
 concurrency:
   group: atmos-windows-ci-${{ github.event.pull_request.number || github.ref }}
