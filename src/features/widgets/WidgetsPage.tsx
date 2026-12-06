@@ -45,6 +45,20 @@ const WIDGET_SUB_OPTIONS: Partial<
     { id: "seconds", label: "Seconds" },
     { id: "minimal", label: "Minimal" },
     { id: "macos-lock", label: "macOS" },
+    { id: "flip", label: "Flip" },
+    { id: "analog", label: "Analog" },
+    { id: "orbital", label: "Orbital" },
+    { id: "editorial", label: "Editorial" },
+    { id: "world", label: "World" },
+  ],
+  "calendar-agenda": [
+    { id: "month", label: "Month" },
+    { id: "agenda", label: "Agenda" },
+    { id: "editorial", label: "Editorial" },
+  ],
+  "system-hud": [
+    { id: "compact", label: "Compact" },
+    { id: "detailed", label: "Detailed" },
   ],
   "audio-waveform": [
     { id: "bars", label: "Bars" },
@@ -488,11 +502,11 @@ export function WidgetsPage({
                 onChange={(useThemeAccent) => void onSaveWidget({ ...selected, useThemeAccent })}
               />
 
-              {(selected.kind === "personal-quote" || selected.kind === "focus-timer") && (
+              {(selected.kind === "personal-quote" || selected.kind === "focus-timer" || selected.kind === "weather") && (
                 <div className="space-y-2">
                   <label className="block space-y-1.5">
                     <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
-                      {selected.kind === "focus-timer" ? "Minutes" : "Text"}
+                      {selected.kind === "focus-timer" ? "Minutes" : selected.kind === "weather" ? "City / town" : "Text"}
                     </span>
                     <input
                       type={selected.kind === "focus-timer" ? "number" : "text"}

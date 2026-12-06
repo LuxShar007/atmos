@@ -10,7 +10,37 @@ use crate::scene::{SceneConfig, SceneId, ScenePatch};
 use crate::state::{AppSnapshot, AppState};
 use crate::storage::{AppSettings, AppSettingsPatch, PersonalModeId};
 use crate::widgets::WidgetConfig;
+use serde::Serialize;
+use std::sync::{Mutex, OnceLock};
+use sysinfo::System;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemMetrics {
+    pub cpu_usage_percent: f32,
+    pub used_memory_bytes: u64,
+    pub total_memory_bytes: u64,
+    pub core_count: usize,
+}
+
+static SYSTEM_METRICS: OnceLock<Mutex<System>> = OnceLock::new();
+
+#[tauri::command]
+pub fn get_system_metrics() -> SystemMetrics {
+    let sampler = SYSTEM_METRICS.get_or_init(|| Mutex::new(System::new()));
+    let Ok(mut system) = sampler.lock() else {
+        return SystemMetrics { cpu_usage_percent: 0.0, used_memory_bytes: 0, total_memory_bytes: 0, core_count: 0 };
+    };
+    system.refresh_cpu();
+    system.refresh_memory();
+    SystemMetrics {
+        cpu_usage_percent: system.global_cpu_info().cpu_usage().clamp(0.0, 100.0),
+        used_memory_bytes: system.used_memory(),
+        total_memory_bytes: system.total_memory(),
+        core_count: system.cpus().len(),
+    }
+}
 
 #[tauri::command]
 pub fn get_license_state(state: State<'_, AppState>) -> LicenseState {
@@ -178,6 +208,9 @@ pub fn save_widget_config(
             | crate::widgets::WidgetKind::SceneSwitcher
             | crate::widgets::WidgetKind::PersonalQuote
             | crate::widgets::WidgetKind::LyricsSync
+            | crate::widgets::WidgetKind::Weather
+            | crate::widgets::WidgetKind::CalendarAgenda
+            | crate::widgets::WidgetKind::SystemHud
     ) {
         state
             .license

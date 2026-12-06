@@ -10,6 +10,8 @@ import {
   Timer,
 } from "lucide-react";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
+import { getWeatherForCity } from "@/lib/weather";
+import { getSystemMetrics } from "@/services/tauriBridge";
 import { formatDurationSeconds, formatFriendlyAppName } from "@/lib/formatters";
 import { getLatestAudioFeatures, subscribeAudioFeatures } from "@/lib/audioFeatureBus";
 import {
@@ -24,6 +26,7 @@ import { cn } from "@/lib/utils";
 import type {
   LyricsMotionPreset,
   MediaCommandAction,
+  SystemMetrics,
   MediaState,
   PulseState,
   SceneId,
@@ -91,6 +94,9 @@ export function WidgetRenderer({
       {widget.kind === "ambient-clock" && (
         <AmbientClockContent styleMode={widget.customText ?? "24h"} />
       )}
+      {widget.kind === "weather" && <WeatherWidgetContent city={widget.customText ?? "Navi Mumbai"} suspended={suspended} />}
+      {widget.kind === "calendar-agenda" && <CalendarAgendaContent styleMode={widget.customText ?? "month"} />}
+      {widget.kind === "system-hud" && <SystemHudContent suspended={suspended} compact={widget.customText !== "detailed"} />}
       {widget.kind === "focus-timer" && (
         <FocusTimerContent key={widget.customText ?? "25"} defaultMinutes={widget.customText} />
       )}
@@ -404,63 +410,163 @@ function AlbumArtworkContent({ media, styleMode }: { media: MediaState; styleMod
 
 function AmbientClockContent({ styleMode }: { styleMode: string }) {
   const [now, setNow] = useState(() => new Date());
-
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
+    const interval = ["seconds", "flip", "orbital", "analog"].includes(styleMode) ? 1000 : 15000;
+    const id = window.setInterval(() => setNow(new Date()), interval);
     return () => window.clearInterval(id);
-  }, []);
+  }, [styleMode]);
 
-  const hours24 = now.getHours();
-  const displayHour = styleMode === "12h" ? hours24 % 12 || 12 : hours24;
+  const hour = now.getHours();
+  const displayHour = styleMode === "12h" ? hour % 12 || 12 : hour;
   const hh = String(displayHour).padStart(2, "0");
   const mm = String(now.getMinutes()).padStart(2, "0");
   const ss = String(now.getSeconds()).padStart(2, "0");
-  const period = hours24 >= 12 ? "PM" : "AM";
-  const secPct = (now.getSeconds() / 59) * 100;
-  const colonBright = now.getSeconds() % 2 === 0;
+  const period = hour >= 12 ? "PM" : "AM";
+  const time = hh + ":" + mm;
   const dateText = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 
-  return (
-    <div className="flex h-full flex-col justify-between">
-      <div className="flex items-center justify-between text-[10px] font-medium text-[var(--atmos-text-secondary)]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--atmos-accent)]" />
-          {styleMode === "minimal" ? "Time" : dateText}
-        </span>
-        {styleMode === "12h" && (
-          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--atmos-highlight)]">
-            {period}
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-baseline gap-0.5 font-mono text-[32px] leading-none font-semibold tracking-tight tabular-nums text-white">
-        {styleMode === "macos-lock" ? (
-          <div className="w-full text-center font-sans text-[40px] leading-none font-extralight tracking-[-0.04em] text-white/95 drop-shadow-[0_4px_16px_rgba(0,0,0,0.4)]">
-            {hh}:{mm}
-          </div>
-        ) : (
-          <>
-            <span>{hh}</span>
-            <span className={colonBright ? "opacity-100" : "opacity-35"}>:</span>
-            <span>{mm}</span>
-            {styleMode === "seconds" && (
-              <span className="ml-1 text-[16px] text-[var(--atmos-highlight)]">:{ss}</span>
-            )}
-          </>
-        )}
-      </div>
-
-      {styleMode !== "minimal" && (
-        <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
-          <div
-            style={{ width: `${secPct.toFixed(1)}%` }}
-            className="h-full rounded-full bg-gradient-to-r from-[var(--atmos-accent)] to-[var(--atmos-highlight)] transition-[width] duration-300"
-          />
+  if (styleMode === "world") {
+    const zones = [
+      { name: "Mumbai", zone: "Asia/Kolkata" },
+      { name: "London", zone: "Europe/London" },
+      { name: "New York", zone: "America/New_York" },
+      { name: "Tokyo", zone: "Asia/Tokyo" },
+    ];
+    return (
+      <div className="flex h-full flex-col justify-between">
+        <div className="flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--atmos-text-secondary)]">Chronos · World</span><span className="text-[9px] text-white/40">{dateText}</span></div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+          {zones.map((zone) => <div key={zone.zone} className="min-w-0"><div className="text-[9px] uppercase tracking-wider text-white/50">{zone.name}</div><div className="font-mono text-[19px] font-medium tabular-nums text-white">{new Intl.DateTimeFormat([], { timeZone: zone.zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(now)}</div></div>)}
         </div>
-      )}
+      </div>
+    );
+  }
+
+  if (styleMode === "analog") {
+    const seconds = now.getSeconds();
+    const minutes = now.getMinutes() + seconds / 60;
+    const hours = (hour % 12) + minutes / 60;
+    return (
+      <div className="flex h-full items-center justify-center gap-4">
+        <div className="relative aspect-square h-[min(100%,110px)] rounded-full border border-white/20 bg-[radial-gradient(circle_at_35%_25%,rgba(255,255,255,.15),rgba(255,255,255,.025)_65%)] shadow-[inset_0_0_28px_rgba(255,255,255,.05),0_12px_28px_rgba(0,0,0,.22)]">
+          {Array.from({ length: 12 }, (_, index) => <span key={index} className="absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-white/55" style={{ transform: "rotate(" + (index * 30) + "deg) translateY(-45px)" }} />)}
+          <span className="absolute left-1/2 top-1/2 h-[27px] w-[3px] -translate-x-1/2 -translate-y-full origin-bottom rounded-full bg-white" style={{ transform: "translate(-50%, -100%) rotate(" + (hours * 30) + "deg)" }} />
+          <span className="absolute left-1/2 top-1/2 h-[38px] w-[2px] -translate-x-1/2 -translate-y-full origin-bottom rounded-full bg-[var(--atmos-highlight)]" style={{ transform: "translate(-50%, -100%) rotate(" + (minutes * 6) + "deg)" }} />
+          <span className="absolute left-1/2 top-1/2 h-[41px] w-px -translate-x-1/2 -translate-y-full origin-bottom bg-white/40" style={{ transform: "translate(-50%, -100%) rotate(" + (seconds * 6) + "deg)" }} />
+          <span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,.55)]" />
+        </div>
+        <div className="min-w-0"><div className="font-mono text-[20px] tabular-nums text-white">{time}</div><div className="text-[10px] text-white/55">{dateText}</div></div>
+      </div>
+    );
+  }
+
+  if (styleMode === "orbital") {
+    const secondsAngle = now.getSeconds() * 6;
+    const minuteAngle = (now.getMinutes() + now.getSeconds() / 60) * 6;
+    const hourAngle = ((hour % 12) + now.getMinutes() / 60) * 30;
+    const angles = [hourAngle, minuteAngle, secondsAngle];
+    return (
+      <div className="flex h-full items-center justify-center gap-4">
+        <div className="relative flex aspect-square h-[104px] items-center justify-center">
+          {[0, 1, 2].map((ring) => <div key={ring} className="absolute rounded-full border border-white/15" style={{ inset: (ring * 11) + "px", transform: "rotate(" + angles[ring] + "deg)" }}><span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: ring === 2 ? "var(--atmos-highlight)" : "white", boxShadow: "0 0 10px var(--atmos-accent)" }} /></div>)}
+          <div className="font-mono text-[15px] font-semibold tabular-nums text-white">{time}</div>
+        </div>
+        <div className="text-[10px] leading-relaxed text-white/55">{dateText}<br />LOCAL TIME</div>
+      </div>
+    );
+  }
+
+  if (styleMode === "editorial") {
+    return <div className="flex h-full flex-col justify-center"><div className="font-sans text-[44px] font-extralight leading-none tracking-[-0.075em] tabular-nums text-white">{time}</div><div className="mt-2 flex items-center justify-between text-[10px] uppercase tracking-[0.2em] text-white/55"><span>{now.toLocaleDateString([], { weekday: "long" })}</span><span>{now.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}</span></div></div>;
+  }
+
+  if (styleMode === "flip") {
+    return <div className="flex h-full flex-col justify-between"><div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-white/55"><span>Chronos · Flip</span><span>{dateText}</span></div><div className="flex items-center justify-center gap-1.5 font-mono text-[34px] font-semibold tabular-nums text-white">{[hh, mm].map((part, index) => <span key={index} className="rounded-lg border border-white/10 bg-black/35 px-2.5 py-1 shadow-[0_6px_16px_rgba(0,0,0,.2)]">{part}</span>)}</div><div className="text-right text-[10px] font-medium tracking-widest text-[var(--atmos-highlight)]">{period}</div></div>;
+  }
+
+  const colonBright = now.getSeconds() % 2 === 0;
+  const secPct = (now.getSeconds() / 59) * 100;
+  return <div className="flex h-full flex-col justify-between">
+    <div className="flex items-center justify-between text-[10px] font-medium text-[var(--atmos-text-secondary)]"><span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[var(--atmos-accent)]" />{styleMode === "minimal" ? "Time" : dateText}</span>{(styleMode === "12h" || styleMode === "seconds") && <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--atmos-highlight)]">{period}</span>}</div>
+    <div className="flex items-baseline gap-0.5 font-mono text-[32px] leading-none font-semibold tracking-tight tabular-nums text-white">{styleMode === "macos-lock" ? <div className="w-full text-center font-sans text-[40px] leading-none font-extralight tracking-[-0.04em] text-white/95 drop-shadow-[0_4px_16px_rgba(0,0,0,0.4)]">{time}</div> : <><span>{hh}</span><span className={colonBright ? "opacity-100" : "opacity-35"}>:</span><span>{mm}</span>{styleMode === "seconds" && <span className="ml-1 text-[16px] text-[var(--atmos-highlight)]">:{ss}</span>}</>}</div>
+    {styleMode !== "minimal" && <div className="h-1 w-full overflow-hidden rounded-full bg-white/10"><div style={{ width: secPct.toFixed(1) + "%" }} className="h-full rounded-full bg-gradient-to-r from-[var(--atmos-accent)] to-[var(--atmos-highlight)] transition-[width] duration-300" /></div>}
+  </div>;
+}
+
+function WeatherWidgetContent({ city, suspended }: { city: string; suspended: boolean }) {
+  const [weather, setWeather] = useState<Awaited<ReturnType<typeof getWeatherForCity>>>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (suspended) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const result = await getWeatherForCity(city);
+        if (active) { setWeather(result); setError(null); }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Weather unavailable");
+      }
+    };
+    void refresh();
+    const id = window.setInterval(() => void refresh(), 15 * 60 * 1000);
+    return () => { active = false; window.clearInterval(id); };
+  }, [city, suspended]);
+  if (suspended) return <div className="text-[11px] text-white/45">Weather paused</div>;
+  if (!weather) return <div className="flex h-full flex-col justify-center gap-1"><span className="text-[10px] uppercase tracking-wider text-white/50">{city}</span><span className="text-[12px] text-white/65">{error ?? "Fetching local forecast…"}</span></div>;
+  return <div className="flex h-full flex-col justify-between">
+    <div className="flex items-center justify-between gap-2"><span className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">{weather.city}</span><span className="text-[9px] text-white/40">Open-Meteo</span></div>
+    <div className="flex items-center gap-3"><div className="text-[34px] leading-none">{weather.icon}</div><div><div className="font-mono text-[27px] font-semibold tabular-nums text-white">{Math.round(weather.temperature)}°</div><div className="text-[10px] text-white/55">{weather.label}</div></div></div>
+    <div className="flex gap-3 text-[10px] text-white/50"><span>Feels {Math.round(weather.apparent)}°</span><span>Wind {Math.round(weather.wind)} km/h</span><span>{Math.round(weather.humidity)}% RH</span></div>
+  </div>;
+}
+
+function CalendarAgendaContent({ styleMode }: { styleMode: string }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const first = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const mondayOffset = (first.getDay() + 6) % 7;
+  const days = Array.from({ length: 42 }, (_, index) => index - mondayOffset + 1);
+  return <div className="flex h-full flex-col">
+    <div className="mb-2 flex items-center justify-between"><span className="text-[12px] font-semibold text-white">{now.toLocaleDateString([], { month: "long", year: "numeric" })}</span><span className="text-[10px] text-white/50">{now.toLocaleDateString([], { weekday: "long", day: "numeric" })}</span></div>
+    <div className="mb-1 grid grid-cols-7 text-center text-[9px] uppercase text-white/35">{["M","T","W","T","F","S","S"].map((day,index)=><span key={day + index}>{day}</span>)}</div>
+    <div className="grid flex-1 grid-cols-7 grid-rows-6 gap-y-0.5 text-center text-[10px]">{days.map((day,index)=>{const inMonth=day>0&&day<=daysInMonth;const isToday=inMonth&&day===now.getDate();return <span key={index} className={cn("flex items-center justify-center rounded-full",isToday&&"bg-[var(--atmos-accent)] font-semibold text-white",inMonth&&!isToday?"text-white/75":"text-white/20")}>{inMonth?day:""}</span>;})}</div>
+    {styleMode !== "month" && <div className="mt-1 border-t border-white/10 pt-1 text-[9px] text-white/40">Local calendar · no connected events</div>}
+  </div>;
+}
+
+function SystemHudContent({ suspended, compact }: { suspended: boolean; compact: boolean }) {
+  const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
+  const [available, setAvailable] = useState(true);
+  useEffect(() => {
+    if (suspended) return;
+    let active = true;
+    const refresh = async () => {
+      try { const next = await getSystemMetrics(); if (active) { setMetrics(next); setAvailable(Boolean(next)); } }
+      catch { if (active) setAvailable(false); }
+    };
+    void refresh();
+    const id = window.setInterval(() => void refresh(), 2500);
+    return () => { active = false; window.clearInterval(id); };
+  }, [suspended]);
+  if (suspended) return <div className="text-[11px] text-white/45">System monitor paused</div>;
+  if (!available) return <div className="flex h-full items-center justify-center text-[11px] text-white/50">System telemetry requires the desktop runtime.</div>;
+  const cpu = metrics?.cpuUsagePercent ?? 0;
+  const memory = metrics?.totalMemoryBytes ? metrics.usedMemoryBytes / metrics.totalMemoryBytes * 100 : 0;
+  const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
+  return <div className="flex h-full flex-col justify-between">
+    <div className="flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">System telemetry</span><span className="text-[9px] text-white/35">{metrics?.coreCount ?? "—"} cores</span></div>
+    <div className="space-y-2">
+      <div><div className="mb-1 flex justify-between text-[10px]"><span className="text-white/65">CPU</span><span className="font-mono text-white">{metrics ? cpu.toFixed(0) + "%" : "—"}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[var(--atmos-highlight)] transition-[width] duration-500" style={{ width: cpu + "%" }} /></div></div>
+      <div><div className="mb-1 flex justify-between text-[10px]"><span className="text-white/65">Memory</span><span className="font-mono text-white">{metrics ? gb(metrics.usedMemoryBytes) + " / " + gb(metrics.totalMemoryBytes) + " GB" : "—"}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[var(--atmos-accent)] transition-[width] duration-500" style={{ width: memory + "%" }} /></div></div>
     </div>
-  );
+    {!compact && <div className="text-[9px] text-white/35">GPU load and temperature require a separate adapter-specific provider.</div>}
+  </div>;
 }
 
 function FocusTimerContent({ defaultMinutes }: { defaultMinutes: string | null }) {

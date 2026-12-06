@@ -146,7 +146,10 @@ export type WidgetKind =
   | "audio-waveform"
   | "scene-switcher"
   | "personal-quote"
-  | "lyrics-sync";
+  | "lyrics-sync"
+  | "weather"
+  | "calendar-agenda"
+  | "system-hud";
 
 export type LyricsAlignmentMode = "left" | "center" | "right";
 
@@ -339,6 +342,13 @@ export interface LicenseState {
   offlineGraceRemainingDays: number | null;
   lastValidatedAt: number | null;
   lastError: string | null;
+}
+
+export interface SystemMetrics {
+  cpuUsagePercent: number;
+  usedMemoryBytes: number;
+  totalMemoryBytes: number;
+  coreCount: number;
 }
 
 export interface AppSnapshot {
