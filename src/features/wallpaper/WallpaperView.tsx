@@ -128,6 +128,7 @@ export function WallpaperView() {
           motionBlurIntensity={settings.motionBlurIntensity}
           qualityProfile={settings.qualityProfile}
           depthEnabled={settings.wallpaperDepthEnabled}
+          motionDirection={settings.wallpaperMotionDirection}
         />
       ) : (
         snapshot.media.artworkDataUrl &&
