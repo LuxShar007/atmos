@@ -359,7 +359,6 @@ impl AppState {
                     | "default-cover"
                     | "moving-cover"
                     | "animated-cover"
-                    | "oil-paint"
                     | "crumpled-paper"
             ) {
                 guard.wallpaper_cover_style = cover_style;
