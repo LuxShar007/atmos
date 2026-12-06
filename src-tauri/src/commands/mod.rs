@@ -73,11 +73,11 @@ fn read_battery_status() -> BatteryStatus {
     let battery_saver = Some(status.SystemStatusFlag != 0);
 
     BatteryStatus {
-        battery_present: battery.battery_present,
-        battery_percent: battery.battery_percent,
-        ac_connected: battery.ac_connected,
-        charging: battery.charging,
-        battery_saver: battery.battery_saver,
+        battery_present,
+        battery_percent,
+        ac_connected,
+        charging,
+        battery_saver,
     }
 }
 
@@ -176,11 +176,11 @@ pub fn get_system_metrics() -> SystemMetrics {
         used_memory_bytes: system.used_memory(),
         total_memory_bytes: system.total_memory(),
         core_count: system.cpus().len(),
-        battery_present,
-        battery_percent,
-        ac_connected,
-        charging,
-        battery_saver,
+        battery_present: battery.battery_present,
+        battery_percent: battery.battery_percent,
+        ac_connected: battery.ac_connected,
+        charging: battery.charging,
+        battery_saver: battery.battery_saver,
         gpu_memory_used_bytes,
         gpu_memory_budget_bytes,
         gpu_adapter_name,
