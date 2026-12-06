@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, feat/atmos-visual-engine-2]
 
 concurrency:
   group: atmos-windows-ci-${{ github.event.pull_request.number || github.ref }}
