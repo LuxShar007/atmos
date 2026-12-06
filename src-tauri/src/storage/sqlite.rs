@@ -119,6 +119,10 @@ fn default_edge_light() -> String {
     "off".into()
 }
 
+fn default_motion_direction() -> String {
+    "auto".into()
+}
+
 fn default_cover_style() -> String {
     "none".into()
 }
@@ -196,6 +200,8 @@ pub struct AppSettings {
     pub wallpaper_monitor_index: Option<usize>,
     #[serde(default = "default_cover_style")]
     pub wallpaper_cover_style: String,
+    #[serde(default = "default_motion_direction")]
+    pub wallpaper_motion_direction: String,
     #[serde(default = "default_app_font")]
     pub app_font_family: String,
     #[serde(default)]
@@ -249,6 +255,7 @@ impl Default for AppSettings {
             companion_mini_dot: false,
             wallpaper_monitor_index: None,
             wallpaper_cover_style: default_cover_style(),
+            wallpaper_motion_direction: default_motion_direction(),
             app_font_family: default_app_font(),
             auto_edge_light_on_playback: false,
             wallpaper_showcase_mode: default_showcase_mode(),
@@ -298,6 +305,7 @@ pub struct AppSettingsPatch {
     pub companion_mini_dot: Option<bool>,
     pub wallpaper_monitor_index: Option<Option<usize>>,
     pub wallpaper_cover_style: Option<String>,
+    pub wallpaper_motion_direction: Option<String>,
     pub app_font_family: Option<String>,
     pub auto_edge_light_on_playback: Option<bool>,
     pub wallpaper_showcase_mode: Option<String>,
