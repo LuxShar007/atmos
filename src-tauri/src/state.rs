@@ -359,6 +359,11 @@ impl AppState {
                 guard.wallpaper_cover_style = cover_style;
             }
         }
+        if let Some(direction) = patch.wallpaper_motion_direction {
+            if matches!(direction.as_str(), "auto" | "left" | "right" | "up" | "down" | "diagonal") {
+                guard.wallpaper_motion_direction = direction;
+            }
+        }
         if let Some(font_family) = patch.app_font_family {
             if matches!(
                 font_family.as_str(),
