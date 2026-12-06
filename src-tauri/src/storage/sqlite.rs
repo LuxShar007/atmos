@@ -119,7 +119,7 @@ fn default_edge_light() -> String {
     "off".into()
 }
 
-fn default_motion_direction() -> String {
+fn default_wallpaper_accent_color() -> String {\n    "#8B5CF6".into()\n}\n\nfn default_lyrics_accent_color() -> String {\n    "#B8A9FF".into()\n}\n\nfn default_motion_direction() -> String {
     "auto".into()
 }
 
@@ -201,7 +201,7 @@ pub struct AppSettings {
     #[serde(default = "default_cover_style")]
     pub wallpaper_cover_style: String,
     #[serde(default = "default_motion_direction")]
-    pub wallpaper_motion_direction: String,
+    pub wallpaper_motion_direction: String,\n    #[serde(default = "default_wallpaper_accent_color")]\n    pub wallpaper_accent_color: String,\n    #[serde(default = "default_lyrics_accent_color")]\n    pub lyrics_accent_color: String,
     #[serde(default = "default_app_font")]
     pub app_font_family: String,
     #[serde(default)]
@@ -255,7 +255,7 @@ impl Default for AppSettings {
             companion_mini_dot: false,
             wallpaper_monitor_index: None,
             wallpaper_cover_style: default_cover_style(),
-            wallpaper_motion_direction: default_motion_direction(),
+            wallpaper_motion_direction: default_motion_direction(),\n            wallpaper_accent_color: default_wallpaper_accent_color(),\n            lyrics_accent_color: default_lyrics_accent_color(),
             app_font_family: default_app_font(),
             auto_edge_light_on_playback: false,
             wallpaper_showcase_mode: default_showcase_mode(),
@@ -305,7 +305,7 @@ pub struct AppSettingsPatch {
     pub companion_mini_dot: Option<bool>,
     pub wallpaper_monitor_index: Option<Option<usize>>,
     pub wallpaper_cover_style: Option<String>,
-    pub wallpaper_motion_direction: Option<String>,
+    pub wallpaper_motion_direction: Option<String>,\n    pub wallpaper_accent_color: Option<String>,\n    pub lyrics_accent_color: Option<String>,
     pub app_font_family: Option<String>,
     pub auto_edge_light_on_playback: Option<bool>,
     pub wallpaper_showcase_mode: Option<String>,
