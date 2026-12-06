@@ -843,6 +843,16 @@ export function WidgetsPage({
                   <option value="diagonal">Diagonal</option>
                 </select>
               </label>
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2.5 py-2 text-[11px] text-[var(--atmos-text-secondary)]">
+                <span>Wallpaper RGB tint</span>
+                <input
+                  type="color"
+                  aria-label="Wallpaper RGB tint"
+                  value={settings.wallpaperAccentColor ?? "#8B5CF6"}
+                  onChange={(event) => void onUpdateSettings({ wallpaperAccentColor: event.target.value.toUpperCase() })}
+                  className="h-8 w-8 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_18px_rgba(139,92,246,0.22)]"
+                />
+              </label>
             </div>
             {monitors.length > 0 && (
               <div className="flex items-center justify-between gap-2 pt-1">
