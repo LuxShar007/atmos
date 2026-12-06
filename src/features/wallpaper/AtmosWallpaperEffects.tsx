@@ -95,29 +95,27 @@ export function AtmosWallpaperEffects({
         const dt = Math.min(2, (timestamp - (lastFrame || timestamp - 33)) / 33);
         lastFrame = timestamp;
         context.clearRect(0, 0, width, height);
-        if (mode !== "focus") {
-          for (const dot of dots) {
-            dot.phase += 0.012 * dt;
-            dot.x += dot.vx * dt * (particleKind === "rain" ? 3 : 1);
-            dot.y += dot.vy * dt;
-            if (dot.y > height + 8) { dot.y = -8; dot.x = Math.random() * width; }
-            if (dot.x < -8) dot.x = width + 8;
-            if (dot.x > width + 8) dot.x = -8;
-            const alpha = dot.alpha * (particleKind === "fireflies" ? (0.35 + (Math.sin(dot.phase) + 1) * 0.32) : 1);
-            context.globalAlpha = alpha;
-            if (particleKind === "rain") {
-              context.strokeStyle = "rgba(205,220,255,.7)";
-              context.lineWidth = 0.7;
-              context.beginPath();
-              context.moveTo(dot.x, dot.y);
-              context.lineTo(dot.x - 2, dot.y - 7 - dot.radius * 2);
-              context.stroke();
-            } else {
-              context.fillStyle = particleKind === "fireflies" ? highlightHex : "rgba(226,230,255,.9)";
-              context.beginPath();
-              context.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
-              context.fill();
-            }
+        for (const dot of dots) {
+          dot.phase += 0.012 * dt;
+          dot.x += dot.vx * dt * (particleKind === "rain" ? 3 : 1);
+          dot.y += dot.vy * dt;
+          if (dot.y > height + 8) { dot.y = -8; dot.x = Math.random() * width; }
+          if (dot.x < -8) dot.x = width + 8;
+          if (dot.x > width + 8) dot.x = -8;
+          const alpha = dot.alpha * (particleKind === "fireflies" ? (0.35 + (Math.sin(dot.phase) + 1) * 0.32) : 1);
+          context.globalAlpha = alpha;
+          if (particleKind === "rain") {
+            context.strokeStyle = "rgba(205,220,255,.7)";
+            context.lineWidth = 0.7;
+            context.beginPath();
+            context.moveTo(dot.x, dot.y);
+            context.lineTo(dot.x - 2, dot.y - 7 - dot.radius * 2);
+            context.stroke();
+          } else {
+            context.fillStyle = particleKind === "fireflies" ? highlightHex : "rgba(226,230,255,.9)";
+            context.beginPath();
+            context.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
+            context.fill();
           }
         }
         context.globalAlpha = 1;
@@ -144,7 +142,7 @@ export function AtmosWallpaperEffects({
   const modeOverlay = mode === "night" ? "rgba(5,7,18,.16)" : mode === "focus" ? "rgba(5,8,18,.035)" : "transparent";
   const effectiveCinema = cinematic || mode === "cinema";
   return (
-    <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" style={{ ["--atmos-aura-accent" as string]: accentHex, ["--atmos-aura-highlight" as string]: highlightHex } as React.CSSProperties}>
+    <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" style={{ ["--atmos-aura-accent" as string]: accentHex, ["--atmos-aura-highlight" as string]: highlightHex }}>
       {aura && <div className={"absolute inset-[-4%] atmos-aura-layer" + (reducedMotion || suspended ? " atmos-aura-static" : "")} />}
       {effectiveCinema && <div className="absolute inset-0 atmos-cinema-vignette" />}
       {effectiveCinema && !reducedMotion && !suspended && <div className="absolute inset-[-25%] atmos-cinema-sweep" />}
