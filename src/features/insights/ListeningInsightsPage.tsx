@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Clock3, Disc3, History, RotateCcw, ShieldCheck } from "lucide-react";
+import { BarChart3, Clock3, Disc3, History, Pause, Play, RotateCcw, ShieldCheck } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
 import { SectionHeader } from "@/components/SectionHeader";
 import {
   clearListeningHistory,
+  isListeningTrackingEnabled,
   listeningHistoryEvent,
   readListeningHistory,
+  setListeningTrackingEnabled,
   type ListeningHistory,
 } from "@/lib/listeningIntelligence";
 import type { MediaState } from "@/types/contracts";
@@ -23,14 +25,18 @@ function formatTime(seconds: number) {
 export function ListeningInsightsPage({ media }: ListeningInsightsPageProps) {
   const [history, setHistory] = useState<ListeningHistory>(() => readListeningHistory());
   const [confirmClear, setConfirmClear] = useState(false);
+  const [trackingEnabled, setTrackingEnabled] = useState(() => isListeningTrackingEnabled());
 
   useEffect(() => {
     const refresh = () => setHistory(readListeningHistory());
+    const refreshTracking = () => setTrackingEnabled(isListeningTrackingEnabled());
     window.addEventListener(listeningHistoryEvent, refresh);
     window.addEventListener("storage", refresh);
+    window.addEventListener("atmos:listening-tracking-changed", refreshTracking);
     return () => {
       window.removeEventListener(listeningHistoryEvent, refresh);
       window.removeEventListener("storage", refresh);
+      window.removeEventListener("atmos:listening-tracking-changed", refreshTracking);
     };
   }, []);
 
@@ -78,15 +84,25 @@ export function ListeningInsightsPage({ media }: ListeningInsightsPageProps) {
         }
       />
 
-      <div className="flex items-start gap-3 rounded-2xl border border-[rgba(var(--atmos-accent-rgb),0.2)] bg-[rgba(var(--atmos-accent-rgb),0.055)] p-4">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--atmos-highlight)]" />
-        <div>
-          <div className="text-[12px] font-medium text-[var(--atmos-text-primary)]">Private by design</div>
-          <p className="mt-1 text-[11px] leading-relaxed text-[var(--atmos-text-secondary)]">
-            Listening history stays in this app's local storage on this device. It is not uploaded or synced.
-            Tracking runs only while a media session is playing. Clear history at any time.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(var(--atmos-accent-rgb),0.2)] bg-[rgba(var(--atmos-accent-rgb),0.055)] p-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--atmos-highlight)]" />
+          <div>
+            <div className="text-[12px] font-medium text-[var(--atmos-text-primary)]">Private by design</div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[var(--atmos-text-secondary)]">
+              Listening history stays in this app's local storage on this device. It is not uploaded or synced. Pause tracking whenever you want; clear history at any time.
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          aria-pressed={trackingEnabled}
+          onClick={() => setListeningTrackingEnabled(!trackingEnabled)}
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[10px] font-medium text-white transition-colors hover:bg-white/10"
+        >
+          {trackingEnabled ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+          {trackingEnabled ? "Pause tracking" : "Resume tracking"}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
