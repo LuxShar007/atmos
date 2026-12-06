@@ -166,6 +166,7 @@ export function useListeningTracker(media: MediaState | undefined) {
     media?.activeSession?.artist,
     media?.activeSession?.album,
     media?.activeSession?.playbackStatus,
+    media?.activeSession,
   ]);
 }
 
