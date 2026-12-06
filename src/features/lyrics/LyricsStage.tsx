@@ -21,6 +21,7 @@ interface LyricsStageProps {
   sizeScale: LyricsSizeScale;
   alignment: LyricsAlignment;
   reducedMotion: boolean;
+  motionBlurEnabled?: boolean;
   suspended?: boolean;
   fullscreen?: boolean;
   desktopOneByOne?: boolean;
@@ -48,6 +49,7 @@ export function LyricsStage({
   sizeScale,
   alignment,
   reducedMotion,
+  motionBlurEnabled = false,
   suspended = false,
   fullscreen = false,
   desktopOneByOne = false,
@@ -656,7 +658,11 @@ export function LyricsStage({
               key={activeLine.id}
               data-lyrics-drag-surface="true"
               style={{ fontSize: `clamp(${40 * safeScale}px, ${4 * safeScale}vw, ${52 * safeScale}px)` }}
-              className="text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]"
+              className={cn(
+                "text-[40px] leading-[1.18] font-bold tracking-[-0.03em] text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.55)] transition-all duration-500 sm:text-[52px]",
+                motionBlurEnabled && clockAnchor.playing && !reducedMotion &&
+                  (motionPreset === "lens-fisheye" ? "atmos-motion-blur-y" : "atmos-motion-blur-lyric-x"),
+              )}
             >
               {activeIndex >= 0 && activeLine.words.length > 0 ? (
                 <div className="relative">
@@ -854,6 +860,8 @@ export function LyricsStage({
               className={cn(
                 "font-semibold tracking-[-0.02em] select-text",
                 isActive ? SIZE_CLASSES[sizeScale].active : SIZE_CLASSES[sizeScale].inactive,
+                motionBlurEnabled && clockAnchor.playing && !reducedMotion && isActive &&
+                  (motionPreset === "lens-fisheye" ? "atmos-motion-blur-y" : "atmos-motion-blur-lyric-x"),
               )}
             >
               {isActive && parsed.synced ? (

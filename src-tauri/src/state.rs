@@ -216,6 +216,14 @@ impl AppState {
         if let Some(rm) = patch.reduced_motion {
             guard.reduced_motion = rm;
         }
+        if let Some(enabled) = patch.motion_blur_enabled {
+            guard.motion_blur_enabled = enabled;
+        }
+        if let Some(intensity) = patch.motion_blur_intensity {
+            if intensity.is_finite() {
+                guard.motion_blur_intensity = intensity.clamp(0.1, 1.0);
+            }
+        }
         if let Some(tray) = patch.minimize_to_tray {
             guard.minimize_to_tray = tray;
         }

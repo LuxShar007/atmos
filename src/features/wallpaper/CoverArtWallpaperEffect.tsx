@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
-import type { WallpaperCoverStyle } from "@/types/contracts";
+import type { QualityProfile, WallpaperCoverStyle } from "@/types/contracts";
 
 interface CoverArtWallpaperEffectProps {
   artworkDataUrl: string | null;
   styleMode: WallpaperCoverStyle;
   reducedMotion?: boolean;
   suspended?: boolean;
+  motionBlurEnabled?: boolean;
+  motionBlurIntensity?: number;
+  qualityProfile?: QualityProfile;
 }
 
 const VERT_SRC = `#version 300 es
@@ -29,6 +32,8 @@ uniform float u_time;
 uniform float u_bass;
 uniform float u_mid;
 uniform int u_mode; // 0=default-cover, 1=moving-cover, 2=animated-cover, 3=oil-paint, 4=crumpled-paper
+uniform float u_motionBlur;
+uniform int u_blurSamples;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -81,6 +86,26 @@ vec3 sampleBlurred(vec2 uv, float spread) {
   sum += texture(u_tex, clamp(uv + vec2(0.0, spread), 0.01, 0.99)).rgb * 0.18;
   sum += texture(u_tex, clamp(uv - vec2(0.0, spread), 0.01, 0.99)).rgb * 0.18;
   return sum;
+}
+
+// Symmetric shutter integration along the texture-space motion vector.
+// Samples the existing artwork texture; no history texture or extra framebuffer is allocated.
+vec3 sampleMotionBlur(vec2 uv, vec2 motionVector) {
+  if (u_motionBlur <= 0.001 || u_blurSamples <= 1) {
+    return texture(u_tex, clamp(uv, 0.002, 0.998)).rgb;
+  }
+  float halfSamples = float(u_blurSamples - 1) * 0.5;
+  vec3 accumulated = vec3(0.0);
+  float weightSum = 0.0;
+  for (int i = -3; i <= 3; i++) {
+    if (abs(float(i)) > halfSamples) continue;
+    float t = halfSamples > 0.0 ? float(i) / halfSamples : 0.0;
+    float weight = 1.0 - abs(t) * 0.16;
+    vec2 sampleUv = clamp(uv + motionVector * (0.5 * t), 0.002, 0.998);
+    accumulated += texture(u_tex, sampleUv).rgb * weight;
+    weightSum += weight;
+  }
+  return accumulated / max(weightSum, 0.001);
 }
 
 // Mode 3: True Structure-Aligned Kuwahara + 3D Impasto Relief Oil Painting
@@ -192,8 +217,12 @@ void main() {
     // 1: Gentle pan with the full cover kept inside the frame.
     // Motion is intentionally small so no edge of the source artwork is cropped.
     vec2 pan = vec2(sin(u_time * 0.18), cos(u_time * 0.14)) * 0.006;
+    vec2 panVelocity = vec2(
+      0.006 * 0.18 * cos(u_time * 0.18),
+      -0.006 * 0.14 * sin(u_time * 0.14)
+    );
     vec4 contained = fitContainUv(texUv - pan, u_res, u_imgSize, 0.96);
-    vec3 front = texture(u_tex, clamp(contained.xy, 0.002, 0.998)).rgb;
+    vec3 front = sampleMotionBlur(contained.xy, panVelocity * (u_motionBlur * 16.0));
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
     vec3 backdrop = vec3(0.018, 0.019, 0.029);
     outColor = vec4(mix(backdrop, front, mask), 1.0);
@@ -221,8 +250,9 @@ void main() {
 
     vec2 uvA = clamp(baseUv - tangent * (p0 * flowStrength), 0.002, 0.998);
     vec2 uvB = clamp(baseUv - tangent * (p1 * flowStrength), 0.002, 0.998);
-    vec3 colA = texture(u_tex, uvA).rgb;
-    vec3 colB = texture(u_tex, uvB).rgb;
+    vec2 flowVelocity = tangent * flowStrength * 4.0;
+    vec3 colA = sampleMotionBlur(uvA, flowVelocity * u_motionBlur);
+    vec3 colB = sampleMotionBlur(uvB, flowVelocity * u_motionBlur);
     vec3 alive = mix(colA, colB, blend);
 
     // Subtle iridescent ambient sheen sweep & vignette for depth
@@ -277,6 +307,9 @@ export function CoverArtWallpaperEffect({
   styleMode,
   reducedMotion = false,
   suspended = false,
+  motionBlurEnabled = true,
+  motionBlurIntensity = 0.65,
+  qualityProfile = "auto",
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
@@ -363,6 +396,8 @@ export function CoverArtWallpaperEffect({
     const uBass = gl.getUniformLocation(program, "u_bass");
     const uMid = gl.getUniformLocation(program, "u_mid");
     const uMode = gl.getUniformLocation(program, "u_mode");
+  const uMotionBlur = gl.getUniformLocation(program, "u_motionBlur");
+  const uBlurSamples = gl.getUniformLocation(program, "u_blurSamples");
 
     const resize = () => {
       const parent = canvas.parentElement;
@@ -418,6 +453,16 @@ export function CoverArtWallpaperEffect({
         gl.uniform1f(uBass, reducedMotion ? 0 : smoothBass);
         gl.uniform1f(uMid, reducedMotion ? 0 : smoothMid);
         gl.uniform1i(uMode, modeToInt(styleMode));
+        const blurStrength = motionBlurEnabled && !reducedMotion
+          ? Math.max(0.1, Math.min(1, motionBlurIntensity))
+          : 0;
+        const blurSamples = qualityProfile === "power-saver"
+          ? 3
+          : qualityProfile === "high-performance"
+            ? 7
+            : 5;
+        gl.uniform1f(uMotionBlur, blurStrength);
+        gl.uniform1i(uBlurSamples, blurSamples);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
@@ -448,7 +493,7 @@ export function CoverArtWallpaperEffect({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [artworkDataUrl, styleMode, reducedMotion, suspended]);
+  }, [artworkDataUrl, styleMode, reducedMotion, suspended, motionBlurEnabled, motionBlurIntensity, qualityProfile]);
 
   if (styleMode === "none" || !artworkDataUrl) {
     return null;

@@ -241,6 +241,8 @@ export interface AppSettings {
   targetFps: TargetFps;
   qualityProfile: QualityProfile;
   reducedMotion: boolean;
+  motionBlurEnabled: boolean;
+  motionBlurIntensity: number;
   minimizeToTray: boolean;
   companionVisible: boolean;
   companionAlwaysOnTop: boolean;

@@ -7,6 +7,7 @@ import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperE
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { MusicVideoShowcase } from "@/features/wallpaper/YouTubeVideoShowcase";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
+import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
@@ -84,6 +85,7 @@ export function WallpaperView() {
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#09090B] select-none">
+      <MotionBlurFilters intensity={settings.motionBlurIntensity} />
       {/* Full-Monitor GPU Shader & Particle Wallpaper */}
       <div className="pointer-events-none absolute inset-0">
         <SceneCanvas
@@ -107,6 +109,9 @@ export function WallpaperView() {
           styleMode={settings.wallpaperCoverStyle}
           reducedMotion={settings.reducedMotion}
           suspended={suspended}
+          motionBlurEnabled={settings.motionBlurEnabled}
+          motionBlurIntensity={settings.motionBlurIntensity}
+          qualityProfile={settings.qualityProfile}
         />
       ) : (
         snapshot.media.artworkDataUrl &&
@@ -215,11 +220,12 @@ export function WallpaperView() {
                   maxWidth: "calc(100vw - 40px)",
                   height: `${widget.height}px`,
                 }}
-                className={
+                className={[
                   settings.wallpaperEditMode
                     ? "pointer-events-auto cursor-grab active:cursor-grabbing rounded-2xl ring-2 ring-[var(--atmos-accent)]"
-                    : "pointer-events-auto"
-                }
+                    : "pointer-events-auto",
+                  settings.motionBlurEnabled && !settings.reducedMotion ? "atmos-motion-blur-ui-entry" : "",
+                ].filter(Boolean).join(" ")}
               >
                 <WidgetRenderer
                   widget={widget}
@@ -291,6 +297,7 @@ export function WallpaperView() {
             suspended={suspended}
             fullscreen
             desktopOneByOne
+            motionBlurEnabled={settings.motionBlurEnabled}
           />
         </motion.div>
       )}
@@ -339,7 +346,7 @@ export function WallpaperView() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={settings.reducedMotion ? undefined : { opacity: 0, y: -12, scale: 0.96 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="atmos-glass pointer-events-none fixed top-7 right-8 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3"
+            className={`atmos-glass pointer-events-none fixed top-7 right-8 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3 ${settings.motionBlurEnabled && !settings.reducedMotion ? "atmos-motion-blur-ui-entry" : ""}`}
           >
             {snapshot.media.artworkDataUrl ? (
               <img

@@ -67,6 +67,14 @@ fn default_lyrics_motion() -> String {
     "fluid-focus".into()
 }
 
+fn default_motion_blur_enabled() -> bool {
+    true
+}
+
+fn default_motion_blur_intensity() -> f64 {
+    0.65
+}
+
 fn default_star_node_spacing() -> f64 {
     1.0
 }
@@ -106,6 +114,10 @@ pub struct AppSettings {
     #[serde(default)]
     pub quality_profile: QualityProfile,
     pub reduced_motion: bool,
+    #[serde(default = "default_motion_blur_enabled")]
+    pub motion_blur_enabled: bool,
+    #[serde(default = "default_motion_blur_intensity")]
+    pub motion_blur_intensity: f64,
     pub minimize_to_tray: bool,
     pub companion_visible: bool,
     pub companion_always_on_top: bool,
@@ -164,6 +176,8 @@ impl Default for AppSettings {
             target_fps: 60,
             quality_profile: QualityProfile::Auto,
             reduced_motion: false,
+            motion_blur_enabled: default_motion_blur_enabled(),
+            motion_blur_intensity: default_motion_blur_intensity(),
             minimize_to_tray: true,
             companion_visible: true,
             companion_always_on_top: true,
@@ -203,6 +217,8 @@ pub struct AppSettingsPatch {
     pub target_fps: Option<u16>,
     pub quality_profile: Option<QualityProfile>,
     pub reduced_motion: Option<bool>,
+    pub motion_blur_enabled: Option<bool>,
+    pub motion_blur_intensity: Option<f64>,
     pub minimize_to_tray: Option<bool>,
     pub companion_visible: Option<bool>,
     pub companion_always_on_top: Option<bool>,

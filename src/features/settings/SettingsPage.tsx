@@ -132,6 +132,27 @@ export function SettingsPage({
             onChange={(reducedMotion) => void onUpdateSettings({ reducedMotion })}
           />
 
+          <div className="space-y-2 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] p-3">
+            <ToggleSwitch
+              label="Motion Blur · Wallpaper, Interface & Lyrics"
+              checked={settings.motionBlurEnabled}
+              onChange={(motionBlurEnabled) => void onUpdateSettings({ motionBlurEnabled })}
+            />
+            <p className="text-[11px] leading-relaxed text-[var(--atmos-text-secondary)]">
+              Directional shutter blur for moving wallpaper and lyric motion, plus short UI transition blur.
+              Uses fewer GPU samples in Power Saver and is paused with Reduced Motion.
+            </p>
+            <SliderControl
+              label="Motion Blur Strength"
+              value={settings.motionBlurIntensity}
+              min={0.1}
+              max={1}
+              step={0.05}
+              valueLabel={`${Math.round(settings.motionBlurIntensity * 100)}%`}
+              onChange={(motionBlurIntensity) => void onUpdateSettings({ motionBlurIntensity })}
+            />
+          </div>
+
           <ToggleSwitch
             label="Auto Listening Mode on Playback"
             checked={settings.autoModeOnPlayback}

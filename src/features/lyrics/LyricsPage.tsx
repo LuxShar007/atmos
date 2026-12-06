@@ -671,6 +671,7 @@ export function LyricsPage({
               sizeScale={sizeScale}
               alignment={alignment}
               reducedMotion={settings.reducedMotion}
+              motionBlurEnabled={settings.motionBlurEnabled}
               suspended={windowSuspended}
             />
           ) : (
@@ -881,6 +882,7 @@ export function LyricsPage({
                 alignment={alignment}
                 desktopOneByOne
                 reducedMotion={settings.reducedMotion}
+                motionBlurEnabled={settings.motionBlurEnabled}
                 suspended={windowSuspended}
                 fullscreen
               />
