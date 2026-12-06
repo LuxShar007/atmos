@@ -98,7 +98,7 @@ vec3 sampleMotionBlur(vec2 uv, vec2 motionVector) {
   float halfSamples = float(u_blurSamples - 1) * 0.5;
   vec3 accumulated = vec3(0.0);
   float weightSum = 0.0;
-  for (int i = -3; i <= 3; i++) {
+  for (int i = -4; i <= 4; i++) {
     if (abs(float(i)) > halfSamples) continue;
     float t = halfSamples > 0.0 ? float(i) / halfSamples : 0.0;
     float weight = 1.0 - abs(t) * 0.16;
@@ -266,24 +266,35 @@ void main() {
     return;
   }
 
+  // Oil Paint and Crumpled Paper share the same Full-HD gallery composition:
+  // a softly moving, blurred edge-fill behind a sharp, aspect-correct full cover.
+  vec2 backdropUv = fitCoverUv(texUv, u_res, u_imgSize);
+  vec3 backdrop = sampleBlurred(backdropUv, 0.026);
+  backdrop = mix(backdrop, vec3(0.012, 0.014, 0.022), 0.22);
+  vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.94);
+  vec2 artUv = clamp(contained.xy, 0.002, 0.998);
+  float artMask = 1.0 - smoothstep(-0.003, 0.008, contained.z);
+
   if (u_mode == 3) {
-    // 3: Impasto Oil Painting (matching gallery painterly swirl + thick 3D ridges)
-    vec2 covUv = fitCoverUv((texUv - 0.5) * 0.96 + 0.5, u_res, u_imgSize);
-    vec3 oil = renderOilPaint(covUv, px);
-    float vig = 1.0 - smoothstep(0.48, 0.98, length(v_uv - 0.5)) * 0.28;
-    outColor = vec4(oil * vig, 0.96);
+    // 3: Impasto Oil Painting on a contained gallery canvas.
+    vec3 oil = renderOilPaint(artUv, px);
+    float vig = 1.0 - smoothstep(0.48, 0.98, length((artUv - 0.5) * 1.3)) * 0.22;
+    vec3 gallery = mix(backdrop, oil * vig, artMask);
+    float rim = (1.0 - smoothstep(0.0, 0.006, abs(contained.z))) * artMask * 0.16;
+    outColor = vec4(gallery + vec3(1.0) * rim, 1.0);
     return;
   }
 
-  // 4: Crumpled tactile art paper
-  vec2 covUv = fitCoverUv(texUv, u_res, u_imgSize);
+  // 4: Crumpled tactile art paper, retaining the complete source artwork.
   float crease1 = noise(v_uv * vec2(7.0, 5.0));
   float crease2 = noise(v_uv * vec2(15.0, 13.0) + 4.2);
   vec2 distort = vec2(crease1 - 0.5, crease2 - 0.5) * 0.018;
-  vec3 base = texture(u_tex, clamp(covUv + distort, 0.002, 0.998)).rgb;
+  vec3 base = texture(u_tex, clamp(artUv + distort, 0.002, 0.998)).rgb;
   float fold = abs(crease1 - 0.5) * 2.0;
   float paperShade = 0.85 + fold * 0.28 - (crease2 - 0.5) * 0.14;
-  outColor = vec4(clamp(base * paperShade, 0.0, 1.0), 0.9);
+  vec3 paper = clamp(base * paperShade, 0.0, 1.0);
+  float paperRim = (1.0 - smoothstep(0.0, 0.008, abs(contained.z))) * artMask * 0.12;
+  outColor = vec4(mix(backdrop, paper, artMask) + vec3(1.0) * paperRim, 1.0);
 }`;
 
 function modeToInt(mode: WallpaperCoverStyle): number {
@@ -406,13 +417,11 @@ export function CoverArtWallpaperEffect({
       const w = parent?.clientWidth || window.innerWidth || 1280;
       const h = parent?.clientHeight || window.innerHeight || 720;
       const deviceDpr = window.devicePixelRatio || 1;
-      // Animated modes can use a 4K backing-store edge. Oil Paint targets a
-      // crisp 1920x1080 reference surface to avoid the old 1440px-wide cap.
-      const pixelBudgetDpr = 3840 / Math.max(1, w, h);
+      // Render every cover mode on a Full-HD reference surface. The browser
+      // composites it at native display size; this avoids 4K overdraw and keeps
+      // the shader's pixel workload predictable on laptop GPUs.
       const fullHdDpr = Math.min(1920 / Math.max(1, w), 1080 / Math.max(1, h));
-      const dpr = styleMode === "oil-paint"
-        ? Math.min(deviceDpr, pixelBudgetDpr, fullHdDpr)
-        : Math.min(deviceDpr, 2.0, pixelBudgetDpr);
+      const dpr = Math.max(0.5, Math.min(deviceDpr, fullHdDpr));
       canvas.width = Math.max(1, Math.floor(w * dpr));
       canvas.height = Math.max(1, Math.floor(h * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -461,8 +470,8 @@ export function CoverArtWallpaperEffect({
         const blurSamples = qualityProfile === "power-saver"
           ? 3
           : qualityProfile === "high-performance"
-            ? 7
-            : 5;
+            ? 9
+            : 7;
         gl.uniform1f(uMotionBlur, blurStrength);
         gl.uniform1i(uBlurSamples, blurSamples);
 
