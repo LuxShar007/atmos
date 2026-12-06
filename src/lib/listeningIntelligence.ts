@@ -1,8 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MediaState } from "@/types/contracts";
 
 const STORAGE_KEY = "atmos.listening-intelligence.v1";
 const UPDATED_EVENT = "atmos:listening-history-updated";
+const TRACKING_KEY = "atmos.listening-intelligence.enabled";
+const TRACKING_EVENT = "atmos:listening-tracking-changed";
 
 export interface ListeningTrack {
   key: string;
@@ -56,7 +58,7 @@ function addListeningTime(track: MediaState["activeSession"], seconds: number) {
   const history = readListeningHistory();
   const existing = history.tracks.find((item) => item.key === key);
   const now = new Date();
-  const dayKey = now.toISOString().slice(0, 10);
+  const dayKey = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
   const day = history.days.find((item) => item.date === dayKey);
   if (existing) {
     existing.seconds += seconds;
@@ -79,10 +81,35 @@ function addListeningTime(track: MediaState["activeSession"], seconds: number) {
   writeListeningHistory(history);
 }
 
+export function isListeningTrackingEnabled() {
+  try {
+    return window.localStorage.getItem(TRACKING_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+export function setListeningTrackingEnabled(enabled: boolean) {
+  try {
+    window.localStorage.setItem(TRACKING_KEY, String(enabled));
+  } catch {
+    // Keep the UI responsive even when storage is unavailable.
+  }
+  window.dispatchEvent(new CustomEvent(TRACKING_EVENT));
+}
+
 export function useListeningTracker(media: MediaState | undefined) {
   const countedTrackRef = useRef<string | null>(null);
+  const [trackingEnabled, setTrackingEnabled] = useState(() => isListeningTrackingEnabled());
 
   useEffect(() => {
+    const update = () => setTrackingEnabled(isListeningTrackingEnabled());
+    window.addEventListener(TRACKING_EVENT, update);
+    return () => window.removeEventListener(TRACKING_EVENT, update);
+  }, []);
+
+  useEffect(() => {
+    if (!trackingEnabled) return;
     const session = media?.activeSession;
     if (!session || media?.activeSession?.playbackStatus !== "playing") return;
 
@@ -124,6 +151,7 @@ export function useListeningTracker(media: MediaState | undefined) {
       if (elapsed > 0 && elapsed < 30) addListeningTime(session, elapsed);
     };
   }, [
+    trackingEnabled,
     media?.activeSession?.sessionId,
     media?.activeSession?.appId,
     media?.activeSession?.title,
