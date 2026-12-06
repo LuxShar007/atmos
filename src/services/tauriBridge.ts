@@ -748,6 +748,8 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     targetFps: 60,
     qualityProfile: "auto",
     reducedMotion: false,
+    motionBlurEnabled: true,
+    motionBlurIntensity: 0.65,
     minimizeToTray: true,
     companionVisible: false,
     companionAlwaysOnTop: true,
