@@ -206,14 +206,16 @@ export function CompanionView() {
         whileHover={reducedMotion ? undefined : { scale: isMiniDot ? 1.25 : 1.07 }}
         whileTap={reducedMotion ? undefined : { scale: 0.94 }}
         transition={{ type: "spring", stiffness: 360, damping: 24 }}
-        className="relative flex cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/[0.04] shadow-[0_14px_34px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,255,255,0.55)] backdrop-blur-xl"
+        className="group/orb relative isolate flex cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/45 bg-gradient-to-br from-white/[0.22] via-white/[0.055] to-slate-950/35 shadow-[0_18px_48px_rgba(0,0,0,0.48),inset_0_1.5px_2px_rgba(255,255,255,0.78),inset_0_-8px_18px_rgba(0,0,0,0.18)] backdrop-blur-2xl backdrop-saturate-150 before:pointer-events-none before:absolute before:inset-[3px] before:rounded-full before:border before:border-white/20 before:content-[''] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:bg-[radial-gradient(ellipse_at_30%_12%,rgba(255,255,255,0.72),transparent_34%),radial-gradient(ellipse_at_76%_88%,rgba(145,120,255,0.22),transparent_48%)] after:opacity-80"
       >
+        <span aria-hidden="true" className="pointer-events-none absolute left-[18%] top-[10%] z-20 h-[22%] w-[46%] -rotate-[28deg] rounded-full bg-gradient-to-r from-white/70 via-white/25 to-transparent blur-[1px] opacity-80" />
+        <span aria-hidden="true" className="pointer-events-none absolute inset-[9%] z-[5] rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.14),transparent_62%)] shadow-[inset_0_0_22px_rgba(255,255,255,0.12)]" />
         {/* Thin Circular Playback Progress Ring */}
         {!isMiniDot && dur > 0 && (
           <svg
             viewBox="0 0 72 72"
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"
+            className="pointer-events-none absolute inset-0 z-30 h-full w-full -rotate-90"
           >
             <circle
               cx="36"
@@ -256,7 +258,7 @@ export function CompanionView() {
 
         {/* Subtle Center Glass Core Indicator */}
         {!isMiniDot && (
-          <span className="pointer-events-none absolute flex items-center justify-center">
+          <span className="pointer-events-none absolute z-40 flex items-center justify-center">
             {clickThrough ? (
               <Lock className="h-3.5 w-3.5 text-white/90 drop-shadow" />
             ) : isPlaying ? (
