@@ -839,6 +839,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     companionMiniDot: false,
     wallpaperMonitorIndex: null,
     wallpaperCoverStyle: "none",
+    wallpaperMotionDirection: "auto",
     appFontFamily: "sf-pro",
     autoEdgeLightOnPlayback: false,
     wallpaperShowcaseMode: "none",
