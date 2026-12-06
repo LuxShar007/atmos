@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock3, Sparkles } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
 import { isSceneUnlocked } from "@/lib/entitlements";
 import type { AppSnapshot, SceneId } from "@/types/contracts";
-import { getSessionRecipe } from "@/lib/smartSessions";
-
-const STORAGE_KEY = "atmos.smart-sessions.enabled";
+import {
+  getSessionRecipe,
+  isSmartSessionsEnabled,
+  setSmartSessionsEnabled,
+} from "@/lib/smartSessions";
 
 interface SmartSessionsCardProps {
   snapshot: AppSnapshot;
@@ -17,66 +19,33 @@ interface SmartSessionsCardProps {
   }) => void;
 }
 
-
-function readEnabled() {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
 export function SmartSessionsCard({
   snapshot,
   onSelectScene,
   onUpdateSceneOptions,
 }: SmartSessionsCardProps) {
-  const [enabled, setEnabled] = useState(readEnabled);
+  const [enabled, setEnabled] = useState(isSmartSessionsEnabled);
   const [now, setNow] = useState(() => new Date());
   const recipe = getSessionRecipe(snapshot, now);
-
-  const applyRecipe = useCallback(() => {
-    const next = getSessionRecipe(snapshot);
-    if (!isSceneUnlocked(snapshot, next.sceneId)) return;
-    const sceneChanged = snapshot.scene.activeSceneId !== next.sceneId;
-    const optionsChanged =
-      Math.abs(snapshot.scene.intensity - next.intensity) > 0.03 ||
-      Math.abs((snapshot.scene.speed ?? 1) - next.speed) > 0.03 ||
-      snapshot.scene.albumArtTint !== next.albumArtTint;
-    if (sceneChanged) onSelectScene(next.sceneId);
-    if (sceneChanged || optionsChanged) {
-      onUpdateSceneOptions({
-        intensity: next.intensity,
-        speed: next.speed,
-        albumArtTint: next.albumArtTint,
-      });
-    }
-  }, [snapshot, onSelectScene, onUpdateSceneOptions]);
 
   useEffect(() => {
     const clockInterval = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(clockInterval);
   }, []);
 
-  useEffect(() => {
-    if (!enabled) return;
-    // Defer the first application to an event-loop turn so React's effect does
-    // not synchronously trigger scene updates during the commit phase.
-    const initialApply = window.setTimeout(applyRecipe, 0);
-    const interval = window.setInterval(applyRecipe, 60_000);
-    return () => {
-      window.clearTimeout(initialApply);
-      window.clearInterval(interval);
-    };
-  }, [enabled, applyRecipe]);
-
   const toggle = () => {
     const next = !enabled;
     setEnabled(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, String(next));
-    } catch {
-      // Smart Sessions still works for this app session if storage is unavailable.
+    setSmartSessionsEnabled(next);
+    if (next && isSceneUnlocked(snapshot, recipe.sceneId)) {
+      if (snapshot.scene.activeSceneId !== recipe.sceneId) {
+        onSelectScene(recipe.sceneId);
+      }
+      onUpdateSceneOptions({
+        intensity: recipe.intensity,
+        speed: recipe.speed,
+        albumArtTint: recipe.albumArtTint,
+      });
     }
   };
 

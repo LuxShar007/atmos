@@ -912,9 +912,8 @@ pub fn toggle_lockscreen_internal(app: &AppHandle, visible: Option<bool>) -> Res
 }
 
 #[tauri::command]
-pub fn get_track_lyrics(
+pub async fn get_track_lyrics(
     app: AppHandle,
-    state: State<'_, AppState>,
     title: String,
     artist: String,
     album: Option<String>,
@@ -929,50 +928,62 @@ pub fn get_track_lyrics(
         };
     }
 
-    if let Some(cached) = state.store.load_lyrics(&track_key) {
-        return TrackLyricsLookupResult {
-            record: Some(cached),
-            message: None,
-        };
-    }
-
-    let app_lyrics_dir = app
-        .path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("atmos"))
-        .join("lyrics");
-    let search_dirs = default_music_search_dirs(app_lyrics_dir);
-    if let Some((raw_lrc, source)) = scan_local_lrc_for_track(&search_dirs, &title, &artist) {
-        if let Ok(saved) = state
-            .store
-            .save_lyrics(&track_key, &title, &artist, &raw_lrc, &source, 0)
-        {
+    {
+        let state = app.state::<AppState>();
+        if let Some(cached) = state.store.load_lyrics(&track_key) {
             return TrackLyricsLookupResult {
-                record: Some(saved),
+                record: Some(cached),
                 message: None,
+            };
+        }
+
+        let app_lyrics_dir = app
+            .path()
+            .app_data_dir()
+            .unwrap_or_else(|_| std::env::temp_dir().join("atmos"))
+            .join("lyrics");
+        let search_dirs = default_music_search_dirs(app_lyrics_dir);
+        if let Some((raw_lrc, source)) = scan_local_lrc_for_track(&search_dirs, &title, &artist) {
+            if let Ok(saved) = state
+                .store
+                .save_lyrics(&track_key, &title, &artist, &raw_lrc, &source, 0)
+            {
+                return TrackLyricsLookupResult {
+                    record: Some(saved),
+                    message: None,
+                };
+            }
+        }
+
+        let online_enabled = force_online.unwrap_or(false)
+            || state
+                .settings
+                .lock()
+                .map(|g| g.lyrics_online_lookup)
+                .unwrap_or(false);
+
+        if !online_enabled {
+            return TrackLyricsLookupResult {
+                record: None,
+                message: Some(
+                    "No local .lrc found in Music or Atmos library. Import .lrc or enable online lookup."
+                        .into(),
+                ),
             };
         }
     }
 
-    let online_enabled = force_online.unwrap_or(false)
-        || state
-            .settings
-            .lock()
-            .map(|g| g.lyrics_online_lookup)
-            .unwrap_or(false);
+    let title_req = title.clone();
+    let artist_req = artist.clone();
+    let album_req = album.clone();
+    let lookup_res = tauri::async_runtime::spawn_blocking(move || {
+        fetch_lrclib_opt_in(&title_req, &artist_req, album_req.as_deref(), duration_secs)
+    })
+    .await;
 
-    if !online_enabled {
-        return TrackLyricsLookupResult {
-            record: None,
-            message: Some(
-                "No local .lrc found in Music or Atmos library. Import .lrc or enable online lookup."
-                    .into(),
-            ),
-        };
-    }
-
-    match fetch_lrclib_opt_in(&title, &artist, album.as_deref(), duration_secs) {
-        Ok(Some((raw_lrc, source))) => match state
+    let state = app.state::<AppState>();
+    match lookup_res {
+        Ok(Ok(Some((raw_lrc, source)))) => match state
             .store
             .save_lyrics(&track_key, &title, &artist, &raw_lrc, source, 0)
         {
@@ -985,13 +996,17 @@ pub fn get_track_lyrics(
                 message: Some(e),
             },
         },
-        Ok(None) => TrackLyricsLookupResult {
+        Ok(Ok(None)) => TrackLyricsLookupResult {
             record: None,
             message: Some("No matching synced lyrics found on LRCLIB.".into()),
         },
-        Err(err) => TrackLyricsLookupResult {
+        Ok(Err(err)) => TrackLyricsLookupResult {
             record: None,
             message: Some(err),
+        },
+        Err(join_err) => TrackLyricsLookupResult {
+            record: None,
+            message: Some(format!("Lyrics lookup task failed: {join_err}")),
         },
     }
 }

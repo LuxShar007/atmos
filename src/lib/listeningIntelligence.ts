@@ -77,6 +77,9 @@ function addListeningTime(track: MediaState["activeSession"], seconds: number) {
   }
   if (day) day.seconds += seconds;
   else history.days.push({ date: dayKey, seconds });
+  history.tracks = history.tracks
+    .sort((a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt))
+    .slice(0, 500);
   history.days = history.days.sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
   writeListeningHistory(history);
 }
@@ -100,7 +103,12 @@ export function setListeningTrackingEnabled(enabled: boolean) {
 
 export function useListeningTracker(media: MediaState | undefined) {
   const countedTrackRef = useRef<string | null>(null);
+  const activeSessionRef = useRef<MediaState["activeSession"]>(media?.activeSession ?? null);
   const [trackingEnabled, setTrackingEnabled] = useState(() => isListeningTrackingEnabled());
+
+  useEffect(() => {
+    activeSessionRef.current = media?.activeSession ?? null;
+  }, [media?.activeSession]);
 
   useEffect(() => {
     const update = () => setTrackingEnabled(isListeningTrackingEnabled());
@@ -108,18 +116,26 @@ export function useListeningTracker(media: MediaState | undefined) {
     return () => window.removeEventListener(TRACKING_EVENT, update);
   }, []);
 
+  const sessionId = media?.activeSession?.sessionId ?? null;
+  const appId = media?.activeSession?.appId ?? "";
+  const title = media?.activeSession?.title ?? "";
+  const artist = media?.activeSession?.artist ?? "";
+  const album = media?.activeSession?.album ?? "";
+  const playbackStatus = media?.activeSession?.playbackStatus ?? null;
+
   useEffect(() => {
-    if (!trackingEnabled) return;
-    const session = media?.activeSession;
-    if (!session) return;
-    if (session.playbackStatus === "stopped" || session.playbackStatus === "closed") {
+    if (!trackingEnabled || !sessionId) return;
+    if (playbackStatus === "stopped" || playbackStatus === "closed") {
       countedTrackRef.current = null;
       return;
     }
-    if (session.playbackStatus !== "playing") return;
+    if (playbackStatus !== "playing") return;
 
-    const key = [session.appId, session.title, session.artist, session.album].join("::");
-    const playSessionKey = `${session.sessionId}::${key}`;
+    const sessionSnapshot = activeSessionRef.current;
+    if (!sessionSnapshot) return;
+
+    const key = [appId, title, artist, album].join("::");
+    const playSessionKey = `${sessionId}::${key}`;
     if (countedTrackRef.current !== playSessionKey) {
       countedTrackRef.current = playSessionKey;
       const history = readListeningHistory();
@@ -131,15 +147,18 @@ export function useListeningTracker(media: MediaState | undefined) {
       } else {
         history.tracks.push({
           key,
-          title: session.title || "Untitled",
-          artist: session.artist || "Unknown artist",
-          album: session.album || "",
-          appId: session.appId,
+          title: title || "Untitled",
+          artist: artist || "Unknown artist",
+          album: album || "",
+          appId,
           plays: 1,
           seconds: 0,
           lastPlayedAt: now,
         });
       }
+      history.tracks = history.tracks
+        .sort((a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt))
+        .slice(0, 500);
       writeListeningHistory(history);
     }
 
@@ -148,26 +167,17 @@ export function useListeningTracker(media: MediaState | undefined) {
       const now = Date.now();
       const elapsed = Math.max(1, Math.round((now - lastTick) / 1000));
       lastTick = now;
-      addListeningTime(session, elapsed);
+      addListeningTime(activeSessionRef.current ?? sessionSnapshot, elapsed);
     }, 15000);
 
     return () => {
       window.clearInterval(interval);
       const elapsed = Math.round((Date.now() - lastTick) / 1000);
       if (isListeningTrackingEnabled() && elapsed > 0 && elapsed < 30) {
-        addListeningTime(session, elapsed);
+        addListeningTime(activeSessionRef.current ?? sessionSnapshot, elapsed);
       }
     };
-  }, [
-    trackingEnabled,
-    media?.activeSession?.sessionId,
-    media?.activeSession?.appId,
-    media?.activeSession?.title,
-    media?.activeSession?.artist,
-    media?.activeSession?.album,
-    media?.activeSession?.playbackStatus,
-    media?.activeSession,
-  ]);
+  }, [trackingEnabled, sessionId, appId, title, artist, album, playbackStatus]);
 }
 
 export function clearListeningHistory() {

@@ -73,6 +73,9 @@ export function WallpaperView() {
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
+  const coverArtActive =
+    Boolean(settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none") &&
+    Boolean(snapshot.media.artworkDataUrl);
   const effectiveShowcase =
     settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
       ? settings.wallpaperShowcaseMode
@@ -113,7 +116,7 @@ export function WallpaperView() {
           highlightHex={activeTheme?.colors.highlight}
           paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
           pulseActive={pulse.status === "active"}
-          suspended={suspended}
+          suspended={suspended || coverArtActive}
         />
       </div>
 

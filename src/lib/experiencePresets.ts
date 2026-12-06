@@ -34,7 +34,7 @@ export interface AtmosExperiencePreset {
 const SCENE_IDS: readonly SceneId[] = ["drift", "still", "focus", "aurora", "pulse"];
 const PARTICLE_STYLES = ["dust", "snow", "rain", "fireflies", "stars"] as const;
 const EXPERIENCE_MODES = ["auto", "listening", "focus", "cinema", "night"] as const;
-const COVER_STYLES = ["none", "default-cover", "moving-cover", "animated-cover", "oil-paint", "crumpled-paper"] as const;
+const COVER_STYLES = ["none", "default-cover", "moving-cover", "animated-cover", "crumpled-paper"] as const;
 const EDGE_STYLES = ["off", "steady", "beat-orbit"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -96,6 +96,10 @@ export function parseExperiencePreset(raw: string): {
       typeof scene.albumArtTint !== "boolean") {
     return { valid: false, errors: ["The preset scene data is invalid."], preset: null };
   }
+  const normalizedCoverStyle =
+    settings.wallpaperCoverStyle === "oil-paint"
+      ? "default-cover"
+      : settings.wallpaperCoverStyle;
   if (typeof settings.wallpaperDepthEnabled !== "boolean" ||
       typeof settings.wallpaperAuraEnabled !== "boolean" ||
       typeof settings.wallpaperCinematicEnabled !== "boolean" ||
@@ -106,7 +110,7 @@ export function parseExperiencePreset(raw: string): {
       typeof settings.motionBlurIntensity !== "number" ||
       !PARTICLE_STYLES.includes(settings.wallpaperParticleStyle as (typeof PARTICLE_STYLES)[number]) ||
       !EXPERIENCE_MODES.includes(settings.desktopExperienceMode as (typeof EXPERIENCE_MODES)[number]) ||
-      !COVER_STYLES.includes(settings.wallpaperCoverStyle as (typeof COVER_STYLES)[number]) ||
+      !COVER_STYLES.includes(normalizedCoverStyle as (typeof COVER_STYLES)[number]) ||
       !EDGE_STYLES.includes(settings.screenEdgeLight as (typeof EDGE_STYLES)[number])) {
     return { valid: false, errors: ["The preset contains unsupported or incomplete effect settings."], preset: null };
   }
@@ -134,7 +138,7 @@ export function parseExperiencePreset(raw: string): {
       wallpaperParallaxIntensity: Math.max(0, Math.min(1, settings.wallpaperParallaxIntensity)),
       motionBlurEnabled: settings.motionBlurEnabled,
       motionBlurIntensity: Math.max(0.1, Math.min(1, settings.motionBlurIntensity)),
-      wallpaperCoverStyle: settings.wallpaperCoverStyle as AtmosExperienceSettings["wallpaperCoverStyle"],
+      wallpaperCoverStyle: normalizedCoverStyle as AtmosExperienceSettings["wallpaperCoverStyle"],
       screenEdgeLight: settings.screenEdgeLight as AtmosExperienceSettings["screenEdgeLight"],
     },
   };

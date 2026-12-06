@@ -891,7 +891,7 @@ mod tests {
         let store = SqliteStore::open_in_memory().expect("in-memory sqlite should open");
 
         let widgets = store.load_widgets();
-        assert_eq!(widgets.len(), 8);
+        assert_eq!(widgets.len(), 12);
 
         let modes = store.load_modes();
         assert_eq!(modes.len(), 5);
