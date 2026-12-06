@@ -841,10 +841,17 @@ impl SqliteStore {
 /// If full deserialization fails because one or more legacy/corrupted fields
 /// cannot parse, each valid key is merged individually onto `AppSettings::default()`
 /// so user preferences are preserved rather than wiped.
+fn normalize_settings(settings: &mut AppSettings) {
+    settings.target_fps = settings.target_fps.clamp(24, 240);
+    settings.companion_transparency = settings.companion_transparency.clamp(0.2, 1.0);
+    if settings.wallpaper_cover_style == "oil-paint" {
+        settings.wallpaper_cover_style = "default-cover".into();
+    }
+}
+
 pub fn merge_settings_json(raw: &str) -> AppSettings {
     if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(raw) {
-        parsed.target_fps = parsed.target_fps.clamp(24, 240);
-        parsed.companion_transparency = parsed.companion_transparency.clamp(0.2, 1.0);
+        normalize_settings(&mut parsed);
         return parsed;
     }
 
@@ -871,8 +878,7 @@ pub fn merge_settings_json(raw: &str) -> AppSettings {
 
     let mut result = serde_json::from_value::<AppSettings>(serde_json::Value::Object(merged))
         .unwrap_or_default();
-    result.target_fps = result.target_fps.clamp(24, 240);
-    result.companion_transparency = result.companion_transparency.clamp(0.2, 1.0);
+    normalize_settings(&mut result);
     result
 }
 
@@ -898,6 +904,12 @@ mod tests {
         let loaded = store.load_settings();
         assert_eq!(loaded.target_fps, 30);
         assert!(loaded.reduced_motion);
+    }
+
+    #[test]
+    fn migrates_retired_oil_paint_setting_to_full_bleed_fill() {
+        let settings = merge_settings_json(r#"{"wallpaperCoverStyle":"oil-paint"}"#);
+        assert_eq!(settings.wallpaper_cover_style, "default-cover");
     }
 
     #[test]
