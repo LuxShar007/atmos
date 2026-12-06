@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Activity,
+  BarChart3,
   AppWindow,
   Home,
   LayoutGrid,
@@ -35,6 +36,10 @@ const AtmospherePage = lazy(async () => {
   const m = await import("@/features/atmosphere/AtmospherePage");
   return { default: m.AtmospherePage };
 });
+const ListeningInsightsPage = lazy(async () => {
+  const module = await import("@/features/insights/ListeningInsightsPage");
+  return { default: module.ListeningInsightsPage };
+});
 const PulsePage = lazy(async () => {
   const m = await import("@/features/pulse/PulsePage");
   return { default: m.PulsePage };
@@ -68,6 +73,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { id: "home", label: "Home", icon: Home },
   { id: "atmosphere", label: "Atmosphere", icon: Sparkles },
   { id: "pulse", label: "Pulse", icon: Activity },
+  { id: "insights", label: "Insights", icon: BarChart3 },
   { id: "lyrics", label: "Lyrics", icon: Music2 },
   { id: "widgets", label: "Widgets", icon: LayoutGrid },
   { id: "studio", label: "Studio", icon: Palette },
@@ -418,6 +424,9 @@ export function MainApp() {
                 onControlMedia={(action) => void controlMedia(action)}
                 onTogglePulse={(enabled) => void togglePulse(enabled)}
               />
+            )}
+            {activeTab === "insights" && (
+              <ListeningInsightsPage media={snapshot.media} />
             )}
             {activeTab === "pulse" && (
               <PulsePage
