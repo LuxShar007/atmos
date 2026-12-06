@@ -58,6 +58,12 @@ pub struct AppState {
     pub should_exit: AtomicBool,
 }
 
+fn is_valid_hex_color(value: &str) -> bool {
+    value.len() == 7
+        && value.starts_with('#')
+        && value[1..].chars().all(|ch| ch.is_ascii_hexdigit())
+}
+
 impl AppState {
     pub fn new(
         store: SqliteStore,
@@ -362,6 +368,16 @@ impl AppState {
         if let Some(direction) = patch.wallpaper_motion_direction {
             if matches!(direction.as_str(), "auto" | "left" | "right" | "up" | "down" | "diagonal") {
                 guard.wallpaper_motion_direction = direction;
+            }
+        }
+        if let Some(color) = patch.wallpaper_accent_color {
+            if is_valid_hex_color(&color) {
+                guard.wallpaper_accent_color = color;
+            }
+        }
+        if let Some(color) = patch.lyrics_accent_color {
+            if is_valid_hex_color(&color) {
+                guard.lyrics_accent_color = color;
             }
         }
         if let Some(font_family) = patch.app_font_family {
