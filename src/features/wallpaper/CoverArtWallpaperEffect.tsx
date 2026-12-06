@@ -12,6 +12,7 @@ interface CoverArtWallpaperEffectProps {
   qualityProfile?: QualityProfile;
   depthEnabled?: boolean;
   motionDirection?: WallpaperMotionDirection;
+  accentColor?: string;
 }
 
 const VERT_SRC = `#version 300 es
@@ -37,6 +38,7 @@ uniform int u_mode; // 0=default-cover, 1=moving-cover, 2=animated-cover, 3=oil-
 uniform float u_motionBlur;
 uniform int u_blurSamples;
 uniform vec2 u_direction;
+uniform vec3 u_tint;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -210,7 +212,7 @@ void main() {
     vec2 boxUv = clamp(contained.xy, 0.002, 0.998);
     vec3 front = texture(u_tex, boxUv).rgb;
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
-    vec3 backdrop = vec3(0.018, 0.019, 0.029);
+    vec3 backdrop = mix(vec3(0.018, 0.019, 0.029), u_tint, 0.16);
     float rim = (1.0 - smoothstep(0.0, 0.004, abs(contained.z))) * 0.18;
     outColor = vec4(mix(backdrop, front, mask) + vec3(1.0) * rim, 1.0);
     return;
@@ -270,6 +272,7 @@ void main() {
   vec2 backdropUv = fitCoverUv(texUv, u_res, u_imgSize);
   vec3 backdrop = sampleBlurred(backdropUv, 0.026);
   backdrop = mix(backdrop, vec3(0.012, 0.014, 0.022), 0.22);
+  backdrop = mix(backdrop, u_tint, 0.14);
   vec4 contained = fitContainUv(texUv, u_res, u_imgSize, 0.94);
   vec2 artUv = clamp(contained.xy, 0.002, 0.998);
   float artMask = 1.0 - smoothstep(-0.003, 0.008, contained.z);
@@ -295,6 +298,13 @@ void main() {
   float paperRim = (1.0 - smoothstep(0.0, 0.008, abs(contained.z))) * artMask * 0.12;
   outColor = vec4(mix(backdrop, paper, artMask) + vec3(1.0) * paperRim, 1.0);
 }`;
+
+function hexToRgbNorm(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "").trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [0.545, 0.361, 0.965];
+  const value = Number.parseInt(clean, 16);
+  return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+}
 
 function modeToInt(mode: WallpaperCoverStyle): number {
   switch (mode) {
@@ -323,11 +333,13 @@ export function CoverArtWallpaperEffect({
   qualityProfile = "auto",
   depthEnabled = false,
   motionDirection = "auto",
+  accentColor = "#8B5CF6",
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
 
-  const directionVector = motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : motionDirection === "diagonal" ? [0.707, 0.707] : [0.707, 0.707];
+  const directionVector = motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : [0.707, 0.707];
+  const tintRgb = hexToRgbNorm(accentColor);
 
   useEffect(() => {
     if (styleMode === "none" || !artworkDataUrl) return;
@@ -414,6 +426,7 @@ export function CoverArtWallpaperEffect({
   const uMotionBlur = gl.getUniformLocation(program, "u_motionBlur");
   const uBlurSamples = gl.getUniformLocation(program, "u_blurSamples");
   const uDirection = gl.getUniformLocation(program, "u_direction");
+  const uTint = gl.getUniformLocation(program, "u_tint");
 
     const resize = () => {
       const parent = canvas.parentElement;
@@ -478,6 +491,7 @@ export function CoverArtWallpaperEffect({
         gl.uniform1f(uMotionBlur, blurStrength);
         gl.uniform1i(uBlurSamples, blurSamples);
         gl.uniform2f(uDirection, directionVector[0]!, directionVector[1]!);
+        gl.uniform3f(uTint, tintRgb[0], tintRgb[1], tintRgb[2]);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
@@ -508,7 +522,7 @@ export function CoverArtWallpaperEffect({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [artworkDataUrl, styleMode, reducedMotion, suspended, motionBlurEnabled, motionBlurIntensity, qualityProfile, motionDirection]);
+  }, [artworkDataUrl, styleMode, reducedMotion, suspended, motionBlurEnabled, motionBlurIntensity, qualityProfile, motionDirection, accentColor]);
 
   if (styleMode === "none" || !artworkDataUrl) {
     return null;
