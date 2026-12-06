@@ -7,6 +7,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { SmartSessionsCard } from "@/features/atmosphere/SmartSessionsCard";
 import { getSceneDescriptor, SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
 import { FREE_SCENES, isSceneUnlocked } from "@/lib/entitlements";
 import { isDesktopRuntime } from "@/services/tauriBridge";
@@ -257,6 +258,12 @@ export function AtmospherePage({
         </div>
       </GlassSurface>
 
+      <SmartSessionsCard
+        snapshot={snapshot}
+        onSelectScene={onSelectScene}
+        onUpdateSceneOptions={onUpdateSceneOptions}
+      />
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <GlassSurface className="lg:col-span-8 space-y-5 p-5">
           <div>
@@ -275,8 +282,11 @@ export function AtmospherePage({
                   <button
                     key={scene.id}
                     type="button"
-                    onClick={() => onSelectScene(scene.id)}
-                    className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
+                    disabled={!isSceneUnlocked(snapshot, scene.id)}
+                    onClick={() => {
+                      if (isSceneUnlocked(snapshot, scene.id)) onSelectScene(scene.id);
+                    }}
+                    className={`cursor-pointer rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                       selected
                         ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.16)]"
                         : "border-[var(--atmos-border-subtle)] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"
