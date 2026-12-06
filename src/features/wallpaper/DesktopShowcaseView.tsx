@@ -34,50 +34,38 @@ export function DesktopShowcaseView({
       {mode === "cover-art" && (
         <div
           data-render-target="1920x1080"
-          className="absolute inset-0 flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#09090B]"
+          className="absolute inset-0 h-full w-full overflow-hidden bg-[#09090B]"
         >
-          {media.artworkDataUrl && (
-            <>
-              {/* Full-frame ambient layer: fills the 16:9 stage without stretching the source. */}
+          {media.artworkDataUrl ? (
+            <motion.button
+              type="button"
+              aria-label="Expand album artwork"
+              onClick={() => setArtworkExpanded(true)}
+              initial={reducedMotion ? false : { opacity: 0, scale: 1.015 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: reducedMotion ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-auto absolute inset-0 h-full w-full cursor-zoom-in overflow-hidden"
+            >
               <img
                 src={media.artworkDataUrl}
-                alt=""
-                aria-hidden="true"
-                className="absolute inset-0 h-full w-full scale-110 object-cover opacity-65 blur-[48px]"
+                alt={session?.title ?? "Album artwork"}
+                draggable={false}
+                className="absolute inset-0 h-full w-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/30 to-black/75" />
-            </>
+            </motion.button>
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center text-[var(--atmos-highlight)]">
+              <Disc3 className="h-20 w-20 opacity-65" />
+            </div>
           )}
 
-          {/* Artwork remains sharp and aspect-correct inside the Full-HD composition. */}
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.965, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="relative flex h-full w-full items-center justify-center px-[6vw] pb-[8vh] pt-[4vh]"
-          >
-            {media.artworkDataUrl ? (
-              <button type="button" aria-label="Expand album artwork" onClick={() => setArtworkExpanded(true)} className="pointer-events-auto flex h-[78vh] w-[82vw] cursor-zoom-in items-center justify-center rounded-[28px] outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-                <img
-                  src={media.artworkDataUrl}
-                  alt={session?.title ?? "Album artwork"}
-                  draggable={false}
-                  className="h-full w-full object-contain drop-shadow-[0_32px_72px_rgba(0,0,0,0.72)]"
-                />
-              </button>
-            ) : (
-              <div className="flex h-[42vh] w-[42vh] max-h-[70vw] max-w-[70vw] items-center justify-center rounded-[2rem] border border-white/15 bg-white/[0.05] text-[var(--atmos-highlight)] shadow-2xl backdrop-blur-2xl">
-                <Disc3 className="h-20 w-20 opacity-65" />
-              </div>
-            )}
-          </motion.div>
-
-          <div className="absolute bottom-[4vh] left-1/2 z-10 w-[min(78vw,900px)] -translate-x-1/2 text-center">
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/10" />
+          <div className="pointer-events-none absolute bottom-[4vh] left-1/2 z-20 w-[min(78vw,900px)] -translate-x-1/2 text-center">
             <div className="truncate text-[clamp(18px,2vw,30px)] font-semibold tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.85)]">
               {session?.title ?? "No active media"}
             </div>
             {session?.artist && (
-              <div className="mt-1 truncate text-[clamp(12px,1.05vw,16px)] font-medium text-white/70 drop-shadow-lg">
+              <div className="mt-1 truncate text-[clamp(12px,1.05vw,16px)] font-medium text-white/80 drop-shadow-lg">
                 {session.artist}
               </div>
             )}
@@ -156,7 +144,7 @@ export function DesktopShowcaseView({
             transition={{ duration: reducedMotion ? 0 : 0.28 }}
             className="pointer-events-auto absolute inset-0 z-[80] flex cursor-zoom-out items-center justify-center overflow-hidden bg-[#050509]/80 p-[5vw] text-left backdrop-blur-2xl"
           >
-            <img src={media.artworkDataUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-[64px]" />
+            <img src={media.artworkDataUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(18,20,34,0.16),rgba(2,3,8,0.82))]" />
             <motion.img
               src={media.artworkDataUrl}
@@ -165,7 +153,7 @@ export function DesktopShowcaseView({
               initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: reducedMotion ? 0 : 0.42, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 max-h-[88vh] max-w-[88vw] rounded-[22px] object-contain shadow-[0_40px_120px_rgba(0,0,0,0.72)] ring-1 ring-white/20"
+              className="absolute inset-0 h-full w-full object-cover"
             />
             <span className="absolute right-7 top-7 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/90 shadow-xl backdrop-blur-xl">
               <X className="h-4 w-4" />
