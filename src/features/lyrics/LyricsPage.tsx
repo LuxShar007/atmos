@@ -245,9 +245,21 @@ export function LyricsPage({
       {/* Motion Choreography Presets */}
       <GlassSurface className="space-y-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[12px] font-semibold text-[var(--atmos-text-primary)]">
-            Motion Style
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-[12px] font-semibold text-[var(--atmos-text-primary)]">
+              Motion Style
+            </span>
+            <label className="flex items-center gap-2 text-[10px] font-medium text-[var(--atmos-text-secondary)]">
+              Lyrics RGB
+              <input
+                type="color"
+                aria-label="Lyrics RGB accent"
+                value={settings.lyricsAccentColor ?? "#B8A9FF"}
+                onChange={(event) => void onUpdateSettings({ lyricsAccentColor: event.target.value.toUpperCase() })}
+                className="h-7 w-7 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_16px_rgba(184,169,255,0.2)]"
+              />
+            </label>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {LYRICS_MOTION_PRESETS.map((preset) => {
               const active = motionPreset === preset.id;
