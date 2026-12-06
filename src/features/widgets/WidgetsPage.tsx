@@ -21,6 +21,7 @@ import type {
   ScreenEdgeLightMode,
   WallpaperCoverStyle,
   WallpaperShowcaseMode,
+  WallpaperMotionDirection,
   WidgetConfig,
   WidgetKind,
 } from "@/types/contracts";
@@ -794,7 +795,7 @@ export function WidgetsPage({
                 </span>
               </div>
               <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                Fit, Move and Alive preserve the full source cover instead of zoom-cropping it. Sharpness is limited by the artwork supplied by your music player.
+                Fit, Move and Flow keep the full artwork visible in a Full-HD gallery composition with softly blurred edge-fill. Sharpness depends on the artwork supplied by your music player.
               </p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
@@ -802,7 +803,7 @@ export function WidgetsPage({
                     { id: "none", label: "Off" },
                     { id: "default-cover", label: "Fit" },
                     { id: "moving-cover", label: "Move" },
-                    { id: "animated-cover", label: "Alive" },
+                    { id: "animated-cover", label: "Flow" },
                     { id: "oil-paint", label: "Oil Paint" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
@@ -826,6 +827,22 @@ export function WidgetsPage({
                   </button>
                 ))}
               </div>
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2.5 py-2 text-[11px] text-[var(--atmos-text-secondary)]">
+                <span>Cover motion direction</span>
+                <select
+                  aria-label="Cover motion direction"
+                  value={settings.wallpaperMotionDirection ?? "auto"}
+                  onChange={(event) => void onUpdateSettings({ wallpaperMotionDirection: event.target.value as WallpaperMotionDirection })}
+                  className="rounded-md border border-white/10 bg-black/50 px-2 py-1 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
+                >
+                  <option value="auto">Auto</option>
+                  <option value="left">Left</option>
+                  <option value="right">Right</option>
+                  <option value="up">Up</option>
+                  <option value="down">Down</option>
+                  <option value="diagonal">Diagonal</option>
+                </select>
+              </label>
             </div>
             {monitors.length > 0 && (
               <div className="flex items-center justify-between gap-2 pt-1">
