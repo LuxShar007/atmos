@@ -281,6 +281,8 @@ export interface AppSettings {
   wallpaperMonitorIndex: number | null;
   wallpaperCoverStyle: WallpaperCoverStyle;
   wallpaperMotionDirection: WallpaperMotionDirection;
+  wallpaperAccentColor: string;
+  lyricsAccentColor: string;
   appFontFamily: AppFontStyle;
   autoEdgeLightOnPlayback: boolean;
   wallpaperShowcaseMode: WallpaperShowcaseMode;
