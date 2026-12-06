@@ -1,0 +1,140 @@
+import { useEffect, useRef } from "react";
+import type { MediaState } from "@/types/contracts";
+
+const STORAGE_KEY = "atmos.listening-intelligence.v1";
+const UPDATED_EVENT = "atmos:listening-history-updated";
+
+export interface ListeningTrack {
+  key: string;
+  title: string;
+  artist: string;
+  album: string;
+  appId: string;
+  plays: number;
+  seconds: number;
+  lastPlayedAt: string;
+}
+
+export interface ListeningDay {
+  date: string;
+  seconds: number;
+}
+
+export interface ListeningHistory {
+  tracks: ListeningTrack[];
+  days: ListeningDay[];
+}
+
+const emptyHistory = (): ListeningHistory => ({ tracks: [], days: [] });
+
+export function readListeningHistory(): ListeningHistory {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return emptyHistory();
+    const parsed = JSON.parse(raw) as Partial<ListeningHistory>;
+    return {
+      tracks: Array.isArray(parsed.tracks) ? parsed.tracks : [],
+      days: Array.isArray(parsed.days) ? parsed.days : [],
+    };
+  } catch {
+    return emptyHistory();
+  }
+}
+
+function writeListeningHistory(history: ListeningHistory) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+    window.dispatchEvent(new CustomEvent(UPDATED_EVENT));
+  } catch {
+    // Storage may be unavailable or full; playback must never be interrupted.
+  }
+}
+
+function addListeningTime(track: MediaState["activeSession"], seconds: number) {
+  if (!track || seconds <= 0) return;
+  const key = [track.appId, track.title, track.artist, track.album].join("::");
+  const history = readListeningHistory();
+  const existing = history.tracks.find((item) => item.key === key);
+  const now = new Date();
+  const dayKey = now.toISOString().slice(0, 10);
+  const day = history.days.find((item) => item.date === dayKey);
+  if (existing) {
+    existing.seconds += seconds;
+    existing.lastPlayedAt = now.toISOString();
+  } else {
+    history.tracks.push({
+      key,
+      title: track.title || "Untitled",
+      artist: track.artist || "Unknown artist",
+      album: track.album || "",
+      appId: track.appId,
+      plays: 0,
+      seconds,
+      lastPlayedAt: now.toISOString(),
+    });
+  }
+  if (day) day.seconds += seconds;
+  else history.days.push({ date: dayKey, seconds });
+  history.days = history.days.sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
+  writeListeningHistory(history);
+}
+
+export function useListeningTracker(media: MediaState | undefined) {
+  const countedTrackRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const session = media?.activeSession;
+    if (!session || media?.activeSession?.playbackStatus !== "playing") return;
+
+    const key = [session.appId, session.title, session.artist, session.album].join("::");
+    if (countedTrackRef.current !== key) {
+      countedTrackRef.current = key;
+      const history = readListeningHistory();
+      const existing = history.tracks.find((item) => item.key === key);
+      const now = new Date().toISOString();
+      if (existing) {
+        existing.plays += 1;
+        existing.lastPlayedAt = now;
+      } else {
+        history.tracks.push({
+          key,
+          title: session.title || "Untitled",
+          artist: session.artist || "Unknown artist",
+          album: session.album || "",
+          appId: session.appId,
+          plays: 1,
+          seconds: 0,
+          lastPlayedAt: now,
+        });
+      }
+      writeListeningHistory(history);
+    }
+
+    let lastTick = Date.now();
+    const interval = window.setInterval(() => {
+      const now = Date.now();
+      const elapsed = Math.max(1, Math.round((now - lastTick) / 1000));
+      lastTick = now;
+      addListeningTime(session, elapsed);
+    }, 15000);
+
+    return () => {
+      window.clearInterval(interval);
+      const elapsed = Math.round((Date.now() - lastTick) / 1000);
+      if (elapsed > 0 && elapsed < 30) addListeningTime(session, elapsed);
+    };
+  }, [
+    media?.activeSession?.sessionId,
+    media?.activeSession?.appId,
+    media?.activeSession?.title,
+    media?.activeSession?.artist,
+    media?.activeSession?.album,
+    media?.activeSession?.playbackStatus,
+  ]);
+}
+
+export function clearListeningHistory() {
+  writeListeningHistory(emptyHistory());
+}
+
+export const listeningHistoryEvent = UPDATED_EVENT;
