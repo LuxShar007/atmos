@@ -712,14 +712,19 @@ function SystemHudContent({ suspended, compact }: { suspended: boolean; compact:
   if (!available) return <div className="flex h-full items-center justify-center text-[11px] text-white/50">System telemetry requires the desktop runtime.</div>;
   const cpu = metrics?.cpuUsagePercent ?? 0;
   const memory = metrics?.totalMemoryBytes ? metrics.usedMemoryBytes / metrics.totalMemoryBytes * 100 : 0;
+  const gpuBudget = metrics?.gpuMemoryBudgetBytes ?? 0;
+  const gpuUsed = metrics?.gpuMemoryUsedBytes ?? 0;
+  const gpuMemoryPercent = gpuBudget > 0 ? Math.max(0, Math.min(100, gpuUsed / gpuBudget * 100)) : 0;
+  const hasGpuMemory = gpuBudget > 0 && typeof metrics?.gpuMemoryUsedBytes === "number";
   const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
   return <div className="flex h-full flex-col justify-between">
-    <div className="flex items-center justify-between"><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">System telemetry</span><span className="text-[9px] text-white/35">{metrics?.coreCount ?? "—"} cores</span></div>
+    <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">System telemetry</span><span className="text-[9px] text-white/35">{metrics?.coreCount ?? "—"} cores</span></div>
     <div className="space-y-2">
       <div><div className="mb-1 flex justify-between text-[10px]"><span className="text-white/65">CPU</span><span className="font-mono text-white">{metrics ? cpu.toFixed(0) + "%" : "—"}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[var(--atmos-highlight)] transition-[width] duration-500" style={{ width: cpu + "%" }} /></div></div>
       <div><div className="mb-1 flex justify-between text-[10px]"><span className="text-white/65">Memory</span><span className="font-mono text-white">{metrics ? gb(metrics.usedMemoryBytes) + " / " + gb(metrics.totalMemoryBytes) + " GB" : "—"}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[var(--atmos-accent)] transition-[width] duration-500" style={{ width: memory + "%" }} /></div></div>
+      {!compact && <div><div className="mb-1 flex justify-between gap-2 text-[10px]"><span className="truncate text-white/65">Process VRAM · {metrics?.gpuAdapterName || "DXGI"}</span><span className="shrink-0 font-mono text-white">{hasGpuMemory ? gb(gpuUsed) + " / " + gb(gpuBudget) + " GB" : "—"}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[var(--atmos-accent)] to-[var(--atmos-highlight)] transition-[width] duration-500" style={{ width: gpuMemoryPercent + "%" }} /></div></div>}
     </div>
-    {!compact && <div className="text-[9px] text-white/35">GPU load and temperature require a separate adapter-specific provider.</div>}
+    {!compact && <div className="text-[8px] leading-tight text-white/35">Process-scoped DXGI VRAM budget · GPU load and temperature are not reported</div>}
   </div>;
 }
 

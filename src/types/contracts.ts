@@ -363,6 +363,9 @@ export interface SystemMetrics {
   acConnected: boolean | null;
   charging: boolean | null;
   batterySaver: boolean | null;
+  gpuMemoryUsedBytes: number | null;
+  gpuMemoryBudgetBytes: number | null;
+  gpuAdapterName: string | null;
 }
 
 export interface AppSnapshot {

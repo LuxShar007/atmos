@@ -27,6 +27,9 @@ pub struct SystemMetrics {
     pub ac_connected: Option<bool>,
     pub charging: Option<bool>,
     pub battery_saver: Option<bool>,
+    pub gpu_memory_used_bytes: Option<u64>,
+    pub gpu_memory_budget_bytes: Option<u64>,
+    pub gpu_adapter_name: Option<String>,
 }
 
 #[cfg(windows)]
@@ -68,6 +71,71 @@ fn read_battery_status() -> (Option<bool>, Option<u8>, Option<bool>, Option<bool
     (None, None, None, None, None)
 }
 
+#[cfg(windows)]
+fn read_gpu_memory_status() -> (Option<u64>, Option<u64>, Option<String>) {
+    use windows::core::Interface;
+    use windows::Win32::Graphics::Dxgi::{
+        CreateDXGIFactory1, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_QUERY_VIDEO_MEMORY_INFO,
+        IDXGIAdapter3, IDXGIFactory1,
+    };
+
+    let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else {
+        return (None, None, None);
+    };
+
+    let mut adapter_index = 0;
+    let mut best: Option<(u64, u64, String)> = None;
+    loop {
+        let Ok(adapter) = (unsafe { factory.EnumAdapters1(adapter_index) }) else {
+            break;
+        };
+        adapter_index += 1;
+
+        let Ok(description) = (unsafe { adapter.GetDesc1() }) else {
+            continue;
+        };
+        let Ok(adapter3) = adapter.cast::<IDXGIAdapter3>() else {
+            continue;
+        };
+
+        let mut info = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
+        if unsafe {
+            adapter3.QueryVideoMemoryInfo(
+                0,
+                DXGI_MEMORY_SEGMENT_GROUP_LOCAL,
+                &mut info,
+            )
+        }
+        .is_err()
+            || info.Budget == 0
+        {
+            continue;
+        }
+
+        let should_replace = match &best {
+            Some((best_usage, _, _)) => info.CurrentUsage > *best_usage,
+            None => true,
+        };
+        if should_replace {
+            let adapter_name = String::from_utf16_lossy(&description.Description)
+                .trim_end_matches('\0')
+                .trim()
+                .to_string();
+            best = Some((info.CurrentUsage, info.Budget, adapter_name));
+        }
+    }
+
+    match best {
+        Some((used, budget, name)) => (Some(used), Some(budget), Some(name)),
+        None => (None, None, None),
+    }
+}
+
+#[cfg(not(windows))]
+fn read_gpu_memory_status() -> (Option<u64>, Option<u64>, Option<String>) {
+    (None, None, None)
+}
+
 static SYSTEM_METRICS: OnceLock<Mutex<System>> = OnceLock::new();
 
 #[tauri::command]
@@ -84,12 +152,17 @@ pub fn get_system_metrics() -> SystemMetrics {
             ac_connected: None,
             charging: None,
             battery_saver: None,
+            gpu_memory_used_bytes: None,
+            gpu_memory_budget_bytes: None,
+            gpu_adapter_name: None,
         };
     };
     system.refresh_cpu();
     system.refresh_memory();
     let (battery_present, battery_percent, ac_connected, charging, battery_saver) =
         read_battery_status();
+    let (gpu_memory_used_bytes, gpu_memory_budget_bytes, gpu_adapter_name) =
+        read_gpu_memory_status();
     SystemMetrics {
         cpu_usage_percent: system.global_cpu_info().cpu_usage().clamp(0.0, 100.0),
         used_memory_bytes: system.used_memory(),
@@ -100,6 +173,9 @@ pub fn get_system_metrics() -> SystemMetrics {
         ac_connected,
         charging,
         battery_saver,
+        gpu_memory_used_bytes,
+        gpu_memory_budget_bytes,
+        gpu_adapter_name,
     }
 }
 
