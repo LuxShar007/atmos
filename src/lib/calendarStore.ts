@@ -271,8 +271,11 @@ function matchesRecurrence(
 
   if (rule.frequency === "DAILY" && rule.byDay.length > 0 &&
       !rule.byDay.some((item) => item.weekday === candidateWeekday)) return false;
-  if (rule.frequency === "DAILY" && rule.byMonthDay.length > 0 &&
-      !rule.byMonthDay.includes(candidate.day)) return false;
+  if (rule.frequency === "DAILY" && rule.byMonthDay.length > 0) {
+    const lastDay = new Date(Date.UTC(candidate.year, candidate.month, 0)).getUTCDate();
+    const allowed = rule.byMonthDay.map((value) => value > 0 ? value : lastDay + value + 1);
+    if (!allowed.includes(candidate.day)) return false;
+  }
   return true;
 }
 
