@@ -43,6 +43,7 @@ export function CompanionView() {
   } = useAtmosApp();
   const windowSuspended = useWindowSuspended();
   const [expanded, setExpanded] = useState(false);
+  const [panelMounted, setPanelMounted] = useState(false);
   const companionExpanded = expanded && snapshot?.settings.companionVisible !== false;
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
   const [coverDrag, setCoverDrag] = useState<{
@@ -53,6 +54,7 @@ export function CompanionView() {
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
   const prevWindowWidthRef = useRef<number | null>(null);
+  const resizeSeqRef = useRef(0);
 
   useEffect(() => {
     document.body.classList.remove("atmos-main-body");
@@ -60,30 +62,31 @@ export function CompanionView() {
     return subscribeSleepTimer(setSleepState);
   }, []);
 
-  // Keep the transparent native window tight around the circular orb (with 12px margin
-  // so no subtle glow clips into a square) and preserve the user's dragged horizontal center
-  // when expanding or collapsing controls.
+  // Serialize native window resize/reposition to prevent WebView2 DWM line glitches
+  // and stuck states: expand HWND before showing the panel, and fade out the panel
+  // before shrinking the HWND.
   const compactWindowSize = snapshot?.settings.companionMiniDot ? 44 : 96;
   useEffect(() => {
     if (!isDesktopRuntime()) return;
+    const seq = ++resizeSeqRef.current;
     const companionWindow = getCurrentWindow();
     const width = companionExpanded ? 416 : compactWindowSize;
     const height = companionExpanded ? 548 : compactWindowSize;
-    const prevWidth = prevWindowWidthRef.current;
-    prevWindowWidthRef.current = width;
-    let cancelled = false;
+    let closeTimer: number | null = null;
+    let unmountTimer: number | null = null;
 
-    void (async () => {
+    const applyWindowGeometry = async () => {
       try {
         const monitor = await currentMonitor();
-        if (cancelled) return;
+        if (seq !== resizeSeqRef.current) return;
         const scale = Math.max(1, monitor?.scaleFactor ?? 1);
+        const prevWidth = prevWindowWidthRef.current;
         let nextX: number | null = null;
         let nextY: number | null = null;
 
         if (prevWidth !== null) {
           const outerPos = await companionWindow.outerPosition().catch(() => null);
-          if (outerPos && !cancelled) {
+          if (outerPos && seq === resizeSeqRef.current) {
             const curX = outerPos.x / scale;
             const curY = outerPos.y / scale;
             const centerX = curX + prevWidth / 2;
@@ -106,17 +109,39 @@ export function CompanionView() {
           }
         }
 
+        if (seq !== resizeSeqRef.current) return;
         await companionWindow.setSize(new LogicalSize(width, height));
-        if (nextX !== null && nextY !== null && !cancelled) {
+        if (nextX !== null && nextY !== null && seq === resizeSeqRef.current) {
           await companionWindow.setPosition(new LogicalPosition(nextX, nextY));
+        }
+        if (seq === resizeSeqRef.current) {
+          prevWindowWidthRef.current = width;
         }
       } catch {
         // Preserve the companion window if a platform rejects runtime resizing.
       }
-    })();
+    };
+
+    if (companionExpanded) {
+      void applyWindowGeometry().then(() => {
+        if (seq === resizeSeqRef.current) {
+          setPanelMounted(true);
+        }
+      });
+    } else {
+      unmountTimer = window.setTimeout(() => {
+        if (seq === resizeSeqRef.current) setPanelMounted(false);
+      }, 0);
+      closeTimer = window.setTimeout(() => {
+        if (seq === resizeSeqRef.current) {
+          void applyWindowGeometry();
+        }
+      }, 150);
+    }
 
     return () => {
-      cancelled = true;
+      if (unmountTimer !== null) window.clearTimeout(unmountTimer);
+      if (closeTimer !== null) window.clearTimeout(closeTimer);
     };
   }, [companionExpanded, compactWindowSize]);
 
@@ -317,21 +342,18 @@ export function CompanionView() {
 
       {/* Expandable Single-Color Glass Control Panel */}
       <AnimatePresence>
-        {companionExpanded && (
+        {(isDesktopRuntime() ? panelMounted : companionExpanded) && (
           <motion.div
-            layout={!reducedMotion}
-            initial={reducedMotion ? false : { opacity: 0, y: -12, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0, y: -10, scale: 0.94 }}
+            initial={reducedMotion ? false : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -6 }}
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { type: "spring", stiffness: 320, damping: 28, mass: 0.85 }
+                : { duration: 0.14, ease: [0.22, 1, 0.36, 1] }
             }
             style={{
-              background: `linear-gradient(150deg, rgba(255, 255, 255, 0.12) 0%, rgba(12, 16, 26, ${(glassAlpha * 0.42).toFixed(2)}) 100%)`,
-              backdropFilter: "blur(14px) saturate(150%) brightness(1.06)",
-              WebkitBackdropFilter: "blur(14px) saturate(150%) brightness(1.06)",
+              background: `linear-gradient(150deg, rgba(22, 24, 34, ${(glassAlpha * 0.92).toFixed(2)}) 0%, rgba(11, 13, 20, ${(glassAlpha * 0.96).toFixed(2)}) 100%)`,
             }}
             className="mt-2.5 w-[386px] space-y-2.5 rounded-2xl border border-white/25 p-3.5 shadow-[0_12px_28px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.36)]"
           >

@@ -645,7 +645,7 @@ impl KeygenLicenseProvider {
         let (host, path) = trimmed.split_once('/').unwrap_or((trimmed, ""));
         let full_path = format!("/{path}");
 
-        let agent_w = to_wide("AtmosDesktop/1.0.0");
+        let agent_w = to_wide(concat!("AtmosDesktop/", env!("CARGO_PKG_VERSION")));
         let host_w = to_wide(host);
         let verb_w = to_wide(method);
         let path_w = to_wide(&full_path);

@@ -186,7 +186,56 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </div>
       </section>
 
-      {/* 3. Atmosphere Showcase */}
+      {/* 3. Alive Motion Artwork Signature Experience */}
+      <motion.section
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        className="atmos-stage rounded-3xl p-6 sm:p-10"
+      >
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-6">
+            <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
+              Signature Experience · Alive Motion Artwork
+            </div>
+            <h2 className="text-3xl font-semibold tracking-tight text-white">
+              Album art that breathes across your entire display.
+            </h2>
+            <p className="text-sm leading-relaxed text-white/65">
+              Alive fills the 1920×1080 surface edge-to-edge without stretching or black bars,
+              supporting authorized native motion assets, Atmos’s edge-preserving GPU depth-parallax
+              engine for static covers, and custom looping videos.
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 pt-1 text-xs text-white/75 sm:grid-cols-3">
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                <div className="font-semibold text-white">Native Motion</div>
+                <div className="mt-1 text-white/55">Plays authorized motion loops when exposed.</div>
+              </div>
+              <div className="rounded-xl border border-[#7C5CFF]/35 bg-[#7C5CFF]/10 p-3">
+                <div className="font-semibold text-white">Atmos Engine</div>
+                <div className="mt-1 text-white/65">Edge-safe depth parallax &amp; ambient light.</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                <div className="font-semibold text-white">Custom Loop</div>
+                <div className="mt-1 text-white/55">Bring your own .mp4 or .webm loop.</div>
+              </div>
+            </div>
+          </div>
+          <div className="lg:col-span-6">
+            <div className="overflow-hidden rounded-2xl border border-white/12 bg-black/40 p-2">
+              <img
+                src="/screenshots/atmosphere.png"
+                alt="Atmos Alive Motion Artwork full-bleed desktop showcase"
+                loading="lazy"
+                className="aspect-video w-full rounded-xl object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </motion.section>
+
+      {/* 4. Atmosphere Showcase */}
       <motion.section
         initial={{ opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -373,7 +422,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <div className="atmos-stage overflow-hidden rounded-3xl p-6">
           <h2 className="text-2xl font-semibold text-white">Widgets & Modes</h2>
           <p className="mt-2 text-sm leading-relaxed text-white/65">
-            Eight configurable desktop widgets and Personal Modes linking scenes, themes, and
+            Twelve configurable desktop widgets and Personal Modes linking scenes, themes, and
             layouts.
           </p>
           <img
@@ -467,13 +516,61 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             </div>
             <div>
               <div className="font-semibold text-white">Will upgrading preserve my settings?</div>
-              <div>Yes. Atmos 1.0 installs over previous versions without losing themes or lyrics.</div>
+              <div>Yes. Atmos installs over previous versions without losing themes or lyrics.</div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 9. Final Download & Studio Action */}
+      {/* 9. Media & Press Kit */}
+      <section className="atmos-stage rounded-3xl p-6 sm:p-8">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div className="max-w-xl space-y-2">
+            <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
+              Press &amp; Creator Kit · {STUDIO_NAME}
+            </div>
+            <h2 className="text-2xl font-semibold tracking-tight text-white">
+              Approved Atmos logos &amp; product captures
+            </h2>
+            <p className="text-xs leading-relaxed text-white/65">
+              Ready-to-use brand icons and 16:9 Windows captures for editorial coverage, creator
+              spotlights, and our Reels launch campaign.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5 text-xs font-medium">
+            <a
+              href="/atmos-icon.png"
+              download="atmos-logo.png"
+              className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2 text-white/85 transition hover:bg-white/[0.08]"
+            >
+              Atmos Logo (PNG)
+            </a>
+            <a
+              href="/screenshots/home.png"
+              download="atmos-home-screenshot.png"
+              className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2 text-white/85 transition hover:bg-white/[0.08]"
+            >
+              Home Capture
+            </a>
+            <a
+              href="/screenshots/lyrics.png"
+              download="atmos-lyrics-screenshot.png"
+              className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2 text-white/85 transition hover:bg-white/[0.08]"
+            >
+              Lyrics Capture
+            </a>
+            <button
+              type="button"
+              onClick={() => onNavigate("gallery")}
+              className="rounded-xl border border-[#7C5CFF]/40 bg-[#7C5CFF]/15 px-3.5 py-2 text-[#B8A9FF] transition hover:bg-[#7C5CFF]/25"
+            >
+              Open Full Gallery
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 10. Final Download & Studio Action */}
       <section className="atmos-stage flex flex-col items-start justify-between gap-6 rounded-3xl p-8 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-2xl font-semibold text-white">Atmos v{release.version} for Windows</h2>

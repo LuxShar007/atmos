@@ -202,6 +202,8 @@ jobs:
             }
           }
 
+          Invoke-AtmosSignAndVerify "src-tauri/target/release/atmos-desktop.exe"
+
           $env:ATMOS_REQUIRE_EMBEDDED_PAYLOAD = "1"
           Push-Location installer
           npm ci

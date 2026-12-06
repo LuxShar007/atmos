@@ -32,6 +32,8 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "A5mos Studio",
+    "copyright": "Copyright © 2026 A5mos Studio",
     "createUpdaterArtifacts": true,
     "targets": [
       "nsis"

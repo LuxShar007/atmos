@@ -1,8 +1,8 @@
 [package]
 name = "atmos-desktop"
 version = "1.1.0"
-description = "Atmos desktop experience engine (provisional product name)"
-authors = ["Project Atmos Contributors"]
+description = "Atmos desktop experience engine by A5mos Studio."
+authors = ["A5mos Studio"]
 license = "MPL-2.0"
 edition = "2021"
 rust-version = "1.77.2"
