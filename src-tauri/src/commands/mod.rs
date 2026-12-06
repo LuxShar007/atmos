@@ -171,13 +171,7 @@ pub fn get_system_metrics() -> SystemMetrics {
     };
     system.refresh_cpu();
     system.refresh_memory();
-    let (
-        battery_present,
-        battery_percent,
-        ac_connected,
-        charging,
-        battery_saver,
-    ) =
+    let (battery_present, battery_percent, ac_connected, charging, battery_saver) =
         read_battery_status();
     let (gpu_memory_used_bytes, gpu_memory_budget_bytes, gpu_adapter_name) =
         read_gpu_memory_status();
