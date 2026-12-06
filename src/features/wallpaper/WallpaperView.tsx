@@ -117,7 +117,7 @@ export function WallpaperView() {
         />
       </div>
 
-      {/* GPU Cover Art Background Modes (Fitted, Moving, Animated Canvas, Impasto Oil Paint, Crumpled) */}
+      {/* Full-bleed cover-art modes rendered on a capped Full-HD surface. */}
       {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
         <CoverArtWallpaperEffect
           artworkDataUrl={snapshot.media.artworkDataUrl}
