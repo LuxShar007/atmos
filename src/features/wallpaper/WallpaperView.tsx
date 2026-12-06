@@ -129,6 +129,7 @@ export function WallpaperView() {
           qualityProfile={settings.qualityProfile}
           depthEnabled={settings.wallpaperDepthEnabled}
           motionDirection={settings.wallpaperMotionDirection}
+          accentColor={settings.wallpaperAccentColor}
         />
       ) : (
         snapshot.media.artworkDataUrl &&
@@ -313,6 +314,7 @@ export function WallpaperView() {
           }}
         >
           <LyricsStage
+              accentHex={settings.lyricsAccentColor}
             parsed={parsed}
             motionPreset={settings.lyricsMotionPreset}
             clockAnchor={clockAnchor}
