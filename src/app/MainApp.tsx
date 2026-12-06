@@ -26,6 +26,7 @@ import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { getEdition } from "@/lib/entitlements";
 import { updaterService } from "@/services/updaterService";
+import { useListeningTracker } from "@/lib/listeningIntelligence";
 
 const CommandPalette = lazy(async () => {
   const m = await import("@/components/CommandPalette");
@@ -122,6 +123,8 @@ export function MainApp() {
     toggleLockscreen,
     clearError,
   } = useAtmosApp();
+
+  useListeningTracker(snapshot?.media);
 
   useEffect(() => {
     document.body.classList.remove("atmos-companion-body");
