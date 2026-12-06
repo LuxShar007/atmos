@@ -83,31 +83,29 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
     <div className="space-y-28 pb-12">
       {/* 1. Cinematic Hero */}
       <section className="relative pt-8 sm:pt-14">
-        <motion.div
+        <div
           aria-hidden="true"
-          animate={{ scale: [1, 1.06, 1], opacity: [0.68, 0.92, 0.68] }}
-          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute -top-12 left-1/2 -z-10 h-96 w-[min(94vw,860px)] -translate-x-1/2 rounded-full blur-[130px]"
+          className="pointer-events-none absolute -top-12 left-1/2 -z-10 h-72 w-[min(90vw,760px)] -translate-x-1/2 rounded-full opacity-35 blur-[110px]"
           style={{
-            background: "radial-gradient(circle, rgba(124,92,255,0.28), rgba(54,209,183,0.08) 65%, transparent)",
+            background: "radial-gradient(circle, rgba(124,92,255,0.34), transparent 70%)",
           }}
         />
 
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto max-w-4xl text-center"
         >
           <p className="text-xs font-medium tracking-[0.26em] text-[#B8A9FF] uppercase">
             Atmos · {STUDIO_NAME} · Windows x64 · v{release.version}
           </p>
-          <h1 className="mt-5 bg-gradient-to-b from-white via-white to-white/60 bg-clip-text text-5xl font-semibold tracking-[-0.035em] text-transparent sm:text-7xl">
-            Your desktop, in tune with your world.
+          <h1 className="mt-5 text-5xl font-semibold tracking-[-0.035em] text-white sm:text-7xl">
+            Your desktop. Your atmosphere.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/65 sm:text-lg">
-            Real-time WebGL2 atmospheric scenes, full-bleed animated cover wallpapers,
-            synced lyrics, transparent glass widgets, and the Crystal Orb for Windows.
+            Alive animated album artwork, real-time WebGL2 scenes, synced lyrics,
+            twelve desktop widgets, and the floating Crystal Orb for Windows.
           </p>
 
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
@@ -115,7 +113,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               <a
                 href={release.installerUrl}
                 download={INSTALLER_FILENAME}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_14px_34px_-8px_rgba(124,92,255,0.8)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-6 py-3.5 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
               >
                 <Download className="h-4 w-4" />
                 Download for Windows
