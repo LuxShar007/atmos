@@ -26,7 +26,7 @@ interface SessionRecipe {
   albumArtTint: boolean;
 }
 
-function getSessionRecipe(snapshot: AppSnapshot, date = new Date()): SessionRecipe {
+export function getSessionRecipe(snapshot: AppSnapshot, date = new Date()): SessionRecipe {
   if (snapshot.pulse.status === "active" && isSceneUnlocked(snapshot, "pulse")) {
     return {
       id: "audio",
@@ -124,7 +124,6 @@ export function SmartSessionsCard({
     } catch {
       // Smart Sessions still works for this app session if storage is unavailable.
     }
-    if (next) window.setTimeout(applyRecipe, 0);
   };
 
   return (
