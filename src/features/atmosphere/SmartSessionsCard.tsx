@@ -51,14 +51,23 @@ export function SmartSessionsCard({
         albumArtTint: next.albumArtTint,
       });
     }
-    setNow(new Date());
   }, [snapshot, onSelectScene, onUpdateSceneOptions]);
 
   useEffect(() => {
+    const clockInterval = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(clockInterval);
+  }, []);
+
+  useEffect(() => {
     if (!enabled) return;
-    applyRecipe();
+    // Defer the first application to an event-loop turn so React's effect does
+    // not synchronously trigger scene updates during the commit phase.
+    const initialApply = window.setTimeout(applyRecipe, 0);
     const interval = window.setInterval(applyRecipe, 60_000);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearTimeout(initialApply);
+      window.clearInterval(interval);
+    };
   }, [enabled, applyRecipe]);
 
   const toggle = () => {
