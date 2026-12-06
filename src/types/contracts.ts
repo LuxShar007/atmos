@@ -132,6 +132,7 @@ export interface MediaState {
   activeSession: MediaSessionInfo | null;
   sessions: MediaSessionInfo[];
   artworkDataUrl: string | null;
+  motionArtworkUrl?: string | null;
   positionSecs: number | null;
   durationSecs: number | null;
   playbackRate?: number | null;
@@ -229,6 +230,8 @@ export type WallpaperCoverStyle =
   | "animated-cover"
   | "crumpled-paper";
 
+export type AliveMotionSource = "auto" | "native" | "atmos" | "custom";
+
 export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "video";
 
 export type WallpaperMotionDirection = "auto" | "left" | "right" | "up" | "down" | "up-left" | "up-right" | "down-left" | "down-right" | "diagonal";
@@ -279,6 +282,10 @@ export interface AppSettings {
   companionMiniDot: boolean;
   wallpaperMonitorIndex: number | null;
   wallpaperCoverStyle: WallpaperCoverStyle;
+  aliveMotionSource?: AliveMotionSource;
+  aliveMotionIntensity?: number;
+  aliveMotionSpeed?: number;
+  aliveCustomVideoUrl?: string;
   wallpaperMotionDirection: WallpaperMotionDirection;
   wallpaperAccentColor: string;
   lyricsAccentColor: string;

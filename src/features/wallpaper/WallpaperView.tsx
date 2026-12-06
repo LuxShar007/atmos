@@ -133,6 +133,11 @@ export function WallpaperView() {
           depthEnabled={settings.wallpaperDepthEnabled}
           motionDirection={settings.wallpaperMotionDirection}
           accentColor={settings.wallpaperAccentColor}
+          aliveSourceMode={settings.aliveMotionSource ?? "auto"}
+          aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
+          aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
+          aliveCustomVideoUrl={settings.aliveCustomVideoUrl ?? ""}
+          nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
         />
       ) : (
         snapshot.media.artworkDataUrl &&

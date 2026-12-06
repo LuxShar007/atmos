@@ -131,6 +131,18 @@ fn default_motion_direction() -> String {
     "auto".into()
 }
 
+fn default_alive_motion_source() -> String {
+    "auto".into()
+}
+
+fn default_alive_motion_intensity() -> f64 {
+    0.75
+}
+
+fn default_alive_motion_speed() -> f64 {
+    0.85
+}
+
 fn default_cover_style() -> String {
     "none".into()
 }
@@ -208,6 +220,14 @@ pub struct AppSettings {
     pub wallpaper_monitor_index: Option<usize>,
     #[serde(default = "default_cover_style")]
     pub wallpaper_cover_style: String,
+    #[serde(default = "default_alive_motion_source")]
+    pub alive_motion_source: String,
+    #[serde(default = "default_alive_motion_intensity")]
+    pub alive_motion_intensity: f64,
+    #[serde(default = "default_alive_motion_speed")]
+    pub alive_motion_speed: f64,
+    #[serde(default)]
+    pub alive_custom_video_url: String,
     #[serde(default = "default_motion_direction")]
     pub wallpaper_motion_direction: String,
     #[serde(default = "default_wallpaper_accent_color")]
@@ -267,6 +287,10 @@ impl Default for AppSettings {
             companion_mini_dot: false,
             wallpaper_monitor_index: None,
             wallpaper_cover_style: default_cover_style(),
+            alive_motion_source: default_alive_motion_source(),
+            alive_motion_intensity: default_alive_motion_intensity(),
+            alive_motion_speed: default_alive_motion_speed(),
+            alive_custom_video_url: String::new(),
             wallpaper_motion_direction: default_motion_direction(),
             wallpaper_accent_color: default_wallpaper_accent_color(),
             lyrics_accent_color: default_lyrics_accent_color(),
@@ -319,6 +343,10 @@ pub struct AppSettingsPatch {
     pub companion_mini_dot: Option<bool>,
     pub wallpaper_monitor_index: Option<Option<usize>>,
     pub wallpaper_cover_style: Option<String>,
+    pub alive_motion_source: Option<String>,
+    pub alive_motion_intensity: Option<f64>,
+    pub alive_motion_speed: Option<f64>,
+    pub alive_custom_video_url: Option<String>,
     pub wallpaper_motion_direction: Option<String>,
     pub wallpaper_accent_color: Option<String>,
     pub lyrics_accent_color: Option<String>,
@@ -846,6 +874,22 @@ fn normalize_settings(settings: &mut AppSettings) {
     settings.companion_transparency = settings.companion_transparency.clamp(0.2, 1.0);
     if settings.wallpaper_cover_style == "oil-paint" {
         settings.wallpaper_cover_style = "default-cover".into();
+    }
+    if !matches!(
+        settings.alive_motion_source.as_str(),
+        "auto" | "native" | "atmos" | "custom"
+    ) {
+        settings.alive_motion_source = default_alive_motion_source();
+    }
+    if !settings.alive_motion_intensity.is_finite() {
+        settings.alive_motion_intensity = default_alive_motion_intensity();
+    } else {
+        settings.alive_motion_intensity = settings.alive_motion_intensity.clamp(0.1, 1.5);
+    }
+    if !settings.alive_motion_speed.is_finite() {
+        settings.alive_motion_speed = default_alive_motion_speed();
+    } else {
+        settings.alive_motion_speed = settings.alive_motion_speed.clamp(0.25, 2.0);
     }
 }
 

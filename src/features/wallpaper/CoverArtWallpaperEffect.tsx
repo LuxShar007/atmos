@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
+import {
+  getAliveRenderLimits,
+  resolveAliveMotionSource,
+} from "@/lib/aliveMotion";
 import { getCoverUvScale, getRenderSurfaceSize } from "@/lib/coverArtSizing";
-import type { QualityProfile, WallpaperCoverStyle, WallpaperMotionDirection } from "@/types/contracts";
+import type {
+  AliveMotionSource,
+  QualityProfile,
+  WallpaperCoverStyle,
+  WallpaperMotionDirection,
+} from "@/types/contracts";
 
 interface CoverArtWallpaperEffectProps {
   artworkDataUrl: string | null;
@@ -14,6 +23,11 @@ interface CoverArtWallpaperEffectProps {
   depthEnabled?: boolean;
   motionDirection?: WallpaperMotionDirection;
   accentColor?: string;
+  aliveSourceMode?: AliveMotionSource;
+  aliveIntensity?: number;
+  aliveSpeed?: number;
+  aliveCustomVideoUrl?: string;
+  nativeMotionUrl?: string | null;
 }
 
 const VERT_SRC = `#version 300 es
@@ -30,17 +44,22 @@ in vec2 v_uv;
 out vec4 outColor;
 
 uniform sampler2D u_tex;
+uniform sampler2D u_prevTex;
 uniform vec2 u_res;
 uniform vec2 u_coverScale;
+uniform vec2 u_prevCoverScale;
+uniform float u_crossfade;
 uniform float u_time;
 uniform float u_bass;
 uniform float u_mid;
-uniform int u_mode; // 0=fill, 1=moving-fill, 2=animated-fill, 3=crumpled-paper
+uniform int u_mode; // 0=fill, 1=moving-fill, 2=alive-motion, 3=crumpled-paper
 uniform float u_motionBlur;
 uniform int u_blurSamples;
 uniform vec2 u_direction;
 uniform float u_autoDirection;
 uniform vec3 u_tint;
+uniform float u_aliveIntensity;
+uniform float u_aliveSpeed;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -64,8 +83,8 @@ float luma(vec3 c) {
 }
 
 // Aspect-preserving cover mapping. Excess source edges are cropped to fill the display.
-vec2 fitCoverUv(vec2 uv) {
-  return (uv - 0.5) * u_coverScale + 0.5;
+vec2 fitCoverUv(vec2 uv, vec2 coverScale) {
+  return (uv - 0.5) * coverScale + 0.5;
 }
 
 vec3 sampleBlurred(vec2 uv, float spread) {
@@ -78,7 +97,6 @@ vec3 sampleBlurred(vec2 uv, float spread) {
 }
 
 // Symmetric shutter integration along the texture-space motion vector.
-// Samples the existing artwork texture; no history texture or extra framebuffer is allocated.
 vec3 sampleMotionBlur(vec2 uv, vec2 motionVector) {
   if (u_motionBlur <= 0.001 || u_blurSamples <= 1) {
     return texture(u_tex, clamp(uv, 0.002, 0.998)).rgb;
@@ -97,57 +115,67 @@ vec3 sampleMotionBlur(vec2 uv, vec2 motionVector) {
   return accumulated / max(weightSum, 0.001);
 }
 
-void main() {
-  vec2 texUv = vec2(v_uv.x, 1.0 - v_uv.y);
-  vec2 px = 1.0 / max(vec2(64.0), u_res);
-  vec2 activeDirection = u_autoDirection > 0.5
-    ? normalize(vec2(cos(u_time * 0.13), sin(u_time * 0.17)))
-    : u_direction;
-  vec2 coverUv = fitCoverUv(texUv);
+vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
+  vec2 coverUv = fitCoverUv(texUv, u_coverScale);
 
   if (u_mode == 0) {
-    // Fill the complete Full-HD surface. Crop excess edges; never stretch or letterbox.
-    outColor = vec4(texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb, 1.0);
-    return;
+    return texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
   }
 
   if (u_mode == 1) {
-    // Gentle directional pan across a continuously full-bleed cover image.
     vec2 pan = activeDirection * sin(u_time * 0.18) * 0.006;
     vec2 panVelocity = activeDirection * (0.006 * 0.18 * cos(u_time * 0.18));
-    vec2 movingUv = fitCoverUv(texUv - pan);
-    outColor = vec4(sampleMotionBlur(movingUv, panVelocity * (u_motionBlur * 16.0)), 1.0);
-    return;
+    vec2 movingUv = fitCoverUv(texUv - pan, u_coverScale);
+    return sampleMotionBlur(movingUv, panVelocity * (u_motionBlur * 16.0));
   }
 
   if (u_mode == 2) {
-    // Atmos Flow: animate the full-bleed artwork internally without exposing empty edges.
-    vec2 baseUv = coverUv;
-    float gx = luma(texture(u_tex, clamp(baseUv + vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb)
-             - luma(texture(u_tex, clamp(baseUv - vec2(px.x * 3.0, 0.0), 0.002, 0.998)).rgb);
-    float gy = luma(texture(u_tex, clamp(baseUv + vec2(0.0, px.y * 3.0), 0.002, 0.998)).rgb)
-             - luma(texture(u_tex, clamp(baseUv - vec2(0.0, px.y * 3.0), 0.002, 0.998)).rgb);
+    // Atmos Motion Engine: edge-preserving depth parallax, orbital camera drift,
+    // volumetric ambient lighting, and gentle atmospheric mist.
+    float t = u_time * max(0.25, u_aliveSpeed);
+    float amp = clamp(u_aliveIntensity, 0.1, 1.5);
 
-    float nFlow = noise(baseUv * 3.5 + vec2(u_time * 0.08, -u_time * 0.06)) - 0.5;
-    vec2 tangent = vec2(-gy, gx) * 1.4 + vec2(cos(nFlow * 6.283), sin(nFlow * 6.283)) * 0.14 + activeDirection * 0.12;
-    float flowStrength = 0.022 + u_bass * 0.02 + u_mid * 0.012;
+    // Subtle zoom-in safety margin so parallax never reveals edges
+    vec2 cameraCenter = vec2(0.5) + vec2(sin(t * 0.19), cos(t * 0.15)) * (0.0055 * amp);
+    float zoom = 1.018 + sin(t * 0.23) * (0.009 * amp) + u_bass * (0.012 * amp);
+    vec2 camUv = (coverUv - cameraCenter) / zoom + cameraCenter;
 
-    float p0 = fract(u_time * 0.14);
-    float p1 = fract(p0 + 0.5);
-    float blend = abs(2.0 * p0 - 1.0);
-    vec2 uvA = clamp(baseUv - tangent * (p0 * flowStrength), 0.002, 0.998);
-    vec2 uvB = clamp(baseUv - tangent * (p1 * flowStrength), 0.002, 0.998);
-    vec2 flowVelocity = tangent * flowStrength * 4.0;
-    vec3 colA = sampleMotionBlur(uvA, flowVelocity * u_motionBlur);
-    vec3 colB = sampleMotionBlur(uvB, flowVelocity * u_motionBlur);
-    vec3 alive = mix(colA, colB, blend);
+    // Edge & luminance depth estimate: keep sharp faces, text & logos crisp (protectMask -> 1.0)
+    float lC = luma(texture(u_tex, clamp(camUv, 0.002, 0.998)).rgb);
+    float lR = luma(texture(u_tex, clamp(camUv + vec2(px.x * 4.0, 0.0), 0.002, 0.998)).rgb);
+    float lL = luma(texture(u_tex, clamp(camUv - vec2(px.x * 4.0, 0.0), 0.002, 0.998)).rgb);
+    float lU = luma(texture(u_tex, clamp(camUv + vec2(0.0, px.y * 4.0), 0.002, 0.998)).rgb);
+    float lD = luma(texture(u_tex, clamp(camUv - vec2(0.0, px.y * 4.0), 0.002, 0.998)).rgb);
 
-    float sweep = pow(max(0.0, sin((v_uv.x + v_uv.y) * 2.4 - u_time * 0.65) * 0.5 + 0.5), 4.0);
-    vec3 aura = sampleBlurred(baseUv, 0.012);
-    alive = mix(alive, alive + aura * 0.14, sweep * (0.18 + u_bass * 0.22));
-    alive = mix(alive, u_tint, sweep * 0.035);
-    outColor = vec4(clamp(alive, 0.0, 1.0), 1.0);
-    return;
+    float edgeStrength = clamp((abs(lR - lL) + abs(lU - lD)) * 2.8, 0.0, 1.0);
+    float centerWeight = 1.0 - smoothstep(0.18, 0.72, length(v_uv - 0.5));
+    float protectMask = clamp(edgeStrength * 0.78 + centerWeight * 0.35, 0.0, 0.92);
+    float bgWeight = 1.0 - protectMask;
+
+    // Smooth background-only depth-parallax drift + tangential flow
+    vec2 orbit = vec2(cos(t * 0.26), sin(t * 0.21)) * (0.011 * amp) + activeDirection * (0.004 * amp);
+    float mistNoise = noise(camUv * 3.2 + vec2(t * 0.09, -t * 0.07)) - 0.5;
+    vec2 bgOffset = (orbit + vec2(cos(mistNoise * 6.283), sin(mistNoise * 6.283)) * (0.007 * amp)) * bgWeight;
+
+    vec2 finalUv = clamp(camUv - bgOffset, 0.002, 0.998);
+    vec3 sharpSample = sampleMotionBlur(finalUv, bgOffset * (0.65 * u_motionBlur));
+
+    // Soft volumetric aura & moving highlight sweep over atmospheric regions
+    vec3 softAura = sampleBlurred(finalUv, 0.014);
+    float sweepWave = pow(max(0.0, sin((v_uv.x * 1.6 + v_uv.y * 1.1) * 2.1 - t * 0.52) * 0.5 + 0.5), 3.6);
+    float shadowBreath = 0.95 + 0.05 * sin(t * 0.38 + lC * 3.14);
+
+    vec3 lit = sharpSample * shadowBreath;
+    lit = mix(lit, lit + softAura * 0.18, sweepWave * (0.16 + u_bass * 0.22) * (0.4 + 0.6 * bgWeight) * amp);
+
+    // Restrained atmospheric mist & subtle accent rim
+    float mist = noise(v_uv * vec2(4.5, 3.0) + vec2(t * 0.05, -t * 0.03));
+    float mistMask = smoothstep(0.55, 0.95, mist) * bgWeight * 0.08 * amp;
+    lit = mix(lit, mix(softAura, u_tint, 0.35), mistMask);
+
+    // Subtle cinematic vignette that preserves artwork fidelity
+    float vig = 1.0 - smoothstep(0.52, 0.98, length(v_uv - 0.5)) * 0.14;
+    return clamp(lit * vig, 0.0, 1.0);
   }
 
   // Crumpled paper remains available, applied across the full-bleed image.
@@ -157,8 +185,23 @@ void main() {
   vec3 base = texture(u_tex, clamp(coverUv + distort, 0.002, 0.998)).rgb;
   float fold = abs(crease1 - 0.5) * 2.0;
   float paperShade = 0.85 + fold * 0.28 - (crease2 - 0.5) * 0.14;
-  vec3 paper = clamp(base * paperShade, 0.0, 1.0);
-  outColor = vec4(paper, 1.0);
+  return clamp(base * paperShade, 0.0, 1.0);
+}
+
+void main() {
+  vec2 texUv = vec2(v_uv.x, 1.0 - v_uv.y);
+  vec2 px = 1.0 / max(vec2(64.0), u_res);
+  vec2 activeDirection = u_autoDirection > 0.5
+    ? normalize(vec2(cos(u_time * 0.13), sin(u_time * 0.17)))
+    : u_direction;
+
+  vec3 currentCol = renderCurrentMode(texUv, px, activeDirection);
+  if (u_crossfade < 0.999) {
+    vec2 prevUv = clamp(fitCoverUv(texUv, u_prevCoverScale), 0.002, 0.998);
+    vec3 prevCol = texture(u_prevTex, prevUv).rgb;
+    currentCol = mix(prevCol, currentCol, smoothstep(0.0, 1.0, u_crossfade));
+  }
+  outColor = vec4(currentCol, 1.0);
 }
 `;
 
@@ -169,7 +212,8 @@ function hexToRgbNorm(hex: string): [number, number, number] {
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
-function modeToInt(mode: WallpaperCoverStyle): number {
+function modeToInt(mode: WallpaperCoverStyle, staticOverride: boolean): number {
+  if (staticOverride) return 0;
   switch (mode) {
     case "default-cover":
       return 0;
@@ -195,15 +239,140 @@ export function CoverArtWallpaperEffect({
   depthEnabled = false,
   motionDirection = "auto",
   accentColor = "#8B5CF6",
+  aliveSourceMode = "auto",
+  aliveIntensity = 0.75,
+  aliveSpeed = 0.85,
+  aliveCustomVideoUrl = "",
+  nativeMotionUrl = null,
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
+  const [failedVideoKey, setFailedVideoKey] = useState<string | null>(null);
 
-  const directionVector = useMemo<[number, number]>(() => motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : motionDirection === "up-left" ? [-0.707, -0.707] : motionDirection === "up-right" ? [0.707, -0.707] : motionDirection === "down-left" ? [-0.707, 0.707] : motionDirection === "down-right" || motionDirection === "diagonal" ? [0.707, 0.707] : [1, 0], [motionDirection]);
+  const isAliveMode = styleMode === "animated-cover";
+  const candidateVideoUrl =
+    aliveSourceMode === "custom" ? aliveCustomVideoUrl : nativeMotionUrl;
+  const currentVideoKey = `${aliveSourceMode}::${candidateVideoUrl ?? ""}::${artworkDataUrl ?? ""}`;
+  const videoFailed = failedVideoKey === currentVideoKey;
+
+  const aliveResolution = useMemo(() => {
+    if (!isAliveMode) {
+      return { backend: "atmos-motion" as const, videoUrl: null, reason: "" };
+    }
+    return resolveAliveMotionSource({
+      sourceMode: aliveSourceMode,
+      nativeMotionUrl,
+      customVideoUrl: aliveCustomVideoUrl,
+      artworkDataUrl,
+      videoFailed,
+      reducedMotion,
+    });
+  }, [
+    isAliveMode,
+    aliveSourceMode,
+    nativeMotionUrl,
+    aliveCustomVideoUrl,
+    artworkDataUrl,
+    videoFailed,
+    reducedMotion,
+  ]);
+
+  const useVideoLayer =
+    isAliveMode &&
+    (aliveResolution.backend === "native-video" || aliveResolution.backend === "custom-video") &&
+    Boolean(aliveResolution.videoUrl);
+
+  // Keep video playback synchronized with suspended / visibility / reduced-motion state
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !useVideoLayer) return;
+    if (suspended || reducedMotion) {
+      video.pause();
+    } else {
+      void video.play().catch(() => {
+        setFailedVideoKey(currentVideoKey);
+      });
+    }
+  }, [useVideoLayer, suspended, reducedMotion, currentVideoKey]);
+
+  const directionVector = useMemo<[number, number]>(
+    () =>
+      motionDirection === "left"
+        ? [-1, 0]
+        : motionDirection === "right"
+          ? [1, 0]
+          : motionDirection === "up"
+            ? [0, -1]
+            : motionDirection === "down"
+              ? [0, 1]
+              : motionDirection === "up-left"
+                ? [-0.707, -0.707]
+                : motionDirection === "up-right"
+                  ? [0.707, -0.707]
+                  : motionDirection === "down-left"
+                    ? [-0.707, 0.707]
+                    : motionDirection === "down-right" || motionDirection === "diagonal"
+                      ? [0.707, 0.707]
+                      : [1, 0],
+    [motionDirection],
+  );
   const tintRgb = useMemo(() => hexToRgbNorm(accentColor), [accentColor]);
 
+  // Mutable config ref so prop updates don't recompile WebGL2 shaders or lose track crossfades
+  const configRef = useRef({
+    styleMode,
+    reducedMotion,
+    suspended,
+    motionBlurEnabled,
+    motionBlurIntensity,
+    qualityProfile,
+    directionVector,
+    motionDirection,
+    tintRgb,
+    aliveIntensity,
+    aliveSpeed,
+    staticOverride: isAliveMode && aliveResolution.backend === "static",
+  });
+
   useEffect(() => {
-    if (styleMode === "none" || !artworkDataUrl) return;
+    configRef.current = {
+      styleMode,
+      reducedMotion,
+      suspended,
+      motionBlurEnabled,
+      motionBlurIntensity,
+      qualityProfile,
+      directionVector,
+      motionDirection,
+      tintRgb,
+      aliveIntensity,
+      aliveSpeed,
+      staticOverride: isAliveMode && aliveResolution.backend === "static",
+    };
+  }, [
+    styleMode,
+    reducedMotion,
+    suspended,
+    motionBlurEnabled,
+    motionBlurIntensity,
+    qualityProfile,
+    directionVector,
+    motionDirection,
+    tintRgb,
+    aliveIntensity,
+    aliveSpeed,
+    isAliveMode,
+    aliveResolution.backend,
+  ]);
+
+  const glStateRef = useRef<{
+    loadArtwork: (url: string) => void;
+    resize: () => void;
+  } | null>(null);
+
+  useEffect(() => {
+    if (styleMode === "none" || !artworkDataUrl || useVideoLayer) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const gl = canvas.getContext("webgl2", {
@@ -211,7 +380,7 @@ export function CoverArtWallpaperEffect({
       antialias: false,
       powerPreference: "high-performance",
     });
-    if (!gl) {
+    if (!gl || typeof gl.createShader !== "function") {
       const id = window.setTimeout(() => setFallbackMode(true), 0);
       return () => window.clearTimeout(id);
     }
@@ -227,7 +396,6 @@ export function CoverArtWallpaperEffect({
       gl.shaderSource(shader, src);
       gl.compileShader(shader);
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        console.error("Atmos cover-art shader compilation failed:", gl.getShaderInfoLog(shader));
         gl.deleteShader(shader);
         return null;
       }
@@ -251,7 +419,6 @@ export function CoverArtWallpaperEffect({
     gl.attachShader(program, fs);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      console.error("Atmos cover-art shader program failed to link:", gl.getProgramInfoLog(program));
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
@@ -259,15 +426,18 @@ export function CoverArtWallpaperEffect({
     }
 
     const vbo = gl.createBuffer();
-    const tex = gl.createTexture();
-    if (!vbo || !tex) {
+    const curTex = gl.createTexture();
+    const prevTex = gl.createTexture();
+    if (!vbo || !curTex || !prevTex) {
       if (vbo) gl.deleteBuffer(vbo);
-      if (tex) gl.deleteTexture(tex);
+      if (curTex) gl.deleteTexture(curTex);
+      if (prevTex) gl.deleteTexture(prevTex);
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
       return deferFallback();
     }
+
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.bufferData(
       gl.ARRAY_BUFFER,
@@ -276,60 +446,101 @@ export function CoverArtWallpaperEffect({
     );
     const posLoc = gl.getAttribLocation(program, "a_pos");
 
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    const configureTex = (t: WebGLTexture) => {
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    };
+    configureTex(curTex);
+    configureTex(prevTex);
+    // Seed 1x1 dark pixel on prevTex
+    gl.bindTexture(gl.TEXTURE_2D, prevTex);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array([9, 9, 11, 255]),
+    );
 
+    let activeTex = curTex;
+    let standbyTex = prevTex;
     let imgW = 1;
     let imgH = 1;
+    let prevImgW = 1;
+    let prevImgH = 1;
     let imageReady = false;
+    let crossfade = 1.0;
+    let crossfadeStartMs = 0;
     let disposed = false;
     let rafId = 0;
+    let activeImgElement: HTMLImageElement | null = null;
 
-    const img = new Image();
-    img.onload = () => {
-      if (disposed) return;
-      imgW = Math.max(1, img.naturalWidth || 1);
-      imgH = Math.max(1, img.naturalHeight || 1);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      imageReady = true;
-    };
-    img.onerror = () => {
-      if (!disposed) {
-        console.error("Atmos cover-art image could not be decoded; switching to the CSS fallback.");
-        setFallbackMode(true);
+    const loadArtwork = (url: string) => {
+      if (activeImgElement) {
+        activeImgElement.onload = null;
+        activeImgElement.onerror = null;
       }
+      const img = new Image();
+      activeImgElement = img;
+      img.onload = () => {
+        if (disposed) return;
+        const hadPrev = imageReady;
+        if (hadPrev) {
+          prevImgW = imgW;
+          prevImgH = imgH;
+          const tmp = activeTex;
+          activeTex = standbyTex;
+          standbyTex = tmp;
+        }
+        imgW = Math.max(1, img.naturalWidth || 1);
+        imgH = Math.max(1, img.naturalHeight || 1);
+        gl.bindTexture(gl.TEXTURE_2D, activeTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        imageReady = true;
+        if (hadPrev && !configRef.current.reducedMotion) {
+          crossfade = 0.0;
+          crossfadeStartMs = performance.now();
+        } else {
+          crossfade = 1.0;
+        }
+      };
+      img.onerror = () => {
+        if (!disposed) {
+          setFallbackMode(true);
+        }
+      };
+      img.src = url;
     };
-    img.src = artworkDataUrl;
-
-    const uTex = gl.getUniformLocation(program, "u_tex");
-    const uRes = gl.getUniformLocation(program, "u_res");
-    const uCoverScale = gl.getUniformLocation(program, "u_coverScale");
-    const uTime = gl.getUniformLocation(program, "u_time");
-    const uBass = gl.getUniformLocation(program, "u_bass");
-    const uMid = gl.getUniformLocation(program, "u_mid");
-    const uMode = gl.getUniformLocation(program, "u_mode");
-  const uMotionBlur = gl.getUniformLocation(program, "u_motionBlur");
-  const uBlurSamples = gl.getUniformLocation(program, "u_blurSamples");
-  const uDirection = gl.getUniformLocation(program, "u_direction");
-  const uAutoDirection = gl.getUniformLocation(program, "u_autoDirection");
-  const uTint = gl.getUniformLocation(program, "u_tint");
 
     const resize = () => {
       const parent = canvas.parentElement;
       const w = parent?.clientWidth || window.innerWidth || 1280;
       const h = parent?.clientHeight || window.innerHeight || 720;
       const deviceDpr = window.devicePixelRatio || 1;
-      // Preserve the screen aspect ratio while capping GPU work at 1920×1080.
-      const renderSize = getRenderSurfaceSize(w, h, deviceDpr);
+      const limits = getAliveRenderLimits(configRef.current.qualityProfile);
+      const renderSize = getRenderSurfaceSize(
+        w,
+        h,
+        deviceDpr,
+        limits.maxWidth,
+        limits.maxHeight,
+      );
       canvas.width = renderSize.width;
       canvas.height = renderSize.height;
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
+
+    glStateRef.current = { loadArtwork, resize };
     resize();
+    loadArtwork(artworkDataUrl);
+
     window.addEventListener("resize", resize);
     const resizeObserver =
       typeof ResizeObserver !== "undefined" && canvas.parentElement
@@ -340,32 +551,52 @@ export function CoverArtWallpaperEffect({
     const onContextLost = (event: Event) => {
       event.preventDefault();
       if (!disposed) {
-        console.error("Atmos cover-art WebGL context was lost; switching to the CSS fallback.");
         setFallbackMode(true);
       }
     };
     canvas.addEventListener("webglcontextlost", onContextLost);
 
+    const uTex = gl.getUniformLocation(program, "u_tex");
+    const uPrevTex = gl.getUniformLocation(program, "u_prevTex");
+    const uRes = gl.getUniformLocation(program, "u_res");
+    const uCoverScale = gl.getUniformLocation(program, "u_coverScale");
+    const uPrevCoverScale = gl.getUniformLocation(program, "u_prevCoverScale");
+    const uCrossfade = gl.getUniformLocation(program, "u_crossfade");
+    const uTime = gl.getUniformLocation(program, "u_time");
+    const uBass = gl.getUniformLocation(program, "u_bass");
+    const uMid = gl.getUniformLocation(program, "u_mid");
+    const uMode = gl.getUniformLocation(program, "u_mode");
+    const uMotionBlur = gl.getUniformLocation(program, "u_motionBlur");
+    const uBlurSamples = gl.getUniformLocation(program, "u_blurSamples");
+    const uDirection = gl.getUniformLocation(program, "u_direction");
+    const uAutoDirection = gl.getUniformLocation(program, "u_autoDirection");
+    const uTint = gl.getUniformLocation(program, "u_tint");
+    const uAliveIntensity = gl.getUniformLocation(program, "u_aliveIntensity");
+    const uAliveSpeed = gl.getUniformLocation(program, "u_aliveSpeed");
+
     const startMs = performance.now();
     let smoothBass = 0;
     let smoothMid = 0;
     let lastTs = startMs;
-    const minFrameMs =
-      qualityProfile === "power-saver"
-        ? 1000 / 24
-        : qualityProfile === "high-performance"
-          ? 1000 / 60
-          : 1000 / 45;
     let lastDrawMs = 0;
 
     const render = (now: number) => {
       if (disposed) return;
+      const cfg = configRef.current;
+      const limits = getAliveRenderLimits(cfg.qualityProfile);
+      const minFrameMs = 1000 / limits.targetFps;
+
+      if (crossfade < 1.0 && !cfg.reducedMotion) {
+        crossfade = Math.min(1.0, (now - crossfadeStartMs) / 650);
+      }
 
       const needsContinuous =
         !imageReady ||
-        (!reducedMotion &&
-          !suspended &&
-          (styleMode === "moving-cover" || styleMode === "animated-cover"));
+        crossfade < 1.0 ||
+        (!cfg.reducedMotion &&
+          !cfg.suspended &&
+          !cfg.staticOverride &&
+          (cfg.styleMode === "moving-cover" || cfg.styleMode === "animated-cover"));
 
       if (imageReady && lastDrawMs !== 0 && needsContinuous && now - lastDrawMs < minFrameMs) {
         rafId = requestAnimationFrame(render);
@@ -388,28 +619,41 @@ export function CoverArtWallpaperEffect({
         gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.bindTexture(gl.TEXTURE_2D, activeTex);
         gl.uniform1i(uTex, 0);
+
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, standbyTex);
+        gl.uniform1i(uPrevTex, 1);
+
         gl.uniform2f(uRes, canvas.width, canvas.height);
         const coverScale = getCoverUvScale(canvas.width, canvas.height, imgW, imgH);
+        const prevScale = getCoverUvScale(canvas.width, canvas.height, prevImgW, prevImgH);
         gl.uniform2f(uCoverScale, coverScale[0], coverScale[1]);
-        gl.uniform1f(uTime, reducedMotion ? 0 : (now - startMs) / 1000);
-        gl.uniform1f(uBass, reducedMotion ? 0 : smoothBass);
-        gl.uniform1f(uMid, reducedMotion ? 0 : smoothMid);
-        gl.uniform1i(uMode, modeToInt(styleMode));
-        const blurStrength = motionBlurEnabled && !reducedMotion
-          ? Math.max(0.1, Math.min(1, motionBlurIntensity))
-          : 0;
-        const blurSamples = qualityProfile === "power-saver"
-          ? 3
-          : qualityProfile === "high-performance"
-            ? 9
-            : 7;
+        gl.uniform2f(uPrevCoverScale, prevScale[0], prevScale[1]);
+        gl.uniform1f(uCrossfade, crossfade);
+        gl.uniform1f(uTime, cfg.reducedMotion ? 0 : (now - startMs) / 1000);
+        gl.uniform1f(uBass, cfg.reducedMotion ? 0 : smoothBass);
+        gl.uniform1f(uMid, cfg.reducedMotion ? 0 : smoothMid);
+        gl.uniform1i(uMode, modeToInt(cfg.styleMode, cfg.staticOverride));
+
+        const blurStrength =
+          cfg.motionBlurEnabled && !cfg.reducedMotion
+            ? Math.max(0.1, Math.min(1, cfg.motionBlurIntensity))
+            : 0;
+        const blurSamples =
+          cfg.qualityProfile === "power-saver"
+            ? 3
+            : cfg.qualityProfile === "high-performance"
+              ? 9
+              : 7;
         gl.uniform1f(uMotionBlur, blurStrength);
         gl.uniform1i(uBlurSamples, blurSamples);
-        gl.uniform2f(uDirection, directionVector[0], directionVector[1]);
-        gl.uniform1f(uAutoDirection, motionDirection === "auto" ? 1 : 0);
-        gl.uniform3f(uTint, tintRgb[0], tintRgb[1], tintRgb[2]);
+        gl.uniform2f(uDirection, cfg.directionVector[0], cfg.directionVector[1]);
+        gl.uniform1f(uAutoDirection, cfg.motionDirection === "auto" ? 1 : 0);
+        gl.uniform3f(uTint, cfg.tintRgb[0], cfg.tintRgb[1], cfg.tintRgb[2]);
+        gl.uniform1f(uAliveIntensity, cfg.aliveIntensity);
+        gl.uniform1f(uAliveSpeed, cfg.aliveSpeed);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
@@ -425,26 +669,71 @@ export function CoverArtWallpaperEffect({
 
     return () => {
       disposed = true;
+      glStateRef.current = null;
+      if (activeImgElement) {
+        activeImgElement.onload = null;
+        activeImgElement.onerror = null;
+      }
       window.clearTimeout(startId);
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       resizeObserver?.disconnect();
-      gl.deleteTexture(tex);
+      gl.deleteTexture(curTex);
+      gl.deleteTexture(prevTex);
       gl.deleteBuffer(vbo);
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [artworkDataUrl, styleMode, reducedMotion, suspended, motionBlurEnabled, motionBlurIntensity, qualityProfile, motionDirection, accentColor, directionVector, tintRgb]);
+  }, [styleMode === "none", useVideoLayer]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (styleMode === "none" || !artworkDataUrl) {
+  // Hot-swap artwork & surface size without tearing down the WebGL2 context
+  useEffect(() => {
+    if (artworkDataUrl && !useVideoLayer) {
+      glStateRef.current?.loadArtwork(artworkDataUrl);
+    }
+  }, [artworkDataUrl, useVideoLayer]);
+
+  useEffect(() => {
+    if (!useVideoLayer) {
+      glStateRef.current?.resize();
+    }
+  }, [qualityProfile, useVideoLayer]);
+
+  if (styleMode === "none" || (!artworkDataUrl && !useVideoLayer)) {
     return null;
   }
 
-  if (fallbackMode) {
+  if (useVideoLayer && aliveResolution.videoUrl) {
     return (
-      <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#080910]">
+      <div
+        data-alive-backend={aliveResolution.backend}
+        data-render-target="1920x1080"
+        className="pointer-events-none absolute inset-0 z-[1] overflow-hidden bg-[#080910]"
+      >
+        <video
+          ref={videoRef}
+          key={aliveResolution.videoUrl}
+          src={aliveResolution.videoUrl}
+          poster={artworkDataUrl ?? undefined}
+          autoPlay={!suspended && !reducedMotion}
+          loop
+          muted
+          playsInline
+          onError={() => setFailedVideoKey(currentVideoKey)}
+          className={`h-full w-full object-cover ${depthEnabled && !reducedMotion ? "atmos-depth-canvas" : ""}`}
+        />
+      </div>
+    );
+  }
+
+  if (fallbackMode && artworkDataUrl) {
+    return (
+      <div
+        data-alive-backend="static-fallback"
+        className="pointer-events-none absolute inset-0 overflow-hidden bg-[#080910]"
+      >
         <img
           src={artworkDataUrl}
           alt=""
@@ -458,6 +747,8 @@ export function CoverArtWallpaperEffect({
   return (
     <canvas
       ref={canvasRef}
+      data-alive-backend={isAliveMode ? aliveResolution.backend : styleMode}
+      data-render-target="1920x1080"
       aria-hidden="true"
       className={`pointer-events-none absolute inset-0 z-[1] h-full w-full ${depthEnabled && !reducedMotion ? "atmos-depth-canvas" : ""}`}
     />

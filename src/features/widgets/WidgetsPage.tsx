@@ -12,6 +12,7 @@ import { listMonitors } from "@/services/tauriBridge";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { extractSpotifyTrackId } from "@/lib/spotify";
 import type {
+  AliveMotionSource,
   AppSettings,
   MediaCommandAction,
   MediaState,
@@ -795,7 +796,7 @@ export function WidgetsPage({
                 </span>
               </div>
               <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                Fill, Move and Flow cover the Full-HD surface edge-to-edge without stretching. Square and portrait artwork is cropped as needed; sharpness depends on the artwork supplied by your music player.
+                Fill, Move and Alive cover the 1920×1080 surface edge-to-edge without stretching. Alive uses authorized motion artwork when available and falls back to Atmos Motion Engine.
               </p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(
@@ -803,7 +804,7 @@ export function WidgetsPage({
                     { id: "none", label: "Off" },
                     { id: "default-cover", label: "Fill" },
                     { id: "moving-cover", label: "Move" },
-                    { id: "animated-cover", label: "Flow" },
+                    { id: "animated-cover", label: "Alive" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((opt) => (
@@ -826,6 +827,86 @@ export function WidgetsPage({
                   </button>
                 ))}
               </div>
+              {settings.wallpaperCoverStyle === "animated-cover" && (
+                <div className="space-y-2.5 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">
+                    <span>Alive Motion Engine</span>
+                    <span className="font-mono text-[10px] text-white/60">1920×1080 · Adaptive</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { id: "auto", label: "Auto" },
+                        { id: "native", label: "Native" },
+                        { id: "atmos", label: "Atmos" },
+                        { id: "custom", label: "Custom" },
+                      ] as ReadonlyArray<{ id: AliveMotionSource; label: string }>
+                    ).map((srcOpt) => (
+                      <button
+                        key={srcOpt.id}
+                        type="button"
+                        onClick={() => void onUpdateSettings({ aliveMotionSource: srcOpt.id })}
+                        className={`cursor-pointer rounded-md border py-1 text-[10px] font-medium transition-colors ${
+                          (settings.aliveMotionSource ?? "auto") === srcOpt.id
+                            ? "border-[rgba(var(--atmos-accent-rgb),0.6)] bg-[rgba(var(--atmos-accent-rgb),0.24)] text-white"
+                            : "border-white/10 bg-black/25 text-[var(--atmos-text-secondary)] hover:text-white"
+                        }`}
+                      >
+                        {srcOpt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <SliderControl
+                    label="Motion Intensity"
+                    value={settings.aliveMotionIntensity ?? 0.75}
+                    min={0.1}
+                    max={1.5}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.aliveMotionIntensity ?? 0.75) * 100)}%`}
+                    onChange={(aliveMotionIntensity) =>
+                      void onUpdateSettings({ aliveMotionIntensity })
+                    }
+                  />
+                  <SliderControl
+                    label="Motion Speed"
+                    value={settings.aliveMotionSpeed ?? 0.85}
+                    min={0.25}
+                    max={2.0}
+                    step={0.05}
+                    valueLabel={`${(settings.aliveMotionSpeed ?? 0.85).toFixed(2)}×`}
+                    onChange={(aliveSpeed) =>
+                      void onUpdateSettings({ aliveMotionSpeed: aliveSpeed })
+                    }
+                  />
+                  {(settings.aliveMotionSource ?? "auto") === "custom" && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] font-medium text-white hover:bg-white/[0.12]">
+                        Select Looping Video (.mp4/.webm)
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm"
+                          className="hidden"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (!file) return;
+                            const url = URL.createObjectURL(file);
+                            void onUpdateSettings({ aliveCustomVideoUrl: url });
+                          }}
+                        />
+                      </label>
+                      {settings.aliveCustomVideoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => void onUpdateSettings({ aliveCustomVideoUrl: "" })}
+                          className="cursor-pointer text-[10px] text-white/60 hover:text-white"
+                        >
+                          Clear video
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               <label className="flex items-center justify-between gap-3 rounded-lg border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2.5 py-2 text-[11px] text-[var(--atmos-text-secondary)]">
                 <span>Cover motion direction</span>
                 <select

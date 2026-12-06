@@ -378,6 +378,27 @@ impl AppState {
                 guard.wallpaper_cover_style = cover_style;
             }
         }
+        if let Some(source) = patch.alive_motion_source {
+            if matches!(source.as_str(), "auto" | "native" | "atmos" | "custom") {
+                guard.alive_motion_source = source;
+            }
+        }
+        if let Some(intensity) = patch.alive_motion_intensity {
+            if intensity.is_finite() {
+                guard.alive_motion_intensity = intensity.clamp(0.1, 1.5);
+            }
+        }
+        if let Some(speed) = patch.alive_motion_speed {
+            if speed.is_finite() {
+                guard.alive_motion_speed = speed.clamp(0.25, 2.0);
+            }
+        }
+        if let Some(custom_url) = patch.alive_custom_video_url {
+            let trimmed = custom_url.trim();
+            if trimmed.len() <= 2048 {
+                guard.alive_custom_video_url = trimmed.to_string();
+            }
+        }
         if let Some(direction) = patch.wallpaper_motion_direction {
             if matches!(
                 direction.as_str(),
