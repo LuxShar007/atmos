@@ -106,7 +106,7 @@ export function DesktopShowcaseView({
                   <Disc3 className="h-14 w-14 opacity-60" />
                 </div>
               )}
-            </div>
+            </button>
 
             {/* Spinning Vinyl Record emerging to the right */}
             <button
