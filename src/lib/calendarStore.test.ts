@@ -144,7 +144,7 @@ describe("calendar ICS import", () => {
     ].join("\n");
 
     const referenceNow = new Date(2026, 11, 30).getTime();
-    const events = parseCalendarIcs(source, 20, referenceNow);
+    const events = parseCalendarIcs(source, 3, referenceNow);
     const dates = events.map((event) => {
       const date = new Date(event.startAt);
       return [date.getFullYear(), date.getMonth() + 1, date.getDate()];
