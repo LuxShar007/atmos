@@ -342,7 +342,7 @@ export function CoverArtWallpaperEffect({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
 
-  const directionVector = motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : [1, 0];
+  const directionVector = motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : motionDirection === "up-left" ? [-0.707, -0.707] : motionDirection === "up-right" ? [0.707, -0.707] : motionDirection === "down-left" ? [-0.707, 0.707] : motionDirection === "down-right" || motionDirection === "diagonal" ? [0.707, 0.707] : [1, 0];
   const tintRgb = hexToRgbNorm(accentColor);
 
   useEffect(() => {
