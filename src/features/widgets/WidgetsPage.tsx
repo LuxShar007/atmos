@@ -840,6 +840,10 @@ export function WidgetsPage({
                   <option value="right">Right</option>
                   <option value="up">Up</option>
                   <option value="down">Down</option>
+                  <option value="up-left">Up-left</option>
+                  <option value="up-right">Up-right</option>
+                  <option value="down-left">Down-left</option>
+                  <option value="down-right">Down-right</option>
                   <option value="diagonal">Diagonal</option>
                 </select>
               </label>
