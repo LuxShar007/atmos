@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Clock3, Disc3, History, Pause, Play, RotateCcw, ShieldCheck } from "lucide-react";
+import { BarChart3, Clock3, Disc3, Download, History, Pause, Play, RotateCcw, ShieldCheck } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
 import { SectionHeader } from "@/components/SectionHeader";
 import {
   clearListeningHistory,
+  exportListeningHistory,
   isListeningTrackingEnabled,
   listeningHistoryEvent,
   readListeningHistory,
@@ -67,20 +68,30 @@ export function ListeningInsightsPage({ media }: ListeningInsightsPageProps) {
       <SectionHeader
         title="Listening Intelligence"
         action={
-          <button
-            type="button"
-            onClick={() => {
-              if (confirmClear) {
-                clearListeningHistory();
-                setConfirmClear(false);
-                setHistory(readListeningHistory());
-              } else setConfirmClear(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-[11px] text-[var(--atmos-text-secondary)] transition-colors hover:border-white/20 hover:text-white"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {confirmClear ? "Confirm clear" : "Clear history"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={exportListeningHistory}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-[11px] text-[var(--atmos-text-secondary)] transition-colors hover:border-white/20 hover:text-white"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (confirmClear) {
+                  clearListeningHistory();
+                  setConfirmClear(false);
+                  setHistory(readListeningHistory());
+                } else setConfirmClear(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-[11px] text-[var(--atmos-text-secondary)] transition-colors hover:border-white/20 hover:text-white"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {confirmClear ? "Confirm clear" : "Clear history"}
+            </button>
+          </div>
         }
       />
 
