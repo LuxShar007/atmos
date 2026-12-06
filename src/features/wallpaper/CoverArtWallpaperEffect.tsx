@@ -38,6 +38,7 @@ uniform int u_mode; // 0=default-cover, 1=moving-cover, 2=animated-cover, 3=oil-
 uniform float u_motionBlur;
 uniform int u_blurSamples;
 uniform vec2 u_direction;
+uniform float u_autoDirection;
 uniform vec3 u_tint;
 
 float hash21(vec2 p) {
@@ -204,6 +205,9 @@ vec3 renderOilPaint(vec2 coverUv, vec2 px) {
 void main() {
   vec2 texUv = vec2(v_uv.x, 1.0 - v_uv.y);
   vec2 px = 1.0 / max(vec2(64.0), u_res);
+  vec2 activeDirection = u_autoDirection > 0.5
+    ? normalize(vec2(cos(u_time * 0.13), sin(u_time * 0.17)))
+    : u_direction;
 
   if (u_mode == 0) {
     // 0: True contain. Keep the source cover at its original aspect ratio;
@@ -221,8 +225,8 @@ void main() {
   if (u_mode == 1) {
     // 1: Gentle pan with the full cover kept inside the frame.
     // Motion is intentionally small so no edge of the source artwork is cropped.
-    vec2 pan = u_direction * sin(u_time * 0.18) * 0.006;
-    vec2 panVelocity = u_direction * (0.006 * 0.18 * cos(u_time * 0.18));
+    vec2 pan = activeDirection * sin(u_time * 0.18) * 0.006;
+    vec2 panVelocity = activeDirection * (0.006 * 0.18 * cos(u_time * 0.18));
     vec4 contained = fitContainUv(texUv - pan, u_res, u_imgSize, 0.96);
     vec3 front = sampleMotionBlur(contained.xy, panVelocity * (u_motionBlur * 16.0));
     float mask = 1.0 - smoothstep(-0.003, 0.006, contained.z);
@@ -243,7 +247,7 @@ void main() {
 
     // Dual-layer seamless looping advection along local edges + curl swirl
     float nFlow = noise(baseUv * 3.5 + vec2(u_time * 0.08, -u_time * 0.06)) - 0.5;
-    vec2 tangent = vec2(-gy, gx) * 1.4 + vec2(cos(nFlow * 6.283), sin(nFlow * 6.283)) * 0.14 + u_direction * 0.12;
+    vec2 tangent = vec2(-gy, gx) * 1.4 + vec2(cos(nFlow * 6.283), sin(nFlow * 6.283)) * 0.14 + activeDirection * 0.12;
     float flowStrength = (0.022 + u_bass * 0.02 + u_mid * 0.012);
 
     float p0 = fract(u_time * 0.14);
@@ -338,7 +342,7 @@ export function CoverArtWallpaperEffect({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
 
-  const directionVector = motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : [0.707, 0.707];
+  const directionVector = motionDirection === "left" ? [-1, 0] : motionDirection === "right" ? [1, 0] : motionDirection === "up" ? [0, -1] : motionDirection === "down" ? [0, 1] : [1, 0];
   const tintRgb = hexToRgbNorm(accentColor);
 
   useEffect(() => {
@@ -426,6 +430,7 @@ export function CoverArtWallpaperEffect({
   const uMotionBlur = gl.getUniformLocation(program, "u_motionBlur");
   const uBlurSamples = gl.getUniformLocation(program, "u_blurSamples");
   const uDirection = gl.getUniformLocation(program, "u_direction");
+  const uAutoDirection = gl.getUniformLocation(program, "u_autoDirection");
   const uTint = gl.getUniformLocation(program, "u_tint");
 
     const resize = () => {
@@ -491,6 +496,7 @@ export function CoverArtWallpaperEffect({
         gl.uniform1f(uMotionBlur, blurStrength);
         gl.uniform1i(uBlurSamples, blurSamples);
         gl.uniform2f(uDirection, directionVector[0]!, directionVector[1]!);
+        gl.uniform1f(uAutoDirection, motionDirection === "auto" ? 1 : 0);
         gl.uniform3f(uTint, tintRgb[0], tintRgb[1], tintRgb[2]);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
