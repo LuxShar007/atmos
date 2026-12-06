@@ -530,15 +530,18 @@ export function CoverArtWallpaperEffect({
 
   if (fallbackMode) {
     return (
-      <div className="pointer-events-none absolute inset-0 overflow-hidden bg-black">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#080910]">
         <img
           src={artworkDataUrl}
           alt=""
-          className={
-            styleMode === "default-cover"
-              ? "h-full w-full object-contain"
-              : "h-full w-full object-contain"
-          }
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-[48px]"
+        />
+        <div className="absolute inset-0 bg-black/25" />
+        <img
+          src={artworkDataUrl}
+          alt=""
+          className="relative z-10 h-full w-full object-contain drop-shadow-[0_32px_72px_rgba(0,0,0,0.72)]"
         />
       </div>
     );
