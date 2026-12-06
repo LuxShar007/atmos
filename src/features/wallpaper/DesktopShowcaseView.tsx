@@ -154,7 +154,7 @@ export function DesktopShowcaseView({
             animate={{ opacity: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0 }}
             transition={{ duration: reducedMotion ? 0 : 0.28 }}
-            className="pointer-events-auto fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center overflow-hidden bg-[#050509]/80 p-[5vw] text-left backdrop-blur-2xl"
+            className="pointer-events-auto absolute inset-0 z-[80] flex cursor-zoom-out items-center justify-center overflow-hidden bg-[#050509]/80 p-[5vw] text-left backdrop-blur-2xl"
           >
             <img src={media.artworkDataUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-[64px]" />
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(18,20,34,0.16),rgba(2,3,8,0.82))]" />
