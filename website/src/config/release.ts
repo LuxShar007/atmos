@@ -52,7 +52,7 @@ export const STABLE_FALLBACK_RELEASE: PublishedReleaseInfo = {
   ],
   notes: [
     "5 real-time WebGL2/Canvas 2D atmospheric scenes (Drift, Aurora, Still, Pulse, Focus)",
-    "GPU Cover Art Wallpaper shaders (Fit Cover, Moving, Apple Music Animated Canvas, Impasto Oil Paint, Crumpled)",
+    "Full-bleed GPU cover-art shaders (Fill, Moving, Flow, Crumpled) with a 1920×1080 render cap",
     "Opt-in Windows WASAPI loopback audio reactivity & Volumetric Screen Edge Light",
     "Windows GSMTC media integration, 21 synced .lrc lyrics motion presets, and full screen placement/scale controls",
     "Transparent liquid glass widgets, compact Crystal Orb controller, and Atmos Peach lifetime licensing",
