@@ -10,6 +10,7 @@ interface CoverArtWallpaperEffectProps {
   motionBlurEnabled?: boolean;
   motionBlurIntensity?: number;
   qualityProfile?: QualityProfile;
+  depthEnabled?: boolean;
 }
 
 const VERT_SRC = `#version 300 es
@@ -310,6 +311,7 @@ export function CoverArtWallpaperEffect({
   motionBlurEnabled = true,
   motionBlurIntensity = 0.65,
   qualityProfile = "auto",
+  depthEnabled = false,
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
@@ -519,7 +521,7 @@ export function CoverArtWallpaperEffect({
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-[1] h-full w-full"
+      className={`pointer-events-none absolute inset-0 z-[1] h-full w-full ${depthEnabled && !reducedMotion ? "atmos-depth-canvas" : ""}`}
     />
   );
 }

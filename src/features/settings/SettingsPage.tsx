@@ -138,19 +138,36 @@ export function SettingsPage({
               checked={settings.motionBlurEnabled}
               onChange={(motionBlurEnabled) => void onUpdateSettings({ motionBlurEnabled })}
             />
-            <p className="text-[11px] leading-relaxed text-[var(--atmos-text-secondary)]">
-              Directional shutter blur for moving wallpaper and lyric motion, plus short UI transition blur.
-              Uses fewer GPU samples in Power Saver and is paused with Reduced Motion.
-            </p>
-            <SliderControl
-              label="Motion Blur Strength"
-              value={settings.motionBlurIntensity}
-              min={0.1}
-              max={1}
-              step={0.05}
+            <SliderControl label="Motion Blur Strength" value={settings.motionBlurIntensity} min={0.1} max={1} step={0.05}
               valueLabel={`${Math.round(settings.motionBlurIntensity * 100)}%`}
-              onChange={(motionBlurIntensity) => void onUpdateSettings({ motionBlurIntensity })}
-            />
+              onChange={(motionBlurIntensity) => void onUpdateSettings({ motionBlurIntensity })} />
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] p-3">
+            <div className="text-[12px] font-semibold text-[var(--atmos-text-primary)]">Ambient Desktop Engine</div>
+            <ToggleSwitch label="Depth Parallax" checked={settings.wallpaperDepthEnabled} onChange={(wallpaperDepthEnabled) => void onUpdateSettings({ wallpaperDepthEnabled })} />
+            <SliderControl label="Parallax Intensity" value={settings.wallpaperParallaxIntensity} min={0} max={1} step={0.05}
+              valueLabel={`${Math.round(settings.wallpaperParallaxIntensity * 100)}%`}
+              onChange={(wallpaperParallaxIntensity) => void onUpdateSettings({ wallpaperParallaxIntensity })} />
+            <ToggleSwitch label="Aura Ambient Lighting" checked={settings.wallpaperAuraEnabled} onChange={(wallpaperAuraEnabled) => void onUpdateSettings({ wallpaperAuraEnabled })} />
+            <ToggleSwitch label="Cinematic Finish · Vignette & Light Sweep" checked={settings.wallpaperCinematicEnabled} onChange={(wallpaperCinematicEnabled) => void onUpdateSettings({ wallpaperCinematicEnabled })} />
+            <ToggleSwitch label="Environmental Particles" checked={settings.wallpaperParticlesEnabled} onChange={(wallpaperParticlesEnabled) => void onUpdateSettings({ wallpaperParticlesEnabled })} />
+            <label className="block space-y-1">
+              <span className="text-[11px] text-[var(--atmos-text-secondary)]">Particle environment</span>
+              <select value={settings.wallpaperParticleStyle} onChange={(event) => void onUpdateSettings({ wallpaperParticleStyle: event.target.value })}
+                className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-1.5 text-[11px] text-white">
+                <option value="dust">Floating dust</option><option value="snow">Snow</option><option value="rain">Rain</option><option value="fireflies">Fireflies</option><option value="stars">Stars</option>
+              </select>
+            </label>
+            <ToggleSwitch label="Adaptive Day / Night" checked={settings.adaptiveDesktopEnabled} onChange={(adaptiveDesktopEnabled) => void onUpdateSettings({ adaptiveDesktopEnabled })} />
+            <label className="block space-y-1">
+              <span className="text-[11px] text-[var(--atmos-text-secondary)]">Desktop experience</span>
+              <select value={settings.desktopExperienceMode} onChange={(event) => void onUpdateSettings({ desktopExperienceMode: event.target.value })}
+                className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-1.5 text-[11px] text-white">
+                <option value="auto">Auto · music + time of day</option><option value="listening">Listening</option><option value="focus">Focus</option><option value="cinema">Cinema</option><option value="night">Night</option>
+              </select>
+            </label>
+            <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">Particles cap at 30 FPS and scale with quality profile. Depth, Aura and cinematic overlays pause with the wallpaper when it is suspended.</p>
           </div>
 
           <ToggleSwitch

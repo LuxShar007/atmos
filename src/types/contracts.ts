@@ -246,6 +246,14 @@ export interface AppSettings {
   reducedMotion: boolean;
   motionBlurEnabled: boolean;
   motionBlurIntensity: number;
+  wallpaperDepthEnabled: boolean;
+  wallpaperAuraEnabled: boolean;
+  wallpaperCinematicEnabled: boolean;
+  wallpaperParticlesEnabled: boolean;
+  wallpaperParticleStyle: string;
+  adaptiveDesktopEnabled: boolean;
+  desktopExperienceMode: string;
+  wallpaperParallaxIntensity: number;
   minimizeToTray: boolean;
   companionVisible: boolean;
   companionAlwaysOnTop: boolean;

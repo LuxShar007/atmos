@@ -75,6 +75,30 @@ fn default_motion_blur_intensity() -> f64 {
     0.65
 }
 
+fn default_ambient_effect_enabled() -> bool {
+    true
+}
+
+fn default_cinematic_effect_enabled() -> bool {
+    false
+}
+
+fn default_particles_enabled() -> bool {
+    false
+}
+
+fn default_particle_style() -> String {
+    "dust".into()
+}
+
+fn default_experience_mode() -> String {
+    "auto".into()
+}
+
+fn default_parallax_intensity() -> f64 {
+    0.55
+}
+
 fn default_star_node_spacing() -> f64 {
     1.0
 }
@@ -118,6 +142,22 @@ pub struct AppSettings {
     pub motion_blur_enabled: bool,
     #[serde(default = "default_motion_blur_intensity")]
     pub motion_blur_intensity: f64,
+    #[serde(default = "default_ambient_effect_enabled")]
+    pub wallpaper_depth_enabled: bool,
+    #[serde(default = "default_ambient_effect_enabled")]
+    pub wallpaper_aura_enabled: bool,
+    #[serde(default = "default_cinematic_effect_enabled")]
+    pub wallpaper_cinematic_enabled: bool,
+    #[serde(default = "default_particles_enabled")]
+    pub wallpaper_particles_enabled: bool,
+    #[serde(default = "default_particle_style")]
+    pub wallpaper_particle_style: String,
+    #[serde(default = "default_ambient_effect_enabled")]
+    pub adaptive_desktop_enabled: bool,
+    #[serde(default = "default_experience_mode")]
+    pub desktop_experience_mode: String,
+    #[serde(default = "default_parallax_intensity")]
+    pub wallpaper_parallax_intensity: f64,
     pub minimize_to_tray: bool,
     pub companion_visible: bool,
     pub companion_always_on_top: bool,
@@ -178,6 +218,14 @@ impl Default for AppSettings {
             reduced_motion: false,
             motion_blur_enabled: default_motion_blur_enabled(),
             motion_blur_intensity: default_motion_blur_intensity(),
+            wallpaper_depth_enabled: default_ambient_effect_enabled(),
+            wallpaper_aura_enabled: default_ambient_effect_enabled(),
+            wallpaper_cinematic_enabled: default_cinematic_effect_enabled(),
+            wallpaper_particles_enabled: default_particles_enabled(),
+            wallpaper_particle_style: default_particle_style(),
+            adaptive_desktop_enabled: default_ambient_effect_enabled(),
+            desktop_experience_mode: default_experience_mode(),
+            wallpaper_parallax_intensity: default_parallax_intensity(),
             minimize_to_tray: true,
             companion_visible: true,
             companion_always_on_top: true,
@@ -219,6 +267,14 @@ pub struct AppSettingsPatch {
     pub reduced_motion: Option<bool>,
     pub motion_blur_enabled: Option<bool>,
     pub motion_blur_intensity: Option<f64>,
+    pub wallpaper_depth_enabled: Option<bool>,
+    pub wallpaper_aura_enabled: Option<bool>,
+    pub wallpaper_cinematic_enabled: Option<bool>,
+    pub wallpaper_particles_enabled: Option<bool>,
+    pub wallpaper_particle_style: Option<String>,
+    pub adaptive_desktop_enabled: Option<bool>,
+    pub desktop_experience_mode: Option<String>,
+    pub wallpaper_parallax_intensity: Option<f64>,
     pub minimize_to_tray: Option<bool>,
     pub companion_visible: Option<bool>,
     pub companion_always_on_top: Option<bool>,

@@ -224,6 +224,24 @@ impl AppState {
                 guard.motion_blur_intensity = intensity.clamp(0.1, 1.0);
             }
         }
+        if let Some(value) = patch.wallpaper_depth_enabled { guard.wallpaper_depth_enabled = value; }
+        if let Some(value) = patch.wallpaper_aura_enabled { guard.wallpaper_aura_enabled = value; }
+        if let Some(value) = patch.wallpaper_cinematic_enabled { guard.wallpaper_cinematic_enabled = value; }
+        if let Some(value) = patch.wallpaper_particles_enabled { guard.wallpaper_particles_enabled = value; }
+        if let Some(style) = patch.wallpaper_particle_style {
+            if matches!(style.as_str(), "dust" | "snow" | "rain" | "fireflies" | "stars") {
+                guard.wallpaper_particle_style = style;
+            }
+        }
+        if let Some(value) = patch.adaptive_desktop_enabled { guard.adaptive_desktop_enabled = value; }
+        if let Some(mode) = patch.desktop_experience_mode {
+            if matches!(mode.as_str(), "auto" | "listening" | "focus" | "cinema" | "night") {
+                guard.desktop_experience_mode = mode;
+            }
+        }
+        if let Some(value) = patch.wallpaper_parallax_intensity {
+            if value.is_finite() { guard.wallpaper_parallax_intensity = value.clamp(0.0, 1.0); }
+        }
         if let Some(tray) = patch.minimize_to_tray {
             guard.minimize_to_tray = tray;
         }
