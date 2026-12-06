@@ -131,6 +131,31 @@ describe("calendar ICS import", () => {
     ]);
   });
 
+  it("supports negative BYMONTHDAY offsets beyond the final day", () => {
+    const source = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:month-penultimate",
+      "DTSTART;VALUE=DATE:20261230",
+      "RRULE:FREQ=DAILY;BYMONTHDAY=-2",
+      "SUMMARY:Penultimate day",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\n");
+
+    const referenceNow = new Date(2026, 11, 30).getTime();
+    const events = parseCalendarIcs(source, 20, referenceNow);
+    const dates = events.map((event) => {
+      const date = new Date(event.startAt);
+      return [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+    });
+    expect(dates).toEqual([
+      [2026, 12, 30],
+      [2027, 1, 30],
+      [2027, 2, 27],
+    ]);
+  });
+
   it("honours UNTIL and expands the final occurrence", () => {
     const source = [
       "BEGIN:VCALENDAR",
