@@ -104,19 +104,47 @@ export function AtmosOrbCanvas({
   size = 72,
 }: AtmosOrbCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const configRef = useRef({
+    accentHex,
+    highlightHex,
+    playing,
+    reducedMotion,
+    suspended,
+    size,
+  });
+
+  useEffect(() => {
+    configRef.current = {
+      accentHex,
+      highlightHex,
+      playing,
+      reducedMotion,
+      suspended,
+      size,
+    };
+  }, [accentHex, highlightHex, playing, reducedMotion, suspended, size]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(size * dpr));
+    canvas.height = Math.max(1, Math.floor(size * dpr));
+  }, [size]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const initial = configRef.current;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(size * dpr);
-    canvas.height = Math.floor(size * dpr);
+    canvas.width = Math.max(1, Math.floor(initial.size * dpr));
+    canvas.height = Math.max(1, Math.floor(initial.size * dpr));
 
     const gl = canvas.getContext("webgl2", {
       alpha: true,
       antialias: true,
-      premultipliedAlpha: false,
+      premultipliedAlpha: true,
       powerPreference: "high-performance",
     });
 
@@ -125,13 +153,14 @@ export function AtmosOrbCanvas({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const grad = ctx.createRadialGradient(size * 0.35, size * 0.3, 4, size * 0.5, size * 0.5, size * 0.5);
+      const s = initial.size;
+      const grad = ctx.createRadialGradient(s * 0.35, s * 0.3, 4, s * 0.5, s * 0.5, s * 0.5);
       grad.addColorStop(0, "rgba(255,255,255,0.85)");
-      grad.addColorStop(0.5, highlightHex ?? "rgba(184,169,255,0.45)");
+      grad.addColorStop(0.5, initial.highlightHex ?? "rgba(184,169,255,0.45)");
       grad.addColorStop(1, "rgba(255,255,255,0.12)");
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2);
+      ctx.arc(s / 2, s / 2, s / 2 - 1, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
@@ -184,17 +213,54 @@ export function AtmosOrbCanvas({
     const uAccent = gl.getUniformLocation(program, "u_accent");
     const uHighlight = gl.getUniformLocation(program, "u_highlight");
 
-    const accentRgb = hexToRgbNorm(accentHex, [0.56, 0.72, 1.0]);
-    const highlightRgb = hexToRgbNorm(highlightHex, [0.86, 0.92, 1.0]);
+    let smoothBass = 0;
+    let smoothMid = 0;
+    let smoothPlaying = initial.playing ? 1 : 0;
+    let smoothAccent = hexToRgbNorm(initial.accentHex, [0.56, 0.72, 1.0]);
+    let smoothHighlight = hexToRgbNorm(initial.highlightHex, [0.86, 0.92, 1.0]);
 
     let rafId = 0;
     let disposed = false;
     const startMs = performance.now();
+    let lastTs = startMs;
+    let lastDrawMs = 0;
 
     const draw = (nowMs: number) => {
       if (disposed) return;
-      const elapsed = reducedMotion ? 1.2 : (nowMs - startMs) / 1000;
+      const cfg = configRef.current;
+      const minFrameMs = cfg.playing ? 1000 / 60 : 1000 / 36;
+      if (lastDrawMs !== 0 && !cfg.reducedMotion && !cfg.suspended && nowMs - lastDrawMs < minFrameMs) {
+        rafId = requestAnimationFrame(draw);
+        return;
+      }
+      lastDrawMs = nowMs;
+
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastTs) / 1000));
+      lastTs = nowMs;
+      const kFast = 1 - Math.exp(-dt * 12);
+      const kColor = 1 - Math.exp(-dt * 5);
+
+      const elapsed = cfg.reducedMotion ? 1.2 : (nowMs - startMs) / 1000;
       const audio = getLatestAudioFeatures();
+      const targetBass = audio ? audio.bass : 0;
+      const targetMid = audio ? audio.mid : 0;
+      const targetPlaying = cfg.playing ? 1 : 0;
+      const targetAccent = hexToRgbNorm(cfg.accentHex, [0.56, 0.72, 1.0]);
+      const targetHighlight = hexToRgbNorm(cfg.highlightHex, [0.86, 0.92, 1.0]);
+
+      smoothBass += (targetBass - smoothBass) * kFast;
+      smoothMid += (targetMid - smoothMid) * kFast;
+      smoothPlaying += (targetPlaying - smoothPlaying) * kColor;
+      smoothAccent = [
+        smoothAccent[0] + (targetAccent[0] - smoothAccent[0]) * kColor,
+        smoothAccent[1] + (targetAccent[1] - smoothAccent[1]) * kColor,
+        smoothAccent[2] + (targetAccent[2] - smoothAccent[2]) * kColor,
+      ];
+      smoothHighlight = [
+        smoothHighlight[0] + (targetHighlight[0] - smoothHighlight[0]) * kColor,
+        smoothHighlight[1] + (targetHighlight[1] - smoothHighlight[1]) * kColor,
+        smoothHighlight[2] + (targetHighlight[2] - smoothHighlight[2]) * kColor,
+      ];
 
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
@@ -208,15 +274,15 @@ export function AtmosOrbCanvas({
       gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
       gl.uniform1f(uTime, elapsed);
-      gl.uniform1f(uBass, audio ? audio.bass : 0);
-      gl.uniform1f(uMid, audio ? audio.mid : 0);
-      gl.uniform1f(uPlaying, playing ? 1 : 0);
-      gl.uniform3f(uAccent, accentRgb[0], accentRgb[1], accentRgb[2]);
-      gl.uniform3f(uHighlight, highlightRgb[0], highlightRgb[1], highlightRgb[2]);
+      gl.uniform1f(uBass, smoothBass);
+      gl.uniform1f(uMid, smoothMid);
+      gl.uniform1f(uPlaying, smoothPlaying);
+      gl.uniform3f(uAccent, smoothAccent[0], smoothAccent[1], smoothAccent[2]);
+      gl.uniform3f(uHighlight, smoothHighlight[0], smoothHighlight[1], smoothHighlight[2]);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-      if (!reducedMotion && !suspended) {
+      if (!cfg.reducedMotion && !cfg.suspended) {
         rafId = requestAnimationFrame(draw);
       }
     };
@@ -232,7 +298,7 @@ export function AtmosOrbCanvas({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [accentHex, highlightHex, playing, reducedMotion, suspended, size]);
+  }, []);
 
   return (
     <canvas

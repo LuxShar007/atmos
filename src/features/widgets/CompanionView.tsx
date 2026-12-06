@@ -27,6 +27,7 @@ import {
   type SleepTimerState,
 } from "@/lib/sleepTimerStore";
 import { isDesktopRuntime, showMainWindow } from "@/services/tauriBridge";
+import { formatDurationSeconds } from "@/lib/formatters";
 import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
 import type { ScreenEdgeLightMode, WallpaperCoverStyle, WallpaperShowcaseMode } from "@/types/contracts";
 
@@ -51,6 +52,7 @@ export function CompanionView() {
   } | null>(null);
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
+  const prevWindowWidthRef = useRef<number | null>(null);
 
   useEffect(() => {
     document.body.classList.remove("atmos-main-body");
@@ -58,28 +60,55 @@ export function CompanionView() {
     return subscribeSleepTimer(setSleepState);
   }, []);
 
-  // Tauri exposes currentMonitor as a module-level API, not a Window instance method.
-  // Keep the transparent native window no larger than its visible content.
-  // This prevents the old 408x510 companion surface from swallowing clicks
-  // even when the orb itself is only 24px or 72px wide.
-  const compactWindowSize = snapshot?.settings.companionMiniDot ? 48 : 84;
+  // Keep the transparent native window tight around the circular orb (with 12px margin
+  // so no subtle glow clips into a square) and preserve the user's dragged horizontal center
+  // when expanding or collapsing controls.
+  const compactWindowSize = snapshot?.settings.companionMiniDot ? 44 : 96;
   useEffect(() => {
     if (!isDesktopRuntime()) return;
     const companionWindow = getCurrentWindow();
-    const width = companionExpanded ? 408 : compactWindowSize;
-    const height = companionExpanded ? 510 : compactWindowSize;
+    const width = companionExpanded ? 416 : compactWindowSize;
+    const height = companionExpanded ? 548 : compactWindowSize;
+    const prevWidth = prevWindowWidthRef.current;
+    prevWindowWidthRef.current = width;
     let cancelled = false;
 
     void (async () => {
       try {
         const monitor = await currentMonitor();
         if (cancelled) return;
-        await companionWindow.setSize(new LogicalSize(width, height));
+        const scale = Math.max(1, monitor?.scaleFactor ?? 1);
+        let nextX: number | null = null;
+        let nextY: number | null = null;
+
+        if (prevWidth !== null) {
+          const outerPos = await companionWindow.outerPosition().catch(() => null);
+          if (outerPos && !cancelled) {
+            const curX = outerPos.x / scale;
+            const curY = outerPos.y / scale;
+            const centerX = curX + prevWidth / 2;
+            nextX = centerX - width / 2;
+            nextY = curY;
+          }
+        }
+
         if (monitor) {
-          const scale = Math.max(1, monitor.scaleFactor);
-          const x = monitor.position.x / scale + (monitor.size.width / scale - width) / 2;
-          const y = monitor.position.y / scale + 12;
-          await companionWindow.setPosition(new LogicalPosition(x, y));
+          const monX = monitor.position.x / scale;
+          const monY = monitor.position.y / scale;
+          const monW = monitor.size.width / scale;
+          const monH = monitor.size.height / scale;
+          if (nextX === null || nextY === null) {
+            nextX = monX + (monW - width) / 2;
+            nextY = monY + 12;
+          } else {
+            nextX = Math.max(monX + 8, Math.min(monX + monW - width - 8, nextX));
+            nextY = Math.max(monY + 8, Math.min(monY + monH - height - 8, nextY));
+          }
+        }
+
+        await companionWindow.setSize(new LogicalSize(width, height));
+        if (nextX !== null && nextY !== null && !cancelled) {
+          await companionWindow.setPosition(new LogicalPosition(nextX, nextY));
         }
       } catch {
         // Preserve the companion window if a platform rejects runtime resizing.
@@ -105,8 +134,13 @@ export function CompanionView() {
   const glassAlpha = Math.max(0.38, Math.min(0.88, snapshot.settings.companionTransparency));
 
   const handleOrbMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
     didDragRef.current = false;
     dragStartPos.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handleOrbMouseUp = () => {
+    dragStartPos.current = null;
   };
 
   const handleOrbMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -123,11 +157,18 @@ export function CompanionView() {
   };
 
   const handleOrbClick = () => {
+    dragStartPos.current = null;
     if (clickThrough || didDragRef.current) {
       didDragRef.current = false;
       return;
     }
     setExpanded((prev) => !prev);
+  };
+
+  const handleOrbDoubleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    if (clickThrough) return;
+    void controlMedia(isPlaying ? "pause" : "play");
   };
 
   const handleCoverPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -191,22 +232,26 @@ export function CompanionView() {
   const ringCircumference = 2 * Math.PI * 34;
 
   return (
-    <div className="flex h-screen w-screen flex-col items-center bg-transparent pt-1.5 select-none">
+    <div className="flex h-screen w-screen flex-col items-center bg-transparent pt-3 select-none">
       {/* Crystal-Clear GPU-Animated Atmos Droplet / Orb (or Ultra-Minimal Mini Dot) */}
       <motion.button
         type="button"
         aria-label="Toggle Atmos orb controls"
+        title="Click for controls · Double-click to Play/Pause · Drag to move"
         onMouseDown={handleOrbMouseDown}
+        onMouseUp={handleOrbMouseUp}
+        onMouseLeave={handleOrbMouseUp}
         onMouseMove={handleOrbMouseMove}
         onClick={handleOrbClick}
+        onDoubleClick={handleOrbDoubleClick}
         animate={{
           width: isMiniDot ? 24 : 72,
           height: isMiniDot ? 24 : 72,
         }}
-        whileHover={reducedMotion ? undefined : { scale: isMiniDot ? 1.25 : 1.07 }}
+        whileHover={reducedMotion ? undefined : { scale: isMiniDot ? 1.18 : 1.06 }}
         whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-        transition={{ type: "spring", stiffness: 360, damping: 24 }}
-        className="group/orb relative isolate flex cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/45 bg-gradient-to-br from-white/[0.22] via-white/[0.055] to-slate-950/35 shadow-[0_18px_48px_rgba(0,0,0,0.48),inset_0_1.5px_2px_rgba(255,255,255,0.78),inset_0_-8px_18px_rgba(0,0,0,0.18)] backdrop-blur-2xl backdrop-saturate-150 before:pointer-events-none before:absolute before:inset-[3px] before:rounded-full before:border before:border-white/20 before:content-[''] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:content-[''] after:bg-[radial-gradient(ellipse_at_30%_12%,rgba(255,255,255,0.72),transparent_34%),radial-gradient(ellipse_at_76%_88%,rgba(145,120,255,0.22),transparent_48%)] after:opacity-80"
+        transition={{ type: "spring", stiffness: 380, damping: 26 }}
+        className="group/orb relative isolate flex cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/40 bg-transparent shadow-[0_2px_8px_rgba(0,0,0,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.75),inset_0_-6px_14px_rgba(0,0,0,0.18)] before:pointer-events-none before:absolute before:inset-[3px] before:rounded-full before:border before:border-white/18 before:content-[''] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:content-[''] after:bg-[radial-gradient(ellipse_at_30%_12%,rgba(255,255,255,0.68),transparent_36%),radial-gradient(ellipse_at_76%_88%,rgba(145,120,255,0.20),transparent_48%)] after:opacity-80"
       >
         <span aria-hidden="true" className="pointer-events-none absolute left-[18%] top-[10%] z-20 h-[22%] w-[46%] -rotate-[28deg] rounded-full bg-gradient-to-r from-white/70 via-white/25 to-transparent blur-[1px] opacity-80" />
         <span aria-hidden="true" className="pointer-events-none absolute inset-[9%] z-[5] rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.14),transparent_62%)] shadow-[inset_0_0_22px_rgba(255,255,255,0.12)]" />
@@ -288,7 +333,7 @@ export function CompanionView() {
               backdropFilter: "blur(14px) saturate(150%) brightness(1.06)",
               WebkitBackdropFilter: "blur(14px) saturate(150%) brightness(1.06)",
             }}
-            className="mt-2.5 w-[386px] space-y-2.5 rounded-2xl border border-white/25 p-3.5 shadow-[0_24px_56px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.36)]"
+            className="mt-2.5 w-[386px] space-y-2.5 rounded-2xl border border-white/25 p-3.5 shadow-[0_12px_28px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.36)]"
           >
             {/* Now Playing + Media Controls (drag cover art to screen to enable desktop lyrics) */}
             <div className="flex items-center justify-between gap-2.5">
@@ -318,6 +363,18 @@ export function CompanionView() {
                   <div className="truncate text-[10px] text-[var(--atmos-text-secondary)]">
                     {session?.artist ?? "Atmos Orb"}
                   </div>
+                  {dur > 0 && (
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[9px] tabular-nums text-white/55">
+                      <span>{formatDurationSeconds(pos)}</span>
+                      <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/15">
+                        <span
+                          className="block h-full rounded-full bg-[var(--atmos-highlight)] transition-all duration-300"
+                          style={{ width: `${Math.round(playbackProgress * 100)}%` }}
+                        />
+                      </span>
+                      <span>{formatDurationSeconds(dur)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

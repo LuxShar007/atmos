@@ -567,8 +567,12 @@ pub fn toggle_companion_internal(
         // Start with a tight hit target. CompanionView expands the native
         // window only while its controls are open, avoiding an invisible
         // always-on-top rectangle intercepting clicks across the desktop.
-        let orb_width = 84.0;
-        let orb_height = 84.0;
+        let orb_width = if current.companion_mini_dot {
+            44.0
+        } else {
+            96.0
+        };
+        let orb_height = orb_width;
         let monitor = app.primary_monitor().ok().flatten().or_else(|| {
             app.get_webview_window("main")
                 .and_then(|w| w.current_monitor().ok().flatten())

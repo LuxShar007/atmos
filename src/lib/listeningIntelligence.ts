@@ -29,15 +29,48 @@ export interface ListeningHistory {
 
 const emptyHistory = (): ListeningHistory => ({ tracks: [], days: [] });
 
+function toIsoStringSafe(value: unknown): string {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return new Date(value).toISOString();
+  }
+  return "";
+}
+
+function compareLastPlayedDesc(a: ListeningTrack, b: ListeningTrack): number {
+  return String(b.lastPlayedAt ?? "").localeCompare(String(a.lastPlayedAt ?? ""));
+}
+
 export function readListeningHistory(): ListeningHistory {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyHistory();
     const parsed = JSON.parse(raw) as Partial<ListeningHistory>;
-    return {
-      tracks: Array.isArray(parsed.tracks) ? parsed.tracks : [],
-      days: Array.isArray(parsed.days) ? parsed.days : [],
-    };
+    const tracks: ListeningTrack[] = Array.isArray(parsed.tracks)
+      ? parsed.tracks
+          .filter((item): item is ListeningTrack => Boolean(item && typeof item === "object"))
+          .map((item) => ({
+            key: typeof item.key === "string" ? item.key : "",
+            title: typeof item.title === "string" ? item.title : "Untitled",
+            artist: typeof item.artist === "string" ? item.artist : "Unknown artist",
+            album: typeof item.album === "string" ? item.album : "",
+            appId: typeof item.appId === "string" ? item.appId : "",
+            plays: typeof item.plays === "number" && Number.isFinite(item.plays) ? item.plays : 0,
+            seconds: typeof item.seconds === "number" && Number.isFinite(item.seconds) ? item.seconds : 0,
+            lastPlayedAt: toIsoStringSafe(item.lastPlayedAt),
+          }))
+      : [];
+    const days: ListeningDay[] = Array.isArray(parsed.days)
+      ? parsed.days
+          .filter((item): item is ListeningDay => Boolean(item && typeof item === "object" && typeof item.date === "string"))
+          .map((item) => ({
+            date: item.date,
+            seconds: typeof item.seconds === "number" && Number.isFinite(item.seconds) ? item.seconds : 0,
+          }))
+      : [];
+    return { tracks, days };
   } catch {
     return emptyHistory();
   }
@@ -78,9 +111,11 @@ function addListeningTime(track: MediaState["activeSession"], seconds: number) {
   if (day) day.seconds += seconds;
   else history.days.push({ date: dayKey, seconds });
   history.tracks = history.tracks
-    .sort((a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt))
+    .sort(compareLastPlayedDesc)
     .slice(0, 500);
-  history.days = history.days.sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
+  history.days = history.days
+    .sort((a, b) => String(a.date ?? "").localeCompare(String(b.date ?? "")))
+    .slice(-90);
   writeListeningHistory(history);
 }
 
@@ -157,7 +192,7 @@ export function useListeningTracker(media: MediaState | undefined) {
         });
       }
       history.tracks = history.tracks
-        .sort((a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt))
+        .sort(compareLastPlayedDesc)
         .slice(0, 500);
       writeListeningHistory(history);
     }
