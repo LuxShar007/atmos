@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Clock3, Sparkles } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
+import { isSceneUnlocked } from "@/lib/entitlements";
 import type { AppSnapshot, SceneId } from "@/types/contracts";
 import { getSessionRecipe } from "@/lib/smartSessions";
 
