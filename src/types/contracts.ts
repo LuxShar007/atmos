@@ -232,6 +232,8 @@ export type WallpaperCoverStyle =
 
 export type WallpaperShowcaseMode = "none" | "lyrics" | "cover-art" | "vinyl" | "video";
 
+export type WallpaperMotionDirection = "auto" | "left" | "right" | "up" | "down" | "diagonal";
+
 export type AppFontStyle =
   | "sf-pro"
   | "geometric"
@@ -278,6 +280,7 @@ export interface AppSettings {
   companionMiniDot: boolean;
   wallpaperMonitorIndex: number | null;
   wallpaperCoverStyle: WallpaperCoverStyle;
+  wallpaperMotionDirection: WallpaperMotionDirection;
   appFontFamily: AppFontStyle;
   autoEdgeLightOnPlayback: boolean;
   wallpaperShowcaseMode: WallpaperShowcaseMode;
