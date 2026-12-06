@@ -111,11 +111,17 @@ export function useListeningTracker(media: MediaState | undefined) {
   useEffect(() => {
     if (!trackingEnabled) return;
     const session = media?.activeSession;
-    if (!session || media?.activeSession?.playbackStatus !== "playing") return;
+    if (!session) return;
+    if (session.playbackStatus === "stopped" || session.playbackStatus === "closed") {
+      countedTrackRef.current = null;
+      return;
+    }
+    if (session.playbackStatus !== "playing") return;
 
     const key = [session.appId, session.title, session.artist, session.album].join("::");
-    if (countedTrackRef.current !== key) {
-      countedTrackRef.current = key;
+    const playSessionKey = `${session.sessionId}::${key}`;
+    if (countedTrackRef.current !== playSessionKey) {
+      countedTrackRef.current = playSessionKey;
       const history = readListeningHistory();
       const existing = history.tracks.find((item) => item.key === key);
       const now = new Date().toISOString();
@@ -148,7 +154,9 @@ export function useListeningTracker(media: MediaState | undefined) {
     return () => {
       window.clearInterval(interval);
       const elapsed = Math.round((Date.now() - lastTick) / 1000);
-      if (elapsed > 0 && elapsed < 30) addListeningTime(session, elapsed);
+      if (isListeningTrackingEnabled() && elapsed > 0 && elapsed < 30) {
+        addListeningTime(session, elapsed);
+      }
     };
   }, [
     trackingEnabled,
@@ -163,6 +171,24 @@ export function useListeningTracker(media: MediaState | undefined) {
 
 export function clearListeningHistory() {
   writeListeningHistory(emptyHistory());
+}
+
+export function exportListeningHistory() {
+  const history = readListeningHistory();
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    privacy: "This file was exported locally from Atmos. History is not uploaded by this feature.",
+    ...history,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `atmos-listening-history-${new Date().toISOString().slice(0, 10)}.json`;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 export const listeningHistoryEvent = UPDATED_EVENT;
