@@ -219,6 +219,18 @@
 }
 
 
+@keyframes atmos-chronos-flip {
+  0% { transform: perspective(180px) rotateX(48deg); filter: brightness(1.35); }
+  55% { transform: perspective(180px) rotateX(-8deg); filter: brightness(1.1); }
+  100% { transform: perspective(180px) rotateX(0deg); filter: brightness(1); }
+}
+
+.atmos-chronos-flip {
+  transform-origin: center;
+  animation: atmos-chronos-flip 380ms cubic-bezier(.2,.75,.25,1) both;
+  backface-visibility: hidden;
+}
+
 @keyframes atmos-aura-breathe {
   0%, 100% { opacity: .55; transform: scale(1) translate3d(0,0,0); }
   50% { opacity: .82; transform: scale(1.04) translate3d(0,-.5%,0); }
@@ -249,6 +261,8 @@
     radial-gradient(ellipse at 22% 24%, color-mix(in srgb, var(--atmos-aura-accent) 26%, transparent), transparent 48%),
     radial-gradient(ellipse at 78% 72%, color-mix(in srgb, var(--atmos-aura-highlight) 22%, transparent), transparent 50%);
   mix-blend-mode: screen;
+  opacity: var(--atmos-aura-audio-opacity, .72);
+  filter: saturate(var(--atmos-aura-audio-saturation, 1));
   animation: atmos-aura-breathe 18s ease-in-out infinite;
 }
 

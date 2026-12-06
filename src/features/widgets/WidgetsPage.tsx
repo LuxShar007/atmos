@@ -339,6 +339,7 @@ export function WidgetsPage({
                   }`}
                 >
                   <WidgetRenderer
+                    qualityProfile={settings.qualityProfile}
                     widget={widget}
                     media={media}
                     pulse={pulse}

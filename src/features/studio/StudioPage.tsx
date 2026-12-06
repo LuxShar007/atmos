@@ -48,6 +48,95 @@ function slugifyThemeId(name: string): string {
   return cleaned.length >= 2 ? cleaned : "custom-theme";
 }
 
+interface AtmosVisualPack {
+  id: string;
+  name: string;
+  description: string;
+  sceneId: SceneId;
+  themeId: string;
+  intensity: number;
+  speed: number;
+  settings: Partial<AppSettings>;
+}
+
+const ATMOS_VISUAL_PACKS: readonly AtmosVisualPack[] = [
+  {
+    id: "midnight-cinema",
+    name: "Midnight Cinema",
+    description: "Deep contrast, drifting cover art and a restrained filmic sweep.",
+    sceneId: "drift",
+    themeId: "atmos-obsidian",
+    intensity: 0.82,
+    speed: 0.72,
+    settings: {
+      wallpaperDepthEnabled: true, wallpaperAuraEnabled: true, wallpaperCinematicEnabled: true,
+      wallpaperParticlesEnabled: true, wallpaperParticleStyle: "dust", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "cinema", wallpaperParallaxIntensity: 0.48, motionBlurEnabled: true,
+      motionBlurIntensity: 0.72, wallpaperCoverStyle: "moving-cover", screenEdgeLight: "steady",
+    },
+  },
+  {
+    id: "aurora-dream",
+    name: "Aurora Dream",
+    description: "Glacial colour, firefly particles and slow atmospheric movement.",
+    sceneId: "aurora",
+    themeId: "nordic-aurora",
+    intensity: 1.0,
+    speed: 0.86,
+    settings: {
+      wallpaperDepthEnabled: true, wallpaperAuraEnabled: true, wallpaperCinematicEnabled: true,
+      wallpaperParticlesEnabled: true, wallpaperParticleStyle: "fireflies", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "listening", wallpaperParallaxIntensity: 0.78, motionBlurEnabled: true,
+      motionBlurIntensity: 0.58, wallpaperCoverStyle: "animated-cover", screenEdgeLight: "beat-orbit",
+    },
+  },
+  {
+    id: "rain-room",
+    name: "Rain Room",
+    description: "Soft rain, cool light and a quiet reflective desktop.",
+    sceneId: "still",
+    themeId: "nordic-aurora",
+    intensity: 0.68,
+    speed: 0.52,
+    settings: {
+      wallpaperDepthEnabled: true, wallpaperAuraEnabled: true, wallpaperCinematicEnabled: true,
+      wallpaperParticlesEnabled: true, wallpaperParticleStyle: "rain", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "night", wallpaperParallaxIntensity: 0.24, motionBlurEnabled: true,
+      motionBlurIntensity: 0.38, wallpaperCoverStyle: "default-cover", screenEdgeLight: "off",
+    },
+  },
+  {
+    id: "monochrome-focus",
+    name: "Monochrome Focus",
+    description: "Minimal motion, quiet contrast and a clean work surface.",
+    sceneId: "focus",
+    themeId: "quiet-still",
+    intensity: 0.42,
+    speed: 0.35,
+    settings: {
+      wallpaperDepthEnabled: false, wallpaperAuraEnabled: false, wallpaperCinematicEnabled: false,
+      wallpaperParticlesEnabled: false, wallpaperParticleStyle: "dust", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "focus", wallpaperParallaxIntensity: 0.08, motionBlurEnabled: true,
+      motionBlurIntensity: 0.24, wallpaperCoverStyle: "default-cover", screenEdgeLight: "off",
+    },
+  },
+  {
+    id: "afterhours",
+    name: "Afterhours",
+    description: "A dark late-night atmosphere with gentle glow and star-like particles.",
+    sceneId: "pulse",
+    themeId: "atmos-obsidian",
+    intensity: 0.9,
+    speed: 0.6,
+    settings: {
+      wallpaperDepthEnabled: true, wallpaperAuraEnabled: true, wallpaperCinematicEnabled: true,
+      wallpaperParticlesEnabled: true, wallpaperParticleStyle: "stars", adaptiveDesktopEnabled: false,
+      desktopExperienceMode: "night", wallpaperParallaxIntensity: 0.38, motionBlurEnabled: true,
+      motionBlurIntensity: 0.52, wallpaperCoverStyle: "animated-cover", screenEdgeLight: "off",
+    },
+  },
+];
+
 export function StudioPage({
   snapshot,
   onSelectMode,
@@ -70,6 +159,20 @@ export function StudioPage({
   );
 
   const [presetStatus, setPresetStatus] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const handleApplyVisualPack = async (pack: AtmosVisualPack) => {
+    try {
+      await onUpdateSettings(pack.settings);
+      await onUpdateSceneOptions({ intensity: pack.intensity, speed: pack.speed, albumArtTint: true });
+      onSelectScene(pack.sceneId);
+      if (snapshot.themes.some((entry) => entry.theme.id === pack.themeId)) {
+        await onSelectTheme(pack.themeId);
+      }
+      setPresetStatus({ ok: true, message: "Applied " + pack.name + "." });
+    } catch (error) {
+      setPresetStatus({ ok: false, message: error instanceof Error ? error.message : "Could not apply visual pack." });
+    }
+  };
 
   const handleExportExperience = () => {
     const preset = createExperiencePreset(snapshot, "Atmos Experience");
@@ -210,6 +313,29 @@ export function StudioPage({
             <ToggleSwitch label="Environmental Particles" checked={snapshot.settings.wallpaperParticlesEnabled} onChange={(wallpaperParticlesEnabled) => void onUpdateSettings({ wallpaperParticlesEnabled })} />
             <ToggleSwitch label="Adaptive Day / Night" checked={snapshot.settings.adaptiveDesktopEnabled} onChange={(adaptiveDesktopEnabled) => void onUpdateSettings({ adaptiveDesktopEnabled })} />
             <ToggleSwitch label="Motion Blur" checked={snapshot.settings.motionBlurEnabled} onChange={(motionBlurEnabled) => void onUpdateSettings({ motionBlurEnabled })} />
+          </div>
+          <div className="space-y-2 rounded-xl border border-white/10 bg-black/15 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[12px] font-semibold text-[var(--atmos-text-primary)]">Atmos Signature Packs</div>
+                <div className="text-[10px] text-[var(--atmos-text-secondary)]">One-click combinations of scene, lighting, particles and motion</div>
+              </div>
+              <span className="text-[9px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">Peach</span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {ATMOS_VISUAL_PACKS.map((pack) => (
+                <button
+                  key={pack.id}
+                  type="button"
+                  onClick={() => void handleApplyVisualPack(pack)}
+                  className="group rounded-xl border border-white/10 bg-white/[0.025] p-3 text-left transition hover:border-[rgba(var(--atmos-accent-rgb),0.55)] hover:bg-white/[0.06]"
+                >
+                  <div className="text-[11px] font-semibold text-white group-hover:text-[var(--atmos-highlight)]">{pack.name}</div>
+                  <div className="mt-1 text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">{pack.description}</div>
+                  <div className="mt-2 text-[9px] font-medium text-white/35">Apply visual pack →</div>
+                </button>
+              ))}
+            </div>
           </div>
           <SliderControl label="Parallax Depth" value={snapshot.settings.wallpaperParallaxIntensity} min={0} max={1} step={0.05} valueLabel={Math.round(snapshot.settings.wallpaperParallaxIntensity * 100) + "%"} onChange={(wallpaperParallaxIntensity) => void onUpdateSettings({ wallpaperParallaxIntensity })} />
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">

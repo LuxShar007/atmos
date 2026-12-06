@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { QualityProfile } from "@/types/contracts";
+import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 
 type ExperienceMode = "auto" | "listening" | "focus" | "cinema" | "night";
 type ParticleStyle = "dust" | "snow" | "rain" | "fireflies" | "stars";
@@ -45,6 +46,7 @@ export function AtmosWallpaperEffects({
   suspended, playing, adaptive, experienceMode, accentHex, highlightHex,
 }: AtmosWallpaperEffectsProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const effectsRef = useRef<HTMLDivElement | null>(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     if (suspended) return;
@@ -63,6 +65,7 @@ export function AtmosWallpaperEffects({
     if (!context) return;
     let disposed = false;
     let raf = 0;
+    let timer = 0;
     let lastFrame = 0;
     let width = 1;
     let height = 1;
@@ -89,6 +92,11 @@ export function AtmosWallpaperEffects({
       alpha: 0.15 + Math.random() * 0.42,
     });
     const dots = Array.from({ length: particleCount }, makeParticle);
+    const frameInterval = qualityProfile === "power-saver" ? 1000 / 18 : qualityProfile === "high-performance" ? 1000 / 30 : 1000 / 24;
+    const schedule = () => {
+      if (disposed || document.visibilityState === "hidden") return;
+      timer = window.setTimeout(() => { raf = requestAnimationFrame(tick); }, frameInterval);
+    };
     const tick = (timestamp: number) => {
       if (disposed) return;
       if (timestamp - lastFrame >= 1000 / 30) {
@@ -120,16 +128,18 @@ export function AtmosWallpaperEffects({
         }
         context.globalAlpha = 1;
       }
-      raf = requestAnimationFrame(tick);
+      schedule();
     };
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") cancelAnimationFrame(raf);
-      else if (!disposed) raf = requestAnimationFrame(tick);
+      window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      if (document.visibilityState !== "hidden" && !disposed) raf = requestAnimationFrame(tick);
     };
     document.addEventListener("visibilitychange", onVisibility);
     raf = requestAnimationFrame(tick);
     return () => {
       disposed = true;
+      window.clearTimeout(timer);
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisibility);
       observer?.disconnect();
@@ -139,10 +149,33 @@ export function AtmosWallpaperEffects({
     };
   }, [enabled, particles, reducedMotion, suspended, particleCount, particleKind, mode, qualityProfile, highlightHex]);
 
+  useEffect(() => {
+    const element = effectsRef.current;
+    if (!element) return;
+    if (!enabled || !aura || !playing || reducedMotion || suspended) {
+      element.style.setProperty("--atmos-aura-audio-opacity", "0.72");
+      element.style.setProperty("--atmos-aura-audio-saturation", "1");
+      return;
+    }
+    let disposed = false;
+    let timer = 0;
+    const sample = () => {
+      if (disposed) return;
+      const features = getLatestAudioFeatures();
+      const bass = Math.max(0, Math.min(1, features?.bass ?? 0));
+      const mid = Math.max(0, Math.min(1, features?.mid ?? 0));
+      element.style.setProperty("--atmos-aura-audio-opacity", (0.58 + bass * 0.22 + mid * 0.08).toFixed(3));
+      element.style.setProperty("--atmos-aura-audio-saturation", (1 + bass * 0.22).toFixed(3));
+      timer = window.setTimeout(sample, 100);
+    };
+    sample();
+    return () => { disposed = true; window.clearTimeout(timer); };
+  }, [enabled, aura, playing, reducedMotion, suspended]);
+
   const modeOverlay = mode === "night" ? "rgba(5,7,18,.16)" : mode === "focus" ? "rgba(5,8,18,.035)" : "transparent";
   const effectiveCinema = cinematic || mode === "cinema";
   return (
-    <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" style={{ ["--atmos-aura-accent" as string]: accentHex, ["--atmos-aura-highlight" as string]: highlightHex }}>
+    <div ref={effectsRef} className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" style={{ ["--atmos-aura-accent" as string]: accentHex, ["--atmos-aura-highlight" as string]: highlightHex }}>
       {aura && <div className={"absolute inset-[-4%] atmos-aura-layer" + (reducedMotion || suspended ? " atmos-aura-static" : "")} />}
       {effectiveCinema && <div className="absolute inset-0 atmos-cinema-vignette" />}
       {effectiveCinema && !reducedMotion && !suspended && <div className="absolute inset-[-25%] atmos-cinema-sweep" />}

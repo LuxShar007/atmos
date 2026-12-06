@@ -260,6 +260,7 @@ export function WallpaperView() {
                 ].filter(Boolean).join(" ")}
               >
                 <WidgetRenderer
+                  qualityProfile={settings.qualityProfile}
                   widget={widget}
                   media={snapshot.media}
                   pulse={pulse}

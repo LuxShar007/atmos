@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
 import { getWeatherForCity } from "@/lib/weather";
+import { getUpcomingCalendarEvents, parseCalendarIcs, readCalendarEvents, writeCalendarEvents } from "@/lib/calendarStore";
+import type { ImportedCalendarEvent } from "@/lib/calendarStore";
 import { getSystemMetrics } from "@/services/tauriBridge";
 import { formatDurationSeconds, formatFriendlyAppName } from "@/lib/formatters";
 import { getLatestAudioFeatures, subscribeAudioFeatures } from "@/lib/audioFeatureBus";
@@ -33,6 +35,7 @@ import type {
   PulseState,
   SceneId,
   WidgetConfig,
+  QualityProfile,
 } from "@/types/contracts";
 
 interface WidgetRendererProps {
@@ -46,6 +49,7 @@ interface WidgetRendererProps {
   suspended?: boolean;
   reducedMotion?: boolean;
   motionPreset?: LyricsMotionPreset;
+  qualityProfile?: QualityProfile;
 }
 
 export function WidgetRenderer({
@@ -59,6 +63,7 @@ export function WidgetRenderer({
   suspended = false,
   reducedMotion = false,
   motionPreset = "fluid-focus",
+  qualityProfile = "balanced",
 }: WidgetRendererProps) {
   const accentBorder = widget.useThemeAccent
     ? "border-[rgba(var(--atmos-accent-rgb),0.45)]"
@@ -69,8 +74,16 @@ export function WidgetRenderer({
     <div
       style={{
         background: `linear-gradient(140deg, rgba(255, 255, 255, ${(tintAlpha * 0.35 + 0.05).toFixed(3)}) 0%, rgba(16, 18, 28, ${tintAlpha.toFixed(3)}) 100%)`,
-        backdropFilter: "blur(11px) saturate(145%) brightness(1.06)",
-        WebkitBackdropFilter: "blur(11px) saturate(145%) brightness(1.06)",
+        backdropFilter: qualityProfile === "power-saver"
+          ? "blur(3px) saturate(112%)"
+          : qualityProfile === "high-performance"
+            ? "blur(10px) saturate(148%) brightness(1.04)"
+            : "blur(7px) saturate(132%) brightness(1.03)",
+        WebkitBackdropFilter: qualityProfile === "power-saver"
+          ? "blur(3px) saturate(112%)"
+          : qualityProfile === "high-performance"
+            ? "blur(10px) saturate(148%) brightness(1.04)"
+            : "blur(7px) saturate(132%) brightness(1.03)",
       }}
       className={cn(
         "pointer-events-auto relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.35),inset_0_0_0_1px_rgba(255,255,255,0.06)]",
@@ -94,7 +107,7 @@ export function WidgetRenderer({
         <AlbumArtworkContent media={media} styleMode={widget.customText ?? "card"} />
       )}
       {widget.kind === "ambient-clock" && (
-        <AmbientClockContent styleMode={widget.customText ?? "24h"} />
+        <AmbientClockContent styleMode={widget.customText ?? "24h"} reducedMotion={reducedMotion} />
       )}
       {widget.kind === "weather" && <WeatherWidgetContent city={widget.customText ?? "Navi Mumbai"} suspended={suspended} />}
       {widget.kind === "calendar-agenda" && <CalendarAgendaContent styleMode={widget.customText ?? "month"} />}
@@ -411,7 +424,7 @@ function AlbumArtworkContent({ media, styleMode }: { media: MediaState; styleMod
   );
 }
 
-function AmbientClockContent({ styleMode }: { styleMode: string }) {
+function AmbientClockContent({ styleMode, reducedMotion }: { styleMode: string; reducedMotion: boolean }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const interval = ["seconds", "flip", "orbital", "analog"].includes(styleMode) ? 1000 : 15000;
@@ -484,7 +497,27 @@ function AmbientClockContent({ styleMode }: { styleMode: string }) {
   }
 
   if (styleMode === "flip") {
-    return <div className="flex h-full flex-col justify-between"><div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-white/55"><span>Chronos · Flip</span><span>{dateText}</span></div><div className="flex items-center justify-center gap-1.5 font-mono text-[34px] font-semibold tabular-nums text-white">{[hh, mm].map((part, index) => <span key={index} className="rounded-lg border border-white/10 bg-black/35 px-2.5 py-1 shadow-[0_6px_16px_rgba(0,0,0,.2)]">{part}</span>)}</div><div className="text-right text-[10px] font-medium tracking-widest text-[var(--atmos-highlight)]">{period}</div></div>;
+    return (
+      <div className="flex h-full flex-col justify-between">
+        <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-white/55">
+          <span>Chronos · Flip</span>
+          <span>{dateText}</span>
+        </div>
+        <div className="flex items-center justify-center gap-2 font-mono text-[34px] font-semibold tabular-nums text-white" aria-label={time + " " + period}>
+          {[hh, mm].map((part, index) => (
+            <span
+              key={String(index) + "-" + part}
+              className={cn("relative overflow-hidden rounded-lg border border-white/10 bg-black/45 px-2.5 py-1 shadow-[0_6px_16px_rgba(0,0,0,.2)]", !reducedMotion && "atmos-chronos-flip")}
+            >
+              <span className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-black/50" />
+              {part}
+            </span>
+          ))}
+          <span className="text-[12px] font-semibold text-[var(--atmos-highlight)]">{period}</span>
+        </div>
+        <div className="text-right text-[10px] font-medium tracking-widest text-[var(--atmos-highlight)]">LOCAL TIME</div>
+      </div>
+    );
   }
 
   const colonBright = now.getSeconds() % 2 === 0;
@@ -516,31 +549,146 @@ function WeatherWidgetContent({ city, suspended }: { city: string; suspended: bo
   }, [city, suspended]);
   if (suspended) return <div className="text-[11px] text-white/45">Weather paused</div>;
   if (!weather) return <div className="flex h-full flex-col justify-center gap-1"><span className="text-[10px] uppercase tracking-wider text-white/50">{city}</span><span className="text-[12px] text-white/65">{error ?? "Fetching local forecast…"}</span></div>;
-  return <div className="flex h-full flex-col justify-between">
-    <div className="flex items-center justify-between gap-2"><span className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">{weather.city}</span><span className="text-[9px] text-white/40">Open-Meteo</span></div>
-    <div className="flex items-center gap-3"><div className="text-[34px] leading-none">{weather.icon}</div><div><div className="font-mono text-[27px] font-semibold tabular-nums text-white">{Math.round(weather.temperature)}°</div><div className="text-[10px] text-white/55">{weather.label}</div></div></div>
-    <div className="flex gap-3 text-[10px] text-white/50"><span>Feels {Math.round(weather.apparent)}°</span><span>Wind {Math.round(weather.wind)} km/h</span><span>{Math.round(weather.humidity)}% RH</span></div>
-  </div>;
+  const sunrise = weather.sunrise?.slice(11, 16) ?? null;
+  const sunset = weather.sunset?.slice(11, 16) ?? null;
+  const toMinutes = (value: string | null) => {
+    if (!value) return null;
+    const [hours, minutes] = value.split(":").map(Number);
+    return Number.isFinite(hours) && Number.isFinite(minutes) ? hours * 60 + minutes : null;
+  };
+  const sunriseMinutes = toMinutes(sunrise);
+  const sunsetMinutes = toMinutes(sunset);
+  const localParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: weather.timezone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const currentMinutes = Number(localParts.find((part) => part.type === "hour")?.value ?? 0) * 60 +
+    Number(localParts.find((part) => part.type === "minute")?.value ?? 0);
+  const daylightProgress = sunriseMinutes !== null && sunsetMinutes !== null && sunsetMinutes > sunriseMinutes
+    ? Math.max(0, Math.min(100, ((currentMinutes - sunriseMinutes) / (sunsetMinutes - sunriseMinutes)) * 100))
+    : null;
+  return (
+    <div className="flex h-full flex-col justify-between">
+      <div className="flex items-center justify-between gap-2"><span className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">{weather.city}</span><span className="text-[9px] text-white/40">Open-Meteo</span></div>
+      <div className="flex items-center gap-3"><div className="text-[34px] leading-none">{weather.icon}</div><div><div className="font-mono text-[27px] font-semibold tabular-nums text-white">{Math.round(weather.temperature)}°</div><div className="text-[10px] text-white/55">{weather.label}</div></div></div>
+      <div className="flex gap-3 text-[10px] text-white/50"><span>Feels {Math.round(weather.apparent)}°</span><span>Wind {Math.round(weather.wind)} km/h</span><span>{Math.round(weather.humidity)}% RH</span></div>
+      {(sunrise || sunset) && (
+        <div className="space-y-1">
+          <div className="flex justify-between text-[9px] tabular-nums text-white/55"><span>↑ {sunrise ?? "—"}</span><span>↓ {sunset ?? "—"}</span></div>
+          {daylightProgress !== null && <div className="h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-amber-300 via-orange-200 to-[var(--atmos-highlight)]" style={{ width: daylightProgress + "%" }} /></div>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function CalendarAgendaContent({ styleMode }: { styleMode: string }) {
   const [now, setNow] = useState(() => new Date());
+  const [events, setEvents] = useState<ImportedCalendarEvent[]>(() => readCalendarEvents());
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(id);
   }, []);
+
   const year = now.getFullYear();
   const month = now.getMonth();
   const first = new Date(year, month, 1);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const mondayOffset = (first.getDay() + 6) % 7;
   const days = Array.from({ length: 42 }, (_, index) => index - mondayOffset + 1);
-  return <div className="flex h-full flex-col">
-    <div className="mb-2 flex items-center justify-between"><span className="text-[12px] font-semibold text-white">{now.toLocaleDateString([], { month: "long", year: "numeric" })}</span><span className="text-[10px] text-white/50">{now.toLocaleDateString([], { weekday: "long", day: "numeric" })}</span></div>
-    <div className="mb-1 grid grid-cols-7 text-center text-[9px] uppercase text-white/35">{["M","T","W","T","F","S","S"].map((day,index)=><span key={day + index}>{day}</span>)}</div>
-    <div className="grid flex-1 grid-cols-7 grid-rows-6 gap-y-0.5 text-center text-[10px]">{days.map((day,index)=>{const inMonth=day>0&&day<=daysInMonth;const isToday=inMonth&&day===now.getDate();return <span key={index} className={cn("flex items-center justify-center rounded-full",isToday&&"bg-[var(--atmos-accent)] font-semibold text-white",inMonth&&!isToday?"text-white/75":"text-white/20")}>{inMonth?day:""}</span>;})}</div>
-    {styleMode !== "month" && <div className="mt-1 border-t border-white/10 pt-1 text-[9px] text-white/40">Local calendar · no connected events</div>}
-  </div>;
+  const upcoming = getUpcomingCalendarEvents(events, now.getTime(), 4);
+
+  const handleImport = async (event: import("react").ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = parseCalendarIcs(await file.text());
+      if (parsed.length === 0) {
+        setImportStatus("No events found in this .ics file.");
+      } else {
+        writeCalendarEvents(parsed);
+        setEvents(parsed);
+        setImportStatus("Imported " + parsed.length + " events.");
+      }
+    } catch (error) {
+      setImportStatus(error instanceof Error ? error.message : "Could not import calendar file.");
+    } finally {
+      event.target.value = "";
+    }
+  };
+
+  const importButton = (
+    <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.05] px-2 py-1 text-[9px] font-medium text-white/65 transition hover:bg-white/10">
+      Import .ics
+      <input type="file" accept=".ics,text/calendar" className="hidden" onChange={(event) => void handleImport(event)} />
+    </label>
+  );
+
+  if (styleMode !== "month") {
+    return (
+      <div className="flex h-full flex-col overflow-hidden">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[12px] font-semibold text-white">Upcoming</div>
+            <div className="text-[9px] text-white/45">{now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" })}</div>
+          </div>
+          {importButton}
+        </div>
+        <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
+          {upcoming.length > 0 ? upcoming.map((item) => {
+            const startAt = new Date(item.startAt);
+            const dateLabel = startAt.toDateString() === now.toDateString()
+              ? "Today"
+              : startAt.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+            const timeLabel = item.allDay
+              ? "All day"
+              : startAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            return (
+              <div key={item.id} className="flex items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 py-1.5">
+                <div className="h-7 w-1 shrink-0 rounded-full bg-[var(--atmos-highlight)]/80" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[10px] font-medium text-white/90">{item.title}</div>
+                  <div className="text-[9px] text-white/45">{dateLabel} · {timeLabel}</div>
+                </div>
+              </div>
+            );
+          }) : (
+            <div className="flex h-full min-h-[72px] flex-col items-center justify-center gap-1 text-center">
+              <div className="text-[11px] text-white/60">Your agenda is clear</div>
+              <div className="text-[9px] text-white/35">Import an .ics calendar to show upcoming events</div>
+            </div>
+          )}
+        </div>
+        {importStatus && <div className="mt-1 truncate text-[9px] text-[var(--atmos-highlight)]">{importStatus}</div>}
+        <div className="mt-1 text-[8px] text-white/30">Stored on this device · recurring rules are not expanded</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold text-white">{now.toLocaleDateString([], { month: "long", year: "numeric" })}</span>
+        <div className="flex items-center gap-2"><span className="text-[9px] text-white/50">{events.length} events</span>{importButton}</div>
+      </div>
+      <div className="mb-1 grid grid-cols-7 text-center text-[9px] uppercase text-white/35">{["M","T","W","T","F","S","S"].map((day,index)=><span key={day + index}>{day}</span>)}</div>
+      <div className="grid flex-1 grid-cols-7 grid-rows-6 gap-y-0.5 text-center text-[10px]">
+        {days.map((day,index)=>{
+          const inMonth=day>0&&day<=daysInMonth;
+          const isToday=inMonth&&day===now.getDate();
+          const dayStart=inMonth?new Date(year,month,day).getTime():0;
+          const dayEnd=inMonth?new Date(year,month,day+1).getTime():0;
+          const hasEvent=inMonth&&events.some((item)=>item.startAt<dayEnd&&(item.endAt??item.startAt)>=dayStart);
+          return <span key={index} className={cn("relative flex items-center justify-center rounded-full",isToday&&"bg-[var(--atmos-accent)] font-semibold text-white",inMonth&&!isToday?"text-white/75":"text-white/20")}>{inMonth?day:""}{hasEvent&&<i className="absolute bottom-0.5 h-1 w-1 rounded-full bg-[var(--atmos-highlight)]" />}</span>;
+        })}
+      </div>
+      {importStatus && <div className="mt-1 truncate text-[9px] text-[var(--atmos-highlight)]">{importStatus}</div>}
+    </div>
+  );
 }
 
 function SystemHudContent({ suspended, compact }: { suspended: boolean; compact: boolean }) {

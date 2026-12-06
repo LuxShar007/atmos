@@ -9,6 +9,7 @@ export interface WeatherSnapshot {
   label: string;
   sunrise: string | null;
   sunset: string | null;
+  timezone: string;
 }
 interface GeocodingResponse {
   results?: Array<{ name: string; admin1?: string; latitude: number; longitude: number }>;
@@ -16,6 +17,7 @@ interface GeocodingResponse {
 interface ForecastResponse {
   current?: { temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; wind_speed_10m: number; weather_code: number };
   daily?: { sunrise?: string[]; sunset?: string[] };
+  timezone?: string;
 }
 const cache = new Map<string, { expiresAt: number; value: WeatherSnapshot }>();
 const pending = new Map<string, Promise<WeatherSnapshot>>();
@@ -69,6 +71,7 @@ export async function getWeatherForCity(cityInput: string): Promise<WeatherSnaps
       icon: description.icon, label: description.label,
       sunrise: forecast.daily?.sunrise?.[0] ?? null,
       sunset: forecast.daily?.sunset?.[0] ?? null,
+      timezone: forecast.timezone ?? "UTC",
     };
     cache.set(key, { expiresAt: Date.now() + 10 * 60 * 1000, value });
     return value;
