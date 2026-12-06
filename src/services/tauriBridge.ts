@@ -840,6 +840,8 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     wallpaperMonitorIndex: null,
     wallpaperCoverStyle: "none",
     wallpaperMotionDirection: "auto",
+    wallpaperAccentColor: "#8B5CF6",
+    lyricsAccentColor: "#B8A9FF",
     appFontFamily: "sf-pro",
     autoEdgeLightOnPlayback: false,
     wallpaperShowcaseMode: "none",
