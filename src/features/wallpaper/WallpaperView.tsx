@@ -157,6 +157,14 @@ export function WallpaperView() {
               nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
               oilPaintIntensity={settings.oilPaintIntensity ?? 0.78}
               oilPaintScale={settings.oilPaintScale ?? 1.0}
+              retroDistortionIntensity={settings.retroDistortionIntensity}
+              retroContourDensity={settings.retroContourDensity}
+              retroLiquidSpeed={settings.retroLiquidSpeed}
+              retroHighlightIntensity={settings.retroHighlightIntensity}
+              retroColorIntensity={settings.retroColorIntensity}
+              retroBackgroundDarkness={settings.retroBackgroundDarkness}
+              retroGrainIntensity={settings.retroGrainIntensity}
+              retroMotionIntensity={settings.retroMotionIntensity}
             />
           ) : (
             snapshot.media.artworkDataUrl &&

@@ -252,6 +252,22 @@ pub struct AppSettings {
     pub oil_paint_intensity: f64,
     #[serde(default = "default_oil_paint_scale")]
     pub oil_paint_scale: f64,
+    #[serde(default = "default_retro_distortion_intensity")]
+    pub retro_distortion_intensity: f64,
+    #[serde(default = "default_retro_contour_density")]
+    pub retro_contour_density: f64,
+    #[serde(default = "default_retro_liquid_speed")]
+    pub retro_liquid_speed: f64,
+    #[serde(default = "default_retro_highlight_intensity")]
+    pub retro_highlight_intensity: f64,
+    #[serde(default = "default_retro_color_intensity")]
+    pub retro_color_intensity: f64,
+    #[serde(default = "default_retro_background_darkness")]
+    pub retro_background_darkness: f64,
+    #[serde(default = "default_retro_grain_intensity")]
+    pub retro_grain_intensity: f64,
+    #[serde(default = "default_retro_motion_intensity")]
+    pub retro_motion_intensity: f64,
 }
 
 fn default_oil_paint_intensity() -> f64 {
@@ -260,6 +276,38 @@ fn default_oil_paint_intensity() -> f64 {
 
 fn default_oil_paint_scale() -> f64 {
     1.0
+}
+
+fn default_retro_distortion_intensity() -> f64 {
+    0.72
+}
+
+fn default_retro_contour_density() -> f64 {
+    1.0
+}
+
+fn default_retro_liquid_speed() -> f64 {
+    0.8
+}
+
+fn default_retro_highlight_intensity() -> f64 {
+    0.85
+}
+
+fn default_retro_color_intensity() -> f64 {
+    0.9
+}
+
+fn default_retro_background_darkness() -> f64 {
+    0.78
+}
+
+fn default_retro_grain_intensity() -> f64 {
+    0.32
+}
+
+fn default_retro_motion_intensity() -> f64 {
+    0.75
 }
 
 impl Default for AppSettings {
@@ -317,6 +365,14 @@ impl Default for AppSettings {
             volume_hud_enabled: true,
             oil_paint_intensity: 0.78,
             oil_paint_scale: 1.0,
+            retro_distortion_intensity: 0.72,
+            retro_contour_density: 1.0,
+            retro_liquid_speed: 0.8,
+            retro_highlight_intensity: 0.85,
+            retro_color_intensity: 0.9,
+            retro_background_darkness: 0.78,
+            retro_grain_intensity: 0.32,
+            retro_motion_intensity: 0.75,
         }
     }
 }
@@ -376,6 +432,14 @@ pub struct AppSettingsPatch {
     pub volume_hud_enabled: Option<bool>,
     pub oil_paint_intensity: Option<f64>,
     pub oil_paint_scale: Option<f64>,
+    pub retro_distortion_intensity: Option<f64>,
+    pub retro_contour_density: Option<f64>,
+    pub retro_liquid_speed: Option<f64>,
+    pub retro_highlight_intensity: Option<f64>,
+    pub retro_color_intensity: Option<f64>,
+    pub retro_background_darkness: Option<f64>,
+    pub retro_grain_intensity: Option<f64>,
+    pub retro_motion_intensity: Option<f64>,
 }
 
 pub fn default_modes() -> Vec<PersonalModePreset> {

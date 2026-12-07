@@ -5,6 +5,11 @@ import {
   resolveAliveMotionSource,
 } from "@/lib/aliveMotion";
 import { getCoverUvScale, getRenderSurfaceSize } from "@/lib/coverArtSizing";
+import {
+  getOrAnalyzeImageForRetro,
+  RETRO_DEFAULTS,
+  type RetroArtworkAnalysis,
+} from "@/lib/retroAnalyzer";
 import type {
   AliveMotionSource,
   QualityProfile,
@@ -30,6 +35,14 @@ interface CoverArtWallpaperEffectProps {
   nativeMotionUrl?: string | null;
   oilPaintIntensity?: number;
   oilPaintScale?: number;
+  retroDistortionIntensity?: number;
+  retroContourDensity?: number;
+  retroLiquidSpeed?: number;
+  retroHighlightIntensity?: number;
+  retroColorIntensity?: number;
+  retroBackgroundDarkness?: number;
+  retroGrainIntensity?: number;
+  retroMotionIntensity?: number;
 }
 
 const VERT_SRC = `#version 300 es
@@ -54,7 +67,7 @@ uniform float u_crossfade;
 uniform float u_time;
 uniform float u_bass;
 uniform float u_mid;
-uniform int u_mode; // 0=fill, 1=moving-fill, 2=alive-motion, 3=crumpled-paper, 4=oil-paint
+uniform int u_mode; // 0=fill, 1=moving-fill, 2=alive-motion, 3=crumpled-paper, 4=oil-paint, 5=retro
 uniform float u_motionBlur;
 uniform int u_blurSamples;
 uniform vec2 u_direction;
@@ -64,6 +77,18 @@ uniform float u_aliveIntensity;
 uniform float u_aliveSpeed;
 uniform float u_oilIntensity;
 uniform float u_oilScale;
+uniform float u_retroDistortion;
+uniform float u_retroContour;
+uniform float u_retroSpeed;
+uniform float u_retroHighlight;
+uniform float u_retroColor;
+uniform float u_retroDarkness;
+uniform float u_retroGrain;
+uniform float u_retroMotion;
+uniform float u_retroAdaptiveWarp;
+uniform float u_retroAdaptiveBoost;
+uniform vec3 u_retroPrimary;
+uniform vec3 u_retroSecondary;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -242,6 +267,63 @@ vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
     return mix(orig, oilResult, clamp(u_oilIntensity, 0.1, 1.0));
   }
 
+  if (u_mode == 5) {
+    // RETRO: Dark liquid-distorted iridescent artwork adapted to source colors & edges
+    float t = u_time * max(0.0, u_retroSpeed) * max(0.0, u_retroMotion);
+    vec3 origSample = texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
+    float origLuma = luma(origSample);
+
+    // Structure edge detection to protect faces, subjects, and prominent text
+    float ex = luma(texture(u_tex, clamp(coverUv + vec2(px.x * 2.5, 0.0), 0.002, 0.998)).rgb)
+             - luma(texture(u_tex, clamp(coverUv - vec2(px.x * 2.5, 0.0), 0.002, 0.998)).rgb);
+    float ey = luma(texture(u_tex, clamp(coverUv + vec2(0.0, px.y * 2.5), 0.002, 0.998)).rgb)
+             - luma(texture(u_tex, clamp(coverUv - vec2(0.0, px.y * 2.5), 0.002, 0.998)).rgb);
+    float edgeMag = clamp(length(vec2(ex, ey)) * 3.2, 0.0, 1.0);
+    float subjectPreserve = smoothstep(0.08, 0.36, edgeMag);
+
+    // Organic liquid domain warp (attenuated on high-detail subjects)
+    float n1 = noise(coverUv * 4.2 + vec2(t * 0.16, -t * 0.11));
+    float n2 = noise(coverUv * 8.6 + vec2(-t * 0.13, t * 0.19) + n1 * 1.4);
+    vec2 flowDir = vec2(cos((n1 + n2) * 3.14159), sin((n1 - n2) * 3.14159));
+    float warpAmt = 0.026 * u_retroDistortion * u_retroAdaptiveWarp * (1.0 - subjectPreserve * 0.78);
+    vec2 warpedUv = clamp(coverUv + flowDir * warpAmt, 0.002, 0.998);
+    vec3 warpedCol = texture(u_tex, warpedUv).rgb;
+    float warpedLuma = luma(warpedCol);
+
+    // Organic contour iso-lines & iridescent reflective chrome/violet/crimson highlights
+    float contourPhase = warpedLuma * (14.0 * clamp(u_retroContour, 0.2, 2.0)) + (n2 - 0.5) * 3.2;
+    float contourWave = abs(sin(contourPhase));
+    float contourLine = pow(1.0 - contourWave, 4.5);
+    float rimSpark = smoothstep(0.18, 0.65, edgeMag) * 0.55 + contourLine * 0.72;
+
+    // Iridescent palette: Atmos Violet + Silver + Muted Red + Artwork-derived accents
+    vec3 violetIr = vec3(0.647, 0.420, 1.0);
+    vec3 silverIr = vec3(0.86, 0.89, 0.95);
+    vec3 mutedRedIr = vec3(0.76, 0.27, 0.36);
+    float irShift = fract(warpedLuma * 1.7 + n1 * 0.65 + t * 0.04);
+    vec3 spectral = irShift < 0.38
+      ? mix(violetIr, silverIr, irShift / 0.38)
+      : irShift < 0.72
+        ? mix(silverIr, mutedRedIr, (irShift - 0.38) / 0.34)
+        : mix(mutedRedIr, violetIr, (irShift - 0.72) / 0.28);
+
+    vec3 artAccent = mix(u_retroPrimary, u_retroSecondary, n2);
+    vec3 irColor = mix(spectral, artAccent, 0.42) * clamp(u_retroColor, 0.0, 1.5);
+
+    // Deep obsidian/charcoal grounding that keeps subject recognizable and lyrics legible
+    vec3 charcoalBase = vec3(0.026, 0.025, 0.038);
+    float darkMix = clamp(u_retroDarkness, 0.2, 1.0);
+    vec3 subjectTone = mix(charcoalBase, warpedCol, 0.42 + (1.0 - darkMix) * 0.45 + subjectPreserve * 0.22);
+    subjectTone = mix(subjectTone, origSample * (0.55 + 0.35 * (1.0 - darkMix)), subjectPreserve * 0.45);
+
+    vec3 retroLit = subjectTone + irColor * rimSpark * (0.48 * u_retroHighlight * u_retroAdaptiveBoost);
+
+    // Analog retro film grain + restrained depth vignette
+    float grain = (hash21(v_uv * u_res + vec2(fract(t) * 97.0, fract(t * 1.3) * 53.0)) - 0.5) * 0.08 * u_retroGrain;
+    float vig = 1.0 - smoothstep(0.42, 0.98, length(v_uv - 0.5)) * (0.28 + darkMix * 0.16);
+    return clamp((retroLit + vec3(grain)) * vig, 0.0, 1.0);
+  }
+
   // Crumpled paper remains available, applied across the full-bleed image.
   float crease1 = noise(v_uv * vec2(7.0, 5.0));
   float crease2 = noise(v_uv * vec2(15.0, 13.0) + 4.2);
@@ -289,6 +371,8 @@ function modeToInt(mode: WallpaperCoverStyle, staticOverride: boolean): number {
       return 3;
     case "oil-paint":
       return 4;
+    case "retro":
+      return 5;
     default:
       return 0;
   }
@@ -312,6 +396,14 @@ export function CoverArtWallpaperEffect({
   nativeMotionUrl = null,
   oilPaintIntensity = 0.78,
   oilPaintScale = 1.0,
+  retroDistortionIntensity = RETRO_DEFAULTS.retroDistortionIntensity,
+  retroContourDensity = RETRO_DEFAULTS.retroContourDensity,
+  retroLiquidSpeed = RETRO_DEFAULTS.retroLiquidSpeed,
+  retroHighlightIntensity = RETRO_DEFAULTS.retroHighlightIntensity,
+  retroColorIntensity = RETRO_DEFAULTS.retroColorIntensity,
+  retroBackgroundDarkness = RETRO_DEFAULTS.retroBackgroundDarkness,
+  retroGrainIntensity = RETRO_DEFAULTS.retroGrainIntensity,
+  retroMotionIntensity = RETRO_DEFAULTS.retroMotionIntensity,
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -402,6 +494,14 @@ export function CoverArtWallpaperEffect({
     aliveSpeed,
     oilPaintIntensity,
     oilPaintScale,
+    retroDistortionIntensity,
+    retroContourDensity,
+    retroLiquidSpeed,
+    retroHighlightIntensity,
+    retroColorIntensity,
+    retroBackgroundDarkness,
+    retroGrainIntensity,
+    retroMotionIntensity,
     staticOverride: isAliveMode && aliveResolution.backend === "static",
   });
 
@@ -420,6 +520,14 @@ export function CoverArtWallpaperEffect({
       aliveSpeed,
       oilPaintIntensity,
       oilPaintScale,
+      retroDistortionIntensity,
+      retroContourDensity,
+      retroLiquidSpeed,
+      retroHighlightIntensity,
+      retroColorIntensity,
+      retroBackgroundDarkness,
+      retroGrainIntensity,
+      retroMotionIntensity,
       staticOverride: isAliveMode && aliveResolution.backend === "static",
     };
   }, [
@@ -436,6 +544,14 @@ export function CoverArtWallpaperEffect({
     aliveSpeed,
     oilPaintIntensity,
     oilPaintScale,
+    retroDistortionIntensity,
+    retroContourDensity,
+    retroLiquidSpeed,
+    retroHighlightIntensity,
+    retroColorIntensity,
+    retroBackgroundDarkness,
+    retroGrainIntensity,
+    retroMotionIntensity,
     isAliveMode,
     aliveResolution.backend,
   ]);
@@ -555,6 +671,15 @@ export function CoverArtWallpaperEffect({
     let disposed = false;
     let rafId = 0;
     let activeImgElement: HTMLImageElement | null = null;
+    let retroAnalysis: RetroArtworkAnalysis = {
+      meanLuma: 0.42,
+      edgeDensity: 0.25,
+      centerSubjectStrength: 0.45,
+      adaptiveWarpScale: 1.0,
+      adaptiveHighlightBoost: 1.0,
+      primaryRgb: [0.647, 0.42, 1.0],
+      secondaryRgb: [0.78, 0.34, 0.42],
+    };
 
     const loadArtwork = (url: string) => {
       if (activeImgElement) {
@@ -575,6 +700,7 @@ export function CoverArtWallpaperEffect({
         }
         imgW = Math.max(1, img.naturalWidth || 1);
         imgH = Math.max(1, img.naturalHeight || 1);
+        retroAnalysis = getOrAnalyzeImageForRetro(url, img);
         gl.bindTexture(gl.TEXTURE_2D, activeTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
         imageReady = true;
@@ -649,6 +775,18 @@ export function CoverArtWallpaperEffect({
     const uAliveSpeed = gl.getUniformLocation(program, "u_aliveSpeed");
     const uOilIntensity = gl.getUniformLocation(program, "u_oilIntensity");
     const uOilScale = gl.getUniformLocation(program, "u_oilScale");
+    const uRetroDistortion = gl.getUniformLocation(program, "u_retroDistortion");
+    const uRetroContour = gl.getUniformLocation(program, "u_retroContour");
+    const uRetroSpeed = gl.getUniformLocation(program, "u_retroSpeed");
+    const uRetroHighlight = gl.getUniformLocation(program, "u_retroHighlight");
+    const uRetroColor = gl.getUniformLocation(program, "u_retroColor");
+    const uRetroDarkness = gl.getUniformLocation(program, "u_retroDarkness");
+    const uRetroGrain = gl.getUniformLocation(program, "u_retroGrain");
+    const uRetroMotion = gl.getUniformLocation(program, "u_retroMotion");
+    const uRetroAdaptiveWarp = gl.getUniformLocation(program, "u_retroAdaptiveWarp");
+    const uRetroAdaptiveBoost = gl.getUniformLocation(program, "u_retroAdaptiveBoost");
+    const uRetroPrimary = gl.getUniformLocation(program, "u_retroPrimary");
+    const uRetroSecondary = gl.getUniformLocation(program, "u_retroSecondary");
 
     const startMs = performance.now();
     let smoothBass = 0;
@@ -672,7 +810,11 @@ export function CoverArtWallpaperEffect({
         (!cfg.reducedMotion &&
           !cfg.suspended &&
           !cfg.staticOverride &&
-          (cfg.styleMode === "moving-cover" || cfg.styleMode === "animated-cover"));
+          (cfg.styleMode === "moving-cover" ||
+            cfg.styleMode === "animated-cover" ||
+            (cfg.styleMode === "retro" &&
+              cfg.retroMotionIntensity > 0.01 &&
+              cfg.retroLiquidSpeed > 0.01)));
 
       if (imageReady && lastDrawMs !== 0 && needsContinuous && now - lastDrawMs < minFrameMs) {
         rafId = requestAnimationFrame(render);
@@ -732,6 +874,28 @@ export function CoverArtWallpaperEffect({
         gl.uniform1f(uAliveSpeed, cfg.aliveSpeed);
         gl.uniform1f(uOilIntensity, cfg.oilPaintIntensity);
         gl.uniform1f(uOilScale, cfg.oilPaintScale);
+        gl.uniform1f(uRetroDistortion, cfg.retroDistortionIntensity);
+        gl.uniform1f(uRetroContour, cfg.retroContourDensity);
+        gl.uniform1f(uRetroSpeed, cfg.retroLiquidSpeed);
+        gl.uniform1f(uRetroHighlight, cfg.retroHighlightIntensity);
+        gl.uniform1f(uRetroColor, cfg.retroColorIntensity);
+        gl.uniform1f(uRetroDarkness, cfg.retroBackgroundDarkness);
+        gl.uniform1f(uRetroGrain, cfg.retroGrainIntensity);
+        gl.uniform1f(uRetroMotion, cfg.retroMotionIntensity);
+        gl.uniform1f(uRetroAdaptiveWarp, retroAnalysis.adaptiveWarpScale);
+        gl.uniform1f(uRetroAdaptiveBoost, retroAnalysis.adaptiveHighlightBoost);
+        gl.uniform3f(
+          uRetroPrimary,
+          retroAnalysis.primaryRgb[0],
+          retroAnalysis.primaryRgb[1],
+          retroAnalysis.primaryRgb[2],
+        );
+        gl.uniform3f(
+          uRetroSecondary,
+          retroAnalysis.secondaryRgb[0],
+          retroAnalysis.secondaryRgb[1],
+          retroAnalysis.secondaryRgb[2],
+        );
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }

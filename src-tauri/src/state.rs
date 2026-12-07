@@ -380,6 +380,7 @@ impl AppState {
                     | "default-cover"
                     | "moving-cover"
                     | "animated-cover"
+                    | "retro"
                     | "oil-paint"
                     | "crumpled-paper"
             ) {
@@ -435,6 +436,46 @@ impl AppState {
         if let Some(op_scale) = patch.oil_paint_scale {
             if op_scale.is_finite() {
                 guard.oil_paint_scale = op_scale.clamp(0.5, 2.0);
+            }
+        }
+        if let Some(v) = patch.retro_distortion_intensity {
+            if v.is_finite() {
+                guard.retro_distortion_intensity = v.clamp(0.0, 1.5);
+            }
+        }
+        if let Some(v) = patch.retro_contour_density {
+            if v.is_finite() {
+                guard.retro_contour_density = v.clamp(0.2, 2.0);
+            }
+        }
+        if let Some(v) = patch.retro_liquid_speed {
+            if v.is_finite() {
+                guard.retro_liquid_speed = v.clamp(0.0, 2.0);
+            }
+        }
+        if let Some(v) = patch.retro_highlight_intensity {
+            if v.is_finite() {
+                guard.retro_highlight_intensity = v.clamp(0.0, 1.5);
+            }
+        }
+        if let Some(v) = patch.retro_color_intensity {
+            if v.is_finite() {
+                guard.retro_color_intensity = v.clamp(0.0, 1.5);
+            }
+        }
+        if let Some(v) = patch.retro_background_darkness {
+            if v.is_finite() {
+                guard.retro_background_darkness = v.clamp(0.2, 1.0);
+            }
+        }
+        if let Some(v) = patch.retro_grain_intensity {
+            if v.is_finite() {
+                guard.retro_grain_intensity = v.clamp(0.0, 1.0);
+            }
+        }
+        if let Some(v) = patch.retro_motion_intensity {
+            if v.is_finite() {
+                guard.retro_motion_intensity = v.clamp(0.0, 1.5);
             }
         }
         if let Some(color) = patch.wallpaper_accent_color {

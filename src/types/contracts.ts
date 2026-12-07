@@ -233,6 +233,7 @@ export type WallpaperCoverStyle =
   | "default-cover"
   | "moving-cover"
   | "animated-cover"
+  | "retro"
   | "oil-paint"
   | "crumpled-paper";
 
@@ -304,6 +305,14 @@ export interface AppSettings {
   volumeHudEnabled?: boolean;
   oilPaintIntensity?: number;
   oilPaintScale?: number;
+  retroDistortionIntensity?: number;
+  retroContourDensity?: number;
+  retroLiquidSpeed?: number;
+  retroHighlightIntensity?: number;
+  retroColorIntensity?: number;
+  retroBackgroundDarkness?: number;
+  retroGrainIntensity?: number;
+  retroMotionIntensity?: number;
 }
 
 export interface MonitorInfo {

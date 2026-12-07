@@ -7,6 +7,7 @@ import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { FREE_WIDGETS } from "@/lib/entitlements";
+import { RETRO_DEFAULTS } from "@/lib/retroAnalyzer";
 import { setFocusTimerDurationMinutes } from "@/lib/focusTimerStore";
 import { clamp } from "@/lib/formatters";
 import {
@@ -1037,6 +1038,7 @@ export function WidgetsPage({
                     { id: "default-cover", label: "Fill" },
                     { id: "moving-cover", label: "Move" },
                     { id: "animated-cover", label: "Alive" },
+                    { id: "retro", label: "Retro" },
                     { id: "oil-paint", label: "Oil Paint" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
@@ -1060,6 +1062,92 @@ export function WidgetsPage({
                   </button>
                 ))}
               </div>
+              {settings.wallpaperCoverStyle === "retro" && (
+                <div className="space-y-2.5 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">
+                    <span>Retro Visual Engine</span>
+                    <button
+                      type="button"
+                      onClick={() => void onUpdateSettings({ ...RETRO_DEFAULTS })}
+                      className="cursor-pointer rounded-md border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium normal-case text-white/80 hover:text-white"
+                    >
+                      Reset Retro
+                    </button>
+                  </div>
+                  <SliderControl
+                    label="Distortion Intensity"
+                    value={settings.retroDistortionIntensity ?? RETRO_DEFAULTS.retroDistortionIntensity}
+                    min={0}
+                    max={1.5}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.retroDistortionIntensity ?? RETRO_DEFAULTS.retroDistortionIntensity) * 100)}%`}
+                    onChange={(retroDistortionIntensity) => void onUpdateSettings({ retroDistortionIntensity })}
+                  />
+                  <SliderControl
+                    label="Contour Density"
+                    value={settings.retroContourDensity ?? RETRO_DEFAULTS.retroContourDensity}
+                    min={0.2}
+                    max={2.0}
+                    step={0.05}
+                    valueLabel={`${(settings.retroContourDensity ?? RETRO_DEFAULTS.retroContourDensity).toFixed(2)}×`}
+                    onChange={(retroContourDensity) => void onUpdateSettings({ retroContourDensity })}
+                  />
+                  <SliderControl
+                    label="Liquid Speed"
+                    value={settings.retroLiquidSpeed ?? RETRO_DEFAULTS.retroLiquidSpeed}
+                    min={0}
+                    max={2.0}
+                    step={0.05}
+                    valueLabel={`${(settings.retroLiquidSpeed ?? RETRO_DEFAULTS.retroLiquidSpeed).toFixed(2)}×`}
+                    onChange={(retroLiquidSpeed) => void onUpdateSettings({ retroLiquidSpeed })}
+                  />
+                  <SliderControl
+                    label="Highlight Intensity"
+                    value={settings.retroHighlightIntensity ?? RETRO_DEFAULTS.retroHighlightIntensity}
+                    min={0}
+                    max={1.5}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.retroHighlightIntensity ?? RETRO_DEFAULTS.retroHighlightIntensity) * 100)}%`}
+                    onChange={(retroHighlightIntensity) => void onUpdateSettings({ retroHighlightIntensity })}
+                  />
+                  <SliderControl
+                    label="Colour Intensity"
+                    value={settings.retroColorIntensity ?? RETRO_DEFAULTS.retroColorIntensity}
+                    min={0}
+                    max={1.5}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.retroColorIntensity ?? RETRO_DEFAULTS.retroColorIntensity) * 100)}%`}
+                    onChange={(retroColorIntensity) => void onUpdateSettings({ retroColorIntensity })}
+                  />
+                  <SliderControl
+                    label="Background Darkness"
+                    value={settings.retroBackgroundDarkness ?? RETRO_DEFAULTS.retroBackgroundDarkness}
+                    min={0.2}
+                    max={1.0}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.retroBackgroundDarkness ?? RETRO_DEFAULTS.retroBackgroundDarkness) * 100)}%`}
+                    onChange={(retroBackgroundDarkness) => void onUpdateSettings({ retroBackgroundDarkness })}
+                  />
+                  <SliderControl
+                    label="Analog Grain"
+                    value={settings.retroGrainIntensity ?? RETRO_DEFAULTS.retroGrainIntensity}
+                    min={0}
+                    max={1.0}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.retroGrainIntensity ?? RETRO_DEFAULTS.retroGrainIntensity) * 100)}%`}
+                    onChange={(retroGrainIntensity) => void onUpdateSettings({ retroGrainIntensity })}
+                  />
+                  <SliderControl
+                    label="Motion Intensity"
+                    value={settings.retroMotionIntensity ?? RETRO_DEFAULTS.retroMotionIntensity}
+                    min={0}
+                    max={1.5}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.retroMotionIntensity ?? RETRO_DEFAULTS.retroMotionIntensity) * 100)}%`}
+                    onChange={(retroMotionIntensity) => void onUpdateSettings({ retroMotionIntensity })}
+                  />
+                </div>
+              )}
               {settings.wallpaperCoverStyle === "oil-paint" && (
                 <div className="space-y-2.5 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3">
                   <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">
