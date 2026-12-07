@@ -11,7 +11,9 @@ import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { AtmosWallpaperEffects } from "@/features/wallpaper/AtmosWallpaperEffects";
 import { ExpandableDesktopWidget } from "@/features/widgets/ExpandableDesktopWidget";
 import { ArtistSpotlight } from "@/components/ArtistSpotlight";
+import { DesktopControlDock } from "@/components/DesktopControlDock";
 import { VolumeHud } from "@/components/VolumeHud";
+import { getSystemVolume, setSystemVolume } from "@/services/tauriBridge";
 import { readWidgetOverrides } from "@/lib/widgetLayouts";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
@@ -20,7 +22,9 @@ import { formatFriendlyAppName } from "@/lib/formatters";
 import { getSleepTimerState, subscribeSleepTimer, type SleepTimerState } from "@/lib/sleepTimerStore";
 
 export function WallpaperView() {
-  const { snapshot, setScene, controlMedia, saveWidget, updateSettings } = useAtmosApp();
+  const { snapshot, setScene, controlMedia, saveWidget, updateSettings, toggleLockscreen } =
+    useAtmosApp();
+  const [systemMuted, setSystemMuted] = useState(false);
   const windowSuspended = useWindowSuspended();
   const media = snapshot?.media;
   const session = media?.activeSession;
@@ -419,6 +423,25 @@ export function WallpaperView() {
         reducedMotion={settings.reducedMotion}
         suspended={suspended}
       />
+
+      {!suspended && (
+        <DesktopControlDock
+          media={snapshot.media}
+          settings={settings}
+          muted={systemMuted}
+          onControlMedia={(action) => void controlMedia(action)}
+          onUpdateSettings={(patch) => void updateSettings(patch)}
+          onToggleMute={() => {
+            void getSystemVolume()
+              .then((cur) => setSystemVolume(cur.levelPercent, !cur.muted))
+              .then((next) => setSystemMuted(next.muted))
+              .catch(() => {});
+          }}
+          onToggleLockscreen={() => void toggleLockscreen()}
+          qualityProfile={settings.qualityProfile}
+          reducedMotion={settings.reducedMotion}
+        />
+      )}
 
       {/* Animated Track-Change Toast (only shown if Artist Spotlight is disabled) */}
       <AnimatePresence>

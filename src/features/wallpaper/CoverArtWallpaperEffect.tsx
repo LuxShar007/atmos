@@ -182,9 +182,9 @@ vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
     float t = u_time * max(0.25, u_aliveSpeed);
     float amp = clamp(u_aliveIntensity, 0.1, 1.5);
 
-    // Subtle zoom-in safety margin so parallax never reveals edges
-    vec2 cameraCenter = vec2(0.5) + vec2(sin(t * 0.19), cos(t * 0.15)) * (0.0055 * amp);
-    float zoom = 1.018 + sin(t * 0.23) * (0.009 * amp) + u_bass * (0.012 * amp);
+    // Subtle zoom-in safety margin so parallax never reveals edges while keeping full subject crispness
+    vec2 cameraCenter = vec2(0.5) + vec2(sin(t * 0.19), cos(t * 0.15)) * (0.0038 * amp);
+    float zoom = 1.012 + sin(t * 0.23) * (0.0055 * amp) + u_bass * (0.008 * amp);
     vec2 camUv = (coverUv - cameraCenter) / zoom + cameraCenter;
 
     // Edge & luminance depth estimate: keep sharp faces, text & logos crisp (protectMask -> 1.0)
@@ -196,17 +196,16 @@ vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
 
     float edgeStrength = clamp((abs(lR - lL) + abs(lU - lD)) * 2.8, 0.0, 1.0);
     float centerWeight = 1.0 - smoothstep(0.18, 0.72, length(v_uv - 0.5));
-    float protectMask = clamp(edgeStrength * 0.78 + centerWeight * 0.35, 0.0, 0.92);
+    float protectMask = clamp(edgeStrength * 0.84 + centerWeight * 0.38, 0.0, 0.95);
     float bgWeight = 1.0 - protectMask;
 
     // Smooth background-only depth-parallax drift + tangential flow
-    vec2 orbit = vec2(cos(t * 0.26), sin(t * 0.21)) * (0.011 * amp) + activeDirection * (0.004 * amp);
+    vec2 orbit = vec2(cos(t * 0.26), sin(t * 0.21)) * (0.006 * amp) + activeDirection * (0.0025 * amp);
     float mistNoise = noise(camUv * 3.2 + vec2(t * 0.09, -t * 0.07)) - 0.5;
-    vec2 bgOffset = (orbit + vec2(cos(mistNoise * 6.283), sin(mistNoise * 6.283)) * (0.007 * amp)) * bgWeight;
+    vec2 bgOffset = (orbit + vec2(cos(mistNoise * 6.283), sin(mistNoise * 6.283)) * (0.004 * amp)) * bgWeight;
 
     vec2 finalUv = clamp(camUv - bgOffset, 0.002, 0.998);
-    vec3 crispAlive = sampleCrisp4K(finalUv, px);
-    vec3 sharpSample = u_motionBlur <= 0.001 ? crispAlive : mix(crispAlive, sampleMotionBlur(finalUv, bgOffset * (0.65 * u_motionBlur)), 0.6);
+    vec3 sharpSample = sampleCrisp4K(finalUv, px);
 
     // Soft volumetric aura & moving highlight sweep over atmospheric regions
     vec3 softAura = sampleBlurred(finalUv, 0.014);
