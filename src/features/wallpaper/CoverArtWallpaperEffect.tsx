@@ -750,25 +750,6 @@ export function CoverArtWallpaperEffect({
       rafId = requestAnimationFrame(render);
     };
 
-    glStateRef.current = { loadArtwork, resize, requestRedraw };
-    resize();
-    loadArtwork(artworkDataUrl);
-
-    window.addEventListener("resize", resize);
-    const resizeObserver =
-      typeof ResizeObserver !== "undefined" && canvas.parentElement
-        ? new ResizeObserver(resize)
-        : null;
-    if (canvas.parentElement) resizeObserver?.observe(canvas.parentElement);
-
-    const onContextLost = (event: Event) => {
-      event.preventDefault();
-      if (!disposed) {
-        setFallbackMode(true);
-      }
-    };
-    canvas.addEventListener("webglcontextlost", onContextLost);
-
     const uTex = gl.getUniformLocation(program, "u_tex");
     const uPrevTex = gl.getUniformLocation(program, "u_prevTex");
     const uRes = gl.getUniformLocation(program, "u_res");
@@ -918,6 +899,25 @@ export function CoverArtWallpaperEffect({
         rafId = requestAnimationFrame(render);
       }
     };
+
+    glStateRef.current = { loadArtwork, resize, requestRedraw };
+    resize();
+    loadArtwork(artworkDataUrl);
+
+    window.addEventListener("resize", resize);
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" && canvas.parentElement
+        ? new ResizeObserver(resize)
+        : null;
+    if (canvas.parentElement) resizeObserver?.observe(canvas.parentElement);
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      if (!disposed) {
+        setFallbackMode(true);
+      }
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
 
     const startId = window.setTimeout(() => {
       rafId = requestAnimationFrame(render);
