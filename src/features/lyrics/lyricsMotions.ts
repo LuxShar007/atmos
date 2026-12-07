@@ -7,8 +7,11 @@ export interface LyricsMotionDescriptor {
 }
 
 export const LYRICS_MOTION_PRESETS: ReadonlyArray<LyricsMotionDescriptor> = [
+  // Dual Lyrics Motion Experiences
+  { id: "kinetic-typography", label: "Experience A · Kinetic Typography", tier: "2.0" },
+  { id: "reference-b-experience", label: "Experience B · Reference B", tier: "2.0" },
   // Motion Engine 2.0 Flagship Modes
-  { id: "pulse-kinetic", label: "Kinetic Typography", tier: "2.0" },
+  { id: "pulse-kinetic", label: "Kinetic Pulse", tier: "2.0" },
   { id: "fluid-focus", label: "Atmos Flow", tier: "2.0" },
   { id: "depth-focus", label: "Depth & Focus", tier: "2.0" },
   { id: "liquid-motion", label: "Liquid Motion", tier: "2.0" },

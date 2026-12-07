@@ -24,6 +24,13 @@ import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
 import {
+  readKineticTypographySettings,
+  writeKineticTypographySettings,
+  type KineticTransitionStyle,
+  type KineticTypographySettings,
+  type LyricsBackgroundContrast,
+} from "@/lib/kineticTypographySettings";
+import {
   LyricsStage,
   type LyricsAlignment,
   type LyricsSizeScale,
@@ -96,6 +103,16 @@ export function LyricsPage({
   const [alignment, setAlignment] = useState<LyricsAlignment>(
     settings.lyricsAlignment ?? "center",
   );
+  const [kineticSettings, setKineticSettings] = useState<KineticTypographySettings>(() =>
+    readKineticTypographySettings(),
+  );
+  const updateKineticSettings = (patch: Partial<KineticTypographySettings>) => {
+    setKineticSettings((prev) => {
+      const next = { ...prev, ...patch };
+      writeKineticTypographySettings(next);
+      return next;
+    });
+  };
   const padRef = useRef<HTMLDivElement | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
 
@@ -260,6 +277,120 @@ export function LyricsPage({
               />
             </label>
           </div>
+          <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => handleSelectPreset("kinetic-typography")}
+              className={`cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                motionPreset === "kinetic-typography"
+                  ? "border-[rgba(var(--atmos-accent-rgb),0.75)] bg-[rgba(var(--atmos-accent-rgb),0.18)]"
+                  : "border-white/10 bg-white/[0.025] hover:border-white/25"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-semibold text-white">
+                  Experience A · Kinetic Typography
+                </span>
+                <span className="rounded-full border border-[#B8A9FF]/35 bg-[#B8A9FF]/15 px-2 py-0.5 text-[9px] font-semibold text-[#D6CCFF]">
+                  Ready
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--atmos-text-secondary)]">
+                Expressive layered typography with word-by-word scale, rotation, and focal emphasis synchronized to lyric timestamps.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectPreset("reference-b-experience")}
+              className={`cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                motionPreset === "reference-b-experience"
+                  ? "border-amber-300/55 bg-amber-500/12"
+                  : "border-white/10 bg-white/[0.025] hover:border-white/25"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-semibold text-white">
+                  Experience B · Reference B
+                </span>
+                <span className="rounded-full border border-amber-300/35 bg-amber-500/10 px-2 py-0.5 text-[9px] font-semibold text-amber-200">
+                  Awaiting Visual Input
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--atmos-text-secondary)]">
+                Reference B video frames could not be inspected automatically. Share a screenshot or short clip of Reference B to style this mode without guessing.
+              </p>
+            </button>
+          </div>
+
+          {motionPreset === "kinetic-typography" && (
+            <div className="mb-3 grid grid-cols-1 gap-3 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.3)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3 md:grid-cols-3">
+              <SliderControl
+                label="Motion Speed"
+                value={kineticSettings.motionSpeed}
+                min={0.6}
+                max={1.6}
+                step={0.05}
+                valueLabel={`${kineticSettings.motionSpeed.toFixed(2)}×`}
+                onChange={(motionSpeed) => updateKineticSettings({ motionSpeed })}
+              />
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                  Transition Style
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "editorial-snap", label: "Editorial Snap" },
+                      { id: "cinematic-drift", label: "Cinematic Drift" },
+                      { id: "stagger-burst", label: "Stagger Burst" },
+                    ] as ReadonlyArray<{ id: KineticTransitionStyle; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateKineticSettings({ transitionStyle: opt.id })}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                        kineticSettings.transitionStyle === opt.id
+                          ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white"
+                          : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                  Background Contrast
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "none", label: "None" },
+                      { id: "subtle-scrim", label: "Subtle" },
+                      { id: "cinema-vignette", label: "Cinema" },
+                    ] as ReadonlyArray<{ id: LyricsBackgroundContrast; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateKineticSettings({ backgroundContrast: opt.id })}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                        kineticSettings.backgroundContrast === opt.id
+                          ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white"
+                          : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-1.5">
             {LYRICS_MOTION_PRESETS.map((preset) => {
               const active = motionPreset === preset.id;
@@ -685,6 +816,8 @@ export function LyricsPage({
               alignment={alignment}
               reducedMotion={settings.reducedMotion}
               motionBlurEnabled={settings.motionBlurEnabled}
+              qualityProfile={settings.qualityProfile}
+              kineticSettings={kineticSettings}
               suspended={windowSuspended}
             />
           ) : (
@@ -899,6 +1032,8 @@ export function LyricsPage({
                 desktopOneByOne
                 reducedMotion={settings.reducedMotion}
                 motionBlurEnabled={settings.motionBlurEnabled}
+                qualityProfile={settings.qualityProfile}
+                kineticSettings={kineticSettings}
                 suspended={windowSuspended}
                 fullscreen
               />

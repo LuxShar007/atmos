@@ -158,6 +158,8 @@ export type WidgetKind =
 export type LyricsAlignmentMode = "left" | "center" | "right";
 
 export type LyricsMotionPreset =
+  | "kinetic-typography"
+  | "reference-b-experience"
   | "fluid-focus"
   | "karaoke-glide"
   | "spring-wave"

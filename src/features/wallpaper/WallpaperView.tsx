@@ -364,6 +364,7 @@ export function WallpaperView() {
             sizeScale="stage"
             alignment={settings.lyricsAlignment ?? "center"}
             reducedMotion={settings.reducedMotion}
+            qualityProfile={settings.qualityProfile}
             suspended={suspended}
             fullscreen
             desktopOneByOne

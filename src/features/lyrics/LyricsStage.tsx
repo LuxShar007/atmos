@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { KineticTypographyExperience } from "@/features/lyrics/KineticTypographyExperience";
 import { LyricsEffectLayer } from "@/features/lyrics/LyricsEffectLayer";
+import {
+  readKineticTypographySettings,
+  type KineticTypographySettings,
+} from "@/lib/kineticTypographySettings";
 import { getLatestAudioFeatures } from "@/lib/audioFeatureBus";
 import { evaluateLyricsAtTime, type LyricLine, type ParsedLyrics } from "@/lib/lrcParser";
 import { cn } from "@/lib/utils";
-import type { LyricsMotionPreset } from "@/types/contracts";
+import type { LyricsMotionPreset, QualityProfile } from "@/types/contracts";
 import type { LyricsClockAnchor } from "@/hooks/useLyricsEngine";
 
 export type LyricsSizeScale = "compact" | "standard" | "stage";
@@ -30,6 +35,8 @@ interface LyricsStageProps {
   posX?: number;
   posY?: number;
   accentHex?: string;
+  qualityProfile?: QualityProfile;
+  kineticSettings?: KineticTypographySettings;
 }
 
 const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }> = {
@@ -38,7 +45,53 @@ const SIZE_CLASSES: Record<LyricsSizeScale, { active: string; inactive: string }
   stage: { active: "text-[38px] leading-[1.16]", inactive: "text-[25px] leading-snug" },
 };
 
-export function LyricsStage({
+export function LyricsStage(props: LyricsStageProps) {
+  if (props.motionPreset === "kinetic-typography") {
+    return (
+      <KineticTypographyExperience
+        parsed={props.parsed}
+        clockAnchor={props.clockAnchor}
+        getPlaybackMs={props.getPlaybackMs}
+        motionIntensity={props.motionIntensity}
+        sizeScale={props.sizeScale}
+        alignment={props.alignment}
+        reducedMotion={props.reducedMotion}
+        suspended={props.suspended}
+        fullscreen={props.fullscreen}
+        desktopOneByOne={props.desktopOneByOne}
+        scaleMultiplier={props.scaleMultiplier}
+        posX={props.posX}
+        posY={props.posY}
+        accentHex={props.accentHex}
+        qualityProfile={props.qualityProfile}
+        kineticSettings={props.kineticSettings ?? readKineticTypographySettings()}
+      />
+    );
+  }
+
+  if (props.motionPreset === "reference-b-experience") {
+    const evalState = evaluateLyricsAtTime(props.parsed, props.clockAnchor.baseMs);
+    const activeLine =
+      evalState.activeIndex >= 0 ? props.parsed.lines[evalState.activeIndex] : undefined;
+    return (
+      <div
+        data-lyrics-experience="reference-b-awaiting"
+        className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-2 px-6 py-4 text-center"
+      >
+        <div className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[10px] font-medium tracking-wider text-white/70 uppercase">
+          Reference B Experience · Awaiting Visual Input
+        </div>
+        <div className="max-w-2xl text-[26px] font-semibold tracking-tight text-white/90">
+          {activeLine ? activeLine.text : "Provide a screenshot or clip of Reference B to style this mode"}
+        </div>
+      </div>
+    );
+  }
+
+  return <LegacyLyricsStage {...props} />;
+}
+
+function LegacyLyricsStage({
   parsed,
   motionPreset,
   clockAnchor,
