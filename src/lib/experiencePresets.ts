@@ -34,7 +34,7 @@ export interface AtmosExperiencePreset {
 const SCENE_IDS: readonly SceneId[] = ["drift", "still", "focus", "aurora", "pulse"];
 const PARTICLE_STYLES = ["dust", "snow", "rain", "fireflies", "stars"] as const;
 const EXPERIENCE_MODES = ["auto", "listening", "focus", "cinema", "night"] as const;
-const COVER_STYLES = ["none", "default-cover", "moving-cover", "animated-cover", "retro", "oil-paint", "crumpled-paper"] as const;
+const COVER_STYLES = ["none", "default-cover", "moving-cover", "flow-cover", "animated-cover", "retro", "oil-paint", "motion-video", "crumpled-paper"] as const;
 const EDGE_STYLES = ["off", "steady", "beat-orbit"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {

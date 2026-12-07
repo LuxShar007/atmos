@@ -268,6 +268,42 @@ pub struct AppSettings {
     pub retro_grain_intensity: f64,
     #[serde(default = "default_retro_motion_intensity")]
     pub retro_motion_intensity: f64,
+    #[serde(default = "default_motion_video_layout_mode")]
+    pub motion_video_layout_mode: String,
+    #[serde(default = "default_motion_video_blur")]
+    pub motion_video_blur: f64,
+    #[serde(default = "default_motion_video_foreground_scale")]
+    pub motion_video_foreground_scale: f64,
+    #[serde(default = "default_motion_video_brightness")]
+    pub motion_video_brightness: f64,
+    #[serde(default = "default_motion_video_saturation")]
+    pub motion_video_saturation: f64,
+    #[serde(default = "default_motion_video_color_match")]
+    pub motion_video_color_match: f64,
+}
+
+fn default_motion_video_layout_mode() -> String {
+    "auto".into()
+}
+
+fn default_motion_video_blur() -> f64 {
+    18.0
+}
+
+fn default_motion_video_foreground_scale() -> f64 {
+    0.84
+}
+
+fn default_motion_video_brightness() -> f64 {
+    0.72
+}
+
+fn default_motion_video_saturation() -> f64 {
+    1.12
+}
+
+fn default_motion_video_color_match() -> f64 {
+    0.35
 }
 
 fn default_oil_paint_intensity() -> f64 {
@@ -373,6 +409,12 @@ impl Default for AppSettings {
             retro_background_darkness: 0.78,
             retro_grain_intensity: 0.32,
             retro_motion_intensity: 0.75,
+            motion_video_layout_mode: default_motion_video_layout_mode(),
+            motion_video_blur: 18.0,
+            motion_video_foreground_scale: 0.84,
+            motion_video_brightness: 0.72,
+            motion_video_saturation: 1.12,
+            motion_video_color_match: 0.35,
         }
     }
 }
@@ -440,6 +482,12 @@ pub struct AppSettingsPatch {
     pub retro_background_darkness: Option<f64>,
     pub retro_grain_intensity: Option<f64>,
     pub retro_motion_intensity: Option<f64>,
+    pub motion_video_layout_mode: Option<String>,
+    pub motion_video_blur: Option<f64>,
+    pub motion_video_foreground_scale: Option<f64>,
+    pub motion_video_brightness: Option<f64>,
+    pub motion_video_saturation: Option<f64>,
+    pub motion_video_color_match: Option<f64>,
 }
 
 pub fn default_modes() -> Vec<PersonalModePreset> {
@@ -956,6 +1004,14 @@ impl SqliteStore {
 fn normalize_settings(settings: &mut AppSettings) {
     settings.target_fps = settings.target_fps.clamp(24, 240);
     settings.companion_transparency = settings.companion_transparency.clamp(0.2, 1.0);
+    if settings.wallpaper_showcase_mode == "video" {
+        settings.wallpaper_showcase_mode = "none".into();
+        if settings.wallpaper_cover_style == "none"
+            || settings.wallpaper_cover_style == "default-cover"
+        {
+            settings.wallpaper_cover_style = "motion-video".into();
+        }
+    }
     if settings.wallpaper_cover_style.trim().is_empty() {
         settings.wallpaper_cover_style = "default-cover".into();
     }

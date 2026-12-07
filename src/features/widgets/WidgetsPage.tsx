@@ -26,14 +26,15 @@ import {
   type WidgetVisualOverride,
 } from "@/lib/widgetLayouts";
 import { listMonitors } from "@/services/tauriBridge";
+import { isDirectVideoUrl } from "@/lib/motionVideoResolver";
 import { extractYouTubeVideoId } from "@/lib/youtube";
-import { extractSpotifyTrackId } from "@/lib/spotify";
 import type {
   AliveMotionSource,
   AppSettings,
   MediaCommandAction,
   MediaState,
   MonitorInfo,
+  MotionVideoLayoutMode,
   PulseState,
   SceneId,
   ScreenEdgeLightMode,
@@ -162,10 +163,10 @@ export function WidgetsPage({
       ? youtubeVideoDraft.value
       : savedYoutubeVideoUrl;
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const motionVideoFileRef = useRef<HTMLInputElement | null>(null);
   const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0] ?? null;
   const youtubeVideoId = extractYouTubeVideoId(youtubeVideoUrl);
-  const spotifyTrackId = extractSpotifyTrackId(youtubeVideoUrl);
-  const hasSupportedVideoSource = Boolean(youtubeVideoId || spotifyTrackId);
+  const hasSupportedVideoSource = Boolean(youtubeVideoId || isDirectVideoUrl(youtubeVideoUrl));
 
   useEffect(() => {
     void listMonitors().then(setMonitors).catch(() => {});
@@ -887,14 +888,13 @@ export function WidgetsPage({
               <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
                 Showcase
               </div>
-              <div className="grid grid-cols-5 gap-1">
+              <div className="grid grid-cols-4 gap-1">
                 {(
                   [
                     { id: "none", label: "Off" },
                     { id: "lyrics", label: "Lyrics" },
                     { id: "cover-art", label: "Cover" },
                     { id: "vinyl", label: "Vinyl" },
-                    { id: "video", label: "Video" },
                   ] as ReadonlyArray<{ id: WallpaperShowcaseMode; label: string }>
                 ).map((opt) => {
                   const activeMode =
@@ -924,72 +924,6 @@ export function WidgetsPage({
                   );
                 })}
               </div>
-            </div>
-            <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
-              <label className="block space-y-1.5">
-                <span className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
-                  Spotify track or YouTube music video
-                </span>
-                <input
-                  type="url"
-                  value={youtubeVideoUrl}
-                  onChange={(event) =>
-                    setYoutubeVideoDraft({ source: savedYoutubeVideoUrl, value: event.target.value })
-                  }
-                  placeholder="Paste a Spotify track or YouTube video link"
-                  className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
-                />
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={!hasSupportedVideoSource}
-                  onClick={() => {
-                    void (async () => {
-                      await onUpdateSettings({
-                        wallpaperYoutubeVideoUrl: youtubeVideoUrl.trim(),
-                        wallpaperShowcaseMode: "video",
-                        wallpaperShowLyrics: false,
-                      });
-                      if (!settings.desktopWallpaperEnabled) await onToggleWallpaper(true);
-                    })();
-                  }}
-                  className="cursor-pointer rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.18)] px-3 py-1.5 text-[11px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Save &amp; show video
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setYoutubeVideoDraft({ source: savedYoutubeVideoUrl, value: "" });
-                    void onUpdateSettings({
-                      wallpaperYoutubeVideoUrl: "",
-                      wallpaperShowcaseMode: settings.wallpaperShowcaseMode === "video" ? "none" : settings.wallpaperShowcaseMode,
-                    });
-                  }}
-                  className="cursor-pointer rounded-lg border border-[var(--atmos-border-subtle)] px-3 py-1.5 text-[11px] text-[var(--atmos-text-secondary)] hover:text-white"
-                >
-                  Clear link
-                </button>
-              </div>
-              <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                YouTube videos run muted so your desktop player remains the audio source. Spotify track embeds use Spotify's own player and automatically show its music-video experience when that track is eligible; start playback inside the embed and pause the desktop player to avoid duplicate audio.
-              </p>
-              {media.activeSession && (
-                <a
-                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${media.activeSession.artist} ${media.activeSession.title} official music video`)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex text-[11px] font-medium text-[var(--atmos-highlight)] underline underline-offset-2"
-                >
-                  Search current song on YouTube
-                </a>
-              )}
-              {youtubeVideoUrl.trim().length > 0 && !hasSupportedVideoSource && (
-                <p className="text-[10px] text-amber-200/90">
-                  Enter a valid Spotify track link or YouTube watch, youtu.be, Shorts, or embed link.
-                </p>
-              )}
             </div>
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between text-[12px] font-medium text-[var(--atmos-text-secondary)]">
@@ -1037,9 +971,11 @@ export function WidgetsPage({
                     { id: "none", label: "Off" },
                     { id: "default-cover", label: "Fill" },
                     { id: "moving-cover", label: "Move" },
+                    { id: "flow-cover", label: "Flow" },
                     { id: "animated-cover", label: "Alive" },
-                    { id: "retro", label: "Retro" },
                     { id: "oil-paint", label: "Oil Paint" },
+                    { id: "retro", label: "Retro" },
+                    { id: "motion-video", label: "Motion Video" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((opt) => (
@@ -1062,6 +998,158 @@ export function WidgetsPage({
                   </button>
                 ))}
               </div>
+              {settings.wallpaperCoverStyle === "motion-video" && (
+                <div className="space-y-2.5 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">
+                    <span>Motion Video Background</span>
+                    <span className="font-mono text-[10px] text-white/60">Muted · Lyrics Foreground</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    <input
+                      type="url"
+                      value={youtubeVideoUrl}
+                      onChange={(event) =>
+                        setYoutubeVideoDraft({ source: savedYoutubeVideoUrl, value: event.target.value })
+                      }
+                      placeholder="Paste local/direct .mp4/.webm URL or YouTube link"
+                      className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!hasSupportedVideoSource}
+                        onClick={() => {
+                          void (async () => {
+                            await onUpdateSettings({
+                              wallpaperYoutubeVideoUrl: youtubeVideoUrl.trim(),
+                              wallpaperCoverStyle: "motion-video",
+                            });
+                            if (!settings.desktopWallpaperEnabled) await onToggleWallpaper(true);
+                          })();
+                        }}
+                        className="cursor-pointer rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.18)] px-2.5 py-1 text-[10px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Apply URL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => motionVideoFileRef.current?.click()}
+                        className="cursor-pointer rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] font-medium text-white hover:bg-white/[0.12]"
+                      >
+                        Choose Local Video
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setYoutubeVideoDraft({ source: savedYoutubeVideoUrl, value: "" });
+                          void onUpdateSettings({
+                            wallpaperYoutubeVideoUrl: "",
+                            aliveCustomVideoUrl: "",
+                          });
+                        }}
+                        className="cursor-pointer rounded-lg border border-white/10 px-2.5 py-1 text-[10px] text-white/70 hover:text-white"
+                      >
+                        Clear
+                      </button>
+                      <input
+                        ref={motionVideoFileRef}
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime,video/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          const objectUrl = URL.createObjectURL(file);
+                          void onUpdateSettings({
+                            aliveCustomVideoUrl: objectUrl,
+                            wallpaperCoverStyle: "motion-video",
+                          });
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { id: "auto", label: "Auto" },
+                        { id: "fullscreen-fill", label: "Fill" },
+                        { id: "center-video", label: "Center" },
+                        { id: "adaptive-blur-fill", label: "Blur Fill" },
+                      ] as ReadonlyArray<{ id: MotionVideoLayoutMode; label: string }>
+                    ).map((modeOpt) => (
+                      <button
+                        key={modeOpt.id}
+                        type="button"
+                        onClick={() => void onUpdateSettings({ motionVideoLayoutMode: modeOpt.id })}
+                        className={`cursor-pointer rounded-md border py-1 text-[10px] font-medium transition-colors ${
+                          (settings.motionVideoLayoutMode ?? "auto") === modeOpt.id
+                            ? "border-[rgba(var(--atmos-accent-rgb),0.6)] bg-[rgba(var(--atmos-accent-rgb),0.24)] text-white"
+                            : "border-white/10 bg-black/25 text-[var(--atmos-text-secondary)] hover:text-white"
+                        }`}
+                      >
+                        {modeOpt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <SliderControl
+                    label="Background Blur"
+                    value={settings.motionVideoBlur ?? 18}
+                    min={0}
+                    max={32}
+                    step={1}
+                    valueLabel={`${Math.round(settings.motionVideoBlur ?? 18)}px`}
+                    onChange={(motionVideoBlur) => void onUpdateSettings({ motionVideoBlur })}
+                  />
+                  <SliderControl
+                    label="Foreground Scale"
+                    value={settings.motionVideoForegroundScale ?? 0.84}
+                    min={0.45}
+                    max={1.15}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.motionVideoForegroundScale ?? 0.84) * 100)}%`}
+                    onChange={(motionVideoForegroundScale) =>
+                      void onUpdateSettings({ motionVideoForegroundScale })
+                    }
+                  />
+                  <SliderControl
+                    label="Background Brightness"
+                    value={settings.motionVideoBrightness ?? 0.72}
+                    min={0.3}
+                    max={1.2}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.motionVideoBrightness ?? 0.72) * 100)}%`}
+                    onChange={(motionVideoBrightness) =>
+                      void onUpdateSettings({ motionVideoBrightness })
+                    }
+                  />
+                  <SliderControl
+                    label="Saturation"
+                    value={settings.motionVideoSaturation ?? 1.12}
+                    min={0.4}
+                    max={1.6}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.motionVideoSaturation ?? 1.12) * 100)}%`}
+                    onChange={(motionVideoSaturation) =>
+                      void onUpdateSettings({ motionVideoSaturation })
+                    }
+                  />
+                  <SliderControl
+                    label="Colour Match"
+                    value={settings.motionVideoColorMatch ?? 0.35}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.motionVideoColorMatch ?? 0.35) * 100)}%`}
+                    onChange={(motionVideoColorMatch) =>
+                      void onUpdateSettings({ motionVideoColorMatch })
+                    }
+                  />
+                  <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
+                    Video backgrounds run muted so your music player stays the sole audio source. Authorized provider motion plays automatically when exposed; Spotify Canvas is not exposed via public APIs, falling back cleanly to Cover Background.
+                  </p>
+                </div>
+              )}
               {settings.wallpaperCoverStyle === "retro" && (
                 <div className="space-y-2.5 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3">
                   <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">

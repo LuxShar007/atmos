@@ -351,7 +351,7 @@ export function StudioPage({
             </label>
             <label className="space-y-1 text-[10px] text-[var(--atmos-text-secondary)]">Wallpaper
               <select value={snapshot.settings.wallpaperCoverStyle} onChange={(event) => void onUpdateSettings({ wallpaperCoverStyle: event.target.value as AppSettings["wallpaperCoverStyle"] })} className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white">
-                <option value="none">Off</option><option value="default-cover">Fit</option><option value="moving-cover">Move</option><option value="animated-cover">Alive</option><option value="retro">Retro</option><option value="oil-paint">Oil Paint</option><option value="crumpled-paper">Crumpled</option>
+                <option value="none">Off</option><option value="default-cover">Fit</option><option value="moving-cover">Move</option><option value="flow-cover">Flow</option><option value="animated-cover">Alive</option><option value="retro">Retro</option><option value="oil-paint">Oil Paint</option><option value="motion-video">Motion Video</option><option value="crumpled-paper">Crumpled</option>
               </select>
             </label>
           </div>

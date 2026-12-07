@@ -232,10 +232,18 @@ export type WallpaperCoverStyle =
   | "none"
   | "default-cover"
   | "moving-cover"
+  | "flow-cover"
   | "animated-cover"
   | "retro"
   | "oil-paint"
+  | "motion-video"
   | "crumpled-paper";
+
+export type MotionVideoLayoutMode =
+  | "auto"
+  | "fullscreen-fill"
+  | "center-video"
+  | "adaptive-blur-fill";
 
 export type AliveMotionSource = "auto" | "native" | "atmos" | "custom";
 
@@ -313,6 +321,12 @@ export interface AppSettings {
   retroBackgroundDarkness?: number;
   retroGrainIntensity?: number;
   retroMotionIntensity?: number;
+  motionVideoLayoutMode?: MotionVideoLayoutMode;
+  motionVideoBlur?: number;
+  motionVideoForegroundScale?: number;
+  motionVideoBrightness?: number;
+  motionVideoSaturation?: number;
+  motionVideoColorMatch?: number;
 }
 
 export interface MonitorInfo {

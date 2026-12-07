@@ -379,9 +379,11 @@ impl AppState {
                 "none"
                     | "default-cover"
                     | "moving-cover"
+                    | "flow-cover"
                     | "animated-cover"
                     | "retro"
                     | "oil-paint"
+                    | "motion-video"
                     | "crumpled-paper"
             ) {
                 guard.wallpaper_cover_style = cover_style;
@@ -476,6 +478,39 @@ impl AppState {
         if let Some(v) = patch.retro_motion_intensity {
             if v.is_finite() {
                 guard.retro_motion_intensity = v.clamp(0.0, 1.5);
+            }
+        }
+        if let Some(mode) = patch.motion_video_layout_mode {
+            if matches!(
+                mode.as_str(),
+                "auto" | "fullscreen-fill" | "center-video" | "adaptive-blur-fill"
+            ) {
+                guard.motion_video_layout_mode = mode;
+            }
+        }
+        if let Some(v) = patch.motion_video_blur {
+            if v.is_finite() {
+                guard.motion_video_blur = v.clamp(0.0, 32.0);
+            }
+        }
+        if let Some(v) = patch.motion_video_foreground_scale {
+            if v.is_finite() {
+                guard.motion_video_foreground_scale = v.clamp(0.45, 1.15);
+            }
+        }
+        if let Some(v) = patch.motion_video_brightness {
+            if v.is_finite() {
+                guard.motion_video_brightness = v.clamp(0.3, 1.2);
+            }
+        }
+        if let Some(v) = patch.motion_video_saturation {
+            if v.is_finite() {
+                guard.motion_video_saturation = v.clamp(0.4, 1.6);
+            }
+        }
+        if let Some(v) = patch.motion_video_color_match {
+            if v.is_finite() {
+                guard.motion_video_color_match = v.clamp(0.0, 1.0);
             }
         }
         if let Some(color) = patch.wallpaper_accent_color {

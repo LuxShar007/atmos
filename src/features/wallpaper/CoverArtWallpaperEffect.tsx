@@ -364,6 +364,7 @@ function modeToInt(mode: WallpaperCoverStyle, staticOverride: boolean): number {
     case "default-cover":
       return 0;
     case "moving-cover":
+    case "flow-cover":
       return 1;
     case "animated-cover":
       return 2;

@@ -5,7 +5,7 @@ import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
-import { MusicVideoShowcase } from "@/features/wallpaper/YouTubeVideoShowcase";
+import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { AtmosWallpaperEffects } from "@/features/wallpaper/AtmosWallpaperEffects";
@@ -137,8 +137,24 @@ export function WallpaperView() {
             />
           </div>
 
-          {/* Full-bleed cover-art modes rendered on a capped high-DPI surface. */}
-          {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
+          {/* Full-bleed cover-art & integrated Motion Video background modes */}
+          {settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
+            <MotionVideoBackground
+              media={snapshot.media}
+              customVideoUrl={settings.aliveCustomVideoUrl}
+              legacyVideoUrl={settings.wallpaperYoutubeVideoUrl}
+              layoutMode={settings.motionVideoLayoutMode}
+              blurPx={settings.motionVideoBlur}
+              foregroundScale={settings.motionVideoForegroundScale}
+              brightness={settings.motionVideoBrightness}
+              saturation={settings.motionVideoSaturation}
+              colorMatch={settings.motionVideoColorMatch}
+              accentColor={settings.wallpaperAccentColor}
+              qualityProfile={settings.qualityProfile}
+              reducedMotion={settings.reducedMotion}
+              suspended={suspended}
+            />
+          ) : settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
             <CoverArtWallpaperEffect
               artworkDataUrl={snapshot.media.artworkDataUrl}
               styleMode={settings.wallpaperCoverStyle}
@@ -353,14 +369,6 @@ export function WallpaperView() {
             motionBlurEnabled={settings.motionBlurEnabled}
           />
         </motion.div>
-      )}
-
-      {/* Embedded official music video / visualizer. Audio remains with the native media player. */}
-      {effectiveShowcase === "video" && (
-        <MusicVideoShowcase
-          videoUrl={settings.wallpaperYoutubeVideoUrl}
-          suspended={suspended}
-        />
       )}
 
       {/* Cover Art or Spinning Vinyl Desktop Showcase */}
