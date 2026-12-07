@@ -383,7 +383,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <div className="atmos-stage overflow-hidden rounded-3xl p-6">
           <h2 className="text-2xl font-semibold text-white">Synced Lyrics</h2>
           <p className="mt-2 text-sm leading-relaxed text-white/65">
-            Line-level `.lrc` sync, enhanced word-tag timing when present, offset studio, and 21
+            Line-level .lrc sync, enhanced word-tag timing when present, offset studio, and 21
             motion presets including Star Nodes and Fisheye Lens.
           </p>
           <img
@@ -406,7 +406,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <div className="atmos-stage overflow-hidden rounded-3xl p-6">
           <h2 className="text-2xl font-semibold text-white">Theme Studio</h2>
           <p className="mt-2 text-sm leading-relaxed text-white/65">
-            Schema-validated `.atmos.json` themes with custom palette tokens, typography, and glass
+            Schema-validated .atmos.json themes with custom palette tokens, typography, and glass
             opacity.
           </p>
           <img

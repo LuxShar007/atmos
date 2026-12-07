@@ -320,7 +320,10 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
 
         <form onSubmit={(e) => void handleCheckout(e)} className="mt-5 flex flex-wrap gap-3">
           <input
+            id="peach-checkout-email"
+            name="email"
             type="email"
+            autoComplete="email"
             required
             aria-label="Email for Atmos Peach license delivery"
             placeholder="Email address for license key delivery"
