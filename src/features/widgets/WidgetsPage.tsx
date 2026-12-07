@@ -998,6 +998,44 @@ export function WidgetsPage({
                   </button>
                 ))}
               </div>
+              <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-[var(--atmos-text-primary)]">
+                    Artist Spotlight
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void onUpdateSettings({
+                        artistSpotlightReplayNonce: (settings.artistSpotlightReplayNonce ?? 0) + 1,
+                      })
+                    }
+                    className="cursor-pointer rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-white/80 hover:text-white"
+                  >
+                    Replay Intro
+                  </button>
+                </div>
+                <ToggleSwitch
+                  label="Show clean Artist Spotlight on new track"
+                  checked={settings.artistSpotlightEnabled ?? true}
+                  onChange={(artistSpotlightEnabled) =>
+                    void onUpdateSettings({ artistSpotlightEnabled })
+                  }
+                />
+                {(settings.artistSpotlightEnabled ?? true) && (
+                  <SliderControl
+                    label="Spotlight Duration"
+                    value={settings.artistSpotlightDurationSecs ?? 5.5}
+                    min={3}
+                    max={10}
+                    step={0.5}
+                    valueLabel={`${(settings.artistSpotlightDurationSecs ?? 5.5).toFixed(1)}s`}
+                    onChange={(artistSpotlightDurationSecs) =>
+                      void onUpdateSettings({ artistSpotlightDurationSecs })
+                    }
+                  />
+                )}
+              </div>
               {settings.wallpaperCoverStyle === "motion-video" && (
                 <div className="space-y-2.5 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3">
                   <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">

@@ -10,6 +10,7 @@ import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { AtmosWallpaperEffects } from "@/features/wallpaper/AtmosWallpaperEffects";
 import { ExpandableDesktopWidget } from "@/features/widgets/ExpandableDesktopWidget";
+import { ArtistSpotlight } from "@/components/ArtistSpotlight";
 import { VolumeHud } from "@/components/VolumeHud";
 import { readWidgetOverrides } from "@/lib/widgetLayouts";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
@@ -398,15 +399,29 @@ export function WallpaperView() {
         suspended={suspended}
       />
 
+      <ArtistSpotlight
+        session={session ?? null}
+        artworkDataUrl={snapshot.media.artworkDataUrl}
+        extractedPalette={scene.extractedPalette}
+        fallbackAccent={activeTheme?.colors.highlight ?? settings.wallpaperAccentColor}
+        enabled={settings.artistSpotlightEnabled ?? true}
+        durationSecs={settings.artistSpotlightDurationSecs ?? 5.5}
+        allowOnlineLookup={settings.lyricsOnlineLookup}
+        reducedMotion={settings.reducedMotion}
+        qualityProfile={settings.qualityProfile}
+        suspended={suspended}
+        replayNonce={settings.artistSpotlightReplayNonce ?? 0}
+      />
+
       <VolumeHud
         enabled={settings.volumeHudEnabled ?? true}
         reducedMotion={settings.reducedMotion}
         suspended={suspended}
       />
 
-      {/* Animated Track-Change Toast */}
+      {/* Animated Track-Change Toast (only shown if Artist Spotlight is disabled) */}
       <AnimatePresence>
-        {bannerSessionKey && session && (
+        {!(settings.artistSpotlightEnabled ?? true) && bannerSessionKey && session && (
           <motion.div
             key={bannerSessionKey}
             initial={settings.reducedMotion ? false : { opacity: 0, y: -16, scale: 0.96 }}

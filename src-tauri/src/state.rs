@@ -513,6 +513,17 @@ impl AppState {
                 guard.motion_video_color_match = v.clamp(0.0, 1.0);
             }
         }
+        if let Some(enabled) = patch.artist_spotlight_enabled {
+            guard.artist_spotlight_enabled = enabled;
+        }
+        if let Some(dur) = patch.artist_spotlight_duration_secs {
+            if dur.is_finite() {
+                guard.artist_spotlight_duration_secs = dur.clamp(3.0, 10.0);
+            }
+        }
+        if let Some(nonce) = patch.artist_spotlight_replay_nonce {
+            guard.artist_spotlight_replay_nonce = nonce;
+        }
         if let Some(color) = patch.wallpaper_accent_color {
             if is_valid_hex_color(&color) {
                 guard.wallpaper_accent_color = color;

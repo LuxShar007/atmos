@@ -262,8 +262,10 @@ vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
       }
     }
     float ridge = clamp((luma(paintCol) - luma(orig)) * 2.2, -0.06, 0.08);
-    vec3 canvasGrain = vec3((noise(v_uv * u_res * 0.28) - 0.5) * 0.025);
-    vec3 oilResult = clamp(paintCol + ridge + canvasGrain, 0.0, 1.0);
+    float origL = luma(orig);
+    float darkLift = origL < 0.22 ? 0.035 * (1.0 - origL / 0.22) : 0.0;
+    vec3 canvasGrain = vec3((noise(v_uv * u_res * 0.28) - 0.5) * 0.024);
+    vec3 oilResult = clamp(paintCol + ridge + canvasGrain + vec3(darkLift), 0.0, 1.0);
     return mix(orig, oilResult, clamp(u_oilIntensity, 0.1, 1.0));
   }
 
@@ -560,6 +562,7 @@ export function CoverArtWallpaperEffect({
   const glStateRef = useRef<{
     loadArtwork: (url: string) => void;
     resize: () => void;
+    requestRedraw: () => void;
   } | null>(null);
 
   useEffect(() => {
@@ -671,6 +674,7 @@ export function CoverArtWallpaperEffect({
     let crossfadeStartMs = 0;
     let disposed = false;
     let rafId = 0;
+    let activeLoadId = 0;
     let activeImgElement: HTMLImageElement | null = null;
     let retroAnalysis: RetroArtworkAnalysis = {
       meanLuma: 0.42,
@@ -683,6 +687,7 @@ export function CoverArtWallpaperEffect({
     };
 
     const loadArtwork = (url: string) => {
+      const loadId = ++activeLoadId;
       if (activeImgElement) {
         activeImgElement.onload = null;
         activeImgElement.onerror = null;
@@ -690,7 +695,7 @@ export function CoverArtWallpaperEffect({
       const img = new Image();
       activeImgElement = img;
       img.onload = () => {
-        if (disposed) return;
+        if (disposed || loadId !== activeLoadId) return;
         const hadPrev = imageReady;
         if (hadPrev) {
           prevImgW = imgW;
@@ -711,9 +716,10 @@ export function CoverArtWallpaperEffect({
         } else {
           crossfade = 1.0;
         }
+        requestRedraw();
       };
       img.onerror = () => {
-        if (!disposed) {
+        if (!disposed && loadId === activeLoadId) {
           setFallbackMode(true);
         }
       };
@@ -736,9 +742,15 @@ export function CoverArtWallpaperEffect({
       canvas.width = renderSize.width;
       canvas.height = renderSize.height;
       gl.viewport(0, 0, canvas.width, canvas.height);
+      requestRedraw();
     };
 
-    glStateRef.current = { loadArtwork, resize };
+    const requestRedraw = () => {
+      if (disposed || rafId !== 0) return;
+      rafId = requestAnimationFrame(render);
+    };
+
+    glStateRef.current = { loadArtwork, resize, requestRedraw };
     resize();
     loadArtwork(artworkDataUrl);
 
@@ -796,6 +808,7 @@ export function CoverArtWallpaperEffect({
     let lastDrawMs = 0;
 
     const render = (now: number) => {
+      rafId = 0;
       if (disposed) return;
       const cfg = configRef.current;
       const limits = getAliveRenderLimits(cfg.qualityProfile);
@@ -943,6 +956,35 @@ export function CoverArtWallpaperEffect({
       glStateRef.current?.resize();
     }
   }, [qualityProfile, useVideoLayer]);
+
+  useEffect(() => {
+    if (!useVideoLayer && styleMode !== "none") {
+      glStateRef.current?.requestRedraw();
+    }
+  }, [
+    styleMode,
+    useVideoLayer,
+    reducedMotion,
+    suspended,
+    motionBlurEnabled,
+    motionBlurIntensity,
+    directionVector,
+    motionDirection,
+    tintRgb,
+    aliveIntensity,
+    aliveSpeed,
+    oilPaintIntensity,
+    oilPaintScale,
+    retroDistortionIntensity,
+    retroContourDensity,
+    retroLiquidSpeed,
+    retroHighlightIntensity,
+    retroColorIntensity,
+    retroBackgroundDarkness,
+    retroGrainIntensity,
+    retroMotionIntensity,
+    aliveResolution.backend,
+  ]);
 
   if (styleMode === "none" || (!artworkDataUrl && !useVideoLayer)) {
     return null;

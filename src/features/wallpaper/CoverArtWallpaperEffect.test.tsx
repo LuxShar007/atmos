@@ -71,4 +71,45 @@ describe("CoverArtWallpaperEffect Alive integration", () => {
 
     unmount();
   });
+
+  it("switches rapidly across Fill, Move, Alive, Oil Paint, Retro, and Fill without crashing or leaking", () => {
+    const styles = [
+      "default-cover",
+      "moving-cover",
+      "animated-cover",
+      "oil-paint",
+      "retro",
+      "default-cover",
+    ] as const;
+
+    const { container, rerender, unmount } = render(
+      <CoverArtWallpaperEffect
+        artworkDataUrl="data:image/png;base64,TRACK1"
+        styleMode={styles[0]}
+        oilPaintIntensity={0.85}
+        oilPaintScale={0.55}
+      />,
+    );
+
+    for (const styleMode of styles.slice(1)) {
+      rerender(
+        <CoverArtWallpaperEffect
+          artworkDataUrl="data:image/png;base64,TRACK1"
+          styleMode={styleMode}
+          oilPaintIntensity={0.85}
+          oilPaintScale={0.55}
+        />,
+      );
+      expect(container.firstChild).not.toBeNull();
+    }
+
+    rerender(
+      <CoverArtWallpaperEffect
+        artworkDataUrl="data:image/png;base64,TRACK1"
+        styleMode="none"
+      />,
+    );
+    expect(container.firstChild).toBeNull();
+    unmount();
+  });
 });

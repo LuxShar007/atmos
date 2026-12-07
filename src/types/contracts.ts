@@ -327,6 +327,9 @@ export interface AppSettings {
   motionVideoBrightness?: number;
   motionVideoSaturation?: number;
   motionVideoColorMatch?: number;
+  artistSpotlightEnabled?: boolean;
+  artistSpotlightDurationSecs?: number;
+  artistSpotlightReplayNonce?: number;
 }
 
 export interface MonitorInfo {

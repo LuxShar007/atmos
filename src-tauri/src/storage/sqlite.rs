@@ -280,6 +280,16 @@ pub struct AppSettings {
     pub motion_video_saturation: f64,
     #[serde(default = "default_motion_video_color_match")]
     pub motion_video_color_match: f64,
+    #[serde(default = "default_ambient_effect_enabled")]
+    pub artist_spotlight_enabled: bool,
+    #[serde(default = "default_artist_spotlight_duration")]
+    pub artist_spotlight_duration_secs: f64,
+    #[serde(default)]
+    pub artist_spotlight_replay_nonce: u32,
+}
+
+fn default_artist_spotlight_duration() -> f64 {
+    5.5
 }
 
 fn default_motion_video_layout_mode() -> String {
@@ -415,6 +425,9 @@ impl Default for AppSettings {
             motion_video_brightness: 0.72,
             motion_video_saturation: 1.12,
             motion_video_color_match: 0.35,
+            artist_spotlight_enabled: true,
+            artist_spotlight_duration_secs: 5.5,
+            artist_spotlight_replay_nonce: 0,
         }
     }
 }
@@ -488,6 +501,9 @@ pub struct AppSettingsPatch {
     pub motion_video_brightness: Option<f64>,
     pub motion_video_saturation: Option<f64>,
     pub motion_video_color_match: Option<f64>,
+    pub artist_spotlight_enabled: Option<bool>,
+    pub artist_spotlight_duration_secs: Option<f64>,
+    pub artist_spotlight_replay_nonce: Option<u32>,
 }
 
 pub fn default_modes() -> Vec<PersonalModePreset> {
