@@ -207,13 +207,45 @@ describe("Dual Lyrics Motion Experiences", () => {
     cancelSpy.mockRestore();
   });
 
-  it("renders transparent awaiting-input state for Reference B without fabricating its style", () => {
-    const parsed = parseLrcContent(LINE_TIMED_LRC);
-    const { container } = render(
+  it("renders Experience B (Apple-Style Lyrics) with word-timed stack, line fallback, and rAF suspension", () => {
+    const rafSpy = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation(() => 77);
+    const cancelSpy = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const wordParsed = parseLrcContent(WORD_TIMED_LRC);
+    const lineParsed = parseLrcContent(LINE_TIMED_LRC);
+
+    const { container, rerender, unmount } = render(
       <LyricsStage
-        parsed={parsed}
+        parsed={wordParsed}
         motionPreset="reference-b-experience"
-        clockAnchor={makeAnchor({ baseMs: 1500, playing: false })}
+        clockAnchor={makeAnchor({ baseMs: 1500, playing: true })}
+        getPlaybackMs={() => 1500}
+        blurDepth
+        wordSweep
+        beatReactive={false}
+        motionIntensity={1}
+        sizeScale="stage"
+        alignment="left"
+        reducedMotion={false}
+      />,
+    );
+
+    const appleRoot = container.querySelector("[data-lyrics-experience='apple-style']");
+    expect(appleRoot).not.toBeNull();
+    expect(appleRoot?.getAttribute("data-apple-mode")).toBe("word-timed");
+    expect(screen.getByText("Neon")).toBeInTheDocument();
+    expect(screen.getByText("Midnight echoes fade tonight")).toBeInTheDocument();
+    expect(rafSpy).toHaveBeenCalled();
+
+    // Line-timed fallback + reducedMotion stops rAF
+    rafSpy.mockClear();
+    rerender(
+      <LyricsStage
+        parsed={lineParsed}
+        motionPreset="reference-b-experience"
+        clockAnchor={makeAnchor({ baseMs: 1500, playing: true })}
         getPlaybackMs={() => 1500}
         blurDepth
         wordSweep
@@ -221,13 +253,23 @@ describe("Dual Lyrics Motion Experiences", () => {
         motionIntensity={1}
         sizeScale="standard"
         alignment="center"
-        reducedMotion={false}
+        reducedMotion
+        suspended
       />,
     );
+    expect(cancelSpy).toHaveBeenCalledWith(77);
+    expect(rafSpy).not.toHaveBeenCalled();
+    expect(
+      container.querySelector("[data-lyrics-experience='apple-style']")?.getAttribute("data-apple-mode"),
+    ).toBe("line-timed");
+    expect(
+      container
+        .querySelector("[data-lyrics-experience='apple-style']")
+        ?.getAttribute("data-apple-suspended"),
+    ).toBe("true");
 
-    const refB = container.querySelector("[data-lyrics-experience='reference-b-awaiting']");
-    expect(refB).not.toBeNull();
-    expect(screen.getByText(/Awaiting Visual Input/i)).toBeInTheDocument();
-    expect(screen.getByText("Neon skyline burning bright")).toBeInTheDocument();
+    unmount();
+    rafSpy.mockRestore();
+    cancelSpy.mockRestore();
   });
 });

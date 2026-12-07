@@ -24,6 +24,15 @@ import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
 import {
+  readAppleLyricsSettings,
+  writeAppleLyricsSettings,
+  type AppleBackgroundContrast,
+  type AppleCameraDrift,
+  type AppleLineSpacing,
+  type AppleLyricsSettings,
+  type AppleWordSweepStyle,
+} from "@/lib/appleLyricsSettings";
+import {
   readKineticTypographySettings,
   writeKineticTypographySettings,
   type KineticTransitionStyle,
@@ -110,6 +119,16 @@ export function LyricsPage({
     setKineticSettings((prev) => {
       const next = { ...prev, ...patch };
       writeKineticTypographySettings(next);
+      return next;
+    });
+  };
+  const [appleSettings, setAppleSettings] = useState<AppleLyricsSettings>(() =>
+    readAppleLyricsSettings(),
+  );
+  const updateAppleSettings = (patch: Partial<AppleLyricsSettings>) => {
+    setAppleSettings((prev) => {
+      const next = { ...prev, ...patch };
+      writeAppleLyricsSettings(next);
       return next;
     });
   };
@@ -305,23 +324,135 @@ export function LyricsPage({
               onClick={() => handleSelectPreset("reference-b-experience")}
               className={`cursor-pointer rounded-xl border p-3 text-left transition-colors ${
                 motionPreset === "reference-b-experience"
-                  ? "border-amber-300/55 bg-amber-500/12"
+                  ? "border-[rgba(var(--atmos-accent-rgb),0.75)] bg-[rgba(var(--atmos-accent-rgb),0.18)]"
                   : "border-white/10 bg-white/[0.025] hover:border-white/25"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] font-semibold text-white">
-                  Experience B · Reference B
+                  Experience B · Apple-Style Lyrics
                 </span>
-                <span className="rounded-full border border-amber-300/35 bg-amber-500/10 px-2 py-0.5 text-[9px] font-semibold text-amber-200">
-                  Awaiting Visual Input
+                <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[9px] font-semibold text-emerald-200">
+                  Ready
                 </span>
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                Reference B video frames could not be inspected automatically. Share a screenshot or short clip of Reference B to style this mode without guessing.
+                Apple Music-inspired vertical lyric stack with progressive silk word illumination, depth hierarchy, and subtle 3D camera drift.
               </p>
             </button>
           </div>
+
+          {motionPreset === "reference-b-experience" && (
+            <div className="mb-3 grid grid-cols-1 gap-3 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.3)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3 md:grid-cols-4">
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                  Camera Drift
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "still", label: "Still" },
+                      { id: "subtle", label: "Subtle" },
+                      { id: "cinematic", label: "Cinematic" },
+                    ] as ReadonlyArray<{ id: AppleCameraDrift; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateAppleSettings({ cameraDrift: opt.id })}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                        appleSettings.cameraDrift === opt.id
+                          ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white"
+                          : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                  Word Illumination
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "silk-glow", label: "Silk Glow" },
+                      { id: "crisp-fill", label: "Crisp Fill" },
+                    ] as ReadonlyArray<{ id: AppleWordSweepStyle; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateAppleSettings({ wordSweepStyle: opt.id })}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                        appleSettings.wordSweepStyle === opt.id
+                          ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white"
+                          : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                  Line Spacing
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "tight", label: "Tight" },
+                      { id: "balanced", label: "Balanced" },
+                      { id: "airy", label: "Airy" },
+                    ] as ReadonlyArray<{ id: AppleLineSpacing; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateAppleSettings({ lineSpacing: opt.id })}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                        appleSettings.lineSpacing === opt.id
+                          ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white"
+                          : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                  Background Contrast
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "none", label: "None" },
+                      { id: "subtle-scrim", label: "Subtle" },
+                      { id: "ambient-wash", label: "Ambient" },
+                    ] as ReadonlyArray<{ id: AppleBackgroundContrast; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateAppleSettings({ backgroundContrast: opt.id })}
+                      className={`cursor-pointer rounded-lg border px-2 py-1 text-[10px] font-medium ${
+                        appleSettings.backgroundContrast === opt.id
+                          ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white"
+                          : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {motionPreset === "kinetic-typography" && (
             <div className="mb-3 grid grid-cols-1 gap-3 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.3)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3 md:grid-cols-3">
@@ -818,6 +949,7 @@ export function LyricsPage({
               motionBlurEnabled={settings.motionBlurEnabled}
               qualityProfile={settings.qualityProfile}
               kineticSettings={kineticSettings}
+              appleSettings={appleSettings}
               suspended={windowSuspended}
             />
           ) : (
@@ -1034,6 +1166,7 @@ export function LyricsPage({
                 motionBlurEnabled={settings.motionBlurEnabled}
                 qualityProfile={settings.qualityProfile}
                 kineticSettings={kineticSettings}
+                appleSettings={appleSettings}
                 suspended={windowSuspended}
                 fullscreen
               />

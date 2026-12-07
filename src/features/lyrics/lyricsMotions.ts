@@ -9,7 +9,7 @@ export interface LyricsMotionDescriptor {
 export const LYRICS_MOTION_PRESETS: ReadonlyArray<LyricsMotionDescriptor> = [
   // Dual Lyrics Motion Experiences
   { id: "kinetic-typography", label: "Experience A · Kinetic Typography", tier: "2.0" },
-  { id: "reference-b-experience", label: "Experience B · Reference B", tier: "2.0" },
+  { id: "reference-b-experience", label: "Experience B · Apple-Style Lyrics", tier: "2.0" },
   // Motion Engine 2.0 Flagship Modes
   { id: "pulse-kinetic", label: "Kinetic Pulse", tier: "2.0" },
   { id: "fluid-focus", label: "Atmos Flow", tier: "2.0" },
