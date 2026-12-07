@@ -70,33 +70,36 @@ export const WidgetRenderer = memo(function WidgetRenderer({
   visualOverride,
 }: WidgetRendererProps) {
   const accentBorder = widget.useThemeAccent
-    ? "border-[rgba(157,123,255,0.42)]"
-    : "border-white/[0.11]";
-  const tintAlpha = Math.max(0.72, Math.min(0.96, 0.68 + widget.opacity * 0.28));
+    ? "border-[rgba(157,123,255,0.45)]"
+    : "border-white/[0.18]";
+  const tintAlpha = Math.max(0.14, Math.min(0.42, widget.opacity * 0.4));
   const customAccent = visualOverride?.accentColor ?? null;
   const resolvedBlurPx =
     qualityProfile === "power-saver"
       ? 0
       : typeof visualOverride?.blurPx === "number"
-        ? Math.min(10, visualOverride.blurPx)
+        ? Math.min(20, visualOverride.blurPx)
         : qualityProfile === "high-performance"
-          ? 8
-          : 4;
+          ? 18
+          : 14;
   const backdropStyle =
     resolvedBlurPx > 0
-      ? `blur(${resolvedBlurPx}px) saturate(118%)`
+      ? `blur(${resolvedBlurPx}px) saturate(140%)`
       : undefined;
 
   return (
     <div
       style={{
-        background: `linear-gradient(155deg, rgba(16, 18, 26, ${tintAlpha.toFixed(3)}) 0%, rgba(10, 11, 16, ${Math.min(0.98, tintAlpha + 0.04).toFixed(3)}) 100%)`,
+        background:
+          resolvedBlurPx === 0
+            ? `linear-gradient(155deg, rgba(16, 18, 26, 0.72) 0%, rgba(10, 11, 16, 0.78) 100%)`
+            : `linear-gradient(150deg, rgba(255, 255, 255, ${(tintAlpha * 0.24).toFixed(3)}) 0%, rgba(12, 14, 22, ${tintAlpha.toFixed(3)}) 100%)`,
         backdropFilter: backdropStyle,
         WebkitBackdropFilter: backdropStyle,
         borderColor: customAccent ?? undefined,
       }}
       className={cn(
-        "pointer-events-auto relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_22px_52px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.12)]",
+        "pointer-events-auto relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_18px_48px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.22)]",
         accentBorder,
       )}
     >

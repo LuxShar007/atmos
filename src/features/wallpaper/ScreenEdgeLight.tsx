@@ -208,9 +208,9 @@ export function ScreenEdgeLight({
       const breath = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(ts * 0.0018);
       const baseAlpha =
         effectiveMode === "steady"
-          ? 0.28 + breath * 0.14 + smoothBass * 0.28
-          : 0.14 + smoothBass * 0.24;
-      const edgeBand = 46 + breath * 10 + smoothBass * 42;
+          ? 0.42 + breath * 0.18 + smoothBass * 0.34
+          : 0.24 + smoothBass * 0.36;
+      const edgeBand = 64 + breath * 14 + smoothBass * 54;
 
       // Ambient perimeter halo along all four screen edges
       const topGrad = ctx.createLinearGradient(0, 0, 0, edgeBand);
@@ -246,10 +246,23 @@ export function ScreenEdgeLight({
       ctx.globalCompositeOperation = "lighter";
 
       if (effectiveMode === "steady") {
-        // Fine hairline perimeter neon border + gentle slow breathing aurora pulse
-        ctx.strokeStyle = rgba(highlightRgb, 0.35 + breath * 0.2 + smoothBass * 0.3);
-        ctx.lineWidth = 2.5 + smoothBass * 2.5;
-        ctx.strokeRect(1.5, 1.5, Math.max(1, width - 3), Math.max(1, height - 3));
+        // Luminous Lumn-style multi-pass rounded perimeter glow + bright white/tinted core
+        const r = Math.min(24, Math.min(width, height) * 0.035);
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(2, 2, Math.max(1, width - 4), Math.max(1, height - 4), r);
+        ctx.shadowColor = rgba(highlightRgb, 0.85);
+        ctx.shadowBlur = 22 + breath * 10 + smoothBass * 18;
+        ctx.strokeStyle = rgba(highlightRgb, 0.48 + breath * 0.22 + smoothBass * 0.3);
+        ctx.lineWidth = 4.5 + smoothBass * 3.0;
+        ctx.stroke();
+
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = rgba(coreRgb, 0.9);
+        ctx.strokeStyle = rgba(coreRgb, 0.65 + breath * 0.2);
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.restore();
 
         if (!reducedMotion) {
           phase = (phase + dt * 0.055) % 1;

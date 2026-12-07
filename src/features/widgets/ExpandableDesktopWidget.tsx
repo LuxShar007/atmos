@@ -260,6 +260,10 @@ function CompactWidgetModule({
     }
   }
 
+  const isApplePill = widget.kind === "now-playing" && widget.customText === "apple-pill";
+  const isArtFocus = widget.kind === "now-playing" && widget.customText === "art-focus";
+  const isEco = qualityProfile === "power-saver";
+
   return (
     <div
       role="button"
@@ -275,7 +279,15 @@ function CompactWidgetModule({
           onToggleExpand();
         }
       }}
-      className="group relative flex h-12 min-w-[152px] max-w-[236px] cursor-pointer items-center gap-2.5 overflow-hidden rounded-2xl border border-white/[0.11] bg-[#0B0C11]/92 px-2.5 text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.12)] transition-[border-color,background-color] duration-150 hover:border-[#9D7BFF]/45 hover:bg-[#10121A]/95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
+      className={`group relative flex cursor-pointer items-center gap-2.5 overflow-hidden border border-white/[0.18] text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] transition-[border-color,background-color] duration-150 hover:border-[#9D7BFF]/55 hover:bg-white/[0.14] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] ${
+        isEco ? "bg-[#0B0C11]/75" : "bg-white/[0.08] backdrop-blur-xl"
+      } ${
+        isApplePill
+          ? "h-12 min-w-[190px] max-w-[270px] rounded-full px-3"
+          : isArtFocus
+            ? "h-14 min-w-[180px] max-w-[250px] rounded-2xl px-3"
+            : "h-12 min-w-[160px] max-w-[244px] rounded-2xl px-2.5"
+      }`}
     >
       <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.06]">
         {icon}

@@ -353,9 +353,9 @@ export function CompanionView() {
                 : { duration: 0.14, ease: [0.22, 1, 0.36, 1] }
             }
             style={{
-              background: `linear-gradient(150deg, rgba(22, 24, 34, ${(glassAlpha * 0.92).toFixed(2)}) 0%, rgba(11, 13, 20, ${(glassAlpha * 0.96).toFixed(2)}) 100%)`,
+              background: `linear-gradient(150deg, rgba(255, 255, 255, ${(glassAlpha * 0.16).toFixed(2)}) 0%, rgba(14, 16, 24, ${(glassAlpha * 0.56).toFixed(2)}) 100%)`,
             }}
-            className="mt-2.5 w-[386px] space-y-2.5 rounded-2xl border border-white/25 p-3.5 shadow-[0_12px_28px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.36)]"
+            className="mt-2.5 w-[386px] space-y-2.5 rounded-2xl border border-white/25 p-3.5 shadow-[0_14px_36px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.36)] backdrop-blur-2xl"
           >
             {/* Now Playing + Media Controls (drag cover art to screen to enable desktop lyrics) */}
             <div className="flex items-center justify-between gap-2.5">
@@ -467,23 +467,33 @@ export function CompanionView() {
                 <span>Cover Background</span>
                 <span className="text-white/80">
                   {snapshot.settings.wallpaperCoverStyle === "animated-cover"
-                    ? "Animated"
+                    ? "Alive"
                     : snapshot.settings.wallpaperCoverStyle === "moving-cover"
-                      ? "Moving"
-                      : snapshot.settings.wallpaperCoverStyle === "crumpled-paper"
-                        ? "Crumpled"
-                        : snapshot.settings.wallpaperCoverStyle === "default-cover"
-                          ? "Fill"
-                          : "Off"}
+                      ? "Move"
+                      : snapshot.settings.wallpaperCoverStyle === "flow-cover"
+                        ? "Flow"
+                        : snapshot.settings.wallpaperCoverStyle === "oil-paint"
+                          ? "Oil Paint"
+                          : snapshot.settings.wallpaperCoverStyle === "retro"
+                            ? "Retro"
+                            : snapshot.settings.wallpaperCoverStyle === "crumpled-paper"
+                              ? "Crumpled"
+                              : snapshot.settings.wallpaperCoverStyle === "default-cover"
+                                ? "Fill"
+                                : "Off"}
                 </span>
               </div>
-              <div className="grid grid-cols-5 gap-1">
+              <div className="grid grid-cols-4 gap-1">
                 {(
                   [
                     { id: "none", label: "Off" },
                     { id: "default-cover", label: "Fill" },
                     { id: "moving-cover", label: "Move" },
-                    { id: "animated-cover", label: "Flow" },
+                    { id: "flow-cover", label: "Flow" },
+                    { id: "animated-cover", label: "Alive" },
+                    { id: "oil-paint", label: "Oil Paint" },
+                    { id: "retro", label: "Retro" },
+                    { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((c) => (
                   <button

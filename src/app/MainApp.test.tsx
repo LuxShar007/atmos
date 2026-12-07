@@ -50,7 +50,7 @@ describe("MainApp vertical slice", () => {
       },
       { timeout: 3500 },
     );
-    expect(screen.getAllByText("Lyrics").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    expect(screen.getByText("Software Updates")).toBeInTheDocument();
+    expect(screen.getByText("A5mos Studio")).toBeInTheDocument();
   }, 15_000);
 });
