@@ -16,10 +16,11 @@ function readCargoVersion(relPath) {
   return match ? match[1].trim() : "";
 }
 
-function readWebsiteFallbackVersion(relPath) {
+function readWebsiteTargetVersion(relPath) {
   const full = path.join(root, relPath);
   const text = fs.readFileSync(full, "utf8");
-  const match = /STABLE_FALLBACK_RELEASE[\s\S]*?version:\s*"([^"]+)"/.exec(text);
+  const match = /UPCOMING_APP_VERSION\s*=\s*"([^"]+)"/.exec(text)
+    ?? /STABLE_FALLBACK_RELEASE[\s\S]*?version:\s*"([^"]+)"/.exec(text);
   return match ? match[1].trim() : "";
 }
 
@@ -30,7 +31,7 @@ const versions = [
   ["installer/package.json", readJsonVersion("installer/package.json")],
   ["installer/src-tauri/Cargo.toml", readCargoVersion("installer/src-tauri/Cargo.toml")],
   ["installer/src-tauri/tauri.conf.json", readJsonVersion("installer/src-tauri/tauri.conf.json")],
-  ["website/src/config/release.ts", readWebsiteFallbackVersion("website/src/config/release.ts")],
+  ["website/src/config/release.ts", readWebsiteTargetVersion("website/src/config/release.ts")],
 ];
 
 const expected = versions[0][1];

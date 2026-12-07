@@ -29,10 +29,12 @@ export interface PublishedReleaseInfo {
   requirements: string[];
 }
 
+export const UPCOMING_APP_VERSION = "1.1.0";
+
 export const STABLE_FALLBACK_RELEASE: PublishedReleaseInfo = {
-  version: "1.1.0",
-  tag: "v1.1.0",
-  publishedDate: "2026-12-06",
+  version: "0.1.0",
+  tag: "v0.1.0",
+  publishedDate: "2026-12-01",
   architecture: "Windows x86_64 (64-bit)",
   installerFormat: "Atmos Setup (.exe)",
   installerSizeBytes: 13_406_960,

@@ -2,6 +2,7 @@ import { AlertTriangle, Download, ExternalLink, RefreshCw, ShieldCheck } from "l
 import {
   INSTALLER_FILENAME,
   RELEASES_URL,
+  UPCOMING_APP_VERSION,
   type PublishedReleaseInfo,
 } from "@/config/release";
 import type { ReleaseMetadataStatus } from "@/services/releaseService";
@@ -82,6 +83,15 @@ export function DownloadPage({
           className="rounded-2xl border border-white/12 bg-white/[0.03] px-4 py-3 text-xs text-white/75"
         >
           {metadataError}
+        </div>
+      )}
+
+      {release.version !== UPCOMING_APP_VERSION && (
+        <div className="rounded-2xl border border-[#7C5CFF]/30 bg-[#7C5CFF]/8 px-4 py-3 text-xs leading-relaxed text-white/80">
+          <span className="font-semibold text-white">Upcoming v{UPCOMING_APP_VERSION}:</span>{" "}
+          {release.tag} is the latest published stable installer on GitHub Releases. Atmos v
+          {UPCOMING_APP_VERSION} (Alive Motion Artwork, Custom Uninstaller, and A5mos Studio
+          release readiness) is currently in final pre-release verification.
         </div>
       )}
 
