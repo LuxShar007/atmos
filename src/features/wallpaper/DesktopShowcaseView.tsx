@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Disc3, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { formatDurationSeconds } from "@/lib/formatters";
 import type { MediaState, WallpaperShowcaseMode } from "@/types/contracts";
 
 interface DesktopShowcaseViewProps {
@@ -19,6 +20,30 @@ export function DesktopShowcaseView({
   const session = media.activeSession;
   const isPlaying = session?.playbackStatus === "playing" && !suspended;
   const [artworkExpanded, setArtworkExpanded] = useState(false);
+  const syncKey = `${session?.sessionId ?? "none"}:${Math.round(media.positionSecs ?? 0)}`;
+  const [tickState, setTickState] = useState<{ key: string; added: number }>({
+    key: syncKey,
+    added: 0,
+  });
+
+  useEffect(() => {
+    if (!isPlaying || mode !== "vinyl") return;
+    const rate = media.playbackRate && media.playbackRate > 0 ? media.playbackRate : 1;
+    const id = window.setInterval(() => {
+      setTickState((prev) => ({
+        key: syncKey,
+        added: prev.key === syncKey ? prev.added + rate : rate,
+      }));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isPlaying, mode, syncKey, media.playbackRate]);
+
+  const totalSecs = media.durationSecs ?? 0;
+  const rawElapsed = (media.positionSecs ?? 0) + (tickState.key === syncKey ? tickState.added : 0);
+  const elapsedSecs = totalSecs > 0 ? Math.min(totalSecs, rawElapsed) : rawElapsed;
+  const progressPct =
+    totalSecs > 0 ? Math.min(100, Math.max(0, (elapsedSecs / totalSecs) * 100)) : 0;
+  const remainingSecs = totalSecs > 0 ? Math.max(0, totalSecs - elapsedSecs) : 0;
 
   useEffect(() => {
     if (!artworkExpanded) return;
@@ -119,13 +144,29 @@ export function DesktopShowcaseView({
             </button>
           </motion.div>
 
-          <div className="mt-7 max-w-xl">
+          <div className="mt-7 w-full max-w-md">
             <div className="truncate text-[26px] font-semibold tracking-tight text-white drop-shadow-[0_6px_22px_rgba(0,0,0,0.65)]">
               {session?.title ?? "No active media"}
             </div>
             {session?.artist && (
               <div className="mt-1 truncate text-[15px] font-medium text-white/65">
                 {session.artist}
+              </div>
+            )}
+
+            {/* Apple Music-style live timestamp & progress bar */}
+            {session && totalSecs > 0 && (
+              <div className="mx-auto mt-5 w-full max-w-[340px] space-y-1.5">
+                <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/18">
+                  <div
+                    style={{ width: `${progressPct}%` }}
+                    className="h-full rounded-full bg-white/90 transition-[width] duration-300"
+                  />
+                </div>
+                <div className="flex items-center justify-between font-mono text-[11px] font-medium tabular-nums text-white/60">
+                  <span>{formatDurationSeconds(elapsedSecs)}</span>
+                  <span>-{formatDurationSeconds(remainingSecs)}</span>
+                </div>
               </div>
             )}
           </div>

@@ -291,8 +291,8 @@ export function WallpaperView() {
                   const onMove = (mv: PointerEvent) => {
                     const dx = mv.clientX - startX;
                     const dy = mv.clientY - startY;
-                    el.style.left = `${Math.max(12, Math.min(window.innerWidth - 180, origX + dx))}px`;
-                    el.style.top = `${Math.max(12, Math.min(window.innerHeight - 80, origY + dy))}px`;
+                    el.style.left = `${Math.max(12, Math.min(window.innerWidth - 80, origX + dx))}px`;
+                    el.style.top = `${Math.max(12, Math.min(window.innerHeight - 56, origY + dy))}px`;
                   };
                   const onUp = (up: PointerEvent) => {
                     window.removeEventListener("pointermove", onMove);
@@ -301,8 +301,8 @@ export function WallpaperView() {
                     const dy = up.clientY - startY;
                     void saveWidget({
                       ...widget,
-                      x: Math.round(Math.max(12, Math.min(window.innerWidth - 180, origX + dx))),
-                      y: Math.round(Math.max(12, Math.min(window.innerHeight - 80, origY + dy))),
+                      x: Math.round(Math.max(12, Math.min(window.innerWidth - 80, origX + dx))),
+                      y: Math.round(Math.max(12, Math.min(window.innerHeight - 56, origY + dy))),
                     });
                   };
                   window.addEventListener("pointermove", onMove);

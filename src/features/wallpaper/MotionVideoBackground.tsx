@@ -119,12 +119,12 @@ export function MotionVideoBackground({
     [videoDims, viewportDims, layoutMode, foregroundScale],
   );
 
-  // Graceful fallback to Cover Background when no eligible video or load failed
+  // Graceful fallback to Atmos Motion Engine when no direct/YouTube video URL is set or load failed
   if (!activeSrc || resolved.kind === "unavailable") {
     return (
       <CoverArtWallpaperEffect
         artworkDataUrl={media.artworkDataUrl}
-        styleMode="default-cover"
+        styleMode="animated-cover"
         reducedMotion={reducedMotion}
         suspended={suspended}
         qualityProfile={qualityProfile}

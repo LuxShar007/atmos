@@ -61,15 +61,15 @@ describe("aliveMotion resolver and quality limits", () => {
     expect(res.videoUrl).toBeNull();
   });
 
-  it("selects 1920x1080 default, 720p power-saver, and 4K high-performance limits", () => {
+  it("selects 4K default, 720p power-saver, and 4K 60fps high-performance limits", () => {
     expect(getAliveRenderLimits("power-saver")).toEqual({
       maxWidth: 1280,
       maxHeight: 720,
       targetFps: 24,
     });
     expect(getAliveRenderLimits("auto")).toEqual({
-      maxWidth: 1920,
-      maxHeight: 1080,
+      maxWidth: 3840,
+      maxHeight: 2160,
       targetFps: 45,
     });
     expect(getAliveRenderLimits("high-performance")).toEqual({

@@ -113,6 +113,6 @@ export function getAliveRenderLimits(qualityProfile: QualityProfile): {
     case "balanced":
     case "auto":
     default:
-      return { maxWidth: 1920, maxHeight: 1080, targetFps: 45 };
+      return { maxWidth: 3840, maxHeight: 2160, targetFps: 45 };
   }
 }

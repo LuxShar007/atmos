@@ -144,18 +144,36 @@ vec3 sampleMotionBlur(vec2 uv, vec2 motionVector) {
   return accumulated / max(weightSum, 0.001);
 }
 
+// 4K edge-preserving unsharp detail enhancement for upscaled album artwork
+vec3 sampleCrisp4K(vec2 uv, vec2 px) {
+  vec2 cUv = clamp(uv, 0.002, 0.998);
+  vec3 center = texture(u_tex, cUv).rgb;
+  vec2 stepPx = max(px * 1.35, vec2(0.00055));
+  vec3 n = texture(u_tex, clamp(cUv + vec2(0.0, stepPx.y), 0.002, 0.998)).rgb;
+  vec3 s = texture(u_tex, clamp(cUv - vec2(0.0, stepPx.y), 0.002, 0.998)).rgb;
+  vec3 e = texture(u_tex, clamp(cUv + vec2(stepPx.x, 0.0), 0.002, 0.998)).rgb;
+  vec3 w = texture(u_tex, clamp(cUv - vec2(stepPx.x, 0.0), 0.002, 0.998)).rgb;
+  vec3 avg = (n + s + e + w) * 0.25;
+  vec3 detail = center - avg;
+  return clamp(center + detail * 0.45, 0.0, 1.0);
+}
+
 vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
   vec2 coverUv = fitCoverUv(texUv, u_coverScale);
 
   if (u_mode == 0) {
-    return texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
+    return sampleCrisp4K(coverUv, px);
   }
 
   if (u_mode == 1) {
     vec2 pan = activeDirection * sin(u_time * 0.18) * 0.006;
     vec2 panVelocity = activeDirection * (0.006 * 0.18 * cos(u_time * 0.18));
     vec2 movingUv = fitCoverUv(texUv - pan, u_coverScale);
-    return sampleMotionBlur(movingUv, panVelocity * (u_motionBlur * 16.0));
+    vec3 crisp = sampleCrisp4K(movingUv, px);
+    if (u_motionBlur <= 0.001 || u_blurSamples <= 1) {
+      return crisp;
+    }
+    return mix(crisp, sampleMotionBlur(movingUv, panVelocity * (u_motionBlur * 16.0)), 0.55);
   }
 
   if (u_mode == 2) {
@@ -187,7 +205,8 @@ vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
     vec2 bgOffset = (orbit + vec2(cos(mistNoise * 6.283), sin(mistNoise * 6.283)) * (0.007 * amp)) * bgWeight;
 
     vec2 finalUv = clamp(camUv - bgOffset, 0.002, 0.998);
-    vec3 sharpSample = sampleMotionBlur(finalUv, bgOffset * (0.65 * u_motionBlur));
+    vec3 crispAlive = sampleCrisp4K(finalUv, px);
+    vec3 sharpSample = u_motionBlur <= 0.001 ? crispAlive : mix(crispAlive, sampleMotionBlur(finalUv, bgOffset * (0.65 * u_motionBlur)), 0.6);
 
     // Soft volumetric aura & moving highlight sweep over atmospheric regions
     vec3 softAura = sampleBlurred(finalUv, 0.014);
@@ -326,11 +345,11 @@ vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
     return clamp((retroLit + vec3(grain)) * vig, 0.0, 1.0);
   }
 
-  // Crumpled paper remains available, applied across the full-bleed image.
+  // Crumpled paper remains available, applied across the full-bleed 4K-enhanced image.
   float crease1 = noise(v_uv * vec2(7.0, 5.0));
   float crease2 = noise(v_uv * vec2(15.0, 13.0) + 4.2);
   vec2 distort = vec2(crease1 - 0.5, crease2 - 0.5) * 0.018;
-  vec3 base = texture(u_tex, clamp(coverUv + distort, 0.002, 0.998)).rgb;
+  vec3 base = sampleCrisp4K(coverUv + distort, px);
   float fold = abs(crease1 - 0.5) * 2.0;
   float paperShade = 0.85 + fold * 0.28 - (crease2 - 0.5) * 0.14;
   return clamp(base * paperShade, 0.0, 1.0);

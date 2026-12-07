@@ -2,6 +2,7 @@ export interface ArtistSpotlightInfo {
   artist: string;
   summary: string | null;
   genreOrIdentity: string | null;
+  highlightNote: string | null;
   portraitUrl: string | null;
   source: "wikipedia" | "fallback";
   fetchedAt: number;
@@ -51,6 +52,19 @@ function trimToSingleConciseSentence(text: string): string | null {
   return `${firstSentence.slice(0, 115).trimEnd()}…`;
 }
 
+function extractVerifiedHighlight(text: string): string | null {
+  const sentences = text
+    .replace(/\s+/g, " ")
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const keywordRe =
+    /\b(grammy|billboard|award|awards|won|platinum|diamond|oscar|brit|mtv|chart|tour|number-one|acclaimed)\b/i;
+  const hit = sentences.slice(1).find((s) => keywordRe.test(s));
+  if (!hit) return null;
+  return hit.length > 135 ? `${hit.slice(0, 132).trimEnd()}…` : hit;
+}
+
 export function getCachedArtistSpotlight(artist: string): ArtistSpotlightInfo | null {
   const key = normalizeArtistKey(artist);
   if (!key) return null;
@@ -80,6 +94,7 @@ export async function fetchVerifiedArtistSpotlight(
     artist: cleanArtist,
     summary: null,
     genreOrIdentity: null,
+    highlightNote: null,
     portraitUrl: null,
     source: "fallback",
     fetchedAt: Date.now(),
@@ -114,6 +129,7 @@ export async function fetchVerifiedArtistSpotlight(
     }
 
     const summary = data.extract ? trimToSingleConciseSentence(data.extract) : null;
+    const highlightNote = data.extract ? extractVerifiedHighlight(data.extract) : null;
     const genreOrIdentity =
       typeof data.description === "string" && data.description.trim().length > 0
         ? data.description.trim()
@@ -127,6 +143,7 @@ export async function fetchVerifiedArtistSpotlight(
       artist: cleanArtist,
       summary,
       genreOrIdentity,
+      highlightNote,
       portraitUrl,
       source: summary || genreOrIdentity ? "wikipedia" : "fallback",
       fetchedAt: Date.now(),

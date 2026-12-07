@@ -441,6 +441,23 @@ export function WidgetsPage({
               >
                 Desktop Widgets: {settings.wallpaperShowWidgets ? "On" : "Off"}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextEdit = !settings.wallpaperEditMode;
+                  if (nextEdit) {
+                    void setDesktopWidgets(true);
+                  }
+                  void onUpdateSettings({ wallpaperEditMode: nextEdit });
+                }}
+                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                  settings.wallpaperEditMode
+                    ? "border-[#9D7BFF]/65 bg-[#9D7BFF]/25 text-white"
+                    : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
+                }`}
+              >
+                {settings.wallpaperEditMode ? "Done Dragging" : "Drag on Screen"}
+              </button>
             </div>
           </div>
 
@@ -992,12 +1009,11 @@ export function WidgetsPage({
               <div className="text-[12px] font-medium text-[var(--atmos-text-secondary)]">
                 Showcase
               </div>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
                     { id: "none", label: "Off" },
                     { id: "lyrics", label: "Lyrics" },
-                    { id: "cover-art", label: "Cover" },
                     { id: "vinyl", label: "Vinyl" },
                   ] as ReadonlyArray<{ id: WallpaperShowcaseMode; label: string }>
                 ).map((opt) => {

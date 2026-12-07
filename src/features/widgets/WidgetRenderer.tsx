@@ -764,15 +764,69 @@ function SystemHudContent({
   const gpuMemoryPercent = gpuBudget > 0 ? Math.max(0, Math.min(100, gpuUsed / gpuBudget * 100)) : 0;
   const hasGpuMemory = gpuBudget > 0 && typeof metrics?.gpuMemoryUsedBytes === "number";
   const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
-  return <div className="flex h-full flex-col justify-between">
-    <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">System telemetry</span><span className="text-[9px] text-white/35">{metrics?.coreCount ?? "—"} cores</span></div>
-    <div className="space-y-2">
-      <div><div className="mb-1 flex justify-between text-[10px]"><span className="text-white/65">CPU</span><span className="font-mono text-white">{metrics ? cpu.toFixed(0) + "%" : "—"}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[var(--atmos-highlight)] transition-[width] duration-500" style={{ width: cpu + "%" }} /></div></div>
-      <div><div className="mb-1 flex justify-between text-[10px]"><span className="text-white/65">Memory</span><span className="font-mono text-white">{metrics ? gb(metrics.usedMemoryBytes) + " / " + gb(metrics.totalMemoryBytes) + " GB" : "—"}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[var(--atmos-accent)] transition-[width] duration-500" style={{ width: memory + "%" }} /></div></div>
-      {!compact && <div><div className="mb-1 flex justify-between gap-2 text-[10px]"><span className="truncate text-white/65">Process VRAM · {metrics?.gpuAdapterName || "DXGI"}</span><span className="shrink-0 font-mono text-white">{hasGpuMemory ? gb(gpuUsed) + " / " + gb(gpuBudget) + " GB" : "—"}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[var(--atmos-accent)] to-[var(--atmos-highlight)] transition-[width] duration-500" style={{ width: gpuMemoryPercent + "%" }} /></div></div>}
+  return (
+    <div className="flex h-full flex-col justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/55">
+          System Monitor
+        </span>
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[9px] tabular-nums text-white/55">
+          {metrics?.coreCount ?? "—"} cores
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-2">
+          <div className="flex items-baseline justify-between">
+            <span className="text-[9px] font-medium uppercase tracking-wider text-white/50">CPU</span>
+            <span className="font-mono text-[14px] font-semibold tabular-nums text-white">
+              {cpu.toFixed(0)}%
+            </span>
+          </div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#8E6BFF] to-[#D2C6FF] transition-[width] duration-500"
+              style={{ width: `${Math.min(100, Math.max(0, cpu))}%` }}
+            />
+          </div>
+        </div>
+        <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-2">
+          <div className="flex items-baseline justify-between">
+            <span className="text-[9px] font-medium uppercase tracking-wider text-white/50">RAM</span>
+            <span className="font-mono text-[14px] font-semibold tabular-nums text-white">
+              {memory.toFixed(0)}%
+            </span>
+          </div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#6C8CFF] to-[#B8A9FF] transition-[width] duration-500"
+              style={{ width: `${Math.min(100, Math.max(0, memory))}%` }}
+            />
+          </div>
+          <div className="mt-1 truncate font-mono text-[9px] tabular-nums text-white/45">
+            {gb(metrics.usedMemoryBytes)} / {gb(metrics.totalMemoryBytes)} GB
+          </div>
+        </div>
+      </div>
+      {!compact && (
+        <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5">
+          <div className="flex items-center justify-between gap-2 text-[9px]">
+            <span className="truncate text-white/55">
+              VRAM · {metrics?.gpuAdapterName || "DXGI"}
+            </span>
+            <span className="shrink-0 font-mono tabular-nums text-white/85">
+              {hasGpuMemory ? `${gb(gpuUsed)} / ${gb(gpuBudget)} GB` : "—"}
+            </span>
+          </div>
+          <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#8E6BFF] to-[#D2C6FF] transition-[width] duration-500"
+              style={{ width: `${gpuMemoryPercent}%` }}
+            />
+          </div>
+        </div>
+      )}
     </div>
-    {!compact && <div className="text-[8px] leading-tight text-white/35">Process-scoped DXGI VRAM budget · GPU load and temperature are not reported</div>}
-  </div>;
+  );
 }
 
 function BatteryWidgetContent({

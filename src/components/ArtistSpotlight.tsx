@@ -53,6 +53,10 @@ export function ArtistSpotlight({
   );
   const lastTrackKeyRef = useRef<string>("");
   const lastReplayNonceRef = useRef<number>(replayNonce);
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
   useEffect(() => {
     const onStorage = () => setStoredSide(readArtistSpotlightSide());
@@ -67,7 +71,8 @@ export function ArtistSpotlight({
     : "";
 
   useEffect(() => {
-    if (!enabled || suspended || !session || !trackKey) {
+    const currentSession = sessionRef.current;
+    if (!enabled || suspended || !currentSession || !trackKey) {
       const id = window.setTimeout(() => setPhase("idle"), 0);
       return () => window.clearTimeout(id);
     }
@@ -91,7 +96,7 @@ export function ArtistSpotlight({
       setPhase("artist");
     }, 0);
 
-    void fetchVerifiedArtistSpotlight(session.artist, {
+    void fetchVerifiedArtistSpotlight(currentSession.artist, {
       allowOnlineLookup,
       signal: controller.signal,
     }).then((info) => {
@@ -114,7 +119,7 @@ export function ArtistSpotlight({
       window.clearTimeout(nowPlayingTimer);
       window.clearTimeout(doneTimer);
     };
-  }, [trackKey, replayNonce, enabled, suspended, durationSecs, allowOnlineLookup, session]);
+  }, [trackKey, replayNonce, enabled, suspended, durationSecs, allowOnlineLookup]);
 
   const typography = useMemo(
     () =>
@@ -187,9 +192,14 @@ export function ArtistSpotlight({
                 {session.artist}
               </h2>
               {conciseBio && (
-                <p className="max-w-sm text-[13px] leading-relaxed font-normal text-white/80 drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
+                <p className="max-w-sm text-[13px] leading-relaxed font-normal text-white/85 drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
                   {conciseBio}
                 </p>
+              )}
+              {artistInfo?.highlightNote && (
+                <div className="max-w-sm text-[11px] leading-snug font-medium tracking-wide text-[#D8CEFF]/90 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                  {artistInfo.highlightNote}
+                </div>
               )}
             </div>
           ) : (
