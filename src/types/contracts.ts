@@ -151,7 +151,9 @@ export type WidgetKind =
   | "weather"
   | "calendar-agenda"
   | "system-hud"
-  | "battery";
+  | "battery"
+  | "countdown"
+  | "custom-widget";
 
 export type LyricsAlignmentMode = "left" | "center" | "right";
 
@@ -176,7 +178,10 @@ export type LyricsMotionPreset =
   | "prism-split"
   | "wave-ribbon"
   | "ink-bloom"
-  | "lens-fisheye";
+  | "lens-fisheye"
+  | "depth-focus"
+  | "liquid-motion"
+  | "minimal-lyrics";
 
 export interface TrackLyricsRecord {
   trackKey: string;

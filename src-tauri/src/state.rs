@@ -317,6 +317,9 @@ impl AppState {
                     | "wave-ribbon"
                     | "ink-bloom"
                     | "lens-fisheye"
+                    | "depth-focus"
+                    | "liquid-motion"
+                    | "minimal-lyrics"
             );
             if valid {
                 guard.lyrics_motion_preset = preset;

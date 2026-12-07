@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { AppWindow, Eye, EyeOff, LayoutGrid, Lock, Monitor, RotateCcw } from "lucide-react";
+import type { ChangeEvent } from "react";
+import { AppWindow, ArrowDown, ArrowUp, Download, Eye, EyeOff, LayoutGrid, Lock, Monitor, RotateCcw, Save, Upload } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
@@ -8,6 +9,21 @@ import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { FREE_WIDGETS } from "@/lib/entitlements";
 import { setFocusTimerDurationMinutes } from "@/lib/focusTimerStore";
 import { clamp } from "@/lib/formatters";
+import {
+  exportLayoutJson,
+  parseImportedLayoutJson,
+  readGridSnapEnabled,
+  readSavedLayouts,
+  readWidgetOverrides,
+  snapToGrid,
+  WIDGET_SIZE_DIMENSIONS,
+  writeGridSnapEnabled,
+  writeSavedLayouts,
+  writeWidgetOverrides,
+  type DesktopWidgetLayoutPreset,
+  type WidgetSizePreset,
+  type WidgetVisualOverride,
+} from "@/lib/widgetLayouts";
 import { listMonitors } from "@/services/tauriBridge";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { extractSpotifyTrackId } from "@/lib/spotify";
@@ -114,6 +130,27 @@ export function WidgetsPage({
 }: WidgetsPageProps) {
   const [selectedId, setSelectedId] = useState<string>(widgets[0]?.id ?? "w-now-playing");
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
+  const [gridSnap, setGridSnap] = useState<boolean>(() => readGridSnapEnabled());
+  const [overrides, setOverrides] = useState<Record<string, WidgetVisualOverride>>(() =>
+    readWidgetOverrides(),
+  );
+  const [savedLayouts, setSavedLayouts] = useState<DesktopWidgetLayoutPreset[]>(() =>
+    readSavedLayouts(),
+  );
+  const [layoutName, setLayoutName] = useState("Studio Setup");
+  const [layoutStatus, setLayoutStatus] = useState<string | null>(null);
+  const layoutImportRef = useRef<HTMLInputElement | null>(null);
+
+  const updateOverride = (widgetId: string, patch: Partial<WidgetVisualOverride>) => {
+    setOverrides((prev) => {
+      const next = {
+        ...prev,
+        [widgetId]: { ...prev[widgetId], ...patch },
+      };
+      writeWidgetOverrides(next);
+      return next;
+    });
+  };
   const savedYoutubeVideoUrl = settings.wallpaperYoutubeVideoUrl ?? "";
   const [youtubeVideoDraft, setYoutubeVideoDraft] = useState({
     source: savedYoutubeVideoUrl,
@@ -163,8 +200,10 @@ export function WidgetsPage({
       const bounds = canvasRef.current?.getBoundingClientRect();
       const maxX = bounds ? Math.max(0, bounds.width - widget.width) : 640;
       const maxY = bounds ? Math.max(0, bounds.height - widget.height) : 420;
-      const nextX = Math.round(clamp(originX + (upEvent.clientX - startX), 8, maxX));
-      const nextY = Math.round(clamp(originY + (upEvent.clientY - startY), 8, maxY));
+      const rawX = Math.round(clamp(originX + (upEvent.clientX - startX), 8, maxX));
+      const rawY = Math.round(clamp(originY + (upEvent.clientY - startY), 8, maxY));
+      const nextX = snapToGrid(rawX, 16, gridSnap);
+      const nextY = snapToGrid(rawY, 16, gridSnap);
       if (nextX !== originX || nextY !== originY) {
         void onSaveWidget({ ...widget, x: nextX, y: nextY });
       }
@@ -293,17 +332,34 @@ export function WidgetsPage({
             <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
               Layout
             </span>
-            <button
-              type="button"
-              onClick={() => void setDesktopWidgets(!settings.wallpaperShowWidgets)}
-              className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                settings.wallpaperShowWidgets
-                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
-                  : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
-              }`}
-            >
-              Desktop Widgets: {settings.wallpaperShowWidgets ? "On" : "Off"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !gridSnap;
+                  setGridSnap(next);
+                  writeGridSnapEnabled(next);
+                }}
+                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                  gridSnap
+                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#B8A9FF]"
+                    : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
+                }`}
+              >
+                Grid Snap: {gridSnap ? "16px" : "Off"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void setDesktopWidgets(!settings.wallpaperShowWidgets)}
+                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                  settings.wallpaperShowWidgets
+                    ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                    : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
+                }`}
+              >
+                Desktop Widgets: {settings.wallpaperShowWidgets ? "On" : "Off"}
+              </button>
+            </div>
           </div>
 
           <div
@@ -333,6 +389,7 @@ export function WidgetsPage({
                     top: `${widget.y}px`,
                     width: `${widget.width}px`,
                     height: `${widget.height}px`,
+                    zIndex: overrides[widget.id]?.zIndex ?? 1,
                   }}
                   className={`absolute cursor-grab active:cursor-grabbing rounded-2xl transition-shadow ${
                     selected?.id === widget.id
@@ -351,6 +408,7 @@ export function WidgetsPage({
                     compact
                     reducedMotion={settings.reducedMotion}
                     motionPreset={settings.lyricsMotionPreset}
+                    visualOverride={overrides[widget.id]}
                   />
                   <div
                     data-resize-handle="true"
@@ -508,6 +566,180 @@ export function WidgetsPage({
                 checked={selected.useThemeAccent}
                 onChange={(useThemeAccent) => void onSaveWidget({ ...selected, useThemeAccent })}
               />
+
+              {/* Size Presets & Layer Order */}
+              <div className="space-y-2 border-t border-white/8 pt-3">
+                <div className="flex items-center justify-between text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                  <span>Size preset</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      title="Send backward"
+                      onClick={() =>
+                        updateOverride(selected.id, {
+                          zIndex: Math.max(1, (overrides[selected.id]?.zIndex ?? 1) - 1),
+                        })
+                      }
+                      className="cursor-pointer rounded-md border border-white/10 bg-white/[0.04] p-1 text-white/75 hover:text-white"
+                    >
+                      <ArrowDown className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Bring forward"
+                      onClick={() =>
+                        updateOverride(selected.id, {
+                          zIndex: Math.min(20, (overrides[selected.id]?.zIndex ?? 1) + 1),
+                        })
+                      }
+                      className="cursor-pointer rounded-md border border-white/10 bg-white/[0.04] p-1 text-white/75 hover:text-white"
+                    >
+                      <ArrowUp className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 gap-1">
+                  {(["compact", "standard", "large", "wide"] as WidgetSizePreset[]).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        const dims = WIDGET_SIZE_DIMENSIONS[preset];
+                        void onSaveWidget({ ...selected, width: dims.width, height: dims.height });
+                      }}
+                      className="cursor-pointer rounded-lg border border-white/10 bg-white/[0.03] py-1 text-[10px] font-medium capitalize text-white/80 hover:border-[rgba(var(--atmos-accent-rgb),0.5)] hover:text-white"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <SliderControl
+                label="Glass blur"
+                value={overrides[selected.id]?.blurPx ?? 6}
+                min={0}
+                max={16}
+                step={1}
+                valueLabel={
+                  settings.qualityProfile === "power-saver"
+                    ? "Eco (0px)"
+                    : `${overrides[selected.id]?.blurPx ?? 6}px`
+                }
+                onChange={(blurPx) => updateOverride(selected.id, { blurPx })}
+              />
+
+              {/* Saved Desktop Layouts + Import / Export */}
+              <div className="space-y-2 border-t border-white/8 pt-3">
+                <div className="text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                  Desktop Layouts
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={layoutName}
+                    onChange={(e) => setLayoutName(e.target.value)}
+                    placeholder="Layout name"
+                    className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 text-[11px] text-white outline-none focus:border-[var(--atmos-accent)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const entry: DesktopWidgetLayoutPreset = {
+                        id: `layout-${Date.now()}`,
+                        name: layoutName.trim() || "Saved Layout",
+                        updatedAt: new Date().toISOString(),
+                        widgets,
+                        overrides,
+                      };
+                      const next = [entry, ...savedLayouts.slice(0, 5)];
+                      setSavedLayouts(next);
+                      writeSavedLayouts(next);
+                      setLayoutStatus(`Saved "${entry.name}".`);
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.18)] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[rgba(var(--atmos-accent-rgb),0.28)]"
+                  >
+                    <Save className="h-3 w-3" />
+                    Save
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const json = exportLayoutJson(layoutName, widgets, overrides);
+                      const blob = new Blob([json], { type: "application/json" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "atmos-widget-layout.json";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      setLayoutStatus("Exported layout JSON.");
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-white/80 hover:text-white"
+                  >
+                    <Download className="h-3 w-3" />
+                    Export
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => layoutImportRef.current?.click()}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-white/80 hover:text-white"
+                  >
+                    <Upload className="h-3 w-3" />
+                    Import
+                  </button>
+                  <input
+                    ref={layoutImportRef}
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      void (async () => {
+                        const parsed = parseImportedLayoutJson(await file.text());
+                        if (!parsed) {
+                          setLayoutStatus("Invalid layout JSON.");
+                          return;
+                        }
+                        setOverrides(parsed.overrides);
+                        writeWidgetOverrides(parsed.overrides);
+                        for (const w of parsed.widgets) {
+                          await onSaveWidget(w);
+                        }
+                        setLayoutStatus(`Imported "${parsed.name}".`);
+                      })();
+                    }}
+                  />
+                </div>
+                {savedLayouts.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {savedLayouts.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setOverrides(preset.overrides);
+                          writeWidgetOverrides(preset.overrides);
+                          void (async () => {
+                            for (const w of preset.widgets) {
+                              await onSaveWidget(w);
+                            }
+                            setLayoutStatus(`Loaded "${preset.name}".`);
+                          })();
+                        }}
+                        className="cursor-pointer rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] text-white/75 hover:border-white/25 hover:text-white"
+                      >
+                        {preset.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {layoutStatus && <div className="text-[10px] text-[#B8A9FF]">{layoutStatus}</div>}
+              </div>
 
               {(selected.kind === "personal-quote" || selected.kind === "focus-timer" || selected.kind === "weather") && (
                 <div className="space-y-2">

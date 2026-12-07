@@ -15,6 +15,8 @@ pub enum WidgetKind {
     CalendarAgenda,
     SystemHud,
     Battery,
+    Countdown,
+    CustomWidget,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -137,9 +137,9 @@ export function SettingsPage({
               layoutId="quality-profile-pill"
               options={[
                 { value: "auto", label: "Auto" },
-                { value: "power-saver", label: "Power Saver" },
+                { value: "power-saver", label: "Eco" },
                 { value: "balanced", label: "Balanced" },
-                { value: "high-performance", label: "High" },
+                { value: "high-performance", label: "Ultra" },
               ]}
               value={settings.qualityProfile}
               reducedMotion={settings.reducedMotion}

@@ -228,8 +228,9 @@ export function AtmosOrbCanvas({
     const draw = (nowMs: number) => {
       if (disposed) return;
       const cfg = configRef.current;
-      const minFrameMs = cfg.playing ? 1000 / 60 : 1000 / 36;
-      if (lastDrawMs !== 0 && !cfg.reducedMotion && !cfg.suspended && nowMs - lastDrawMs < minFrameMs) {
+      if (cfg.suspended) return;
+      const minFrameMs = cfg.playing ? 1000 / 60 : 1000 / 15;
+      if (lastDrawMs !== 0 && !cfg.reducedMotion && nowMs - lastDrawMs < minFrameMs) {
         rafId = requestAnimationFrame(draw);
         return;
       }

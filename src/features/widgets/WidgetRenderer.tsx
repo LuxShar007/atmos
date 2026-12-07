@@ -13,10 +13,12 @@ import {
   Timer,
 } from "lucide-react";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
-import { getWeatherForCity } from "@/lib/weather";
+import { useSharedClock } from "@/lib/clockStore";
+import { useSharedSystemMetrics } from "@/lib/systemTelemetryStore";
+import { useSharedWeather } from "@/lib/weatherStore";
+import type { WidgetVisualOverride } from "@/lib/widgetLayouts";
 import { getUpcomingCalendarEvents, parseCalendarIcs, readCalendarEvents, writeCalendarEvents } from "@/lib/calendarStore";
 import type { ImportedCalendarEvent } from "@/lib/calendarStore";
-import { getSystemMetrics } from "@/services/tauriBridge";
 import { formatDurationSeconds, formatFriendlyAppName } from "@/lib/formatters";
 import { getLatestAudioFeatures, subscribeAudioFeatures } from "@/lib/audioFeatureBus";
 import {
@@ -31,7 +33,6 @@ import { cn } from "@/lib/utils";
 import type {
   LyricsMotionPreset,
   MediaCommandAction,
-  SystemMetrics,
   MediaState,
   PulseState,
   SceneId,
@@ -51,6 +52,7 @@ interface WidgetRendererProps {
   reducedMotion?: boolean;
   motionPreset?: LyricsMotionPreset;
   qualityProfile?: QualityProfile;
+  visualOverride?: WidgetVisualOverride;
 }
 
 export function WidgetRenderer({
@@ -65,42 +67,53 @@ export function WidgetRenderer({
   reducedMotion = false,
   motionPreset = "fluid-focus",
   qualityProfile = "balanced",
+  visualOverride,
 }: WidgetRendererProps) {
   const accentBorder = widget.useThemeAccent
     ? "border-[rgba(var(--atmos-accent-rgb),0.45)]"
-    : "border-white/[0.24]";
-  const tintAlpha = Math.max(0.04, Math.min(0.42, (widget.opacity - 0.25) * 0.48));
+    : "border-white/[0.16]";
+  const tintAlpha = Math.max(0.06, Math.min(0.68, (widget.opacity - 0.18) * 0.62));
+  const customAccent = visualOverride?.accentColor ?? null;
+  const resolvedBlurPx =
+    qualityProfile === "power-saver"
+      ? 0
+      : typeof visualOverride?.blurPx === "number"
+        ? visualOverride.blurPx
+        : qualityProfile === "high-performance"
+          ? 10
+          : 6;
+  const backdropStyle =
+    resolvedBlurPx > 0
+      ? `blur(${resolvedBlurPx}px) saturate(${qualityProfile === "high-performance" ? 142 : 126}%)`
+      : undefined;
 
   return (
     <div
       style={{
-        background: `linear-gradient(140deg, rgba(255, 255, 255, ${(tintAlpha * 0.35 + 0.05).toFixed(3)}) 0%, rgba(16, 18, 28, ${tintAlpha.toFixed(3)}) 100%)`,
-        backdropFilter: qualityProfile === "power-saver"
-          ? "blur(3px) saturate(112%)"
-          : qualityProfile === "high-performance"
-            ? "blur(10px) saturate(148%) brightness(1.04)"
-            : "blur(7px) saturate(132%) brightness(1.03)",
-        WebkitBackdropFilter: qualityProfile === "power-saver"
-          ? "blur(3px) saturate(112%)"
-          : qualityProfile === "high-performance"
-            ? "blur(10px) saturate(148%) brightness(1.04)"
-            : "blur(7px) saturate(132%) brightness(1.03)",
+        background:
+          resolvedBlurPx === 0
+            ? `linear-gradient(145deg, rgba(20, 21, 30, ${Math.min(0.92, tintAlpha + 0.42).toFixed(3)}) 0%, rgba(11, 12, 18, ${Math.min(0.96, tintAlpha + 0.52).toFixed(3)}) 100%)`
+            : `linear-gradient(140deg, rgba(255, 255, 255, ${(tintAlpha * 0.28 + 0.04).toFixed(3)}) 0%, rgba(14, 15, 24, ${tintAlpha.toFixed(3)}) 100%)`,
+        backdropFilter: backdropStyle,
+        WebkitBackdropFilter: backdropStyle,
+        borderColor: customAccent ?? undefined,
       }}
       className={cn(
-        "pointer-events-auto relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.35),inset_0_0_0_1px_rgba(255,255,255,0.06)]",
+        "pointer-events-auto relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_0_0_1px_rgba(255,255,255,0.04)]",
         accentBorder,
       )}
     >
-      {/* Subtle VisionOS-style top specular sheen */}
+      {/* Subtle top specular sheen */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
       />
       {widget.kind === "now-playing" && (
         <NowPlayingContent
           media={media}
           onControlMedia={onControlMedia}
           compact={compact}
+          suspended={suspended}
           styleMode={widget.customText ?? "standard"}
         />
       )}
@@ -108,20 +121,64 @@ export function WidgetRenderer({
         <AlbumArtworkContent media={media} styleMode={widget.customText ?? "card"} />
       )}
       {widget.kind === "ambient-clock" && (
-        <AmbientClockContent styleMode={widget.customText ?? "24h"} reducedMotion={reducedMotion} />
+        <AmbientClockContent
+          styleMode={widget.customText ?? "24h"}
+          reducedMotion={reducedMotion}
+          suspended={suspended}
+        />
       )}
-      {widget.kind === "weather" && <WeatherWidgetContent city={widget.customText ?? "Navi Mumbai"} suspended={suspended} />}
-      {widget.kind === "calendar-agenda" && <CalendarAgendaContent styleMode={widget.customText ?? "month"} />}
-      {widget.kind === "system-hud" && <SystemHudContent suspended={suspended} compact={widget.customText !== "detailed"} />}
-      {widget.kind === "battery" && <BatteryWidgetContent suspended={suspended} detailed={widget.customText === "detailed"} />}
+      {widget.kind === "weather" && (
+        <WeatherWidgetContent
+          city={widget.customText ?? "Navi Mumbai"}
+          suspended={suspended}
+          qualityProfile={qualityProfile}
+        />
+      )}
+      {widget.kind === "calendar-agenda" && (
+        <CalendarAgendaContent styleMode={widget.customText ?? "month"} suspended={suspended} />
+      )}
+      {widget.kind === "system-hud" && (
+        <SystemHudContent
+          suspended={suspended}
+          compact={widget.customText !== "detailed"}
+          qualityProfile={qualityProfile}
+        />
+      )}
+      {widget.kind === "battery" && (
+        <BatteryWidgetContent
+          suspended={suspended}
+          detailed={widget.customText === "detailed"}
+          qualityProfile={qualityProfile}
+        />
+      )}
       {widget.kind === "focus-timer" && (
-        <FocusTimerContent key={widget.customText ?? "25"} defaultMinutes={widget.customText} />
+        <FocusTimerContent
+          key={widget.customText ?? "25"}
+          defaultMinutes={widget.customText}
+          focusGoal={visualOverride?.focusGoal}
+        />
       )}
       {widget.kind === "audio-waveform" && (
         <AudioWaveformContent
           pulse={pulse}
           suspended={suspended}
           styleMode={widget.customText ?? "bars"}
+          qualityProfile={qualityProfile}
+          sensitivity={visualOverride?.spectrumSensitivity ?? 1}
+        />
+      )}
+      {widget.kind === "countdown" && (
+        <CountdownWidgetContent
+          label={visualOverride?.countdownLabel ?? (widget.customText || "Next Release")}
+          targetIso={visualOverride?.countdownTargetIso}
+          suspended={suspended}
+        />
+      )}
+      {widget.kind === "custom-widget" && (
+        <CustomWidgetContent
+          text={widget.customText}
+          imageUrl={visualOverride?.imageUrl ?? null}
+          accentColor={customAccent}
         />
       )}
       {widget.kind === "scene-switcher" && (
@@ -149,32 +206,35 @@ function NowPlayingContent({
   media,
   onControlMedia,
   compact,
+  suspended,
   styleMode,
 }: {
   media: MediaState;
   onControlMedia: (action: MediaCommandAction) => void;
   compact: boolean;
+  suspended: boolean;
   styleMode: string;
 }) {
   const session = media.activeSession;
   const isPlaying = session?.playbackStatus === "playing";
   const basePos = media.positionSecs ?? 0;
   const duration = media.durationSecs ?? 0;
-  const [tickDelta, setTickDelta] = useState(0);
-
+  const now = useSharedClock(Boolean(isPlaying), suspended);
+  const currentKey = `${session?.sessionId ?? "none"}:${basePos}`;
+  const [anchor, setAnchor] = useState<{ key: string; startedAtMs: number }>(() => ({
+    key: currentKey,
+    startedAtMs: Date.now(),
+  }));
   useEffect(() => {
-    const resetTimer = window.setTimeout(() => setTickDelta(0), 0);
-    if (!isPlaying) {
-      return () => window.clearTimeout(resetTimer);
-    }
-    const id = window.setInterval(() => {
-      setTickDelta((prev) => prev + 1);
-    }, 1000);
-    return () => {
-      window.clearTimeout(resetTimer);
-      window.clearInterval(id);
-    };
-  }, [isPlaying, basePos, session?.sessionId]);
+    const id = window.setTimeout(() => {
+      setAnchor({ key: currentKey, startedAtMs: Date.now() });
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [currentKey]);
+  const tickDelta =
+    isPlaying && !suspended && anchor.key === currentKey
+      ? Math.max(0, Math.floor((now.getTime() - anchor.startedAtMs) / 1000))
+      : 0;
 
   if (!session) {
     return (
@@ -347,6 +407,7 @@ function NowPlayingContent({
   );
 }
 
+
 function AlbumArtworkContent({ media, styleMode }: { media: MediaState; styleMode: string }) {
   if (!media.artworkDataUrl) {
     return (
@@ -425,13 +486,17 @@ function AlbumArtworkContent({ media, styleMode }: { media: MediaState; styleMod
   );
 }
 
-function AmbientClockContent({ styleMode, reducedMotion }: { styleMode: string; reducedMotion: boolean }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const interval = ["seconds", "flip", "orbital", "analog"].includes(styleMode) ? 1000 : 15000;
-    const id = window.setInterval(() => setNow(new Date()), interval);
-    return () => window.clearInterval(id);
-  }, [styleMode]);
+function AmbientClockContent({
+  styleMode,
+  reducedMotion,
+  suspended,
+}: {
+  styleMode: string;
+  reducedMotion: boolean;
+  suspended: boolean;
+}) {
+  const needsSeconds = ["seconds", "flip", "orbital", "analog"].includes(styleMode);
+  const now = useSharedClock(needsSeconds, suspended);
 
   const hour = now.getHours();
   const displayHour = styleMode === "12h" ? hour % 12 || 12 : hour;
@@ -530,24 +595,16 @@ function AmbientClockContent({ styleMode, reducedMotion }: { styleMode: string; 
   </div>;
 }
 
-function WeatherWidgetContent({ city, suspended }: { city: string; suspended: boolean }) {
-  const [weather, setWeather] = useState<Awaited<ReturnType<typeof getWeatherForCity>>>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (suspended) return;
-    let active = true;
-    const refresh = async () => {
-      try {
-        const result = await getWeatherForCity(city);
-        if (active) { setWeather(result); setError(null); }
-      } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Weather unavailable");
-      }
-    };
-    void refresh();
-    const id = window.setInterval(() => void refresh(), 15 * 60 * 1000);
-    return () => { active = false; window.clearInterval(id); };
-  }, [city, suspended]);
+function WeatherWidgetContent({
+  city,
+  suspended,
+  qualityProfile,
+}: {
+  city: string;
+  suspended: boolean;
+  qualityProfile: QualityProfile;
+}) {
+  const { weather, error } = useSharedWeather(city, qualityProfile, suspended);
   if (suspended) return <div className="text-[11px] text-white/45">Weather paused</div>;
   if (!weather) return <div className="flex h-full flex-col justify-center gap-1"><span className="text-[10px] uppercase tracking-wider text-white/50">{city}</span><span className="text-[12px] text-white/65">{error ?? "Fetching local forecast…"}</span></div>;
   const sunrise = weather.sunrise?.slice(11, 16) ?? null;
@@ -587,15 +644,10 @@ function WeatherWidgetContent({ city, suspended }: { city: string; suspended: bo
   );
 }
 
-function CalendarAgendaContent({ styleMode }: { styleMode: string }) {
-  const [now, setNow] = useState(() => new Date());
+function CalendarAgendaContent({ styleMode, suspended }: { styleMode: string; suspended: boolean }) {
+  const now = useSharedClock(false, suspended);
   const [events, setEvents] = useState<ImportedCalendarEvent[]>(() => readCalendarEvents());
   const [importStatus, setImportStatus] = useState<string | null>(null);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const year = now.getFullYear();
   const month = now.getMonth();
@@ -694,20 +746,17 @@ function CalendarAgendaContent({ styleMode }: { styleMode: string }) {
   );
 }
 
-function SystemHudContent({ suspended, compact }: { suspended: boolean; compact: boolean }) {
-  const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
-  const [available, setAvailable] = useState(true);
-  useEffect(() => {
-    if (suspended) return;
-    let active = true;
-    const refresh = async () => {
-      try { const next = await getSystemMetrics(); if (active) { setMetrics(next); setAvailable(Boolean(next)); } }
-      catch { if (active) setAvailable(false); }
-    };
-    void refresh();
-    const id = window.setInterval(() => void refresh(), 2500);
-    return () => { active = false; window.clearInterval(id); };
-  }, [suspended]);
+function SystemHudContent({
+  suspended,
+  compact,
+  qualityProfile,
+}: {
+  suspended: boolean;
+  compact: boolean;
+  qualityProfile: QualityProfile;
+}) {
+  const metrics = useSharedSystemMetrics(qualityProfile, suspended);
+  const available = metrics !== null;
   if (suspended) return <div className="text-[11px] text-white/45">System monitor paused</div>;
   if (!available) return <div className="flex h-full items-center justify-center text-[11px] text-white/50">System telemetry requires the desktop runtime.</div>;
   const cpu = metrics?.cpuUsagePercent ?? 0;
@@ -728,28 +777,17 @@ function SystemHudContent({ suspended, compact }: { suspended: boolean; compact:
   </div>;
 }
 
-function BatteryWidgetContent({ suspended, detailed }: { suspended: boolean; detailed: boolean }) {
-  const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
-  const [available, setAvailable] = useState(true);
-
-  useEffect(() => {
-    if (suspended) return;
-    let active = true;
-    const refresh = async () => {
-      try {
-        const next = await getSystemMetrics();
-        if (active) {
-          setMetrics(next);
-          setAvailable(next !== null);
-        }
-      } catch {
-        if (active) setAvailable(false);
-      }
-    };
-    void refresh();
-    const interval = window.setInterval(() => void refresh(), 30_000);
-    return () => { active = false; window.clearInterval(interval); };
-  }, [suspended]);
+function BatteryWidgetContent({
+  suspended,
+  detailed,
+  qualityProfile,
+}: {
+  suspended: boolean;
+  detailed: boolean;
+  qualityProfile: QualityProfile;
+}) {
+  const metrics = useSharedSystemMetrics(qualityProfile, suspended);
+  const available = metrics !== null;
 
   if (suspended) return <div className="text-[11px] text-white/45">Battery monitor paused</div>;
   if (!available) return <div className="text-[11px] text-white/50">Battery telemetry requires the Windows desktop runtime.</div>;
@@ -786,7 +824,13 @@ function BatteryWidgetContent({ suspended, detailed }: { suspended: boolean; det
   );
 }
 
-function FocusTimerContent({ defaultMinutes }: { defaultMinutes: string | null }) {
+function FocusTimerContent({
+  defaultMinutes,
+  focusGoal,
+}: {
+  defaultMinutes: string | null;
+  focusGoal?: string;
+}) {
   const [timer, setTimer] = useState(() => getFocusTimerSnapshot());
 
   useEffect(() => {
@@ -803,9 +847,17 @@ function FocusTimerContent({ defaultMinutes }: { defaultMinutes: string | null }
   return (
     <div className="flex h-full flex-col justify-between gap-1.5">
       <div className="flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--atmos-text-secondary)]">
-          <Timer className="h-3 w-3 text-[var(--atmos-highlight)]" />
-          {timer.completed ? "Complete" : timer.running ? "Focusing" : "Focus"}
+        <span className="inline-flex items-center gap-1.5 truncate text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+          <Timer className="h-3 w-3 shrink-0 text-[var(--atmos-highlight)]" />
+          <span className="truncate">
+            {focusGoal && focusGoal.trim().length > 0
+              ? focusGoal
+              : timer.completed
+                ? "Complete"
+                : timer.running
+                  ? "Focusing"
+                  : "Focus"}
+          </span>
         </span>
         <div className="flex items-center gap-1">
           <button
@@ -867,6 +919,7 @@ function FocusTimerContent({ defaultMinutes }: { defaultMinutes: string | null }
   );
 }
 
+
 interface SpectrumState {
   bars: number[];
   peaks: number[];
@@ -887,12 +940,18 @@ function AudioWaveformContent({
   pulse,
   suspended = false,
   styleMode,
+  qualityProfile = "balanced",
+  sensitivity = 1,
 }: {
   pulse: PulseState;
   suspended?: boolean;
   styleMode: string;
+  qualityProfile?: QualityProfile;
+  sensitivity?: number;
 }) {
   const [spectrum, setSpectrum] = useState<SpectrumState>(EMPTY_SPECTRUM);
+  const minStepMs =
+    qualityProfile === "power-saver" ? 160 : qualityProfile === "high-performance" ? 32 : 65;
 
   useEffect(() => {
     if (pulse.status !== "active" || suspended) {
@@ -902,13 +961,15 @@ function AudioWaveformContent({
     const syncInitial = window.setTimeout(() => {
       const f = getLatestAudioFeatures();
       if (!f) return;
-      const bars = f.waveform.slice(0, 24).map((s) => Math.max(8, Math.min(96, Math.abs(s) * 210)));
+      const bars = f.waveform
+        .slice(0, 24)
+        .map((s) => Math.max(8, Math.min(96, Math.abs(s) * 210 * sensitivity)));
       setSpectrum({ bars, peaks: bars, bass: f.bass, mid: f.mid, high: f.high });
     }, 0);
 
     const unsub = subscribeAudioFeatures((features) => {
       const now = performance.now();
-      if (now - lastUpdateMs < 65 || !features) return;
+      if (now - lastUpdateMs < minStepMs || !features) return;
       lastUpdateMs = now;
       const samples = features.waveform.slice(0, 24);
       setSpectrum((prev) => {
@@ -918,7 +979,7 @@ function AudioWaveformContent({
           const sample = Math.abs(samples[i] ?? 0);
           const bandWeight =
             i < 7 ? 0.6 + features.bass * 0.85 : i < 16 ? 0.6 + features.mid * 0.75 : 0.6 + features.high * 0.85;
-          const target = Math.max(8, Math.min(96, sample * 190 * bandWeight));
+          const target = Math.max(8, Math.min(96, sample * 190 * bandWeight * sensitivity));
           const prevVal = prev.bars[i] ?? 8;
           const smooth = prevVal * 0.38 + target * 0.62;
           nextBars[i] = smooth;
@@ -938,7 +999,7 @@ function AudioWaveformContent({
       window.clearTimeout(syncInitial);
       unsub();
     };
-  }, [pulse.status, suspended]);
+  }, [pulse.status, suspended, minStepMs, sensitivity]);
 
   const active = pulse.status === "active";
 
@@ -1010,6 +1071,7 @@ function AudioWaveformContent({
     </div>
   );
 }
+
 
 function SceneSwitcherContent({
   activeSceneId,
@@ -1198,6 +1260,80 @@ function LyricsSyncWidgetContent({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function CountdownWidgetContent({
+  label,
+  targetIso,
+  suspended,
+}: {
+  label: string;
+  targetIso?: string;
+  suspended: boolean;
+}) {
+  const now = useSharedClock(true, suspended);
+  const parsedMs = targetIso ? Date.parse(targetIso) : Number.NaN;
+  const fallbackTargetMs = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, 18, 0, 0).getTime();
+  const targetMs = Number.isFinite(parsedMs) ? parsedMs : fallbackTargetMs;
+  const diffSecs = Math.max(0, Math.floor((targetMs - now.getTime()) / 1000));
+  const days = Math.floor(diffSecs / 86400);
+  const hours = Math.floor((diffSecs % 86400) / 3600);
+  const mins = Math.floor((diffSecs % 3600) / 60);
+  const secs = diffSecs % 60;
+
+  return (
+    <div className="flex h-full flex-col justify-between">
+      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--atmos-text-secondary)]">
+        <span className="truncate">{label || "Countdown"}</span>
+        <span className="font-mono text-[9px] text-[var(--atmos-highlight)]">
+          {diffSecs === 0 ? "Reached" : `${days}d left`}
+        </span>
+      </div>
+      <div className="grid grid-cols-4 gap-1.5 text-center font-mono tabular-nums">
+        {[
+          { v: String(days).padStart(2, "0"), u: "D" },
+          { v: String(hours).padStart(2, "0"), u: "H" },
+          { v: String(mins).padStart(2, "0"), u: "M" },
+          { v: String(secs).padStart(2, "0"), u: "S" },
+        ].map((item) => (
+          <div key={item.u} className="rounded-lg border border-white/8 bg-white/[0.03] py-1.5">
+            <div className="text-[16px] font-semibold leading-none text-white">{item.v}</div>
+            <div className="mt-1 text-[8px] text-white/45">{item.u}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CustomWidgetContent({
+  text,
+  imageUrl,
+  accentColor,
+}: {
+  text: string | null;
+  imageUrl: string | null;
+  accentColor: string | null;
+}) {
+  return (
+    <div className="relative flex h-full items-center gap-3 overflow-hidden">
+      {imageUrl && (
+        <img
+          src={imageUrl}
+          alt={text || "Custom widget"}
+          className="h-14 w-14 shrink-0 rounded-xl border border-white/10 object-cover"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        style={accentColor ? { backgroundColor: accentColor } : undefined}
+        className="h-10 w-1 shrink-0 rounded-full bg-gradient-to-b from-[var(--atmos-highlight)] to-[var(--atmos-accent)]"
+      />
+      <p className="line-clamp-3 text-[13px] leading-relaxed font-medium text-white/95">
+        {text && text.trim().length > 0 ? text : "Custom Atmos Widget"}
+      </p>
     </div>
   );
 }

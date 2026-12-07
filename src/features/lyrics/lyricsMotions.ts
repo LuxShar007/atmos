@@ -3,28 +3,34 @@ import type { LyricsMotionPreset } from "@/types/contracts";
 export interface LyricsMotionDescriptor {
   id: LyricsMotionPreset;
   label: string;
+  tier?: "2.0" | "classic";
 }
 
 export const LYRICS_MOTION_PRESETS: ReadonlyArray<LyricsMotionDescriptor> = [
-  { id: "fluid-focus", label: "Fluid Focus" },
-  { id: "karaoke-glide", label: "Karaoke Glide" },
-  { id: "spring-wave", label: "Spring Wave" },
-  { id: "pulse-kinetic", label: "Pulse Kinetic" },
-  { id: "cinematic-3d", label: "Cinematic 3D" },
-  { id: "typewriter-reveal", label: "Typewriter" },
-  { id: "spotlight-stage", label: "Spotlight" },
-  { id: "ambient-drift", label: "Ambient Drift" },
-  { id: "paper-comic", label: "Paper Comic" },
-  { id: "star-nodes", label: "Star Nodes" },
-  { id: "cloud-drift", label: "Cloud Drift" },
-  { id: "wind-sweep", label: "Wind Sweep" },
-  { id: "orbit-drift", label: "Orbit Drift" },
-  { id: "gravity-bounce", label: "Gravity Bounce" },
-  { id: "spiral-vortex", label: "Spiral Vortex" },
-  { id: "scatter-magnet", label: "Scatter Magnet" },
-  { id: "neon-echo", label: "Neon Echo" },
-  { id: "prism-split", label: "Prism Split" },
-  { id: "wave-ribbon", label: "Wave Ribbon" },
-  { id: "ink-bloom", label: "Ink Bloom" },
-  { id: "lens-fisheye", label: "Fisheye Lens" },
+  // Motion Engine 2.0 Flagship Modes
+  { id: "pulse-kinetic", label: "Kinetic Typography", tier: "2.0" },
+  { id: "fluid-focus", label: "Atmos Flow", tier: "2.0" },
+  { id: "depth-focus", label: "Depth & Focus", tier: "2.0" },
+  { id: "liquid-motion", label: "Liquid Motion", tier: "2.0" },
+  { id: "ambient-drift", label: "Ambient Lyrics", tier: "2.0" },
+  { id: "cinematic-3d", label: "Cinematic Lyrics", tier: "2.0" },
+  { id: "minimal-lyrics", label: "Minimal Lyrics", tier: "2.0" },
+  // Classic Motion Presets
+  { id: "karaoke-glide", label: "Karaoke Glide", tier: "classic" },
+  { id: "spring-wave", label: "Spring Wave", tier: "classic" },
+  { id: "typewriter-reveal", label: "Typewriter", tier: "classic" },
+  { id: "spotlight-stage", label: "Spotlight", tier: "classic" },
+  { id: "paper-comic", label: "Paper Comic", tier: "classic" },
+  { id: "star-nodes", label: "Star Nodes", tier: "classic" },
+  { id: "cloud-drift", label: "Cloud Drift", tier: "classic" },
+  { id: "wind-sweep", label: "Wind Sweep", tier: "classic" },
+  { id: "orbit-drift", label: "Orbit Drift", tier: "classic" },
+  { id: "gravity-bounce", label: "Gravity Bounce", tier: "classic" },
+  { id: "spiral-vortex", label: "Spiral Vortex", tier: "classic" },
+  { id: "scatter-magnet", label: "Scatter Magnet", tier: "classic" },
+  { id: "neon-echo", label: "Neon Echo", tier: "classic" },
+  { id: "prism-split", label: "Prism Split", tier: "classic" },
+  { id: "wave-ribbon", label: "Wave Ribbon", tier: "classic" },
+  { id: "ink-bloom", label: "Ink Bloom", tier: "classic" },
+  { id: "lens-fisheye", label: "Fisheye Lens", tier: "classic" },
 ];

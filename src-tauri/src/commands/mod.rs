@@ -357,6 +357,8 @@ pub fn save_widget_config(
             | crate::widgets::WidgetKind::CalendarAgenda
             | crate::widgets::WidgetKind::SystemHud
             | crate::widgets::WidgetKind::Battery
+            | crate::widgets::WidgetKind::Countdown
+            | crate::widgets::WidgetKind::CustomWidget
     ) {
         state
             .license
