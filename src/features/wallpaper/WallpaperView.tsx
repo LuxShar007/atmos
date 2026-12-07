@@ -13,7 +13,7 @@ import { ExpandableDesktopWidget } from "@/features/widgets/ExpandableDesktopWid
 import { ArtistSpotlight } from "@/components/ArtistSpotlight";
 import { DesktopControlDock } from "@/components/DesktopControlDock";
 import { VolumeHud } from "@/components/VolumeHud";
-import { getSystemVolume, setSystemVolume } from "@/services/tauriBridge";
+import { getSystemVolume, setSystemVolume, setWallpaperInteractiveRects } from "@/services/tauriBridge";
 import { readWidgetOverrides } from "@/lib/widgetLayouts";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
@@ -79,6 +79,57 @@ export function WallpaperView() {
       document.body.classList.add("atmos-main-body");
     }
   }, [isDesktopMode]);
+
+  const dockVisible = Boolean(snapshot && !windowSuspended && snapshot.settings.desktopWallpaperEnabled);
+  const widgetRectKey = snapshot
+    ? snapshot.widgets
+        .filter((w) => w.visible)
+        .map((w) => `${w.id}:${w.x}:${w.y}:${w.width}:${w.height}`)
+        .join("|")
+    : "";
+  const wallpaperEditMode = snapshot?.settings.wallpaperEditMode ?? false;
+  const wallpaperShowWidgets = snapshot?.settings.wallpaperShowWidgets ?? false;
+
+  useEffect(() => {
+    if (!dockVisible) {
+      void setWallpaperInteractiveRects([]);
+      return;
+    }
+
+    const syncRects = () => {
+      const elements = document.querySelectorAll<HTMLElement>(
+        '[data-testid="desktop-control-dock"], [data-widget-interactive="true"]',
+      );
+      const rects = Array.from(elements)
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            x: r.left,
+            y: r.top,
+            width: r.width,
+            height: r.height,
+          };
+        })
+        .filter((r) => r.width > 0 && r.height > 0);
+      void setWallpaperInteractiveRects(rects);
+    };
+
+    const rafId = window.requestAnimationFrame(syncRects);
+    const settleId = window.setTimeout(syncRects, 280);
+    window.addEventListener("resize", syncRects);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(settleId);
+      window.removeEventListener("resize", syncRects);
+    };
+  }, [
+    dockVisible,
+    wallpaperEditMode,
+    wallpaperShowWidgets,
+    isDesktopMode,
+    widgetRectKey,
+    expandedWidgetId,
+  ]);
 
   if (!snapshot) {
     return null;

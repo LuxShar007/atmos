@@ -371,6 +371,7 @@ export const ExpandableDesktopWidget = memo(function ExpandableDesktopWidget({
   return (
     <div
       ref={containerRef}
+      data-widget-interactive="true"
       style={{
         left: `${expandedPos.left}px`,
         top: `${expandedPos.top}px`,

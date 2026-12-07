@@ -1076,6 +1076,16 @@ pub fn save_track_lyrics(
 }
 
 #[tauri::command]
+pub fn set_wallpaper_interactive_rects(
+    rects: Vec<crate::platform::windows::windows_window::WallpaperInteractiveRect>,
+) {
+    #[cfg(windows)]
+    crate::platform::windows::windows_window::set_wallpaper_interactive_rects(rects);
+    #[cfg(not(windows))]
+    let _ = rects;
+}
+
+#[tauri::command]
 pub fn update_lyrics_offset(
     app: AppHandle,
     state: State<'_, AppState>,

@@ -964,3 +964,17 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     },
   };
 }
+
+export interface WallpaperInteractiveRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export async function setWallpaperInteractiveRects(
+  rects: WallpaperInteractiveRect[],
+): Promise<void> {
+  if (!isDesktopRuntime()) return;
+  await invoke("set_wallpaper_interactive_rects", { rects }).catch(() => {});
+}

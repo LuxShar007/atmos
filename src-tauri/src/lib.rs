@@ -125,6 +125,21 @@ pub fn run() {
                 let _ = commands::toggle_companion_internal(app.handle(), &state_ref, Some(true));
             }
 
+            #[cfg(windows)]
+            {
+                let hit_handle = app.handle().clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_millis(75));
+                    let state = hit_handle.state::<AppState>();
+                    if state.is_exiting() {
+                        break;
+                    }
+                    if let Some(wp) = hit_handle.get_webview_window("wallpaper") {
+                        crate::platform::windows::windows_window::sync_wallpaper_cursor_hit_test(&wp);
+                    }
+                });
+            }
+
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -274,6 +289,7 @@ pub fn run() {
             commands::revalidate_peach_license,
             commands::get_system_volume,
             commands::set_system_volume,
+            commands::set_wallpaper_interactive_rects,
         ]);
 
     let app = builder

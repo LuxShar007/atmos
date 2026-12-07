@@ -1,14 +1,33 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use tauri::WebviewWindow;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
     DWMWA_WINDOW_CORNER_PREFERENCE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_BOTTOM,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOWNOACTIVATE, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    GetCursorPos, GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE,
+    HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOWNOACTIVATE,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
+
+#[derive(Debug, Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WallpaperInteractiveRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+static WALLPAPER_RECTS: OnceLock<Mutex<Vec<WallpaperInteractiveRect>>> = OnceLock::new();
+static WALLPAPER_EDIT_MODE: AtomicBool = AtomicBool::new(false);
+static WALLPAPER_CLICK_THROUGH_ACTIVE: AtomicBool = AtomicBool::new(true);
+
+fn rects_store() -> &'static Mutex<Vec<WallpaperInteractiveRect>> {
+    WALLPAPER_RECTS.get_or_init(|| Mutex::new(Vec::new()))
+}
 
 const DWM_CORNER_ROUND: u32 = 2; // DWMWCP_ROUND
 const DWM_BACKDROP_TRANSIENT_ACRYLIC: u32 = 3; // DWMSBT_TRANSIENTWINDOW (Windows 11 22H2+)
@@ -129,7 +148,51 @@ pub fn pin_to_desktop_bottom(window: &WebviewWindow) {
 
 /// Toggles temporary interactive widget editing on the Desktop Wallpaper window.
 pub fn set_wallpaper_edit_mode(window: &WebviewWindow, edit_mode: bool) {
+    WALLPAPER_EDIT_MODE.store(edit_mode, Ordering::SeqCst);
+    WALLPAPER_CLICK_THROUGH_ACTIVE.store(!edit_mode, Ordering::SeqCst);
     set_companion_click_through(window, !edit_mode);
+}
+
+pub fn set_wallpaper_interactive_rects(rects: Vec<WallpaperInteractiveRect>) {
+    if let Ok(mut guard) = rects_store().lock() {
+        *guard = rects;
+    }
+}
+
+/// Checks if the mouse cursor is hovering over any interactive dock/widget rect on the
+/// wallpaper window and dynamically disables click-through so buttons & widgets work.
+pub fn sync_wallpaper_cursor_hit_test(window: &WebviewWindow) {
+    if WALLPAPER_EDIT_MODE.load(Ordering::SeqCst) {
+        return;
+    }
+    if !window.is_visible().unwrap_or(false) {
+        return;
+    }
+    let mut pt = POINT { x: 0, y: 0 };
+    if unsafe { GetCursorPos(&mut pt) }.is_err() {
+        return;
+    }
+    let Ok(win_pos) = window.inner_position() else {
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0).max(1.0);
+    let lx = (pt.x - win_pos.x) as f64 / scale;
+    let ly = (pt.y - win_pos.y) as f64 / scale;
+
+    let inside = rects_store()
+        .lock()
+        .map(|rects| {
+            rects.iter().any(|r| {
+                lx >= r.x && lx <= r.x + r.width && ly >= r.y && ly <= r.y + r.height
+            })
+        })
+        .unwrap_or(false);
+
+    let desired_click_through = !inside;
+    let prev = WALLPAPER_CLICK_THROUGH_ACTIVE.swap(desired_click_through, Ordering::SeqCst);
+    if prev != desired_click_through {
+        set_companion_click_through(window, desired_click_through);
+    }
 }
 
 /// Registers or removes Atmos from the current user's Windows startup Run registry key.
