@@ -190,9 +190,9 @@ pub fn sync_wallpaper_cursor_hit_test(window: &WebviewWindow) {
     let inside = rects_store()
         .lock()
         .map(|rects| {
-            rects.iter().any(|r| {
-                lx >= r.x && lx <= r.x + r.width && ly >= r.y && ly <= r.y + r.height
-            })
+            rects
+                .iter()
+                .any(|r| lx >= r.x && lx <= r.x + r.width && ly >= r.y && ly <= r.y + r.height)
         })
         .unwrap_or(false);
 

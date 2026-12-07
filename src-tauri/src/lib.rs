@@ -135,7 +135,9 @@ pub fn run() {
                         break;
                     }
                     if let Some(wp) = hit_handle.get_webview_window("wallpaper") {
-                        crate::platform::windows::windows_window::sync_wallpaper_cursor_hit_test(&wp);
+                        crate::platform::windows::windows_window::sync_wallpaper_cursor_hit_test(
+                            &wp,
+                        );
                     }
                 });
             }

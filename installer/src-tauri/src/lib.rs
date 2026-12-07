@@ -263,7 +263,14 @@ fn pick_install_folder(current_dir: String) -> Option<String> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let out = std::process::Command::new("powershell")
             .env("ATMOS_CURRENT_DIR", current_dir)
-            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script])
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                script,
+            ])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .ok()?;
@@ -365,7 +372,14 @@ fn create_shortcut(lnk_path: &Path, target_exe: &Path, working_dir: &Path) -> Re
         .env("ATMOS_LNK_PATH", lnk_path.as_os_str())
         .env("ATMOS_TARGET_EXE", target_exe.as_os_str())
         .env("ATMOS_WORK_DIR", working_dir.as_os_str())
-        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script])
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            script,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("Shortcut command failed: {e}"))?;
