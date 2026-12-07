@@ -87,7 +87,7 @@ export function resolveMotionVideoAsset(options: {
     const embedUrl = new URL(`https://www.youtube-nocookie.com/embed/${ytId}`);
     embedUrl.searchParams.set("autoplay", "1");
     embedUrl.searchParams.set("mute", "1");
-    embedUrl.searchParams.set("controls", "0");
+    embedUrl.searchParams.set("controls", "1");
     embedUrl.searchParams.set("loop", "1");
     embedUrl.searchParams.set("playlist", ytId);
     embedUrl.searchParams.set("playsinline", "1");
@@ -177,8 +177,9 @@ export function computeAdaptiveVideoLayout(options: {
     };
   }
 
-  // "auto" mode: edge-to-edge when aspect matches display & resolution is crisp; dual-layer otherwise
-  if (aspectDelta < 0.24 && !lowResolution) {
+  // "auto" mode: edge-to-edge when both are landscape (or aspect closely matches) & resolution is crisp; dual-layer otherwise
+  const bothLandscape = videoAspect >= 1.35 && displayAspect >= 1.35;
+  if ((bothLandscape && aspectDelta < 0.65 || aspectDelta < 0.24) && !lowResolution) {
     return {
       strategy: "fullscreen-fill",
       foregroundScale: 1,
