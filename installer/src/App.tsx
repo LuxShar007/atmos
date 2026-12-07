@@ -152,7 +152,7 @@ export function App() {
   const isUninstall = mode === "uninstall";
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#09090B] text-[#F5F5F7]">
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#000000] text-[#F5F5F7]">
       {!introDone && !isUninstall && <InstallerIntro onComplete={() => setIntroDone(true)} />}
 
       {/* Ambient glow */}

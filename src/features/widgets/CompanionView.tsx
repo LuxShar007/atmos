@@ -27,6 +27,7 @@ import {
   type SleepTimerState,
 } from "@/lib/sleepTimerStore";
 import { isDesktopRuntime, showMainWindow } from "@/services/tauriBridge";
+import { useUpdaterState } from "@/services/updaterService";
 import { formatDurationSeconds } from "@/lib/formatters";
 import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
 import type { ScreenEdgeLightMode, WallpaperCoverStyle, WallpaperShowcaseMode } from "@/types/contracts";
@@ -45,6 +46,7 @@ export function CompanionView() {
   const [expanded, setExpanded] = useState(false);
   const [panelMounted, setPanelMounted] = useState(false);
   const companionExpanded = expanded && snapshot?.settings.companionVisible !== false;
+  const updater = useUpdaterState();
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
   const [coverDrag, setCoverDrag] = useState<{
     x: number;
@@ -651,7 +653,9 @@ export function CompanionView() {
                 className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/[0.1] px-2 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-white/[0.18]"
               >
                 <AppWindow className="h-3 w-3" />
-                Open
+                {updater.status === "available" && updater.availableVersion
+                  ? `Update v${updater.availableVersion}`
+                  : "Open"}
               </button>
             </div>
           </motion.div>

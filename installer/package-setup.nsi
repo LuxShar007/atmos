@@ -4,8 +4,15 @@ Name "Atmos Setup"
 OutFile "Atmos-Setup.exe"
 Icon "src-tauri\icons\icon.ico"
 RequestExecutionLevel user
+ManifestDPIAware true
 SilentInstall silent
 SetCompressor /SOLID lzma
+VIProductVersion "1.1.0.0"
+VIAddVersionKey "ProductName" "Atmos Desktop Experience Engine"
+VIAddVersionKey "CompanyName" "A5mos Studio"
+VIAddVersionKey "FileDescription" "Atmos Installer"
+VIAddVersionKey "FileVersion" "1.1.0.0"
+VIAddVersionKey "ProductVersion" "1.1.0.0"
 
 Section "RunAtmosSetup"
   InitPluginsDir

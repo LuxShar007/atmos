@@ -49,8 +49,8 @@ export function InstallerIntro({ onComplete }: InstallerIntroProps) {
       onComplete();
       return;
     }
-    const morphTimer = window.setTimeout(() => setPhase("morph"), 2950);
-    const doneTimer = window.setTimeout(() => setPhase("done"), 3600);
+    const morphTimer = window.setTimeout(() => setPhase("morph"), 850);
+    const doneTimer = window.setTimeout(() => setPhase("done"), 1300);
     return () => {
       window.clearTimeout(morphTimer);
       window.clearTimeout(doneTimer);

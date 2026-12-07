@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { GlassSurface } from "@/components/GlassSurface";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -6,6 +7,12 @@ import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { MediaSessionsPanel } from "@/features/media/MediaSessionsPanel";
 import { LicenseSection } from "@/features/settings/LicenseSection";
+import {
+  getLocalUsageSummary,
+  isAnalyticsOptedIn,
+  setAnalyticsOptIn,
+  submitUserFeedback,
+} from "@/lib/analyticsStore";
 import { updaterService, useUpdaterState } from "@/services/updaterService";
 import type {
   AppFontStyle,
@@ -34,6 +41,10 @@ export function SettingsPage({
 }: SettingsPageProps) {
   const { settings, runtime, themes } = snapshot;
   const updater = useUpdaterState();
+  const [analyticsEnabled, setAnalyticsEnabled] = useState(() => isAnalyticsOptedIn());
+  const [feedbackMsg, setFeedbackMsg] = useState("");
+  const [feedbackStatus, setFeedbackStatus] = useState<string | null>(null);
+  const usageSummary = getLocalUsageSummary();
 
   return (
     <div className="space-y-6">
@@ -238,6 +249,52 @@ export function SettingsPage({
             >
               {updater.status === "checking" ? "Checking..." : "Check for Updates"}
             </button>
+          </div>
+
+          <div className="space-y-2.5 border-t border-white/[0.08] pt-3">
+            <ToggleSwitch
+              label="Share anonymous usage insights & help improve Atmos"
+              checked={analyticsEnabled}
+              onChange={(next) => {
+                setAnalyticsEnabled(next);
+                setAnalyticsOptIn(next);
+              }}
+            />
+            <div className="text-[11px] text-[var(--atmos-text-secondary)]">
+              Local sessions: {usageSummary.sessions}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={feedbackMsg}
+                onChange={(e) => setFeedbackMsg(e.target.value)}
+                placeholder="Share what you love or what we should improve..."
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-1.5 text-[11px] text-white placeholder:text-white/30 outline-none focus:border-[#9D7BFF]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = feedbackMsg.trim();
+                  if (!trimmed) return;
+                  void submitUserFeedback({
+                    rating: 5,
+                    category: "improvement",
+                    message: trimmed,
+                  }).then((res) => {
+                    setFeedbackStatus(
+                      res.ok ? "Thanks! Feedback sent." : "Saved locally (offline).",
+                    );
+                    setFeedbackMsg("");
+                  });
+                }}
+                className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/[0.12]"
+              >
+                Send
+              </button>
+            </div>
+            {feedbackStatus && (
+              <div className="text-[11px] text-[var(--atmos-highlight)]">{feedbackStatus}</div>
+            )}
           </div>
         </GlassSurface>
       </div>

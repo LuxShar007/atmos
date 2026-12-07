@@ -139,6 +139,29 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               Explore Atmos Peach
             </button>
           </div>
+
+          {/* Portfolio-inspired numbered quick-browse chips */}
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+            {(
+              [
+                { num: "01", label: "Features", route: "features" },
+                { num: "02", label: "Download", route: "download" },
+                { num: "03", label: "Docs", route: "docs" },
+                { num: "04", label: "Atmos Peach", route: "peach" },
+              ] as const
+            ).map((chip) => (
+              <button
+                key={chip.num}
+                type="button"
+                onClick={() => onNavigate(chip.route)}
+                className="browse-chip cursor-pointer"
+              >
+                <span className="font-mono text-[11px] text-[#06b6d4]">{chip.num}</span>
+                <span>{chip.label}</span>
+                <ArrowRight className="h-3 w-3 opacity-60" />
+              </button>
+            ))}
+          </div>
         </motion.div>
 
         {/* 2. Interactive Product Showcase */}

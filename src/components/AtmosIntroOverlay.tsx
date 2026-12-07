@@ -16,50 +16,50 @@ const SIGNATURE_STROKES: ReadonlyArray<{
   {
     id: "a-arch",
     d: "M 42 96 C 54 44, 72 16, 84 16 C 95 16, 94 68, 102 94",
-    delay: 0.15,
-    duration: 0.85,
+    delay: 0.05,
+    duration: 0.24,
   },
   // "A" crossbar sweeping into "t"
   {
     id: "a-cross",
     d: "M 54 68 C 76 62, 102 58, 124 56",
-    delay: 0.95,
-    duration: 0.45,
+    delay: 0.25,
+    duration: 0.14,
   },
   // "t" vertical stem + tail
   {
     id: "t-stem",
     d: "M 136 26 C 131 56, 130 84, 144 88 C 154 91, 163 78, 170 62",
-    delay: 1.38,
-    duration: 0.65,
+    delay: 0.36,
+    duration: 0.2,
   },
   // "t" crossbar
   {
     id: "t-cross",
     d: "M 121 48 C 138 45, 152 43, 164 43",
-    delay: 1.98,
-    duration: 0.35,
+    delay: 0.52,
+    duration: 0.12,
   },
   // "m" three flowing cursive arches
   {
     id: "m-arches",
     d: "M 172 86 C 176 58, 184 48, 192 48 C 200 48, 200 72, 202 86 C 206 60, 214 48, 224 48 C 234 48, 234 74, 238 86 C 244 88, 250 76, 254 62",
-    delay: 2.32,
-    duration: 0.9,
+    delay: 0.62,
+    duration: 0.26,
   },
   // "o" cursive loop
   {
     id: "o-loop",
     d: "M 276 54 C 264 48, 254 58, 255 72 C 256 86, 270 90, 280 80 C 288 72, 286 58, 276 54",
-    delay: 3.18,
-    duration: 0.6,
+    delay: 0.84,
+    duration: 0.18,
   },
   // "s" cursive flourish + underline sweep
   {
     id: "s-flourish",
     d: "M 294 58 C 302 46, 316 48, 316 56 C 316 66, 294 68, 294 78 C 294 88, 314 88, 328 74 C 310 98, 210 106, 62 108",
-    delay: 3.74,
-    duration: 0.95,
+    delay: 0.98,
+    duration: 0.26,
   },
 ];
 
@@ -70,9 +70,14 @@ export function AtmosIntroOverlay({ reducedMotion }: AtmosIntroOverlayProps) {
 
   useEffect(() => {
     if (reducedMotion) return;
-    const morphTimer = window.setTimeout(() => setPhase("morph"), 750);
-    const doneTimer = window.setTimeout(() => setPhase("done"), 1350);
+    let morphTimer = 0;
+    let doneTimer = 0;
+    const raf = window.requestAnimationFrame(() => {
+      morphTimer = window.setTimeout(() => setPhase("morph"), 1280);
+      doneTimer = window.setTimeout(() => setPhase("done"), 1850);
+    });
     return () => {
+      window.cancelAnimationFrame(raf);
       window.clearTimeout(morphTimer);
       window.clearTimeout(doneTimer);
     };
@@ -96,9 +101,8 @@ export function AtmosIntroOverlay({ reducedMotion }: AtmosIntroOverlayProps) {
               animate={{
                 opacity: phase === "morph" ? 0 : 1,
                 scale: phase === "morph" ? 0.94 : 1,
-                filter: phase === "morph" ? "blur(10px)" : "blur(0px)",
               }}
-              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             >
               <defs>
                 <linearGradient id="atmos-sig-grad" x1="0%" y1="0%" x2="100%" y2="0%">

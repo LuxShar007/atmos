@@ -2,10 +2,12 @@
 
 :root {
   color-scheme: dark;
-  --atmos-bg: #060608;
-  --atmos-surface: #0e0e13;
-  --atmos-surface-elevated: #15151d;
-  --atmos-accent: #7c5cff;
+  --atmos-bg: #000000;
+  --atmos-bg-secondary: #050508;
+  --atmos-surface: rgba(12, 12, 16, 0.72);
+  --atmos-surface-elevated: rgba(22, 22, 28, 0.85);
+  --atmos-accent: #a855f7;
+  --atmos-cyan: #06b6d4;
   --atmos-lavender: #b8a9ff;
   --atmos-aurora: #36d1b7;
   --atmos-border: rgba(255, 255, 255, 0.08);
@@ -14,29 +16,70 @@
 html {
   scroll-behavior: smooth;
   font-family:
-    "Inter",
+    "SF Pro Text",
+    "SF Pro Display",
     -apple-system,
     BlinkMacSystemFont,
-    "Segoe UI",
+    "Segoe UI Variable",
+    "Inter",
     sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   background-color: var(--atmos-bg);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family:
+    "SF Pro Display",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI Variable",
+    sans-serif;
+  letter-spacing: -0.03em;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(1100px 560px at 50% -180px, rgba(124, 92, 255, 0.22), transparent 68%),
-    radial-gradient(640px 420px at 85% 12%, rgba(54, 209, 183, 0.07), transparent 62%),
+    radial-gradient(1000px 520px at 50% -180px, rgba(168, 85, 247, 0.2), transparent 68%),
+    radial-gradient(640px 420px at 85% 12%, rgba(6, 182, 212, 0.09), transparent 62%),
     var(--atmos-bg);
 }
 
 .atmos-stage {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
-  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: linear-gradient(160deg, rgba(12, 12, 16, 0.72), rgba(5, 5, 8, 0.88));
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 30px 80px -30px rgba(0, 0, 0, 0.85);
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 30px 80px -30px rgba(0, 0, 0, 0.92);
+}
+
+.browse-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(12, 12, 16, 0.72);
+  backdrop-filter: blur(12px);
+  padding: 0.45rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  color: rgba(248, 250, 252, 0.85);
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.browse-chip:hover {
+  border-color: rgba(6, 182, 212, 0.35);
+  background: rgba(22, 22, 28, 0.88);
+  color: #ffffff;
 }
 
 .atmos-kbd {
