@@ -28,6 +28,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <p className="mt-2 text-[12px] leading-relaxed text-[#9A9AA6]">
               {this.state.error.message}
             </p>
+            {this.state.error.stack && (
+              <pre className="mt-3 max-h-36 overflow-auto rounded-lg bg-black/50 p-2 text-[10px] leading-snug text-[#9A9AA6]/80">
+                {this.state.error.stack}
+              </pre>
+            )}
             <button
               type="button"
               onClick={() => window.location.reload()}
