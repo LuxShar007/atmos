@@ -376,7 +376,12 @@ impl AppState {
         if let Some(cover_style) = patch.wallpaper_cover_style {
             if matches!(
                 cover_style.as_str(),
-                "none" | "default-cover" | "moving-cover" | "animated-cover" | "crumpled-paper"
+                "none"
+                    | "default-cover"
+                    | "moving-cover"
+                    | "animated-cover"
+                    | "oil-paint"
+                    | "crumpled-paper"
             ) {
                 guard.wallpaper_cover_style = cover_style;
             }
@@ -417,6 +422,19 @@ impl AppState {
                     | "diagonal"
             ) {
                 guard.wallpaper_motion_direction = direction;
+            }
+        }
+        if let Some(volume_hud) = patch.volume_hud_enabled {
+            guard.volume_hud_enabled = volume_hud;
+        }
+        if let Some(op_int) = patch.oil_paint_intensity {
+            if op_int.is_finite() {
+                guard.oil_paint_intensity = op_int.clamp(0.1, 1.5);
+            }
+        }
+        if let Some(op_scale) = patch.oil_paint_scale {
+            if op_scale.is_finite() {
+                guard.oil_paint_scale = op_scale.clamp(0.5, 2.0);
             }
         }
         if let Some(color) = patch.wallpaper_accent_color {

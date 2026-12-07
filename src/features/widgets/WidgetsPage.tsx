@@ -1037,6 +1037,7 @@ export function WidgetsPage({
                     { id: "default-cover", label: "Fill" },
                     { id: "moving-cover", label: "Move" },
                     { id: "animated-cover", label: "Alive" },
+                    { id: "oil-paint", label: "Oil Paint" },
                     { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((opt) => (
@@ -1059,6 +1060,36 @@ export function WidgetsPage({
                   </button>
                 ))}
               </div>
+              {settings.wallpaperCoverStyle === "oil-paint" && (
+                <div className="space-y-2.5 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3">
+                  <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">
+                    <span>Oil Paint Engine</span>
+                    <span className="font-mono text-[10px] text-white/60">Kuwahara · High-DPI</span>
+                  </div>
+                  <SliderControl
+                    label="Brush Intensity"
+                    value={settings.oilPaintIntensity ?? 0.78}
+                    min={0.1}
+                    max={1.0}
+                    step={0.05}
+                    valueLabel={`${Math.round((settings.oilPaintIntensity ?? 0.78) * 100)}%`}
+                    onChange={(oilPaintIntensity) =>
+                      void onUpdateSettings({ oilPaintIntensity })
+                    }
+                  />
+                  <SliderControl
+                    label="Texture Scale"
+                    value={settings.oilPaintScale ?? 1.0}
+                    min={0.5}
+                    max={2.0}
+                    step={0.1}
+                    valueLabel={`${(settings.oilPaintScale ?? 1.0).toFixed(1)}×`}
+                    onChange={(oilPaintScale) =>
+                      void onUpdateSettings({ oilPaintScale })
+                    }
+                  />
+                </div>
+              )}
               {settings.wallpaperCoverStyle === "animated-cover" && (
                 <div className="space-y-2.5 rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.28)] bg-[rgba(var(--atmos-accent-rgb),0.06)] p-3">
                   <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-highlight)]">

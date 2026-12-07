@@ -21,6 +21,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
 import { AtmosMark } from "@/components/AtmosMark";
 import { UpdateModal } from "@/components/UpdateModal";
+import { VolumeHud } from "@/components/VolumeHud";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { HomePage } from "@/features/home/HomePage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
@@ -162,6 +163,11 @@ export function MainApp() {
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atmos-bg)] text-[var(--atmos-text-primary)]">
       <AtmosIntroOverlay reducedMotion={reducedMotion} />
       <UpdateModal />
+      <VolumeHud
+        enabled={(snapshot.settings.volumeHudEnabled ?? true) && !snapshot.settings.desktopWallpaperEnabled}
+        reducedMotion={reducedMotion}
+        suspended={windowSuspended}
+      />
       <Suspense fallback={null}>
         <CommandPalette
           open={commandOpen}
@@ -332,6 +338,32 @@ export function MainApp() {
 
         {/* Desktop Wallpaper & Companion Overlay Shortcuts */}
         <div className="space-y-1.5 lg:space-y-2">
+          <div className="hidden lg:grid grid-cols-2 gap-1 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.02] p-1">
+            <button
+              type="button"
+              onClick={() => void updateSettings({ desktopExperienceMode: "wall" })}
+              className={cn(
+                "cursor-pointer rounded-lg py-1 text-[11px] font-medium transition-colors",
+                snapshot.settings.desktopExperienceMode !== "desktop"
+                  ? "bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white"
+                  : "text-[var(--atmos-text-secondary)] hover:text-white",
+              )}
+            >
+              Wall
+            </button>
+            <button
+              type="button"
+              onClick={() => void updateSettings({ desktopExperienceMode: "desktop" })}
+              className={cn(
+                "cursor-pointer rounded-lg py-1 text-[11px] font-medium transition-colors",
+                snapshot.settings.desktopExperienceMode === "desktop"
+                  ? "bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white"
+                  : "text-[var(--atmos-text-secondary)] hover:text-white",
+              )}
+            >
+              Desktop
+            </button>
+          </div>
           <button
             type="button"
             title="Home Display"

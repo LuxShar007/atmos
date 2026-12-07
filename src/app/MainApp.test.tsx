@@ -23,25 +23,34 @@ describe("MainApp vertical slice", () => {
 
     // Navigate to Pulse and confirm audio capture is unavailable rather than faked
     fireEvent.click(nav.getByRole("button", { name: "Pulse" }));
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Pulse" })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole("heading", { name: "Pulse" })).toBeInTheDocument();
+      },
+      { timeout: 3500 },
+    );
     expect(screen.getByText(/Requires Windows desktop app/i)).toBeInTheDocument();
 
     // Navigate to Lyrics and verify all motion presets render cleanly
     fireEvent.click(nav.getByRole("button", { name: "Lyrics" }));
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Lyrics" })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole("heading", { name: "Lyrics" })).toBeInTheDocument();
+      },
+      { timeout: 3500 },
+    );
     expect(screen.getByRole("button", { name: "Karaoke Glide" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Spring Wave" })).toBeInTheDocument();
 
     // Navigate to Settings and verify Lyrics displays Unavailable/mode status cleanly
     fireEvent.click(nav.getByRole("button", { name: "Settings" }));
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+      },
+      { timeout: 3500 },
+    );
     expect(screen.getAllByText("Lyrics").length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 });

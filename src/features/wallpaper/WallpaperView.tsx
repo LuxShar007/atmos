@@ -9,7 +9,9 @@ import { MusicVideoShowcase } from "@/features/wallpaper/YouTubeVideoShowcase";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { AtmosWallpaperEffects } from "@/features/wallpaper/AtmosWallpaperEffects";
-import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
+import { ExpandableDesktopWidget } from "@/features/widgets/ExpandableDesktopWidget";
+import { VolumeHud } from "@/components/VolumeHud";
+import { readWidgetOverrides } from "@/lib/widgetLayouts";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
@@ -42,8 +44,11 @@ export function WallpaperView() {
 
   // Smooth transient track announcement toast when song changes on desktop
   const [bannerSessionKey, setBannerSessionKey] = useState<string | null>(null);
+  const [expandedWidgetId, setExpandedWidgetId] = useState<string | null>(null);
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
   const prevTrackRef = useRef<string>("");
+
+  const isDesktopMode = snapshot?.settings.desktopExperienceMode === "desktop";
 
   useEffect(() => subscribeSleepTimer(setSleepState), []);
 
@@ -61,9 +66,14 @@ export function WallpaperView() {
   }, [currentTrackSig]);
 
   useEffect(() => {
-    document.body.classList.remove("atmos-companion-body");
-    document.body.classList.add("atmos-main-body");
-  }, []);
+    if (isDesktopMode) {
+      document.body.classList.remove("atmos-main-body");
+      document.body.classList.add("atmos-companion-body");
+    } else {
+      document.body.classList.remove("atmos-companion-body");
+      document.body.classList.add("atmos-main-body");
+    }
+  }, [isDesktopMode]);
 
   if (!snapshot) {
     return null;
@@ -87,11 +97,16 @@ export function WallpaperView() {
     (w) => w.visible && !(showLyricsStage && w.kind === "lyrics-sync"),
   );
 
+  const widgetOverrides = readWidgetOverrides();
+  const showWidgetsLayer = isDesktopMode || settings.wallpaperShowWidgets;
+
   return (
     <div
-      className="relative h-screen w-screen overflow-hidden bg-[#09090B] select-none"
+      className={`relative h-screen w-screen overflow-hidden select-none ${
+        isDesktopMode ? "bg-transparent" : "bg-[#09090B]"
+      }`}
       onPointerMove={(event) => {
-        if (!settings.wallpaperDepthEnabled || settings.reducedMotion || suspended) return;
+        if (isDesktopMode || !settings.wallpaperDepthEnabled || settings.reducedMotion || suspended) return;
         const rect = event.currentTarget.getBoundingClientRect();
         const x = ((event.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
         const y = ((event.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
@@ -104,70 +119,76 @@ export function WallpaperView() {
       }}
     >
       <MotionBlurFilters intensity={settings.motionBlurIntensity} />
-      {/* Full-Monitor GPU Shader & Particle Wallpaper */}
-      <div className={`pointer-events-none absolute inset-0 ${settings.wallpaperDepthEnabled && !settings.reducedMotion ? "atmos-depth-layer" : ""}`}>
-        <SceneCanvas
-          sceneId={scene.activeSceneId}
-          intensity={scene.intensity * (1 - sleepState.fadeProgress * 0.55)}
-          speed={scene.speed ?? 1.0}
-          qualityProfile={settings.qualityProfile}
-          reducedMotion={settings.reducedMotion}
-          accentHex={activeTheme?.colors.accent}
-          highlightHex={activeTheme?.colors.highlight}
-          paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
-          pulseActive={pulse.status === "active"}
-          suspended={suspended || coverArtActive}
-        />
-      </div>
+      {!isDesktopMode && (
+        <>
+          {/* Full-Monitor GPU Shader & Particle Wallpaper (Wall Mode) */}
+          <div className={`pointer-events-none absolute inset-0 ${settings.wallpaperDepthEnabled && !settings.reducedMotion ? "atmos-depth-layer" : ""}`}>
+            <SceneCanvas
+              sceneId={scene.activeSceneId}
+              intensity={scene.intensity * (1 - sleepState.fadeProgress * 0.55)}
+              speed={scene.speed ?? 1.0}
+              qualityProfile={settings.qualityProfile}
+              reducedMotion={settings.reducedMotion}
+              accentHex={activeTheme?.colors.accent}
+              highlightHex={activeTheme?.colors.highlight}
+              paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
+              pulseActive={pulse.status === "active"}
+              suspended={suspended || coverArtActive}
+            />
+          </div>
 
-      {/* Full-bleed cover-art modes rendered on a capped Full-HD surface. */}
-      {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
-        <CoverArtWallpaperEffect
-          artworkDataUrl={snapshot.media.artworkDataUrl}
-          styleMode={settings.wallpaperCoverStyle}
-          reducedMotion={settings.reducedMotion}
-          suspended={suspended}
-          motionBlurEnabled={settings.motionBlurEnabled}
-          motionBlurIntensity={settings.motionBlurIntensity}
-          qualityProfile={settings.qualityProfile}
-          depthEnabled={settings.wallpaperDepthEnabled}
-          motionDirection={settings.wallpaperMotionDirection}
-          accentColor={settings.wallpaperAccentColor}
-          aliveSourceMode={settings.aliveMotionSource ?? "auto"}
-          aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
-          aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
-          aliveCustomVideoUrl={settings.aliveCustomVideoUrl ?? ""}
-          nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
-        />
-      ) : (
-        snapshot.media.artworkDataUrl &&
-        scene.albumArtTint && (
-          <img
-            src={snapshot.media.artworkDataUrl}
-            alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-15 blur-3xl transition-opacity duration-1000"
+          {/* Full-bleed cover-art modes rendered on a capped high-DPI surface. */}
+          {settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
+            <CoverArtWallpaperEffect
+              artworkDataUrl={snapshot.media.artworkDataUrl}
+              styleMode={settings.wallpaperCoverStyle}
+              reducedMotion={settings.reducedMotion}
+              suspended={suspended}
+              motionBlurEnabled={settings.motionBlurEnabled}
+              motionBlurIntensity={settings.motionBlurIntensity}
+              qualityProfile={settings.qualityProfile}
+              depthEnabled={settings.wallpaperDepthEnabled}
+              motionDirection={settings.wallpaperMotionDirection}
+              accentColor={settings.wallpaperAccentColor}
+              aliveSourceMode={settings.aliveMotionSource ?? "auto"}
+              aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
+              aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
+              aliveCustomVideoUrl={settings.aliveCustomVideoUrl ?? ""}
+              nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
+              oilPaintIntensity={settings.oilPaintIntensity ?? 0.78}
+              oilPaintScale={settings.oilPaintScale ?? 1.0}
+            />
+          ) : (
+            snapshot.media.artworkDataUrl &&
+            scene.albumArtTint && (
+              <img
+                src={snapshot.media.artworkDataUrl}
+                alt=""
+                className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-15 blur-3xl transition-opacity duration-1000"
+              />
+            )
+          )}
+
+          <AtmosWallpaperEffects
+            enabled={settings.wallpaperAuraEnabled || settings.wallpaperCinematicEnabled || settings.wallpaperParticlesEnabled}
+            aura={settings.wallpaperAuraEnabled}
+            cinematic={settings.wallpaperCinematicEnabled}
+            particles={settings.wallpaperParticlesEnabled}
+            particleStyle={settings.wallpaperParticleStyle}
+            qualityProfile={settings.qualityProfile}
+            reducedMotion={settings.reducedMotion}
+            suspended={suspended}
+            playing={snapshot.media.activeSession?.playbackStatus === "playing"}
+            adaptive={settings.adaptiveDesktopEnabled}
+            experienceMode={settings.desktopExperienceMode}
+            accentHex={activeTheme?.colors.accent ?? "#8b78ff"}
+            highlightHex={activeTheme?.colors.highlight ?? "#c9b8ff"}
           />
-        )
+        </>
       )}
 
-      <AtmosWallpaperEffects
-        enabled={settings.wallpaperAuraEnabled || settings.wallpaperCinematicEnabled || settings.wallpaperParticlesEnabled}
-        aura={settings.wallpaperAuraEnabled}
-        cinematic={settings.wallpaperCinematicEnabled}
-        particles={settings.wallpaperParticlesEnabled}
-        particleStyle={settings.wallpaperParticleStyle}
-        qualityProfile={settings.qualityProfile}
-        reducedMotion={settings.reducedMotion}
-        suspended={suspended}
-        playing={snapshot.media.activeSession?.playbackStatus === "playing"}
-        adaptive={settings.adaptiveDesktopEnabled}
-        experienceMode={settings.desktopExperienceMode}
-        accentHex={activeTheme?.colors.accent ?? "#8b78ff"}
-        highlightHex={activeTheme?.colors.highlight ?? "#c9b8ff"}
-      />
-
       {/* Widget layer itself is transparent to input; each widget opts into pointer input. */}
-      {settings.wallpaperShowWidgets && (
+      {showWidgetsLayer && (
         <div className="pointer-events-none absolute inset-0 z-20 p-8">
           {settings.wallpaperEditMode && (
             <div className="atmos-glass pointer-events-auto fixed top-5 left-6 z-40 flex flex-wrap items-center gap-3 rounded-xl px-3.5 py-2 text-[12px] text-white">
@@ -214,19 +235,27 @@ export function WallpaperView() {
             </div>
           )}
           <AnimatePresence>
-            {visibleWidgets.map((widget, idx) => (
-              <motion.div
+            {visibleWidgets.map((widget) => (
+              <ExpandableDesktopWidget
                 key={widget.id}
-                layout={!settings.reducedMotion}
-                initial={settings.reducedMotion ? false : { opacity: 0, scale: 0.94, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={settings.reducedMotion ? undefined : { opacity: 0, scale: 0.92, y: 8 }}
-                transition={{
-                  duration: settings.reducedMotion ? 0 : 0.42,
-                  delay: settings.reducedMotion ? 0 : idx * 0.04,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                onPointerDown={(e) => {
+                widget={widget}
+                expanded={expandedWidgetId === widget.id}
+                onToggleExpand={() =>
+                  setExpandedWidgetId((prev) => (prev === widget.id ? null : widget.id))
+                }
+                onCollapse={() => setExpandedWidgetId(null)}
+                media={snapshot.media}
+                pulse={pulse}
+                activeSceneId={scene.activeSceneId}
+                onSelectScene={(id) => void setScene(id)}
+                onControlMedia={(action) => void controlMedia(action)}
+                suspended={suspended}
+                reducedMotion={settings.reducedMotion}
+                motionPreset={settings.lyricsMotionPreset}
+                qualityProfile={settings.qualityProfile}
+                visualOverride={widgetOverrides[widget.id]}
+                editMode={settings.wallpaperEditMode}
+                onDragStart={(e) => {
                   if (!settings.wallpaperEditMode) return;
                   if ((e.target as HTMLElement).closest("button")) return;
                   const startX = e.clientX;
@@ -235,54 +264,26 @@ export function WallpaperView() {
                   const origY = widget.y;
                   const el = e.currentTarget;
                   const onMove = (mv: PointerEvent) => {
-                    const dx = ((mv.clientX - startX) / window.innerWidth) * 680;
-                    const dy = ((mv.clientY - startY) / window.innerHeight) * 480;
-                    el.style.left = `${Math.max(2, Math.min(72, ((origX + dx) / 680) * 100))}%`;
-                    el.style.top = `${Math.max(2, Math.min(78, ((origY + dy) / 480) * 100))}%`;
+                    const dx = mv.clientX - startX;
+                    const dy = mv.clientY - startY;
+                    el.style.left = `${Math.max(12, Math.min(window.innerWidth - 180, origX + dx))}px`;
+                    el.style.top = `${Math.max(12, Math.min(window.innerHeight - 80, origY + dy))}px`;
                   };
                   const onUp = (up: PointerEvent) => {
                     window.removeEventListener("pointermove", onMove);
                     window.removeEventListener("pointerup", onUp);
-                    const dx = ((up.clientX - startX) / window.innerWidth) * 680;
-                    const dy = ((up.clientY - startY) / window.innerHeight) * 480;
+                    const dx = up.clientX - startX;
+                    const dy = up.clientY - startY;
                     void saveWidget({
                       ...widget,
-                      x: Math.round(Math.max(12, Math.min(520, origX + dx))),
-                      y: Math.round(Math.max(12, Math.min(380, origY + dy))),
+                      x: Math.round(Math.max(12, Math.min(window.innerWidth - 180, origX + dx))),
+                      y: Math.round(Math.max(12, Math.min(window.innerHeight - 80, origY + dy))),
                     });
                   };
                   window.addEventListener("pointermove", onMove);
                   window.addEventListener("pointerup", onUp);
                 }}
-                style={{
-                  position: "absolute",
-                  left: `${Math.max(2, Math.min(82, (widget.x / 680) * 100))}%`,
-                  top: `${Math.max(2, Math.min(82, (widget.y / 480) * 100))}%`,
-                  width: `${widget.width}px`,
-                  maxWidth: "calc(100vw - 40px)",
-                  height: `${widget.height}px`,
-                }}
-                className={[
-                  settings.wallpaperEditMode
-                    ? "pointer-events-auto cursor-grab active:cursor-grabbing rounded-2xl ring-2 ring-[var(--atmos-accent)]"
-                    : "pointer-events-auto",
-                  settings.motionBlurEnabled && !settings.reducedMotion ? "atmos-motion-blur-ui-entry" : "",
-                ].filter(Boolean).join(" ")}
-              >
-                <WidgetRenderer
-                  qualityProfile={settings.qualityProfile}
-                  widget={widget}
-                  media={snapshot.media}
-                  pulse={pulse}
-                  activeSceneId={scene.activeSceneId}
-                  onSelectScene={(id) => void setScene(id)}
-                  onControlMedia={(action) => void controlMedia(action)}
-                  compact
-                  suspended={suspended}
-                  reducedMotion={settings.reducedMotion}
-                  motionPreset={settings.lyricsMotionPreset}
-                />
-              </motion.div>
+              />
             ))}
           </AnimatePresence>
         </div>
@@ -377,6 +378,12 @@ export function WallpaperView() {
             ? scene.extractedPalette[1]
             : activeTheme?.colors.highlight
         }
+        reducedMotion={settings.reducedMotion}
+        suspended={suspended}
+      />
+
+      <VolumeHud
+        enabled={settings.volumeHudEnabled ?? true}
         reducedMotion={settings.reducedMotion}
         suspended={suspended}
       />

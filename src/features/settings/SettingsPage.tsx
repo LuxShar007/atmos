@@ -223,6 +223,12 @@ export function SettingsPage({
             onChange={(launchOnStartup) => void onUpdateSettings({ launchOnStartup })}
           />
 
+          <ToggleSwitch
+            label="Windows Volume HUD"
+            checked={settings.volumeHudEnabled ?? true}
+            onChange={(volumeHudEnabled) => void onUpdateSettings({ volumeHudEnabled })}
+          />
+
           <SliderControl
             label="Companion Opacity"
             value={settings.companionTransparency}

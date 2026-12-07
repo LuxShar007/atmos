@@ -797,7 +797,7 @@ pub fn toggle_wallpaper_internal(
             .position(bounds.x as f64, bounds.y as f64)
             .inner_size(bounds.width as f64, bounds.height as f64)
             .decorations(false)
-            .transparent(false)
+            .transparent(true)
             .always_on_top(false)
             .skip_taskbar(true)
             .shadow(false)
@@ -847,6 +847,39 @@ pub fn toggle_wallpaper_internal(
 
     events::emit_snapshot(app, &state.snapshot());
     Ok(target_enabled)
+}
+
+#[tauri::command]
+pub fn get_system_volume() -> crate::platform::windows::windows_volume::SystemVolumeState {
+    #[cfg(windows)]
+    {
+        crate::platform::windows::windows_volume::read_system_volume()
+    }
+    #[cfg(not(windows))]
+    {
+        crate::platform::windows::windows_volume::SystemVolumeState::default()
+    }
+}
+
+#[tauri::command]
+pub fn set_system_volume(
+    app: AppHandle,
+    level_percent: Option<u8>,
+    muted: Option<bool>,
+) -> Result<crate::platform::windows::windows_volume::SystemVolumeState, String> {
+    #[cfg(windows)]
+    {
+        use tauri::Emitter;
+        let next =
+            crate::platform::windows::windows_volume::write_system_volume(level_percent, muted)?;
+        let _ = app.emit("atmos://volume-changed", next);
+        Ok(next)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (app, level_percent, muted);
+        Ok(crate::platform::windows::windows_volume::SystemVolumeState::default())
+    }
 }
 
 #[tauri::command]

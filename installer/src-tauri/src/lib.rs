@@ -259,9 +259,12 @@ fn pick_install_folder(current_dir: String) -> Option<String> {
              $dlg.Description = 'Choose Atmos installation folder'; \
              if ($env:ATMOS_CURRENT_DIR -and (Test-Path -LiteralPath $env:ATMOS_CURRENT_DIR)) { $dlg.SelectedPath = $env:ATMOS_CURRENT_DIR }; \
              if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }";
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let out = std::process::Command::new("powershell")
             .env("ATMOS_CURRENT_DIR", current_dir)
             .args(["-NoProfile", "-Command", script])
+            .creation_flags(CREATE_NO_WINDOW)
             .output()
             .ok()?;
         let chosen = String::from_utf8_lossy(&out.stdout).trim().to_string();
@@ -356,11 +359,14 @@ fn create_shortcut(lnk_path: &Path, target_exe: &Path, working_dir: &Path) -> Re
          $s.IconLocation = \"$($env:ATMOS_TARGET_EXE),0\"; \
          $s.Description = 'Atmos Desktop Experience Engine'; \
          $s.Save()";
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let out = std::process::Command::new("powershell")
         .env("ATMOS_LNK_PATH", lnk_path.as_os_str())
         .env("ATMOS_TARGET_EXE", target_exe.as_os_str())
         .env("ATMOS_WORK_DIR", working_dir.as_os_str())
         .args(["-NoProfile", "-Command", script])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("Shortcut command failed: {e}"))?;
     if !out.status.success() {

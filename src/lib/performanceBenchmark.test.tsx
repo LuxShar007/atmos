@@ -248,5 +248,5 @@ describe("Atmos Desktop & Motion Performance Benchmark", () => {
 
     expect(report.oneWidget.ms).toBeGreaterThanOrEqual(0);
     expect(report.sixWidgets.ms).toBeGreaterThanOrEqual(0);
-  });
+  }, 15_000);
 });

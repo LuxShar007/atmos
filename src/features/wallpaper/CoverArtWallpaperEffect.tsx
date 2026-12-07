@@ -28,6 +28,8 @@ interface CoverArtWallpaperEffectProps {
   aliveSpeed?: number;
   aliveCustomVideoUrl?: string;
   nativeMotionUrl?: string | null;
+  oilPaintIntensity?: number;
+  oilPaintScale?: number;
 }
 
 const VERT_SRC = `#version 300 es
@@ -52,7 +54,7 @@ uniform float u_crossfade;
 uniform float u_time;
 uniform float u_bass;
 uniform float u_mid;
-uniform int u_mode; // 0=fill, 1=moving-fill, 2=alive-motion, 3=crumpled-paper
+uniform int u_mode; // 0=fill, 1=moving-fill, 2=alive-motion, 3=crumpled-paper, 4=oil-paint
 uniform float u_motionBlur;
 uniform int u_blurSamples;
 uniform vec2 u_direction;
@@ -60,6 +62,8 @@ uniform float u_autoDirection;
 uniform vec3 u_tint;
 uniform float u_aliveIntensity;
 uniform float u_aliveSpeed;
+uniform float u_oilIntensity;
+uniform float u_oilScale;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -178,6 +182,66 @@ vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
     return clamp(lit * vig, 0.0, 1.0);
   }
 
+  if (u_mode == 4) {
+    // Structure-aligned Kuwahara + subtle impasto relief oil painting
+    float gx = luma(texture(u_tex, clamp(coverUv + vec2(px.x * 2.0, 0.0), 0.002, 0.998)).rgb)
+             - luma(texture(u_tex, clamp(coverUv - vec2(px.x * 2.0, 0.0), 0.002, 0.998)).rgb);
+    float gy = luma(texture(u_tex, clamp(coverUv + vec2(0.0, px.y * 2.0), 0.002, 0.998)).rgb)
+             - luma(texture(u_tex, clamp(coverUv - vec2(0.0, px.y * 2.0), 0.002, 0.998)).rgb);
+    float swirl = (noise(coverUv * 7.5) - 0.5) * 0.9;
+    float theta = atan(gy, gx) + 1.5707963 + swirl * 0.55;
+    float ct = cos(theta);
+    float st = sin(theta);
+    mat2 rot = mat2(ct, -st, st, ct);
+
+    vec3 m[4];
+    vec3 s[4];
+    for (int q = 0; q < 4; q++) {
+      m[q] = vec3(0.0);
+      s[q] = vec3(0.0);
+    }
+    vec2 stepUv = px * (2.2 * clamp(u_oilScale, 0.5, 2.0));
+    float counts = 0.0;
+    for (int j = 0; j <= 2; j++) {
+      for (int i = 0; i <= 2; i++) {
+        if (i == 0 && j == 0) continue;
+        vec2 baseOff = vec2(float(i) * 1.25, float(j) * 0.62) * stepUv;
+        vec2 o0 = rot * baseOff;
+        vec2 o1 = rot * vec2(-baseOff.x, baseOff.y);
+        vec2 o2 = rot * vec2(-baseOff.x, -baseOff.y);
+        vec2 o3 = rot * vec2(baseOff.x, -baseOff.y);
+
+        vec3 c0 = texture(u_tex, clamp(coverUv + o0, 0.002, 0.998)).rgb;
+        vec3 c1 = texture(u_tex, clamp(coverUv + o1, 0.002, 0.998)).rgb;
+        vec3 c2 = texture(u_tex, clamp(coverUv + o2, 0.002, 0.998)).rgb;
+        vec3 c3 = texture(u_tex, clamp(coverUv + o3, 0.002, 0.998)).rgb;
+
+        m[0] += c0; s[0] += c0 * c0;
+        m[1] += c1; s[1] += c1 * c1;
+        m[2] += c2; s[2] += c2 * c2;
+        m[3] += c3; s[3] += c3 * c3;
+        counts += 1.0;
+      }
+    }
+
+    float minVar = 1e6;
+    vec3 orig = texture(u_tex, clamp(coverUv, 0.002, 0.998)).rgb;
+    vec3 paintCol = orig;
+    for (int q = 0; q < 4; q++) {
+      vec3 mean = m[q] / counts;
+      vec3 varVec = abs(s[q] / counts - mean * mean);
+      float variance = varVec.r + varVec.g + varVec.b;
+      if (variance < minVar) {
+        minVar = variance;
+        paintCol = mean;
+      }
+    }
+    float ridge = clamp((luma(paintCol) - luma(orig)) * 2.2, -0.06, 0.08);
+    vec3 canvasGrain = vec3((noise(v_uv * u_res * 0.28) - 0.5) * 0.025);
+    vec3 oilResult = clamp(paintCol + ridge + canvasGrain, 0.0, 1.0);
+    return mix(orig, oilResult, clamp(u_oilIntensity, 0.1, 1.0));
+  }
+
   // Crumpled paper remains available, applied across the full-bleed image.
   float crease1 = noise(v_uv * vec2(7.0, 5.0));
   float crease2 = noise(v_uv * vec2(15.0, 13.0) + 4.2);
@@ -223,6 +287,8 @@ function modeToInt(mode: WallpaperCoverStyle, staticOverride: boolean): number {
       return 2;
     case "crumpled-paper":
       return 3;
+    case "oil-paint":
+      return 4;
     default:
       return 0;
   }
@@ -244,6 +310,8 @@ export function CoverArtWallpaperEffect({
   aliveSpeed = 0.85,
   aliveCustomVideoUrl = "",
   nativeMotionUrl = null,
+  oilPaintIntensity = 0.78,
+  oilPaintScale = 1.0,
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -332,6 +400,8 @@ export function CoverArtWallpaperEffect({
     tintRgb,
     aliveIntensity,
     aliveSpeed,
+    oilPaintIntensity,
+    oilPaintScale,
     staticOverride: isAliveMode && aliveResolution.backend === "static",
   });
 
@@ -348,6 +418,8 @@ export function CoverArtWallpaperEffect({
       tintRgb,
       aliveIntensity,
       aliveSpeed,
+      oilPaintIntensity,
+      oilPaintScale,
       staticOverride: isAliveMode && aliveResolution.backend === "static",
     };
   }, [
@@ -362,6 +434,8 @@ export function CoverArtWallpaperEffect({
     tintRgb,
     aliveIntensity,
     aliveSpeed,
+    oilPaintIntensity,
+    oilPaintScale,
     isAliveMode,
     aliveResolution.backend,
   ]);
@@ -573,6 +647,8 @@ export function CoverArtWallpaperEffect({
     const uTint = gl.getUniformLocation(program, "u_tint");
     const uAliveIntensity = gl.getUniformLocation(program, "u_aliveIntensity");
     const uAliveSpeed = gl.getUniformLocation(program, "u_aliveSpeed");
+    const uOilIntensity = gl.getUniformLocation(program, "u_oilIntensity");
+    const uOilScale = gl.getUniformLocation(program, "u_oilScale");
 
     const startMs = performance.now();
     let smoothBass = 0;
@@ -654,6 +730,8 @@ export function CoverArtWallpaperEffect({
         gl.uniform3f(uTint, cfg.tintRgb[0], cfg.tintRgb[1], cfg.tintRgb[2]);
         gl.uniform1f(uAliveIntensity, cfg.aliveIntensity);
         gl.uniform1f(uAliveSpeed, cfg.aliveSpeed);
+        gl.uniform1f(uOilIntensity, cfg.oilPaintIntensity);
+        gl.uniform1f(uOilScale, cfg.oilPaintScale);
 
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }

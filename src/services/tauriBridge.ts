@@ -21,6 +21,7 @@ import type {
   WidgetConfig,
   WindowVisibilityPayload,
   SystemMetrics,
+  SystemVolumeState,
 } from "@/types/contracts";
 
 export const ATMOS_EVENTS = {
@@ -196,6 +197,30 @@ export async function refreshAudioDevices(): Promise<PulseState> {
 export async function getSystemMetrics(): Promise<SystemMetrics | null> {
   if (!isDesktopRuntime()) return null;
   return invoke<SystemMetrics>("get_system_metrics");
+}
+
+export async function getSystemVolume(): Promise<SystemVolumeState> {
+  if (!isDesktopRuntime()) {
+    return { levelPercent: 50, muted: false, available: false };
+  }
+  return invoke<SystemVolumeState>("get_system_volume");
+}
+
+export async function setSystemVolume(
+  levelPercent?: number,
+  muted?: boolean,
+): Promise<SystemVolumeState> {
+  if (!isDesktopRuntime()) {
+    return {
+      levelPercent: typeof levelPercent === "number" ? levelPercent : 50,
+      muted: typeof muted === "boolean" ? muted : false,
+      available: false,
+    };
+  }
+  return invoke<SystemVolumeState>("set_system_volume", {
+    levelPercent: typeof levelPercent === "number" ? Math.max(0, Math.min(100, Math.round(levelPercent))) : null,
+    muted: typeof muted === "boolean" ? muted : null,
+  });
 }
 
 export async function saveWidgetConfig(widget: WidgetConfig): Promise<WidgetConfig[]> {

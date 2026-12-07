@@ -112,6 +112,9 @@ pub fn run() {
             #[cfg(windows)]
             crate::platform::windows::hotkeys::start_global_hotkeys(app.handle().clone());
 
+            #[cfg(windows)]
+            crate::platform::windows::windows_volume::start_volume_watcher(app.handle().clone());
+
             if restore_wallpaper {
                 let state_ref = app.state::<AppState>();
                 let _ = commands::toggle_wallpaper_internal(app.handle(), &state_ref, Some(true));
@@ -269,6 +272,8 @@ pub fn run() {
             commands::activate_peach_license,
             commands::deactivate_peach_device,
             commands::revalidate_peach_license,
+            commands::get_system_volume,
+            commands::set_system_volume,
         ]);
 
     let app = builder

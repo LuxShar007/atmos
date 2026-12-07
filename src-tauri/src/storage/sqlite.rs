@@ -246,6 +246,20 @@ pub struct AppSettings {
     pub launch_on_startup: bool,
     #[serde(default)]
     pub wallpaper_edit_mode: bool,
+    #[serde(default = "default_ambient_effect_enabled")]
+    pub volume_hud_enabled: bool,
+    #[serde(default = "default_oil_paint_intensity")]
+    pub oil_paint_intensity: f64,
+    #[serde(default = "default_oil_paint_scale")]
+    pub oil_paint_scale: f64,
+}
+
+fn default_oil_paint_intensity() -> f64 {
+    0.78
+}
+
+fn default_oil_paint_scale() -> f64 {
+    1.0
 }
 
 impl Default for AppSettings {
@@ -300,6 +314,9 @@ impl Default for AppSettings {
             wallpaper_youtube_video_url: String::new(),
             launch_on_startup: false,
             wallpaper_edit_mode: false,
+            volume_hud_enabled: true,
+            oil_paint_intensity: 0.78,
+            oil_paint_scale: 1.0,
         }
     }
 }
@@ -356,6 +373,9 @@ pub struct AppSettingsPatch {
     pub wallpaper_youtube_video_url: Option<String>,
     pub launch_on_startup: Option<bool>,
     pub wallpaper_edit_mode: Option<bool>,
+    pub volume_hud_enabled: Option<bool>,
+    pub oil_paint_intensity: Option<f64>,
+    pub oil_paint_scale: Option<f64>,
 }
 
 pub fn default_modes() -> Vec<PersonalModePreset> {
@@ -872,7 +892,7 @@ impl SqliteStore {
 fn normalize_settings(settings: &mut AppSettings) {
     settings.target_fps = settings.target_fps.clamp(24, 240);
     settings.companion_transparency = settings.companion_transparency.clamp(0.2, 1.0);
-    if settings.wallpaper_cover_style == "oil-paint" {
+    if settings.wallpaper_cover_style.trim().is_empty() {
         settings.wallpaper_cover_style = "default-cover".into();
     }
     if !matches!(
@@ -953,7 +973,7 @@ mod tests {
     #[test]
     fn migrates_retired_oil_paint_setting_to_full_bleed_fill() {
         let settings = merge_settings_json(r#"{"wallpaperCoverStyle":"oil-paint"}"#);
-        assert_eq!(settings.wallpaper_cover_style, "default-cover");
+        assert_eq!(settings.wallpaper_cover_style, "oil-paint");
     }
 
     #[test]

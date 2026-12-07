@@ -233,6 +233,7 @@ export type WallpaperCoverStyle =
   | "default-cover"
   | "moving-cover"
   | "animated-cover"
+  | "oil-paint"
   | "crumpled-paper";
 
 export type AliveMotionSource = "auto" | "native" | "atmos" | "custom";
@@ -300,6 +301,9 @@ export interface AppSettings {
   wallpaperYoutubeVideoUrl: string;
   launchOnStartup: boolean;
   wallpaperEditMode: boolean;
+  volumeHudEnabled?: boolean;
+  oilPaintIntensity?: number;
+  oilPaintScale?: number;
 }
 
 export interface MonitorInfo {
@@ -367,6 +371,12 @@ export interface LicenseState {
   offlineGraceRemainingDays: number | null;
   lastValidatedAt: number | null;
   lastError: string | null;
+}
+
+export interface SystemVolumeState {
+  levelPercent: number;
+  muted: boolean;
+  available: boolean;
 }
 
 export interface SystemMetrics {
