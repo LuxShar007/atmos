@@ -4,7 +4,6 @@ import {
   Battery,
   BatteryCharging,
   Calendar,
-  Clock,
   CloudSun,
   Cpu,
   Disc3,
@@ -157,9 +156,54 @@ function CompactWidgetModule({
       break;
     }
     case "ambient-clock": {
-      icon = <Clock className="h-3.5 w-3.5 text-[#B8A9FF]" />;
-      primaryText = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      secondaryText = now.toLocaleDateString([], { weekday: "short", day: "numeric" });
+      const hrs = (now.getHours() % 12) + now.getMinutes() / 60;
+      const mins = now.getMinutes();
+      icon = (
+        <svg viewBox="0 0 28 28" className="h-5 w-5" aria-hidden="true">
+          <circle
+            cx="14"
+            cy="14"
+            r="12"
+            fill="rgba(125,211,252,0.14)"
+            stroke="rgba(186,230,253,0.45)"
+            strokeWidth="1.2"
+          />
+          {!reducedMotion && !suspended && (
+            <circle
+              cx="14"
+              cy="14"
+              r="9"
+              fill="none"
+              stroke="rgba(196,181,253,0.45)"
+              strokeWidth="0.9"
+              className="atmos-water-ripple-ring"
+            />
+          )}
+          <line
+            x1="14"
+            y1="14"
+            x2="14"
+            y2="8"
+            stroke="#FFFFFF"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            transform={`rotate(${hrs * 30} 14 14)`}
+          />
+          <line
+            x1="14"
+            y1="14"
+            x2="14"
+            y2="5.5"
+            stroke="#B8A9FF"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            transform={`rotate(${mins * 6} 14 14)`}
+          />
+          <circle cx="14" cy="14" r="1.4" fill="#7DD3FC" />
+        </svg>
+      );
+      primaryText = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+      secondaryText = "Ripple Analog";
       break;
     }
     case "weather": {

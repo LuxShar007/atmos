@@ -122,7 +122,7 @@ export const WidgetRenderer = memo(function WidgetRenderer({
       )}
       {widget.kind === "ambient-clock" && (
         <AmbientClockContent
-          styleMode={widget.customText ?? "24h"}
+          styleMode={widget.customText ?? "analog"}
           reducedMotion={reducedMotion}
           suspended={suspended}
         />
@@ -529,16 +529,95 @@ function AmbientClockContent({
     const seconds = now.getSeconds();
     const minutes = now.getMinutes() + seconds / 60;
     const hours = (hour % 12) + minutes / 60;
+    const animateRipples = !reducedMotion && !suspended;
     return (
-      <div className="flex h-full items-center justify-center gap-4">
-        <div className="relative aspect-square h-[min(100%,110px)] rounded-full border border-white/20 bg-[radial-gradient(circle_at_35%_25%,rgba(255,255,255,.15),rgba(255,255,255,.025)_65%)] shadow-[inset_0_0_28px_rgba(255,255,255,.05),0_12px_28px_rgba(0,0,0,.22)]">
-          {Array.from({ length: 12 }, (_, index) => <span key={index} className="absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-white/55" style={{ transform: "rotate(" + (index * 30) + "deg) translateY(-45px)" }} />)}
-          <span className="absolute left-1/2 top-1/2 h-[27px] w-[3px] -translate-x-1/2 -translate-y-full origin-bottom rounded-full bg-white" style={{ transform: "translate(-50%, -100%) rotate(" + (hours * 30) + "deg)" }} />
-          <span className="absolute left-1/2 top-1/2 h-[38px] w-[2px] -translate-x-1/2 -translate-y-full origin-bottom rounded-full bg-[var(--atmos-highlight)]" style={{ transform: "translate(-50%, -100%) rotate(" + (minutes * 6) + "deg)" }} />
-          <span className="absolute left-1/2 top-1/2 h-[41px] w-px -translate-x-1/2 -translate-y-full origin-bottom bg-white/40" style={{ transform: "translate(-50%, -100%) rotate(" + (seconds * 6) + "deg)" }} />
-          <span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,.55)]" />
+      <div className="flex h-full flex-col items-center justify-center gap-1.5">
+        <div
+          aria-label="Water-rippling analog clock"
+          className="relative aspect-square h-[min(86%,116px)] rounded-full border border-white/25 bg-[radial-gradient(circle_at_32%_24%,rgba(125,211,252,0.22),rgba(165,107,255,0.12)_48%,rgba(8,10,18,0.55)_100%)] shadow-[inset_0_1px_14px_rgba(186,230,253,0.24),inset_0_-10px_22px_rgba(10,12,24,0.45),0_12px_30px_rgba(0,0,0,0.35)] overflow-hidden"
+        >
+          {/* Liquid caustic shimmer */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-1 rounded-full bg-[conic-gradient(from_0deg,rgba(56,189,248,0.16),transparent_32%,rgba(184,169,255,0.22)_58%,transparent_88%,rgba(56,189,248,0.16))] blur-[5px] ${
+              animateRipples ? "atmos-water-caustic-spin" : ""
+            }`}
+          />
+          {/* Expanding concentric water ripples */}
+          <svg viewBox="0 0 120 120" className="pointer-events-none absolute inset-0 h-full w-full">
+            {[0, 1.2, 2.4].map((delay, idx) => (
+              <circle
+                key={idx}
+                cx="60"
+                cy="60"
+                r="48"
+                fill="none"
+                stroke={idx % 2 === 0 ? "rgba(186,230,253,0.48)" : "rgba(196,181,253,0.42)"}
+                strokeWidth="1.2"
+                className={animateRipples ? "atmos-water-ripple-ring" : "opacity-25"}
+                style={animateRipples ? { animationDelay: `${delay}s` } : undefined}
+              />
+            ))}
+            {/* 12 dial markers */}
+            {Array.from({ length: 12 }, (_, index) => {
+              const angle = (index * 30 * Math.PI) / 180;
+              const isCardinal = index % 3 === 0;
+              const r1 = isCardinal ? 45 : 48;
+              const r2 = 52;
+              return (
+                <line
+                  key={index}
+                  x1={60 + Math.sin(angle) * r1}
+                  y1={60 - Math.cos(angle) * r1}
+                  x2={60 + Math.sin(angle) * r2}
+                  y2={60 - Math.cos(angle) * r2}
+                  stroke={isCardinal ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.38)"}
+                  strokeWidth={isCardinal ? "1.8" : "1.1"}
+                  strokeLinecap="round"
+                />
+              );
+            })}
+            {/* Hour hand */}
+            <line
+              x1="60"
+              y1="64"
+              x2="60"
+              y2="34"
+              stroke="#FFFFFF"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              transform={`rotate(${hours * 30} 60 60)`}
+            />
+            {/* Minute hand */}
+            <line
+              x1="60"
+              y1="65"
+              x2="60"
+              y2="22"
+              stroke="#D6CCFF"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              transform={`rotate(${minutes * 6} 60 60)`}
+            />
+            {/* Second hand */}
+            <line
+              x1="60"
+              y1="69"
+              x2="60"
+              y2="16"
+              stroke="#7DD3FC"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+              transform={`rotate(${seconds * 6} 60 60)`}
+            />
+            {/* Center water-drop jewel */}
+            <circle cx="60" cy="60" r="3.6" fill="#FFFFFF" />
+            <circle cx="60" cy="60" r="1.6" fill="#7DD3FC" />
+          </svg>
         </div>
-        <div className="min-w-0"><div className="font-mono text-[20px] tabular-nums text-white">{time}</div><div className="text-[10px] text-white/55">{dateText}</div></div>
+        <div className="text-[10px] font-medium tracking-[0.14em] uppercase text-white/65">
+          {dateText}
+        </div>
       </div>
     );
   }

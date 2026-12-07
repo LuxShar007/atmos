@@ -117,10 +117,20 @@ export function WallpaperView() {
     const rafId = window.requestAnimationFrame(syncRects);
     const settleId = window.setTimeout(syncRects, 280);
     window.addEventListener("resize", syncRects);
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncRects) : null;
+    if (resizeObserver) {
+      document
+        .querySelectorAll<HTMLElement>(
+          '[data-testid="desktop-control-dock"], [data-widget-interactive="true"]',
+        )
+        .forEach((el) => resizeObserver.observe(el));
+    }
     return () => {
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(settleId);
       window.removeEventListener("resize", syncRects);
+      resizeObserver?.disconnect();
     };
   }, [
     dockVisible,

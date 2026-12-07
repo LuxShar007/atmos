@@ -296,7 +296,9 @@ impl AppState {
         if let Some(preset) = patch.lyrics_motion_preset {
             let valid = matches!(
                 preset.as_str(),
-                "fluid-focus"
+                "kinetic-typography"
+                    | "reference-b-experience"
+                    | "fluid-focus"
                     | "karaoke-glide"
                     | "spring-wave"
                     | "pulse-kinetic"

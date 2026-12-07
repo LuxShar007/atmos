@@ -95,9 +95,7 @@ export function LyricsPage({
     deleteCurrentLyrics,
   } = useLyricsEngine(media);
 
-  const [motionPreset, setMotionPreset] = useState<LyricsMotionPreset>(
-    settings.lyricsMotionPreset ?? "fluid-focus",
-  );
+  const motionPreset: LyricsMotionPreset = settings.lyricsMotionPreset ?? "fluid-focus";
   const [blurDepth, setBlurDepth] = useState(true);
   const [wordSweep, setWordSweep] = useState(true);
   const [beatReactive, setBeatReactive] = useState(true);
@@ -145,7 +143,6 @@ export function LyricsPage({
   const [editorStatus, setEditorStatus] = useState<string | null>(null);
 
   const handleSelectPreset = (preset: LyricsMotionPreset) => {
-    setMotionPreset(preset);
     void onUpdateSettings({ lyricsMotionPreset: preset });
   };
 

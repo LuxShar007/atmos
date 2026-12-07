@@ -117,14 +117,22 @@ pub fn set_companion_click_through(window: &WebviewWindow, enabled: bool) {
 
 /// Pins the Desktop Wallpaper Stage cleanly to the bottom of the application Z-order with click-through & toolwindow flags.
 pub fn pin_to_desktop_bottom(window: &WebviewWindow) {
-    let _ = window.set_ignore_cursor_events(true);
+    let should_pass_through = !WALLPAPER_EDIT_MODE.load(Ordering::SeqCst)
+        && WALLPAPER_CLICK_THROUGH_ACTIVE.load(Ordering::SeqCst);
+    let _ = window.set_ignore_cursor_events(should_pass_through);
     if let Ok(hwnd) = window.hwnd() {
         let native = HWND(hwnd.0);
         unsafe {
             let ex_style = GetWindowLongPtrW(native, GWL_EXSTYLE);
-            let desired = (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TRANSPARENT.0) as isize;
-            if (ex_style & desired) != desired {
-                SetWindowLongPtrW(native, GWL_EXSTYLE, ex_style | desired);
+            let trans = WS_EX_TRANSPARENT.0 as isize;
+            let base = (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
+            let desired = if should_pass_through {
+                ex_style | base | trans
+            } else {
+                (ex_style | base) & !trans
+            };
+            if ex_style != desired {
+                SetWindowLongPtrW(native, GWL_EXSTYLE, desired);
             }
         }
     }
