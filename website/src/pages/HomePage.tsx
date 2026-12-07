@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, Check, Download, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { AtmosMark } from "@/components/AtmosMark";
 import {
   INSTALLER_FILENAME,
   STUDIO_NAME,
@@ -97,8 +98,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto max-w-4xl text-center"
         >
-          <p className="text-xs font-medium tracking-[0.26em] text-[#B8A9FF] uppercase">
-            Atmos · {STUDIO_NAME} · Windows x64 · v{release.version}
+          <p className="inline-flex items-center justify-center gap-2 text-xs font-medium tracking-[0.26em] text-[#B8A9FF] uppercase">
+            <AtmosMark className="h-3.5 w-3.5 shrink-0" />
+            <span>Atmos · {STUDIO_NAME} · Windows x64 · v{release.version}</span>
           </p>
           <h1 className="mt-5 text-5xl font-semibold tracking-[-0.035em] text-white sm:text-7xl">
             Your desktop. Your atmosphere.
@@ -537,8 +539,15 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           </div>
           <div className="flex flex-wrap gap-2.5 text-xs font-medium">
             <a
+              href="/atmos-icon.svg"
+              download="atmos-ribbon.svg"
+              className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2 text-white/85 transition hover:bg-white/[0.08]"
+            >
+              Atmos Logo (SVG)
+            </a>
+            <a
               href="/atmos-icon.png"
-              download="atmos-logo.png"
+              download="atmos-ribbon.png"
               className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2 text-white/85 transition hover:bg-white/[0.08]"
             >
               Atmos Logo (PNG)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { AtmosMark } from "@/components/AtmosMark";
 
 interface AtmosIntroOverlayProps {
   reducedMotion: boolean;
@@ -127,7 +128,7 @@ export function AtmosIntroOverlay({ reducedMotion }: AtmosIntroOverlayProps) {
               ))}
             </motion.svg>
 
-            {/* Phase 2: Smooth Morph into Apple SF Pro / Sans Serif Pro Wordmark */}
+            {/* Phase 2: Smooth Morph into Atmos Mark + Wordmark */}
             <motion.div
               initial={{ opacity: 0, scale: 1.08, letterSpacing: "0.18em", filter: "blur(12px)" }}
               animate={
@@ -136,10 +137,11 @@ export function AtmosIntroOverlay({ reducedMotion }: AtmosIntroOverlayProps) {
                   : { opacity: 0, scale: 1.08, letterSpacing: "0.18em", filter: "blur(12px)" }
               }
               transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              className="text-[48px] font-semibold text-white drop-shadow-[0_0_28px_rgba(var(--atmos-accent-rgb),0.45)]"
+              className="flex items-center gap-3.5 text-[48px] font-semibold text-white"
               style={{ fontFamily: "var(--atmos-font-sans)" }}
             >
-              Atmos
+              <AtmosMark className="h-10 w-10 shrink-0" />
+              <span>Atmos</span>
             </motion.div>
           </div>
         </motion.div>

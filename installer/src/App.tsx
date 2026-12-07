@@ -8,11 +8,11 @@ import {
   Minus,
   Play,
   ShieldCheck,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { AtmosMark } from "@/components/AtmosMark";
 import { InstallerIntro } from "@/components/InstallerIntro";
 
 interface SetupDefaults {
@@ -175,7 +175,7 @@ export function App() {
           {isUninstall ? (
             <Trash2 className="h-3.5 w-3.5 text-rose-300" />
           ) : (
-            <Sparkles className="h-3.5 w-3.5 text-[#B8A9FF]" />
+            <AtmosMark className="h-3.5 w-3.5 shrink-0" />
           )}
           <span className="tracking-[0.14em]">
             {isUninstall ? "ATMOS UNINSTALL" : "ATMOS SETUP"}

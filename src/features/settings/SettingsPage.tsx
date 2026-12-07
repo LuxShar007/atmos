@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AtmosMark } from "@/components/AtmosMark";
 import { GlassSurface } from "@/components/GlassSurface";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -236,8 +237,9 @@ export function SettingsPage({
         </GlassSurface>
 
         <GlassSurface className="lg:col-span-6 space-y-3 p-5">
-          <div className="mb-1 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
-            System
+          <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+            <AtmosMark className="h-4 w-4 shrink-0" />
+            <span>Atmos · System</span>
           </div>
 
           <SettingRow label="Publisher" value="A5mos Studio" />

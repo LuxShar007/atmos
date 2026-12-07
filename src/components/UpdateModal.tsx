@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { AlertCircle, Download, RefreshCw, Sparkles, X } from "lucide-react";
+import { AlertCircle, Download, RefreshCw, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { AtmosMark } from "@/components/AtmosMark";
 import { updaterService, useUpdaterState } from "@/services/updaterService";
 
 function formatMb(bytes: number): string {
@@ -56,8 +57,8 @@ export function UpdateModal() {
 
             <div className="relative flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[var(--atmos-accent)]/15 text-[var(--atmos-highlight)]">
-                  <Sparkles className="h-4 w-4" />
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#14141A]">
+                  <AtmosMark className="h-4 w-4 shrink-0" />
                 </div>
                 <div>
                   <h2 id="atmos-update-dialog-title" className="text-[15px] font-semibold text-white">

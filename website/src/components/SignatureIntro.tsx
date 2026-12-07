@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { AtmosMark } from "@/components/AtmosMark";
 
 const SIGNATURE_STROKES: ReadonlyArray<{
   id: string;
@@ -105,9 +106,10 @@ export function SignatureIntro() {
                 filter: phase === "morph" ? "blur(0px)" : "blur(10px)",
               }}
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-              className="text-center text-4xl font-semibold tracking-[0.28em] text-white"
+              className="flex items-center justify-center gap-3.5 text-center text-4xl font-semibold tracking-[0.28em] text-white"
             >
-              ATMOS
+              <AtmosMark className="h-9 w-9 shrink-0" />
+              <span>ATMOS</span>
             </motion.div>
           </div>
         </motion.div>

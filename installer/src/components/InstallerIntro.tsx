@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { AtmosMark } from "@/components/AtmosMark";
 
 const SIGNATURE_STROKES: ReadonlyArray<{
   id: string;
@@ -112,9 +113,10 @@ export function InstallerIntro({ onComplete }: InstallerIntroProps) {
                 filter: phase === "morph" ? "blur(0px)" : "blur(8px)",
               }}
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              className="text-center text-3xl font-semibold tracking-[0.28em] text-white"
+              className="flex items-center justify-center gap-3 text-center text-3xl font-semibold tracking-[0.28em] text-white"
             >
-              ATMOS
+              <AtmosMark className="h-8 w-8 shrink-0" />
+              <span>ATMOS</span>
             </motion.div>
           </div>
           <p className="mt-4 text-[11px] tracking-[0.18em] text-white/40 uppercase">Setup</p>

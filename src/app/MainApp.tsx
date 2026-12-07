@@ -19,6 +19,7 @@ import {
 import { MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
+import { AtmosMark } from "@/components/AtmosMark";
 import { UpdateModal } from "@/components/UpdateModal";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { HomePage } from "@/features/home/HomePage";
@@ -214,7 +215,7 @@ export function MainApp() {
         }}
       >
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[var(--atmos-highlight)] shadow-[0_0_8px_rgba(var(--atmos-accent-rgb),0.8)]" />
+          <AtmosMark className="h-3.5 w-3.5 shrink-0" />
           <span className="text-[12px] font-medium tracking-tight text-white/85">Atmos</span>
         </div>
         <div className="flex items-center gap-1">
@@ -265,8 +266,8 @@ export function MainApp() {
         <div className="space-y-5">
           <div className="flex items-center justify-center lg:justify-between gap-2 lg:px-2">
             <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[radial-gradient(circle_at_35%_30%,rgba(184,169,255,0.38),rgba(124,92,255,0.14))] shadow-[var(--atmos-shadow-glow)]">
-                <span className="h-2 w-2 rounded-full bg-white shadow-[0_0_10px_rgba(184,169,255,0.9)]" />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#111116]">
+                <AtmosMark className="h-4 w-4 shrink-0" />
               </div>
               <span className="hidden lg:inline text-[15px] font-semibold tracking-tight text-white">Atmos</span>
             </div>

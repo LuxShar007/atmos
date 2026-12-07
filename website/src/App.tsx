@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Analytics } from "@vercel/analytics/react";
+import { AtmosMark } from "@/components/AtmosMark";
 import { SignatureIntro } from "@/components/SignatureIntro";
 import {
   CHANGELOG,
@@ -127,7 +128,7 @@ export function App() {
                 aria-current={route === "home" ? "page" : undefined}
                 className="flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
               >
-                <img src="/atmos-icon.png" alt="Atmos" className="h-7 w-7 rounded-lg" />
+                <AtmosMark className="h-6 w-6 shrink-0" />
                 <span className="text-sm font-semibold tracking-[0.16em] text-white">ATMOS</span>
               </button>
 
@@ -247,7 +248,10 @@ export function App() {
 
         <footer className="border-t border-white/8 py-8">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-white/55 sm:flex-row sm:px-6">
-            <span>Atmos · {STUDIO_NAME}</span>
+            <span className="inline-flex items-center gap-2">
+              <AtmosMark className="h-4 w-4 shrink-0" />
+              <span>Atmos · {STUDIO_NAME}</span>
+            </span>
             <div className="flex flex-wrap items-center gap-5">
               <button type="button" onClick={() => navigate("download")} className="hover:text-white">
                 Releases &amp; Checksums
