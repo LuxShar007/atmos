@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
   Battery,
@@ -55,7 +55,7 @@ interface WidgetRendererProps {
   visualOverride?: WidgetVisualOverride;
 }
 
-export function WidgetRenderer({
+export const WidgetRenderer = memo(function WidgetRenderer({
   widget,
   media,
   pulse,
@@ -70,43 +70,40 @@ export function WidgetRenderer({
   visualOverride,
 }: WidgetRendererProps) {
   const accentBorder = widget.useThemeAccent
-    ? "border-[rgba(var(--atmos-accent-rgb),0.45)]"
-    : "border-white/[0.16]";
-  const tintAlpha = Math.max(0.06, Math.min(0.68, (widget.opacity - 0.18) * 0.62));
+    ? "border-[rgba(157,123,255,0.42)]"
+    : "border-white/[0.11]";
+  const tintAlpha = Math.max(0.72, Math.min(0.96, 0.68 + widget.opacity * 0.28));
   const customAccent = visualOverride?.accentColor ?? null;
   const resolvedBlurPx =
     qualityProfile === "power-saver"
       ? 0
       : typeof visualOverride?.blurPx === "number"
-        ? visualOverride.blurPx
+        ? Math.min(10, visualOverride.blurPx)
         : qualityProfile === "high-performance"
-          ? 10
-          : 6;
+          ? 8
+          : 4;
   const backdropStyle =
     resolvedBlurPx > 0
-      ? `blur(${resolvedBlurPx}px) saturate(${qualityProfile === "high-performance" ? 142 : 126}%)`
+      ? `blur(${resolvedBlurPx}px) saturate(118%)`
       : undefined;
 
   return (
     <div
       style={{
-        background:
-          resolvedBlurPx === 0
-            ? `linear-gradient(145deg, rgba(20, 21, 30, ${Math.min(0.92, tintAlpha + 0.42).toFixed(3)}) 0%, rgba(11, 12, 18, ${Math.min(0.96, tintAlpha + 0.52).toFixed(3)}) 100%)`
-            : `linear-gradient(140deg, rgba(255, 255, 255, ${(tintAlpha * 0.28 + 0.04).toFixed(3)}) 0%, rgba(14, 15, 24, ${tintAlpha.toFixed(3)}) 100%)`,
+        background: `linear-gradient(155deg, rgba(16, 18, 26, ${tintAlpha.toFixed(3)}) 0%, rgba(10, 11, 16, ${Math.min(0.98, tintAlpha + 0.04).toFixed(3)}) 100%)`,
         backdropFilter: backdropStyle,
         WebkitBackdropFilter: backdropStyle,
         borderColor: customAccent ?? undefined,
       }}
       className={cn(
-        "pointer-events-auto relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_18px_42px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_0_0_1px_rgba(255,255,255,0.04)]",
+        "pointer-events-auto relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border p-3.5 shadow-[0_22px_52px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.12)]",
         accentBorder,
       )}
     >
-      {/* Subtle top specular sheen */}
+      {/* Subtle silver hairline sheen */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
       />
       {widget.kind === "now-playing" && (
         <NowPlayingContent
@@ -162,6 +159,7 @@ export function WidgetRenderer({
         <AudioWaveformContent
           pulse={pulse}
           suspended={suspended}
+          reducedMotion={reducedMotion}
           styleMode={widget.customText ?? "bars"}
           qualityProfile={qualityProfile}
           sensitivity={visualOverride?.spectrumSensitivity ?? 1}
@@ -200,7 +198,7 @@ export function WidgetRenderer({
       )}
     </div>
   );
-}
+});
 
 function NowPlayingContent({
   media,
@@ -939,12 +937,14 @@ const EMPTY_SPECTRUM: SpectrumState = {
 function AudioWaveformContent({
   pulse,
   suspended = false,
+  reducedMotion = false,
   styleMode,
   qualityProfile = "balanced",
   sensitivity = 1,
 }: {
   pulse: PulseState;
   suspended?: boolean;
+  reducedMotion?: boolean;
   styleMode: string;
   qualityProfile?: QualityProfile;
   sensitivity?: number;
@@ -1010,7 +1010,11 @@ function AudioWaveformContent({
           <span
             className={cn(
               "h-1.5 w-1.5 rounded-full",
-              active ? "animate-pulse bg-emerald-400" : "bg-white/25",
+              active && !suspended && !reducedMotion
+                ? "animate-pulse bg-emerald-400"
+                : active
+                  ? "bg-emerald-400"
+                  : "bg-white/25",
             )}
           />
           Spectrum

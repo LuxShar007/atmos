@@ -108,4 +108,40 @@ describe("ArtistSpotlight", () => {
     });
     expect(screen.getByText("Artist Spotlight")).toBeInTheDocument();
   });
+
+  it("aligns to left or right side, shows track/album info when offline, and caps duration at 6 seconds", async () => {
+    const { container } = render(
+      <ArtistSpotlight
+        session={TRACK_A}
+        artworkDataUrl={null}
+        durationSecs={12}
+        allowOnlineLookup={false}
+        reducedMotion
+        side="right"
+      />,
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(20);
+      await Promise.resolve();
+    });
+
+    const panel = container.firstElementChild as HTMLElement;
+    expect(panel.className).toContain("right-10");
+    expect(screen.getByText(/From After Hours/i)).toBeInTheDocument();
+
+    // Even when durationSecs=12 is passed, hard 6s cap transitions at 3480ms and dismisses by 6000ms
+    await act(async () => {
+      vi.advanceTimersByTime(3550);
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Now Playing")).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(2550);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText("Artist Spotlight")).not.toBeInTheDocument();
+    expect(screen.queryByText("Now Playing")).not.toBeInTheDocument();
+  });
 });

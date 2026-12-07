@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   fetchVerifiedArtistSpotlight,
+  readArtistSpotlightSide,
   type ArtistSpotlightInfo,
+  type ArtistSpotlightSide,
 } from "@/lib/artistSpotlightCache";
 import { resolveSpotlightTypography } from "@/lib/artistTypography";
+import { formatFriendlyAppName } from "@/lib/formatters";
 import type { MediaSessionInfo, QualityProfile } from "@/types/contracts";
 
 interface ArtistSpotlightProps {
@@ -19,6 +22,7 @@ interface ArtistSpotlightProps {
   qualityProfile?: QualityProfile;
   suspended?: boolean;
   replayNonce?: number;
+  side?: ArtistSpotlightSide;
 }
 
 type SpotlightPhase = "idle" | "artist" | "now-playing";
@@ -40,11 +44,23 @@ export function ArtistSpotlight({
   qualityProfile = "balanced",
   suspended = false,
   replayNonce = 0,
+  side: sideProp,
 }: ArtistSpotlightProps) {
   const [phase, setPhase] = useState<SpotlightPhase>("idle");
   const [artistInfo, setArtistInfo] = useState<ArtistSpotlightInfo | null>(null);
+  const [storedSide, setStoredSide] = useState<ArtistSpotlightSide>(() =>
+    readArtistSpotlightSide(),
+  );
   const lastTrackKeyRef = useRef<string>("");
   const lastReplayNonceRef = useRef<number>(replayNonce);
+
+  useEffect(() => {
+    const onStorage = () => setStoredSide(readArtistSpotlightSide());
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const resolvedSide = sideProp ?? storedSide;
 
   const trackKey = session
     ? `${session.title.trim()}::${session.artist.trim()}`
@@ -66,7 +82,8 @@ export function ArtistSpotlight({
     lastReplayNonceRef.current = replayNonce;
 
     const controller = new AbortController();
-    const totalMs = Math.max(3000, Math.min(10000, durationSecs * 1000));
+    // Enforce hard 6-second maximum duration
+    const totalMs = Math.max(2500, Math.min(6000, durationSecs * 1000));
     const switchMs = Math.round(totalMs * 0.58);
 
     const startTimer = window.setTimeout(() => {
@@ -111,7 +128,16 @@ export function ArtistSpotlight({
 
   const isMinimalMotion = reducedMotion || qualityProfile === "power-saver";
   const portrait = artistInfo?.portraitUrl || artworkDataUrl;
-  const conciseBio = artistInfo?.summary || artistInfo?.genreOrIdentity || null;
+  const sessionFallbackInfo = session
+    ? [
+        session.album ? `From ${session.album}` : `Track: ${session.title}`,
+        formatFriendlyAppName(session.appId),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : null;
+  const conciseBio = artistInfo?.summary || artistInfo?.genreOrIdentity || sessionFallbackInfo;
+  const isRight = resolvedSide === "right";
 
   return (
     <AnimatePresence mode="wait">
@@ -119,24 +145,34 @@ export function ArtistSpotlight({
         <motion.div
           key={`${trackKey}-${phase}`}
           aria-live="polite"
-          initial={isMinimalMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.985 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={isMinimalMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.99 }}
-          transition={{ duration: isMinimalMotion ? 0 : 0.48, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none fixed inset-x-0 top-[14vh] z-40 flex flex-col items-center px-6 text-center select-none"
+          initial={
+            isMinimalMotion
+              ? { opacity: 0 }
+              : { opacity: 0, x: isRight ? 18 : -18, scale: 0.985 }
+          }
+          animate={{ opacity: 1, x: 0, scale: 1 }}
+          exit={
+            isMinimalMotion
+              ? { opacity: 0 }
+              : { opacity: 0, x: isRight ? 12 : -12, scale: 0.99 }
+          }
+          transition={{ duration: isMinimalMotion ? 0 : 0.44, ease: [0.22, 1, 0.36, 1] }}
+          className={`pointer-events-none fixed top-10 z-40 flex max-w-md flex-col select-none ${
+            isRight ? "right-10 items-end text-right" : "left-10 items-start text-left"
+          }`}
         >
           {phase === "artist" ? (
-            <div className="flex max-w-2xl flex-col items-center gap-3">
+            <div className={`flex flex-col gap-2.5 ${isRight ? "items-end" : "items-start"}`}>
               {portrait && (
                 <img
                   src={portrait}
                   alt={session.artist}
-                  className="h-16 w-16 rounded-full object-cover shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
+                  className="h-14 w-14 rounded-full object-cover shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
                 />
               )}
               <div
                 style={{ color: typography.accentColor }}
-                className="text-[11px] font-medium tracking-[0.28em] uppercase opacity-90"
+                className="text-[11px] font-medium tracking-[0.26em] uppercase opacity-90"
               >
                 Artist Spotlight
               </div>
@@ -146,23 +182,23 @@ export function ArtistSpotlight({
                   fontWeight: typography.fontWeight,
                   letterSpacing: typography.letterSpacing,
                 }}
-                className="text-[clamp(30px,3.8vw,50px)] leading-[1.06] text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.8)]"
+                className="text-[clamp(26px,3vw,42px)] leading-[1.06] text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.85)]"
               >
                 {session.artist}
               </h2>
               {conciseBio && (
-                <p className="max-w-xl text-[13px] leading-relaxed font-normal text-white/75 drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+                <p className="max-w-sm text-[13px] leading-relaxed font-normal text-white/80 drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
                   {conciseBio}
                 </p>
               )}
             </div>
           ) : (
-            <div className="flex max-w-2xl flex-col items-center gap-2">
+            <div className={`flex flex-col gap-2 ${isRight ? "items-end" : "items-start"}`}>
               {artworkDataUrl && (
                 <img
                   src={artworkDataUrl}
                   alt={session.title}
-                  className="h-14 w-14 rounded-2xl object-cover shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
+                  className="h-12 w-12 rounded-2xl object-cover shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
                 />
               )}
               <div
@@ -177,11 +213,11 @@ export function ArtistSpotlight({
                   fontWeight: typography.fontWeight,
                   letterSpacing: typography.letterSpacing,
                 }}
-                className="text-[clamp(24px,3vw,40px)] leading-[1.1] text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.8)]"
+                className="text-[clamp(22px,2.5vw,34px)] leading-[1.1] text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.85)]"
               >
                 {session.title}
               </div>
-              <div className="text-[14px] font-medium text-white/75 drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+              <div className="text-[13px] font-medium text-white/80 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
                 {[session.artist, session.album].filter(Boolean).join(" · ")}
               </div>
             </div>

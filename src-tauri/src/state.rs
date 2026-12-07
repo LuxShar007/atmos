@@ -518,7 +518,7 @@ impl AppState {
         }
         if let Some(dur) = patch.artist_spotlight_duration_secs {
             if dur.is_finite() {
-                guard.artist_spotlight_duration_secs = dur.clamp(3.0, 10.0);
+                guard.artist_spotlight_duration_secs = dur.clamp(2.5, 6.0);
             }
         }
         if let Some(nonce) = patch.artist_spotlight_replay_nonce {

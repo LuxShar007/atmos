@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampExpandedPanelPosition,
+  computeAlignmentGuides,
   exportLayoutJson,
   parseImportedLayoutJson,
   snapToGrid,
@@ -38,5 +40,33 @@ describe("widgetLayouts", () => {
     expect(parsed?.widgets).toHaveLength(1);
     expect(parsed?.overrides["w-now-playing"]?.zIndex).toBe(3);
     expect(parseImportedLayoutJson("{bad-json")).toBeNull();
+  });
+
+  it("clamps expanded panels inside 1920x1080 and 1366x768 viewport bounds", () => {
+    const clamped1080 = clampExpandedPanelPosition(1850, 990, 320, 200, 1920, 1080, 16);
+    expect(clamped1080).toEqual({ left: 1584, top: 864 });
+
+    const clamped768 = clampExpandedPanelPosition(1250, 700, 320, 200, 1366, 768, 16);
+    expect(clamped768).toEqual({ left: 1030, top: 552 });
+  });
+
+  it("computes magnetic alignment guides against canvas centerlines and siblings", () => {
+    const sibling: WidgetConfig = {
+      id: "w-clock",
+      kind: "ambient-clock",
+      title: "Clock",
+      visible: true,
+      x: 120,
+      y: 80,
+      width: 240,
+      height: 120,
+      opacity: 0.9,
+      customText: "24h",
+      useThemeAccent: false,
+    };
+
+    const aligned = computeAlignmentGuides("w-now-playing", 124, 240, 280, 160, 800, 470, [sibling], 7);
+    expect(aligned.x).toBe(120);
+    expect(aligned.guideX).toBe(120);
   });
 });

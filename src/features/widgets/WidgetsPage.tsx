@@ -7,18 +7,27 @@ import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { FREE_WIDGETS } from "@/lib/entitlements";
+import {
+  readArtistSpotlightSide,
+  writeArtistSpotlightSide,
+  type ArtistSpotlightSide,
+} from "@/lib/artistSpotlightCache";
 import { RETRO_DEFAULTS } from "@/lib/retroAnalyzer";
 import { setFocusTimerDurationMinutes } from "@/lib/focusTimerStore";
 import { clamp } from "@/lib/formatters";
 import {
+  computeAlignmentGuides,
   exportLayoutJson,
+  GRID_SPACING_OPTIONS,
   parseImportedLayoutJson,
   readGridSnapEnabled,
+  readGridSpacing,
   readSavedLayouts,
   readWidgetOverrides,
   snapToGrid,
   WIDGET_SIZE_DIMENSIONS,
   writeGridSnapEnabled,
+  writeGridSpacing,
   writeSavedLayouts,
   writeWidgetOverrides,
   type DesktopWidgetLayoutPreset,
@@ -133,6 +142,15 @@ export function WidgetsPage({
   const [selectedId, setSelectedId] = useState<string>(widgets[0]?.id ?? "w-now-playing");
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [gridSnap, setGridSnap] = useState<boolean>(() => readGridSnapEnabled());
+  const [gridSpacing, setGridSpacing] = useState<number>(() => readGridSpacing());
+  const [previewMode, setPreviewMode] = useState<"expanded" | "compact">("expanded");
+  const [activeGuides, setActiveGuides] = useState<{ x: number | null; y: number | null }>({
+    x: null,
+    y: null,
+  });
+  const [spotlightSide, setSpotlightSide] = useState<ArtistSpotlightSide>(() =>
+    readArtistSpotlightSide(),
+  );
   const [overrides, setOverrides] = useState<Record<string, WidgetVisualOverride>>(() =>
     readWidgetOverrides(),
   );
@@ -185,27 +203,53 @@ export function WidgetsPage({
 
     const handleMove = (moveEvent: PointerEvent) => {
       const bounds = canvasRef.current?.getBoundingClientRect();
-      const maxX = bounds ? Math.max(0, bounds.width - widget.width) : 640;
-      const maxY = bounds ? Math.max(0, bounds.height - widget.height) : 420;
-      const nextX = Math.round(clamp(originX + (moveEvent.clientX - startX), 8, maxX));
-      const nextY = Math.round(clamp(originY + (moveEvent.clientY - startY), 8, maxY));
+      const canvasW = bounds?.width ?? 760;
+      const canvasH = bounds?.height ?? 470;
+      const maxX = Math.max(0, canvasW - widget.width);
+      const maxY = Math.max(0, canvasH - widget.height);
+      const rawX = Math.round(clamp(originX + (moveEvent.clientX - startX), 8, maxX));
+      const rawY = Math.round(clamp(originY + (moveEvent.clientY - startY), 8, maxY));
+      const aligned = computeAlignmentGuides(
+        widget.id,
+        rawX,
+        rawY,
+        widget.width,
+        widget.height,
+        canvasW,
+        canvasH,
+        widgets,
+      );
+      setActiveGuides({ x: aligned.guideX, y: aligned.guideY });
       const el = document.getElementById(`widget-preview-${widget.id}`);
       if (el) {
-        el.style.left = `${nextX}px`;
-        el.style.top = `${nextY}px`;
+        el.style.left = `${aligned.x}px`;
+        el.style.top = `${aligned.y}px`;
       }
     };
 
     const handleUp = (upEvent: PointerEvent) => {
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
+      setActiveGuides({ x: null, y: null });
       const bounds = canvasRef.current?.getBoundingClientRect();
-      const maxX = bounds ? Math.max(0, bounds.width - widget.width) : 640;
-      const maxY = bounds ? Math.max(0, bounds.height - widget.height) : 420;
+      const canvasW = bounds?.width ?? 760;
+      const canvasH = bounds?.height ?? 470;
+      const maxX = Math.max(0, canvasW - widget.width);
+      const maxY = Math.max(0, canvasH - widget.height);
       const rawX = Math.round(clamp(originX + (upEvent.clientX - startX), 8, maxX));
       const rawY = Math.round(clamp(originY + (upEvent.clientY - startY), 8, maxY));
-      const nextX = snapToGrid(rawX, 16, gridSnap);
-      const nextY = snapToGrid(rawY, 16, gridSnap);
+      const aligned = computeAlignmentGuides(
+        widget.id,
+        rawX,
+        rawY,
+        widget.width,
+        widget.height,
+        canvasW,
+        canvasH,
+        widgets,
+      );
+      const nextX = aligned.guideX !== null ? aligned.x : snapToGrid(aligned.x, gridSpacing, gridSnap);
+      const nextY = aligned.guideY !== null ? aligned.y : snapToGrid(aligned.y, gridSpacing, gridSnap);
       if (nextX !== originX || nextY !== originY) {
         void onSaveWidget({ ...widget, x: nextX, y: nextY });
       }
@@ -314,7 +358,7 @@ export function WidgetsPage({
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.03] px-3 py-1.5 text-[12px] font-medium text-[var(--atmos-text-secondary)] hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Reset
+              Restore Default
             </button>
             <button
               type="button"
@@ -331,10 +375,28 @@ export function WidgetsPage({
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <GlassSurface className="xl:col-span-8 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
-              Layout
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
+                Desktop Setup
+              </span>
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-white/55">
+                {widgets.filter((w) => w.visible).length} active
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setPreviewMode((prev) => (prev === "expanded" ? "compact" : "expanded"))
+                }
+                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                  previewMode === "compact"
+                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#B8A9FF]"
+                    : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
+                }`}
+              >
+                Preview: {previewMode === "compact" ? "Compact" : "Expanded"}
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -348,8 +410,26 @@ export function WidgetsPage({
                     : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
                 }`}
               >
-                Grid Snap: {gridSnap ? "16px" : "Off"}
+                Grid: {gridSnap ? `${gridSpacing}px` : "Off"}
               </button>
+              {gridSnap && (
+                <button
+                  type="button"
+                  title="Cycle grid spacing"
+                  onClick={() => {
+                    const idx = GRID_SPACING_OPTIONS.indexOf(
+                      gridSpacing as (typeof GRID_SPACING_OPTIONS)[number],
+                    );
+                    const next =
+                      GRID_SPACING_OPTIONS[(idx + 1) % GRID_SPACING_OPTIONS.length] ?? 12;
+                    setGridSpacing(next);
+                    writeGridSpacing(next);
+                  }}
+                  className="cursor-pointer rounded-full border border-white/12 bg-white/[0.03] px-2 py-0.5 text-[10px] text-white/65 hover:text-white"
+                >
+                  Step
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void setDesktopWidgets(!settings.wallpaperShowWidgets)}
@@ -366,8 +446,30 @@ export function WidgetsPage({
 
           <div
             ref={canvasRef}
-            className="relative h-[470px] w-full overflow-hidden rounded-xl border border-[var(--atmos-border-subtle)] bg-[radial-gradient(circle_at_25%_20%,rgba(124,92,255,0.12),transparent_48%),#070709]"
+            style={
+              gridSnap
+                ? {
+                    backgroundImage: `radial-gradient(circle, rgba(255,255,255,0.08) 1px, transparent 1px)`,
+                    backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
+                  }
+                : undefined
+            }
+            className="relative h-[470px] w-full overflow-hidden rounded-xl border border-[var(--atmos-border-subtle)] bg-[#08090D]"
           >
+            {activeGuides.x !== null && (
+              <div
+                aria-hidden="true"
+                style={{ left: `${activeGuides.x}px` }}
+                className="pointer-events-none absolute inset-y-0 z-30 w-px bg-[#9D7BFF]/75"
+              />
+            )}
+            {activeGuides.y !== null && (
+              <div
+                aria-hidden="true"
+                style={{ top: `${activeGuides.y}px` }}
+                className="pointer-events-none absolute inset-x-0 z-30 h-px bg-[#9D7BFF]/75"
+              />
+            )}
             {widgets.every((w) => !w.visible) && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
                 <LayoutGrid className="h-6 w-6 text-[var(--atmos-text-muted)]" />
@@ -389,8 +491,8 @@ export function WidgetsPage({
                   style={{
                     left: `${widget.x}px`,
                     top: `${widget.y}px`,
-                    width: `${widget.width}px`,
-                    height: `${widget.height}px`,
+                    width: previewMode === "compact" ? "196px" : `${widget.width}px`,
+                    height: previewMode === "compact" ? "48px" : `${widget.height}px`,
                     zIndex: overrides[widget.id]?.zIndex ?? 1,
                   }}
                   className={`absolute cursor-grab active:cursor-grabbing rounded-2xl transition-shadow ${
@@ -407,21 +509,23 @@ export function WidgetsPage({
                     activeSceneId={activeSceneId}
                     onSelectScene={onSelectScene}
                     onControlMedia={onControlMedia}
-                    compact
+                    compact={previewMode === "compact"}
                     reducedMotion={settings.reducedMotion}
                     motionPreset={settings.lyricsMotionPreset}
                     visualOverride={overrides[widget.id]}
                   />
-                  <div
-                    data-resize-handle="true"
-                    title="Resize widget"
-                    onPointerDown={(e) => handleResizeStart(widget, e)}
-                    className={`absolute right-1 bottom-1 h-3.5 w-3.5 cursor-nwse-resize rounded-br-xl border-r-2 border-b-2 transition-opacity ${
-                      selected?.id === widget.id
-                        ? "border-[var(--atmos-highlight)] opacity-90"
-                        : "border-white/30 opacity-0 hover:opacity-80"
-                    }`}
-                  />
+                  {previewMode === "expanded" && (
+                    <div
+                      data-resize-handle="true"
+                      title="Resize widget"
+                      onPointerDown={(e) => handleResizeStart(widget, e)}
+                      className={`absolute right-1 bottom-1 h-3.5 w-3.5 cursor-nwse-resize rounded-br-xl border-r-2 border-b-2 transition-opacity ${
+                        selected?.id === widget.id
+                          ? "border-[var(--atmos-highlight)] opacity-90"
+                          : "border-white/30 opacity-0 hover:opacity-80"
+                      }`}
+                    />
+                  )}
                 </div>
               ))}
           </div>
@@ -1023,17 +1127,45 @@ export function WidgetsPage({
                   }
                 />
                 {(settings.artistSpotlightEnabled ?? true) && (
-                  <SliderControl
-                    label="Spotlight Duration"
-                    value={settings.artistSpotlightDurationSecs ?? 5.5}
-                    min={3}
-                    max={10}
-                    step={0.5}
-                    valueLabel={`${(settings.artistSpotlightDurationSecs ?? 5.5).toFixed(1)}s`}
-                    onChange={(artistSpotlightDurationSecs) =>
-                      void onUpdateSettings({ artistSpotlightDurationSecs })
-                    }
-                  />
+                  <>
+                    <SliderControl
+                      label="Spotlight Duration (max 6s)"
+                      value={Math.min(6, settings.artistSpotlightDurationSecs ?? 5.5)}
+                      min={2.5}
+                      max={6}
+                      step={0.5}
+                      valueLabel={`${Math.min(6, settings.artistSpotlightDurationSecs ?? 5.5).toFixed(1)}s`}
+                      onChange={(artistSpotlightDurationSecs) =>
+                        void onUpdateSettings({
+                          artistSpotlightDurationSecs: Math.min(6, artistSpotlightDurationSecs),
+                        })
+                      }
+                    />
+                    <div className="flex items-center justify-between pt-0.5">
+                      <span className="text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                        Screen Side
+                      </span>
+                      <div className="flex gap-1.5">
+                        {(["left", "right"] as const).map((side) => (
+                          <button
+                            key={side}
+                            type="button"
+                            onClick={() => {
+                              setSpotlightSide(side);
+                              writeArtistSpotlightSide(side);
+                            }}
+                            className={`cursor-pointer rounded-md border px-2.5 py-0.5 text-[10px] font-medium capitalize transition-colors ${
+                              spotlightSide === side
+                                ? "border-[rgba(var(--atmos-accent-rgb),0.6)] bg-[rgba(var(--atmos-accent-rgb),0.22)] text-white"
+                                : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                            }`}
+                          >
+                            {side}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
                 )}
               </div>
               {settings.wallpaperCoverStyle === "motion-video" && (

@@ -142,3 +142,25 @@ export async function fetchVerifiedArtistSpotlight(
     return fallback;
   }
 }
+
+export type ArtistSpotlightSide = "left" | "right";
+const SPOTLIGHT_SIDE_KEY = "atmos.artistSpotlight.side.v1";
+
+export function readArtistSpotlightSide(): ArtistSpotlightSide {
+  if (typeof window === "undefined") return "left";
+  try {
+    const raw = window.localStorage.getItem(SPOTLIGHT_SIDE_KEY);
+    return raw === "right" ? "right" : "left";
+  } catch {
+    return "left";
+  }
+}
+
+export function writeArtistSpotlightSide(side: ArtistSpotlightSide): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SPOTLIGHT_SIDE_KEY, side);
+  } catch {
+    // ignore storage quota errors
+  }
+}

@@ -23,19 +23,134 @@ const OVERRIDES_KEY = "atmos.widget.overrides.v2";
 const LAYOUTS_KEY = "atmos.widget.layouts.v2";
 const ACTIVE_LAYOUT_KEY = "atmos.widget.activeLayout.v2";
 const GRID_SNAP_KEY = "atmos.widget.gridSnap.v2";
+const GRID_SPACING_KEY = "atmos.widget.gridSpacing.v2";
 
 export type WidgetSizePreset = "compact" | "standard" | "large" | "wide";
 
 export const WIDGET_SIZE_DIMENSIONS: Record<WidgetSizePreset, { width: number; height: number }> = {
-  compact: { width: 220, height: 120 },
-  standard: { width: 280, height: 170 },
-  large: { width: 340, height: 240 },
-  wide: { width: 420, height: 150 },
+  compact: { width: 224, height: 124 },
+  standard: { width: 288, height: 172 },
+  large: { width: 344, height: 244 },
+  wide: { width: 420, height: 152 },
 };
 
-export function snapToGrid(value: number, gridSize = 2, enabled = true): number {
+export const GRID_SPACING_OPTIONS = [8, 12, 16, 24] as const;
+
+export function snapToGrid(value: number, gridSize = 12, enabled = true): number {
   if (!enabled || gridSize <= 1) return value;
   return Math.round(value / gridSize) * gridSize;
+}
+
+export function readGridSpacing(): number {
+  if (typeof window === "undefined") return 12;
+  try {
+    const raw = Number(window.localStorage.getItem(GRID_SPACING_KEY));
+    return Number.isFinite(raw) && raw >= 4 && raw <= 48 ? raw : 12;
+  } catch {
+    return 12;
+  }
+}
+
+export function writeGridSpacing(spacing: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GRID_SPACING_KEY, String(spacing));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export interface AlignmentSnapResult {
+  x: number;
+  y: number;
+  guideX: number | null;
+  guideY: number | null;
+}
+
+/**
+ * Computes subtle magnetic alignment guides against canvas centerlines and sibling edges/centers.
+ */
+export function computeAlignmentGuides(
+  movingId: string,
+  candidateX: number,
+  candidateY: number,
+  width: number,
+  height: number,
+  canvasWidth: number,
+  canvasHeight: number,
+  siblings: ReadonlyArray<WidgetConfig>,
+  threshold = 7,
+): AlignmentSnapResult {
+  let snappedX = candidateX;
+  let snappedY = candidateY;
+  let guideX: number | null = null;
+  let guideY: number | null = null;
+
+  const movingCenterX = candidateX + width / 2;
+  const movingCenterY = candidateY + height / 2;
+  const canvasCenterX = canvasWidth / 2;
+  const canvasCenterY = canvasHeight / 2;
+
+  if (Math.abs(movingCenterX - canvasCenterX) <= threshold) {
+    snappedX = Math.round(canvasCenterX - width / 2);
+    guideX = Math.round(canvasCenterX);
+  }
+  if (Math.abs(movingCenterY - canvasCenterY) <= threshold) {
+    snappedY = Math.round(canvasCenterY - height / 2);
+    guideY = Math.round(canvasCenterY);
+  }
+
+  for (const sibling of siblings) {
+    if (!sibling.visible || sibling.id === movingId) continue;
+
+    if (guideX === null) {
+      if (Math.abs(candidateX - sibling.x) <= threshold) {
+        snappedX = sibling.x;
+        guideX = sibling.x;
+      } else if (Math.abs(candidateX + width - (sibling.x + sibling.width)) <= threshold) {
+        snappedX = sibling.x + sibling.width - width;
+        guideX = sibling.x + sibling.width;
+      } else if (Math.abs(movingCenterX - (sibling.x + sibling.width / 2)) <= threshold) {
+        snappedX = Math.round(sibling.x + sibling.width / 2 - width / 2);
+        guideX = Math.round(sibling.x + sibling.width / 2);
+      }
+    }
+
+    if (guideY === null) {
+      if (Math.abs(candidateY - sibling.y) <= threshold) {
+        snappedY = sibling.y;
+        guideY = sibling.y;
+      } else if (Math.abs(candidateY + height - (sibling.y + sibling.height)) <= threshold) {
+        snappedY = sibling.y + sibling.height - height;
+        guideY = sibling.y + sibling.height;
+      } else if (Math.abs(movingCenterY - (sibling.y + sibling.height / 2)) <= threshold) {
+        snappedY = Math.round(sibling.y + sibling.height / 2 - height / 2);
+        guideY = Math.round(sibling.y + sibling.height / 2);
+      }
+    }
+  }
+
+  return { x: snappedX, y: snappedY, guideX, guideY };
+}
+
+/**
+ * Clamps an expanded panel's top-left position within viewport bounds so it never clips off-screen.
+ */
+export function clampExpandedPanelPosition(
+  anchorX: number,
+  anchorY: number,
+  panelWidth: number,
+  panelHeight: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  margin = 16,
+): { left: number; top: number } {
+  const maxLeft = Math.max(margin, viewportWidth - panelWidth - margin);
+  const maxTop = Math.max(margin, viewportHeight - panelHeight - margin);
+  return {
+    left: Math.round(Math.min(maxLeft, Math.max(margin, anchorX))),
+    top: Math.round(Math.min(maxTop, Math.max(margin, anchorY))),
+  };
 }
 
 export function readGridSnapEnabled(): boolean {
