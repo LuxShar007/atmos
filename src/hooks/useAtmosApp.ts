@@ -10,6 +10,7 @@ import { setSleepCompleteHandler } from "@/lib/sleepTimerStore";
 import { applyThemeCssVariables } from "@/lib/themeValidator";
 import { publishWindowVisibility } from "@/lib/windowActivity";
 import * as bridge from "@/services/tauriBridge";
+import { updaterService } from "@/services/updaterService";
 import type {
   AppSettings,
   AppSnapshot,
@@ -117,12 +118,14 @@ export function useAtmosApp(): UseAtmosAppResult {
       try {
         const initial = await bridge.getInitialSnapshot();
         if (!mounted) return;
+        updaterService.setDistributionChannel(initial.runtime.distributionChannel ?? "direct");
         setSnapshot(initial);
         setLoading(false);
 
         unlisten = await bridge.subscribeAtmosEvents({
           onSnapshot: (next) => {
             if (!mounted) return;
+            updaterService.setDistributionChannel(next.runtime.distributionChannel ?? "direct");
             setSnapshot(next);
           },
           onMedia: (media) => {

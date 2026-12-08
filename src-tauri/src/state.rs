@@ -31,6 +31,7 @@ pub struct RuntimeEnvironment {
     pub audio_adapter_status: String,
     pub lyrics_status: String,
     pub app_version: String,
+    pub distribution_channel: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -148,6 +149,7 @@ impl AppState {
                 audio_adapter_status: self.audio_engine.status_summary(),
                 lyrics_status,
                 app_version: env!("CARGO_PKG_VERSION").to_string(),
+                distribution_channel: crate::distribution_channel().to_string(),
             },
             license: self.license.snapshot(),
         }

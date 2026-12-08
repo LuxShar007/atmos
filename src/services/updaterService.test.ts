@@ -4,6 +4,7 @@ import {
   STABLE_UPDATE_ENDPOINT,
   classifyUpdateError,
   resolveUpdaterChannel,
+  updaterService,
   validateUpdateCandidate,
 } from "./updaterService";
 
@@ -141,5 +142,13 @@ describe("validateUpdateCandidate", () => {
         platform: "windows-x86_64",
       }).ok,
     ).toBe(false);
+  });
+
+  it("disables self-updater checks when distributionChannel is msix", async () => {
+    updaterService.setDistributionChannel("msix");
+    await updaterService.checkForUpdates(false);
+    expect(updaterService.getSnapshot().status).toBe("up-to-date");
+    expect(updaterService.getSnapshot().errorMessage).toBeNull();
+    updaterService.setDistributionChannel("direct");
   });
 });

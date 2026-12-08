@@ -18,8 +18,11 @@ src-tauri/gen/schemas/
 # Installers & release bundles
 *.exe
 *.msi
+*.msix
+*.msixupload
 *.nsis.zip
 *.sig
+msix/staging/
 
 # Local SQLite database files
 *.db

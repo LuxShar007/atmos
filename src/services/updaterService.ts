@@ -192,6 +192,31 @@ class AtmosUpdaterController {
   private initialized = false;
   private startupTimer: number | null = null;
   private intervalTimer: number | null = null;
+  private distributionChannel: "direct" | "msix" = "direct";
+
+  setDistributionChannel(channel: "direct" | "msix"): void {
+    this.distributionChannel = channel;
+    if (channel === "msix") {
+      if (this.startupTimer !== null) {
+        window.clearTimeout(this.startupTimer);
+        this.startupTimer = null;
+      }
+      if (this.intervalTimer !== null) {
+        window.clearInterval(this.intervalTimer);
+        this.intervalTimer = null;
+      }
+      this.pendingUpdate = null;
+      if (this.snapshot.status === "available" || this.snapshot.status === "checking") {
+        this.emit({
+          status: "idle",
+          availableVersion: null,
+          releaseNotes: null,
+          errorKind: null,
+          errorMessage: null,
+        });
+      }
+    }
+  }
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -223,13 +248,15 @@ class AtmosUpdaterController {
         .then((v) => this.emit({ currentVersion: v }))
         .catch(() => {});
 
-      this.startupTimer = window.setTimeout(() => {
-        void this.checkForUpdates(true);
-      }, 4500);
+      if (this.distributionChannel !== "msix") {
+        this.startupTimer = window.setTimeout(() => {
+          void this.checkForUpdates(true);
+        }, 4500);
 
-      this.intervalTimer = window.setInterval(() => {
-        void this.checkForUpdates(true);
-      }, UPDATE_CHECK_INTERVAL_MS);
+        this.intervalTimer = window.setInterval(() => {
+          void this.checkForUpdates(true);
+        }, UPDATE_CHECK_INTERVAL_MS);
+      }
     }
 
     return () => {
@@ -244,6 +271,17 @@ class AtmosUpdaterController {
   }
 
   async checkForUpdates(background = false): Promise<void> {
+    if (this.distributionChannel === "msix") {
+      this.emit({
+        status: "up-to-date",
+        availableVersion: null,
+        errorKind: null,
+        errorMessage: null,
+        lastCheckedAt: Date.now(),
+      });
+      return;
+    }
+
     if (!isTauriRuntime()) {
       if (!background) {
         this.emit({

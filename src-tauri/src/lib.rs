@@ -59,6 +59,14 @@ fn acquire_single_instance_or_focus() -> Option<SingleInstanceGuard> {
     }
 }
 
+pub fn distribution_channel() -> &'static str {
+    if cfg!(feature = "msix-store") {
+        "msix"
+    } else {
+        "direct"
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(windows)]
@@ -67,9 +75,10 @@ pub fn run() {
         None => return,
     };
 
-    let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_process::init());
+    #[cfg(all(feature = "direct-updater", not(feature = "msix-store")))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let builder = builder
         .setup(|app| {
             let data_dir = app
                 .path()

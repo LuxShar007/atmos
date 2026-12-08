@@ -356,6 +356,8 @@ export interface WindowVisibilityPayload {
   focused: boolean;
 }
 
+export type DistributionChannel = "direct" | "msix";
+
 export interface RuntimeEnvironment {
   isTauri: boolean;
   platform: string;
@@ -363,6 +365,7 @@ export interface RuntimeEnvironment {
   audioAdapterStatus: string;
   lyricsStatus: string;
   appVersion: string;
+  distributionChannel?: DistributionChannel;
 }
 
 export type Edition = "free" | "peach";

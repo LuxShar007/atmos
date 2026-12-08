@@ -203,7 +203,10 @@ pub fn sync_wallpaper_cursor_hit_test(window: &WebviewWindow) {
     }
 }
 
-/// Registers or removes Atmos from the current user's Windows startup Run registry key.
+/// Registers or removes Atmos startup behavior:
+/// - Direct NSIS edition: HKCU Run registry key.
+/// - Microsoft Store MSIX edition: Packaged `Windows.ApplicationModel.StartupTask` (`AtmosStartupTask`).
+#[cfg(not(feature = "msix-store"))]
 pub fn set_windows_startup_enabled(enabled: bool) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -224,5 +227,23 @@ pub fn set_windows_startup_enabled(enabled: bool) {
             .args(["delete", RUN_KEY, "/v", "Atmos", "/f"])
             .creation_flags(CREATE_NO_WINDOW)
             .status();
+    }
+}
+
+#[cfg(feature = "msix-store")]
+pub fn set_windows_startup_enabled(enabled: bool) {
+    use windows::core::HSTRING;
+    use windows::ApplicationModel::StartupTask;
+
+    if let Ok(op) = StartupTask::GetAsync(&HSTRING::from("AtmosStartupTask")) {
+        if let Ok(task) = op.join() {
+            if enabled {
+                if let Ok(req) = task.RequestEnableAsync() {
+                    let _ = req.join();
+                }
+            } else {
+                let _ = task.Disable();
+            }
+        }
     }
 }

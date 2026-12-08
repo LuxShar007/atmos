@@ -230,25 +230,34 @@ export function SettingsPage({
             <div className="min-w-0 flex-1">
               <div className="text-[var(--atmos-text-secondary)]">Software Updates</div>
               <div className="mt-0.5 truncate font-medium text-[var(--atmos-text-primary)]">
-                {updater.status === "checking"
-                  ? "Checking for updates..."
-                  : updater.status === "up-to-date"
-                    ? `Up to date (v${updater.currentVersion})`
-                    : updater.status === "available"
-                      ? `Update v${updater.availableVersion} available`
-                      : updater.status === "error" && updater.errorMessage
-                        ? updater.errorMessage
-                        : `Installed v${updater.currentVersion}`}
+                {runtime.distributionChannel === "msix"
+                  ? "Managed by Microsoft Store"
+                  : updater.status === "checking"
+                    ? "Checking for updates..."
+                    : updater.status === "up-to-date"
+                      ? `Up to date (v${updater.currentVersion})`
+                      : updater.status === "available"
+                        ? `Update v${updater.availableVersion} available`
+                        : updater.status === "error" && updater.errorMessage
+                          ? updater.errorMessage
+                          : `Installed v${updater.currentVersion}`}
               </div>
+              {runtime.distributionChannel === "msix" && (
+                <div className="mt-0.5 text-[11px] text-[var(--atmos-text-secondary)]">
+                  Microsoft Store handles app updates automatically for Atmos - Desktop Setup.
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              disabled={updater.status === "checking" || updater.status === "downloading" || updater.status === "installing"}
-              onClick={() => void updaterService.checkForUpdates(false)}
-              className="shrink-0 rounded-xl border border-white/12 bg-white/6 px-3 py-1.5 text-[12px] font-medium text-[var(--atmos-text-primary)] transition hover:bg-white/12 disabled:opacity-50"
-            >
-              {updater.status === "checking" ? "Checking..." : "Check for Updates"}
-            </button>
+            {runtime.distributionChannel !== "msix" && (
+              <button
+                type="button"
+                disabled={updater.status === "checking" || updater.status === "downloading" || updater.status === "installing"}
+                onClick={() => void updaterService.checkForUpdates(false)}
+                className="shrink-0 rounded-xl border border-white/12 bg-white/6 px-3 py-1.5 text-[12px] font-medium text-[var(--atmos-text-primary)] transition hover:bg-white/12 disabled:opacity-50"
+              >
+                {updater.status === "checking" ? "Checking..." : "Check for Updates"}
+              </button>
+            )}
           </div>
 
           <div className="space-y-2.5 border-t border-white/[0.08] pt-3">

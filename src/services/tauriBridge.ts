@@ -968,6 +968,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
       audioAdapterStatus: "Unavailable",
       lyricsStatus: "Unavailable",
       appVersion: "1.1.0",
+      distributionChannel: "direct",
     },
   };
 }

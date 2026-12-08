@@ -1,0 +1,51 @@
+name: Atmos Microsoft Store MSIX
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "store-v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    name: Build & Validate Microsoft Store MSIX (x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c4e79-ac9f-4b35-8f40-8554bb453278 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Verify Store feature compilation & tests
+        run: |
+          cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --features msix-store --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --features msix-store
+
+      - name: Build Store MSIX package
+        shell: pwsh
+        env:
+          ATMOS_KEYGEN_ACCOUNT_ID: ${{ vars.ATMOS_KEYGEN_ACCOUNT_ID || secrets.ATMOS_KEYGEN_ACCOUNT_ID || '0a5d47cc-7fc9-4d94-b8cd-9c2d626fbf5c' }}
+          ATMOS_KEYGEN_PUBLIC_KEY: ${{ vars.ATMOS_KEYGEN_PUBLIC_KEY || secrets.ATMOS_KEYGEN_PUBLIC_KEY }}
+        run: pwsh -File scripts/package-msix.ps1
+
+      - name: Upload MSIX artifact for manual Partner Center submission
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e91b8886e495f079eb # v4.6.2
+        with:
+          name: atmos-desktop-setup-msix-x64
+          path: msix/Atmos-DesktopSetup_*_x64.msix
+          if-no-files-found: error
