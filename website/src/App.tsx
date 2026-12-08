@@ -121,7 +121,7 @@ export function App() {
 
         <header className="site-header sticky top-0 z-30 pt-3 sm:pt-4">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="site-nav-shell flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-[#0C0C11]/85 px-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+            <div className="site-nav-shell flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-[#0C0C11]/85 px-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl"><span className="nav-glass-glint" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => navigate("home")}
