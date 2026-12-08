@@ -1,67 +1,9 @@
-export function FeaturesPage() {
-  const sections = [
-    {
-      title: "Atmospheric Scene Engine",
-      points: [
-        "Five real-time scenes: Drift, Aurora, Still, Pulse, and Focus.",
-        "WebGL2 shader pipeline with automatic Canvas 2D fallback (WebGPU probe is informational only).",
-        "Power Saver, Balanced, High Performance, and Auto quality profiles supporting 30–144+ Hz displays.",
-        "Album-art palette extraction for live scene tinting and static pause when hidden.",
-      ],
-    },
-    {
-      title: "Pulse Audio Reactivity",
-      points: [
-        "Opt-in Windows WASAPI loopback capture (disabled by default).",
-        "Local FFT frequency separation across Bass, Mid, and High bands; raw audio is cleared immediately.",
-        "Independent band sensitivity sliders and Screen Edge Light Beat Orbit.",
-      ],
-    },
-    {
-      title: "Media & Synced Lyrics",
-      points: [
-        "Windows GSMTC media session tracking across Spotify, browsers, VLC, and compatible players.",
-        "Local .lrc scanning, SQLite cache, optional LRCLIB lookup, and tap-to-sync timing editor.",
-        "Line-level .lrc sync, enhanced word-tag timing when present, and 21 motion presets.",
-      ],
-    },
-    {
-      title: "Crystal Orb, Widgets & Desktop Stage",
-      points: [
-        "Floating Atmos Orb with playback progress ring, drag-and-drop cover tinting, sleep timer, and Mini Dot mode.",
-        "Eight configurable widgets (Now Playing, Album Artwork, Ambient Clock, Focus Timer, Waveform, Scene Switcher, Quote, Lyrics).",
-        "Home Display wallpaper window (HWND_BOTTOM) and in-app fullscreen Live Lock Screen stage.",
-      ],
-    },
-    {
-      title: "Customization & Updates",
-      points: [
-        "Declarative .atmos.json theme studio with strict schema, size, and content validation.",
-        "Global Windows hotkeys (Ctrl+Alt+O Orb, Ctrl+Alt+W Home Display, Ctrl+Alt+L Lock Stage).",
-        "Local SQLite persistence with schema migrations and signed Tauri v2 in-app updates.",
-      ],
-    },
-  ];
-
-  return (
-    <div className="space-y-10">
-      <h1 className="text-3xl font-semibold tracking-tight text-white">Features</h1>
-
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {sections.map((section) => (
-          <div key={section.title} className="atmos-stage rounded-3xl p-6">
-            <h2 className="text-base font-semibold text-white">{section.title}</h2>
-            <ul className="mt-3 space-y-2 text-sm leading-relaxed text-white/65">
-              {section.points.map((point) => (
-                <li key={point} className="flex gap-2.5">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#7C5CFF]" />
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+import { motion } from "motion/react";
+import { Activity, AudioLines, Layers3, Palette, Sparkles } from "lucide-react";
+const chapters=[
+{number:"01",icon:Sparkles,title:"Atmospheric scenes",intro:"A desktop that changes its mood with you.",body:"Five real-time scenes—Drift, Aurora, Still, Pulse and Focus—rendered through a WebGL2 shader pipeline with a Canvas 2D fallback. Tune quality from Power Saver to High Performance, with refresh-rate targets up to 144+ Hz.",note:"SCENE ENGINE"},
+{number:"02",icon:AudioLines,title:"Sound, made visible",intro:"Your music becomes part of the room.",body:"Opt-in Windows WASAPI analysis separates Bass, Mid and High frequency bands locally. Album artwork can tint live scenes, while Beat Orbit adds a responsive edge-light accent.",note:"PULSE AUDIO"},
+{number:"03",icon:Activity,title:"Media & lyrics",intro:"Stay close to what you are listening to.",body:"Track compatible Windows media sessions across Spotify, browsers, VLC and other players. Pair local .lrc files with optional LRCLIB lookup, timing calibration and 21 motion presets.",note:"LISTENING LAYER"},
+{number:"04",icon:Layers3,title:"A desktop with presence",intro:"Small details, exactly where they belong.",body:"Bring together the floating Atmos Orb, playback progress, Mini Dot mode and eight configurable widgets—from Ambient Clock and Focus Timer to Now Playing, Waveform and Lyrics.",note:"DESKTOP STAGE"},
+{number:"05",icon:Palette,title:"Make it yours",intro:"A visual language you can shape.",body:"Create and validate .atmos.json themes, configure global Windows hotkeys and choose the performance profile that suits your setup. Preferences and theme data remain stored locally.",note:"CUSTOMIZATION"}];
+export function FeaturesPage(){return <div className="features-editorial"><header className="features-hero"><div className="editorial-meta"><span>THE ATMOS EXPERIENCE</span><span>01 — 05 / CAPABILITIES</span></div><p className="features-kicker">A more personal Windows desktop</p><h1>Not just a<br/><i>wallpaper.</i><br/>An atmosphere.</h1><p className="features-lede">A connected visual experience for your desktop—shaped by motion, music and the details you choose.</p></header><div className="features-chapters">{chapters.map((c,i)=>{const Icon=c.icon;return <motion.section key={c.number} className="feature-chapter" initial={{opacity:0,y:35}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.18}} transition={{duration:.7,delay:.04,ease:[.22,1,.36,1]}}><div className="feature-chapter-meta"><span>{c.number} / {c.note}</span><Icon size={23} strokeWidth={1.4}/></div><div className="feature-chapter-copy"><p>{c.intro}</p><h2>{c.title}</h2><div className="feature-chapter-detail">{c.body}</div></div><div className="feature-chapter-index">0{i+1}</div></motion.section>})}</div><footer className="features-foot"><span>BUILT FOR WINDOWS</span><span>DESIGNED TO FEEL LIKE YOURS ✳</span></footer></div>}
