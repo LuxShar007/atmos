@@ -1,626 +1,177 @@
 import { useState } from "react";
-import { ArrowRight, Check, Download, Sparkles } from "lucide-react";
+import { ArrowRight, Download, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
-import {
-  INSTALLER_FILENAME,
-  STUDIO_NAME,
-  type PublishedReleaseInfo,
-} from "@/config/release";
+import { INSTALLER_FILENAME, STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
 
 export type WebsiteRoute =
-  | "home"
-  | "features"
-  | "gallery"
-  | "peach"
-  | "manage"
-  | "welcome"
-  | "download"
-  | "changelog"
-  | "docs"
-  | "privacy"
-  | "terms"
-  | "refunds"
-  | "contact";
+  | "home" | "features" | "gallery" | "peach" | "manage" | "welcome"
+  | "download" | "changelog" | "docs" | "privacy" | "terms" | "refunds" | "contact";
 
 interface HomePageProps {
   release: PublishedReleaseInfo;
   onNavigate: (route: WebsiteRoute) => void;
 }
 
-const PRODUCT_SURFACES = [
-  {
-    id: "home",
-    label: "Home",
-    src: "/screenshots/home.png",
-    alt: "Atmos Home dashboard showing Drift scene and active media controls",
-  },
-  {
-    id: "orb",
-    label: "Crystal Orb",
-    src: "/screenshots/companion.png",
-    alt: "Atmos Crystal Orb floating companion controller",
-  },
-  {
-    id: "atmosphere",
-    label: "Atmosphere",
-    src: "/screenshots/atmosphere.png",
-    alt: "Atmos Atmosphere tab with WebGL2 scenes and quality profiles",
-  },
-  {
-    id: "pulse",
-    label: "Pulse",
-    src: "/screenshots/pulse.png",
-    alt: "Atmos Pulse WASAPI loopback audio reactivity settings",
-  },
-  {
-    id: "lyrics",
-    label: "Synced Lyrics",
-    src: "/screenshots/lyrics.png",
-    alt: "Atmos Synced Lyrics stage and offset editor",
-  },
-  {
-    id: "widgets",
-    label: "Widgets",
-    src: "/screenshots/widgets.png",
-    alt: "Atmos desktop widgets configuration",
-  },
+const SHOWCASES = [
+  { id: "desktop", label: "The desktop", src: "/screenshots/home.png", alt: "Atmos desktop dashboard and media controls", note: "A calmer, more personal desktop." },
+  { id: "scenes", label: "Living scenes", src: "/screenshots/atmosphere.png", alt: "Atmos real-time atmospheric scene controls", note: "Ambient worlds shaped around your listening." },
+  { id: "lyrics", label: "Music in motion", src: "/screenshots/lyrics.png", alt: "Atmos synced lyrics experience", note: "Your music, expressed beyond the player." },
 ];
 
-const ATMOSPHERE_SCENES = [
-  { id: "drift", name: "Drift", primary: "#7C5CFF", secondary: "#211645" },
-  { id: "aurora", name: "Aurora", primary: "#36D1B7", secondary: "#173348" },
-  { id: "still", name: "Still", primary: "#6C7899", secondary: "#181C26" },
-  { id: "pulse", name: "Pulse", primary: "#E85D90", secondary: "#3E1630" },
-  { id: "focus", name: "Focus", primary: "#D8A85B", secondary: "#2B2214" },
-];
+const reveal = {
+  hidden: { opacity: 0, y: 28, filter: "blur(8px)" },
+  visible: { opacity: 1, y: 0, filter: "blur(0px)" },
+};
+
+function Reveal({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <motion.section
+      variants={reveal}
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true, amount: 0.16 }}
+      transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.section>
+  );
+}
 
 export function HomePage({ release, onNavigate }: HomePageProps) {
-  const [surface, setSurface] = useState(PRODUCT_SURFACES[0]);
-  const [scene, setScene] = useState(ATMOSPHERE_SCENES[0]);
-  const [orbMode, setOrbMode] = useState<"expanded" | "mini-dot">("expanded");
+  const [active, setActive] = useState(SHOWCASES[0]);
 
   return (
-    <div className="space-y-28 pb-12">
-      {/* 1. Cinematic Hero */}
-      <section className="relative pt-8 sm:pt-14">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-12 left-1/2 -z-10 h-72 w-[min(90vw,760px)] -translate-x-1/2 rounded-full opacity-35 blur-[110px]"
-          style={{
-            background: "radial-gradient(circle, rgba(124,92,255,0.34), transparent 70%)",
-          }}
-        />
-
+    <div className="space-y-32 pb-16 sm:space-y-40">
+      <section className="relative isolate pt-10 sm:pt-16">
+        <div aria-hidden="true" className="hero-aura pointer-events-none absolute -top-24 left-1/2 -z-10 h-[34rem] w-[54rem] max-w-[110vw] -translate-x-1/2" />
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0, y: 22, filter: "blur(12px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto max-w-4xl text-center"
         >
-          <p className="inline-flex items-center justify-center gap-2 text-xs font-medium tracking-[0.26em] text-[#B8A9FF] uppercase">
-            <AtmosMark className="h-3.5 w-3.5 shrink-0" />
-            <span>Atmos · {STUDIO_NAME} · Windows x64 · v{release.version}</span>
-          </p>
-          <h1 className="mt-5 text-5xl font-semibold tracking-[-0.035em] text-white sm:text-7xl">
-            Your desktop. Your atmosphere.
+          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.045] px-3.5 py-2 text-[10px] font-medium tracking-[0.2em] text-[#C5B9FF] uppercase shadow-[0_8px_32px_rgba(0,0,0,.2)] backdrop-blur-xl">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#A994FF] shadow-[0_0_12px_#A994FF]" />
+            A new atmosphere for Windows
+          </div>
+          <h1 className="text-5xl leading-[1.04] font-semibold tracking-[-0.065em] text-white sm:text-7xl lg:text-[5.6rem]">
+            Make space for
+            <span className="block bg-gradient-to-r from-white via-[#D9D0FF] to-[#9478FF] bg-clip-text text-transparent">something different.</span>
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/65 sm:text-lg">
-            Alive animated album artwork, real-time WebGL2 scenes, synced lyrics,
-            twelve desktop widgets, and the floating Crystal Orb for Windows.
+          <p className="mx-auto mt-7 max-w-xl text-sm leading-7 text-white/55 sm:text-base">
+            Atmos brings your Windows desktop to life with immersive visuals, music-led experiences and a quieter kind of personalisation.
           </p>
-
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
-            {release.installerAvailable && release.installerUrl ? (
-              <a
-                href={release.installerUrl}
-                download={INSTALLER_FILENAME}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-6 py-3.5 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
-              >
-                <Download className="h-4 w-4" />
-                Download for Windows
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onNavigate("download")}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/8 px-6 py-3.5 text-sm font-semibold text-white/85 transition hover:bg-white/12"
-              >
-                <Download className="h-4 w-4" />
-                Download Details
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onNavigate("peach")}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/14 bg-white/[0.04] px-5 py-3.5 text-sm font-medium text-white/90 transition hover:border-[#B8A9FF]/50 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <Sparkles className="h-4 w-4 text-[#B8A9FF]" />
-              Explore Atmos Peach
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <button onClick={() => onNavigate("download")} className="glass-cta glass-cta-primary">
+              Explore Atmos <ArrowRight className="h-4 w-4" />
+            </button>
+            <button onClick={() => onNavigate("peach")} className="glass-cta">
+              <Sparkles className="h-4 w-4 text-[#B9A9FF]" /> Discover Peach
             </button>
           </div>
+          <div className="mt-5 text-[10px] tracking-[0.14em] text-white/30 uppercase">Designed for Windows · By {STUDIO_NAME}</div>
         </motion.div>
 
-        {/* 2. Interactive Product Showcase */}
-        <div className="mt-14 space-y-4">
-          <div
-            className="flex flex-wrap items-center justify-center gap-1.5"
-            role="tablist"
-            aria-label="Atmos surfaces"
-          >
-            {PRODUCT_SURFACES.map((item) => {
-              const selected = surface.id === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setSurface(item)}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] ${
-                    selected
-                      ? "border border-white/15 bg-white/12 text-white"
-                      : "border border-transparent text-white/55 hover:text-white"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
+        <motion.div
+          initial={{ opacity: 0, y: 48, scale: 0.975 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 1.1, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          className="product-frame group relative mx-auto mt-16 max-w-5xl p-2 sm:mt-20 sm:p-3"
+        >
+          <div aria-hidden="true" className="product-frame-glow" />
+          <img src="/screenshots/home.png" alt="Atmos application interface on Windows" fetchPriority="high" className="relative z-10 aspect-[16/9] w-full rounded-[1.1rem] border border-white/10 object-cover object-top shadow-2xl" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center sm:bottom-5">
+            <div className="rounded-full border border-white/15 bg-[#111018]/70 px-4 py-2 text-[10px] tracking-[0.16em] text-white/65 uppercase shadow-xl backdrop-blur-2xl">The Atmos desktop experience</div>
           </div>
+        </motion.div>
+      </section>
 
-          <div className="atmos-stage overflow-hidden rounded-3xl p-2 transition-transform duration-300 hover:-translate-y-0.5 sm:p-3">
+      <Reveal className="mx-auto max-w-5xl">
+        <div className="mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+          <div className="max-w-xl">
+            <p className="eyebrow">A closer look</p>
+            <h2 className="section-heading">Not another desktop utility.</h2>
+            <p className="mt-4 max-w-lg text-sm leading-7 text-white/50">A considered blend of motion, media and atmosphere. Explore a few moments from the experience.</p>
+          </div>
+          <button onClick={() => onNavigate("gallery")} className="inline-flex items-center gap-2 text-xs font-medium text-[#C5B9FF] transition hover:text-white">View selected captures <ArrowRight className="h-3.5 w-3.5" /></button>
+        </div>
+        <div className="showcase-shell p-2 sm:p-3">
+          <div className="relative overflow-hidden rounded-[1.1rem] bg-black/40">
             <AnimatePresence mode="wait">
-              <motion.img
-                key={surface.id}
-                src={surface.src}
-                alt={surface.alt}
-                initial={{ opacity: 0, scale: 0.994 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="aspect-video w-full rounded-2xl object-cover"
-              />
+              <motion.img key={active.id} src={active.src} alt={active.alt} initial={{ opacity: 0, scale: 1.025, filter: "blur(5px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={{ opacity: 0, scale: 0.99, filter: "blur(3px)" }} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }} className="aspect-video w-full object-cover" />
             </AnimatePresence>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Alive Motion Artwork Signature Experience */}
-      <motion.section
-        initial={{ opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="atmos-stage rounded-3xl p-6 sm:p-10"
-      >
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-6">
-            <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
-              Signature Experience · Alive Motion Artwork
-            </div>
-            <h2 className="text-3xl font-semibold tracking-tight text-white">
-              Album art that breathes across your entire display.
-            </h2>
-            <p className="text-sm leading-relaxed text-white/65">
-              Alive fills the 1920×1080 surface edge-to-edge without stretching or black bars,
-              supporting authorized native motion assets, Atmos’s edge-preserving GPU depth-parallax
-              engine for static covers, and custom looping videos.
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 pt-1 text-xs text-white/75 sm:grid-cols-3">
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                <div className="font-semibold text-white">Native Motion</div>
-                <div className="mt-1 text-white/55">Plays authorized motion loops when exposed.</div>
+            <div className="absolute inset-x-0 bottom-0 flex flex-col justify-between gap-3 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-5 sm:flex-row sm:items-end sm:p-7">
+              <div>
+                <div className="text-[10px] tracking-[0.18em] text-[#C5B9FF] uppercase">{active.label}</div>
+                <p className="mt-1 text-sm text-white/85 sm:text-base">{active.note}</p>
               </div>
-              <div className="rounded-xl border border-[#7C5CFF]/35 bg-[#7C5CFF]/10 p-3">
-                <div className="font-semibold text-white">Atmos Engine</div>
-                <div className="mt-1 text-white/65">Edge-safe depth parallax &amp; ambient light.</div>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                <div className="font-semibold text-white">Custom Loop</div>
-                <div className="mt-1 text-white/55">Bring your own .mp4 or .webm loop.</div>
+              <div className="flex gap-1.5" role="tablist" aria-label="Product moments">
+                {SHOWCASES.map((item) => <button key={item.id} role="tab" aria-selected={active.id === item.id} aria-label={item.label} onClick={() => setActive(item)} className={`h-1.5 rounded-full transition-all duration-500 ${active.id === item.id ? "w-8 bg-white" : "w-3 bg-white/35 hover:bg-white/70"}`} />)}
               </div>
             </div>
           </div>
-          <div className="lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-white/12 bg-black/40 p-2">
-              <img
-                src="/screenshots/atmosphere.png"
-                alt="Atmos Alive Motion Artwork full-bleed desktop showcase"
-                loading="lazy"
-                className="aspect-video w-full rounded-xl object-cover"
-              />
-            </div>
+        </div>
+      </Reveal>
+
+      <Reveal className="mx-auto grid max-w-5xl items-center gap-10 lg:grid-cols-2 lg:gap-16">
+        <div className="order-2 lg:order-1">
+          <div className="editorial-image relative">
+            <img src="/screenshots/atmosphere.png" alt="Atmos ambient scene experience" loading="lazy" className="aspect-[5/4] w-full rounded-2xl object-cover" />
+            <div className="pointer-events-none absolute -right-4 -bottom-5 h-32 w-32 rounded-full bg-[#7656FF]/25 blur-3xl" />
           </div>
         </div>
-      </motion.section>
+        <div className="order-1 space-y-5 lg:order-2">
+          <p className="eyebrow">01 — Atmosphere</p>
+          <h2 className="section-heading">A desktop with a pulse.</h2>
+          <p className="text-sm leading-7 text-white/55">Let your environment shift with your music. Atmospheric scenes, subtle movement and carefully tuned visual depth make the desktop feel less static—and more yours.</p>
+          <button onClick={() => onNavigate("features")} className="text-xs font-medium text-[#C5B9FF] transition hover:text-white">Discover the experience <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></button>
+        </div>
+      </Reveal>
 
-      {/* 4. Atmosphere Showcase */}
-      <motion.section
-        initial={{ opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="atmos-stage relative overflow-hidden rounded-3xl p-6 sm:p-10"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full opacity-40 blur-[100px] transition-colors duration-500"
-          style={{ background: `radial-gradient(circle, ${scene.primary}, ${scene.secondary})` }}
-        />
+      <Reveal className="mx-auto grid max-w-5xl items-center gap-10 lg:grid-cols-2 lg:gap-16">
+        <div className="space-y-5">
+          <p className="eyebrow">02 — Music, reimagined</p>
+          <h2 className="section-heading">Let the moment take shape.</h2>
+          <p className="text-sm leading-7 text-white/55">From synced lyrics to responsive visual details, Atmos gives the music around you a place to live—without taking over your workspace.</p>
+          <button onClick={() => onNavigate("features")} className="text-xs font-medium text-[#C5B9FF] transition hover:text-white">Explore the details <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></button>
+        </div>
+        <div className="editorial-image relative">
+          <img src="/screenshots/lyrics.png" alt="Atmos animated synced lyrics" loading="lazy" className="aspect-[5/4] w-full rounded-2xl object-cover" />
+          <div className="pointer-events-none absolute -left-5 -top-5 h-32 w-32 rounded-full bg-[#A994FF]/20 blur-3xl" />
+        </div>
+      </Reveal>
 
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-5">
-            <h2 className="text-3xl font-semibold tracking-tight text-white">Atmosphere</h2>
-            <p className="text-sm leading-relaxed text-white/65">
-              Five real-time WebGL2 shaders with Canvas 2D fallback, album-art color extraction, and
-              adaptive quality up to 144+ Hz.
-            </p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Atmosphere scene presets">
-              {ATMOSPHERE_SCENES.map((item) => {
-                const active = scene.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setScene(item)}
-                    className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                      active
-                        ? "border-white/25 bg-white/12 text-white"
-                        : "border-white/10 bg-white/[0.03] text-white/65 hover:text-white"
-                    }`}
-                  >
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: item.primary }}
-                    />
-                    {item.name}
-                  </button>
-                );
-              })}
-            </div>
+      <Reveal className="mx-auto max-w-5xl">
+        <div className="peach-panel relative overflow-hidden rounded-[2rem] p-7 sm:p-12">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-80 w-80 rounded-full bg-[#8E70FF]/20 blur-[90px]" />
+          <div className="relative z-10 max-w-2xl">
+            <p className="eyebrow">A little more, for those who want it</p>
+            <h2 className="section-heading">Meet Atmos Peach.</h2>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-white/55">An elevated edition for deeper customisation, expanded visual experiences and more room to make Atmos your own.</p>
+            <button onClick={() => onNavigate("peach")} className="glass-cta mt-7">Explore Atmos Peach <ArrowRight className="h-4 w-4" /></button>
           </div>
-
-          <div className="lg:col-span-7">
-            <img
-              src="/screenshots/atmosphere.png"
-              alt="Atmos Atmosphere scene engine"
-              loading="lazy"
-              className="aspect-video w-full rounded-2xl border border-white/10 object-cover"
-            />
+          <div className="relative z-10 mt-10 flex items-center gap-3 border-t border-white/10 pt-5 text-[10px] tracking-[0.15em] text-white/35 uppercase">
+            <AtmosMark className="h-4 w-4" /> A considered extension of the Atmos experience
           </div>
         </div>
-      </motion.section>
+      </Reveal>
 
-      {/* 4. Crystal Orb Showcase */}
-      <motion.section
-        initial={{ opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12"
-      >
-        <div className="lg:col-span-7">
-          <div className="atmos-stage overflow-hidden rounded-3xl p-2">
-            <img
-              src="/screenshots/companion.png"
-              alt="Atmos Crystal Orb floating companion controls"
-              loading="lazy"
-              className="aspect-video w-full rounded-2xl object-cover"
-            />
+      <Reveal className="mx-auto max-w-5xl">
+        <div className="final-panel flex flex-col justify-between gap-8 rounded-[2rem] p-7 sm:flex-row sm:items-center sm:p-10">
+          <div>
+            <p className="eyebrow">Your space, reimagined</p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.045em] text-white">Find your atmosphere.</h2>
+            <p className="mt-3 text-xs text-white/45">Atmos for Windows · {STUDIO_NAME}</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button onClick={() => onNavigate("download")} className="glass-cta glass-cta-primary"><Download className="h-4 w-4" /> Get Atmos</button>
+            <button onClick={() => onNavigate("changelog")} className="glass-cta">What's new <ArrowRight className="h-4 w-4" /></button>
           </div>
         </div>
-
-        <div className="space-y-5 lg:col-span-5">
-          <h2 className="text-3xl font-semibold tracking-tight text-white">Crystal Orb</h2>
-          <p className="text-sm leading-relaxed text-white/65">
-            A translucent floating controller with playback progress ring, drag-and-drop artwork
-            tinting, sleep timer, and Mini Dot collapse.
-          </p>
-
-          <div className="atmos-stage rounded-2xl p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-white/75">Orb Preview State</span>
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setOrbMode("expanded")}
-                  className={`rounded-lg px-2.5 py-1 text-xs ${
-                    orbMode === "expanded" ? "bg-[#7C5CFF] text-white" : "bg-white/5 text-white/60"
-                  }`}
-                >
-                  Expanded
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOrbMode("mini-dot")}
-                  className={`rounded-lg px-2.5 py-1 text-xs ${
-                    orbMode === "mini-dot" ? "bg-[#7C5CFF] text-white" : "bg-white/5 text-white/60"
-                  }`}
-                >
-                  Mini Dot
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-4 flex h-20 items-center justify-center rounded-xl bg-black/40">
-              {orbMode === "expanded" ? (
-                <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-[#16161E]/95 px-4 py-2 text-xs text-white/85">
-                  <span className="h-3 w-3 rounded-full bg-[#7C5CFF]" />
-                  <span>Scene · Transport · Sleep · Wall</span>
-                </div>
-              ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[#B8A9FF]/50 bg-[#7C5CFF]/25">
-                  <span className="h-3 w-3 rounded-full bg-[#B8A9FF]" />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </motion.section>
-
-      {/* 5. Pulse & Synced Lyrics */}
-      <motion.section
-        initial={{ opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="grid grid-cols-1 gap-6 lg:grid-cols-2"
-      >
-        <div className="atmos-stage overflow-hidden rounded-3xl p-6">
-          <h2 className="text-2xl font-semibold text-white">Pulse</h2>
-          <p className="mt-2 text-sm leading-relaxed text-white/65">
-            Opt-in Windows WASAPI loopback processes Bass, Mid, and High bands locally in memory—no
-            raw audio is ever saved or transmitted.
-          </p>
-          <img
-            src="/screenshots/pulse.png"
-            alt="Atmos Pulse WASAPI frequency controls"
-            loading="lazy"
-            className="mt-5 aspect-video w-full rounded-2xl border border-white/10 object-cover"
-          />
-        </div>
-
-        <div className="atmos-stage overflow-hidden rounded-3xl p-6">
-          <h2 className="text-2xl font-semibold text-white">Synced Lyrics</h2>
-          <p className="mt-2 text-sm leading-relaxed text-white/65">
-            Line-level .lrc sync, enhanced word-tag timing when present, offset studio, and 21
-            motion presets including Star Nodes and Fisheye Lens.
-          </p>
-          <img
-            src="/screenshots/lyrics.png"
-            alt="Atmos Synced Lyrics engine"
-            loading="lazy"
-            className="mt-5 aspect-video w-full rounded-2xl border border-white/10 object-cover"
-          />
-        </div>
-      </motion.section>
-
-      {/* 6. Customization Showcase */}
-      <motion.section
-        initial={{ opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="grid grid-cols-1 gap-6 lg:grid-cols-2"
-      >
-        <div className="atmos-stage overflow-hidden rounded-3xl p-6">
-          <h2 className="text-2xl font-semibold text-white">Theme Studio</h2>
-          <p className="mt-2 text-sm leading-relaxed text-white/65">
-            Schema-validated .atmos.json themes with custom palette tokens, typography, and glass
-            opacity.
-          </p>
-          <img
-            src="/screenshots/studio.png"
-            alt="Atmos Theme Studio"
-            loading="lazy"
-            className="mt-5 aspect-video w-full rounded-2xl border border-white/10 object-cover"
-          />
-        </div>
-
-        <div className="atmos-stage overflow-hidden rounded-3xl p-6">
-          <h2 className="text-2xl font-semibold text-white">Widgets & Modes</h2>
-          <p className="mt-2 text-sm leading-relaxed text-white/65">
-            Twelve configurable desktop widgets and Personal Modes linking scenes, themes, and
-            layouts.
-          </p>
-          <img
-            src="/screenshots/widgets.png"
-            alt="Atmos Widgets and Personal Modes"
-            loading="lazy"
-            className="mt-5 aspect-video w-full rounded-2xl border border-white/10 object-cover"
-          />
-        </div>
-      </motion.section>
-
-      {/* 7. Atmos Peach Premium Edition Preview */}
-      <motion.section
-        initial={{ opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="atmos-stage rounded-3xl p-7 sm:p-10"
-      >
-        <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
-          <div className="max-w-xl space-y-3">
-            <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
-              Atmos Peach · One-Time Lifetime License
-            </div>
-            <h2 className="text-3xl font-semibold tracking-tight text-white">
-              Unlock the full Atmos studio.
-            </h2>
-            <p className="text-sm leading-relaxed text-white/65">
-              Start free with Atmos Free forever, or upgrade once to Atmos Peach for Aurora &amp;
-              Pulse scenes, Volumetric Beat-Orbit edge lighting, multi-monitor wallpapers, Bass/Mid/High
-              EQ, advanced widgets, and full Theme Studio import/export.
-            </p>
-            <div className="grid grid-cols-1 gap-2 pt-2 text-xs text-white/80 sm:grid-cols-2">
-              {[
-                "One-time payment — no subscription",
-                "Same 6 Peach features on every tier",
-                "₹149 (1 PC) · ₹299 (3 PCs) · ₹449 (5 PCs)",
-                "Deactivate & transfer PCs anytime",
-              ].map((pt) => (
-                <div key={pt} className="flex items-center gap-2">
-                  <Check className="h-3.5 w-3.5 shrink-0 text-[#36D1B7]" />
-                  <span>{pt}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col">
-            <button
-              type="button"
-              onClick={() => onNavigate("peach")}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C5CFF] px-6 py-3 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.75)] transition hover:brightness-110"
-            >
-              <Sparkles className="h-4 w-4" />
-              View Atmos Peach Plans
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("manage")}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/14 bg-white/[0.04] px-5 py-2.5 text-xs font-medium text-white/85 hover:bg-white/[0.08]"
-            >
-              Manage Existing License
-            </button>
-          </div>
-        </div>
-      </motion.section>
-
-      {/* 8. System Requirements & FAQ */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="atmos-stage rounded-3xl p-6 sm:p-7">
-          <h2 className="text-xl font-semibold text-white">System Requirements</h2>
-          <ul className="mt-4 space-y-2 text-sm text-white/70">
-            {release.requirements.map((req) => (
-              <li key={req} className="flex items-start gap-2.5">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#7C5CFF]" />
-                <span>{req}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="atmos-stage rounded-3xl p-6 sm:p-7">
-          <h2 className="text-xl font-semibold text-white">Frequently Asked</h2>
-          <div className="mt-4 space-y-3 text-xs leading-relaxed text-white/70">
-            <div>
-              <div className="font-semibold text-white">Is Atmos Peach a subscription?</div>
-              <div>No. Every Atmos Peach plan is a one-time lifetime purchase.</div>
-            </div>
-            <div>
-              <div className="font-semibold text-white">Can I move my license to a new PC?</div>
-              <div>Yes. Deactivate an old PC in Settings or Manage License to free up a slot.</div>
-            </div>
-            <div>
-              <div className="font-semibold text-white">Will upgrading preserve my settings?</div>
-              <div>Yes. Atmos installs over previous versions without losing themes or lyrics.</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 9. Media & Press Kit */}
-      <section className="atmos-stage rounded-3xl p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="max-w-xl space-y-2">
-            <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
-              Press &amp; Creator Kit · {STUDIO_NAME}
-            </div>
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
-              Approved Atmos logos &amp; product captures
-            </h2>
-            <p className="text-xs leading-relaxed text-white/65">
-              Ready-to-use brand icons and 16:9 Windows captures for editorial coverage, creator
-              spotlights, and our Reels launch campaign.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2.5 text-xs font-medium">
-            <a
-              href="/atmos-icon.svg"
-              download="atmos-ribbon.svg"
-              className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2 text-white/85 transition hover:bg-white/[0.08]"
-            >
-              Atmos Logo (SVG)
-            </a>
-            <a
-              href="/atmos-icon.png"
-              download="atmos-ribbon.png"
-              className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2 text-white/85 transition hover:bg-white/[0.08]"
-            >
-              Atmos Logo (PNG)
-            </a>
-            <a
-              href="/screenshots/home.png"
-              download="atmos-home-screenshot.png"
-              className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2 text-white/85 transition hover:bg-white/[0.08]"
-            >
-              Home Capture
-            </a>
-            <a
-              href="/screenshots/lyrics.png"
-              download="atmos-lyrics-screenshot.png"
-              className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2 text-white/85 transition hover:bg-white/[0.08]"
-            >
-              Lyrics Capture
-            </a>
-            <button
-              type="button"
-              onClick={() => onNavigate("gallery")}
-              className="rounded-xl border border-[#7C5CFF]/40 bg-[#7C5CFF]/15 px-3.5 py-2 text-[#B8A9FF] transition hover:bg-[#7C5CFF]/25"
-            >
-              Open Full Gallery
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 10. Final Download & Studio Action */}
-      <section className="atmos-stage flex flex-col items-start justify-between gap-6 rounded-3xl p-8 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-2xl font-semibold text-white">Atmos v{release.version} for Windows</h2>
-          <p className="mt-1.5 text-sm text-white/65">
-            {release.architecture} · {release.installerSizeLabel} · {STUDIO_NAME}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-4 text-xs font-medium text-[#B8A9FF]">
-            <button type="button" onClick={() => onNavigate("docs")} className="hover:underline">
-              Documentation
-            </button>
-            <button type="button" onClick={() => onNavigate("changelog")} className="hover:underline">
-              Release Notes
-            </button>
-            <button type="button" onClick={() => onNavigate("contact")} className="hover:underline">
-              Contact &amp; Support
-            </button>
-            <button type="button" onClick={() => onNavigate("terms")} className="hover:underline">
-              Terms
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate("download")}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/5 px-4 py-2.5 text-xs font-medium text-white/85 hover:bg-white/10"
-          >
-            Checksums &amp; Notes
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-          {release.installerAvailable && release.installerUrl && (
-            <a
-              href={release.installerUrl}
-              download={INSTALLER_FILENAME}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-2.5 text-xs font-semibold text-white hover:brightness-110"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download {INSTALLER_FILENAME}
-            </a>
-          )}
-        </div>
-      </section>
+        <p className="mt-5 text-center text-[10px] text-white/25">Windows x64 · {release.architecture} · {STUDIO_NAME}</p>
+      </Reveal>
     </div>
   );
 }
