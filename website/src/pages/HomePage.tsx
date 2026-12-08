@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, Download, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowRight, AudioLines, Download, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
@@ -14,86 +14,194 @@ interface HomePageProps {
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
-function Enter({ children, delay = 0, className = "" }: { children: React.ReactNode; delay?: number; className?: string }) {
-  return <motion.div initial={{ opacity: 0, y: 34, filter: "blur(8px)" }} whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }} viewport={{ once: true, amount: 0.18 }} transition={{ duration: .85, delay, ease }} className={className}>{children}</motion.div>;
-}
-
 export function HomePage({ release, onNavigate }: HomePageProps) {
   return (
-    <div className="atmos-editorial -mt-6 space-y-0 pb-0">
-      <section className="atmos-cover relative isolate overflow-hidden">
-        <div className="cover-orbit cover-orbit-one" aria-hidden="true" />
-        <div className="cover-orbit cover-orbit-two" aria-hidden="true" />
-        <div className="cover-topline">
-          <span>Independent software studio</span>
-          <span>Windows / 01—26</span>
+    <div className="atmos-editorial home-v3">
+      <section className="home-hero">
+        <div className="home-hero-grid" aria-hidden="true" />
+        <div className="home-hero-orb home-hero-orb-a" aria-hidden="true" />
+        <div className="home-hero-orb home-hero-orb-b" aria-hidden="true" />
+
+        <div className="home-hero-topline">
+          <span><i className="home-live-dot" /> A5MOS STUDIO PRESENTS</span>
+          <span>DESIGNED FOR WINDOWS <b>·</b> 01 / 04</span>
         </div>
-        <div className="cover-copy relative z-10">
-          <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7 }} className="cover-kicker"><span /> A new way to experience your desktop</motion.p>
-          <motion.h1 initial={{ opacity: 0, y: 34, filter: "blur(12px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 1, ease }} className="cover-title">Your desktop.<br /><em>Reimagined.</em></motion.h1>
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: .45, duration: .8 }} className="cover-bottom">
-            <p>Atmos turns Windows into a living space for visuals, music and moments that feel unmistakably yours.</p>
-            <button className="editorial-pill" onClick={() => onNavigate("features")}>Discover Atmos <ArrowDownRight size={17} /></button>
+
+        <div className="home-hero-layout">
+          <div className="home-hero-copy">
+            <motion.p
+              className="home-eyebrow"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease }}
+            >
+              THE DESKTOP, RE-ENGINEERED
+            </motion.p>
+            <motion.h1
+              initial={{ opacity: 0, y: 30, filter: "blur(10px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              transition={{ duration: 0.9, ease }}
+            >
+              Make room<br />for <em>Atmos.</em>
+            </motion.h1>
+            <motion.p
+              className="home-hero-description"
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.75, delay: 0.18, ease }}
+            >
+              Your desktop becomes a living canvas. Visuals respond to music, lyrics find their rhythm, and the details around you finally feel like yours.
+            </motion.p>
+            <motion.div
+              className="home-hero-actions"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.28, ease }}
+            >
+              <button className="home-button-primary" onClick={() => onNavigate("download")}>
+                <Download size={15} /> Get Atmos <ArrowDownRight size={15} />
+              </button>
+              <button className="home-button-quiet" onClick={() => onNavigate("gallery")}>
+                Explore the experience <ArrowRight size={15} />
+              </button>
+            </motion.div>
+            <div className="home-hero-specs">
+              <span><b>01</b> LIVE ENVIRONMENTS</span>
+              <span><b>02</b> MUSIC-AWARE MOTION</span>
+              <span><b>03</b> DESKTOP WIDGETS</span>
+            </div>
+          </div>
+
+          <motion.div
+            className="home-visual-stage"
+            initial={{ opacity: 0, y: 40, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 1.05, delay: 0.12, ease }}
+          >
+            <div className="home-visual-halo" />
+            <div className="home-screen-frame">
+              <div className="home-screen-chrome">
+                <span className="home-screen-brand"><AtmosMark /> ATMOS / DESKTOP</span>
+                <span className="home-screen-indicator"><i /> SYSTEM ONLINE</span>
+              </div>
+              <img src="/screenshots/home.png" alt="Atmos desktop application interface" fetchPriority="high" />
+              <div className="home-screen-caption">
+                <span>THE CONTROL ROOM</span>
+                <span>01 — LIVE PREVIEW</span>
+              </div>
+            </div>
+
+            <motion.div
+              className="home-float-card home-float-a"
+              animate={{ y: [0, -9, 0], rotate: [-2, -1, -2] }}
+              transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+            >
+              <span className="home-card-overline"><AudioLines size={12} /> AUDIO REACTIVE</span>
+              <strong>Feel the<br /><em>frequency.</em></strong>
+              <span className="home-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></span>
+            </motion.div>
+
+            <motion.div
+              className="home-float-card home-float-b"
+              animate={{ y: [0, 8, 0] }}
+              transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 0.8 }}
+            >
+              <img src="/screenshots/lyrics.png" alt="" loading="lazy" />
+              <span><b>LYRICS IN MOTION</b><small>Every line, in time.</small></span>
+              <ArrowDownRight size={15} />
+            </motion.div>
+            <div className="home-visual-index">ATMOSPHERE ENGINE <span>↗</span></div>
           </motion.div>
         </div>
-        <motion.div initial={{ opacity: 0, y: 55, scale: .975 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 1.15, delay: .2, ease }} className="cover-product">
-          <div className="cover-product-label"><span>01 / The Atmos interface</span><span>Made for Windows</span></div>
-          <img src="/screenshots/home.png" alt="Atmos application interface on Windows" fetchPriority="high" />
-          <div className="cover-product-foot"><span>More than a desktop utility.</span><span>Scroll to explore ↓</span></div>\n          <div className="product-float product-float-a"><span className="float-pulse"/><span>LIVE VISUALS</span><strong>144<span>Hz</span></strong></div>\n          <div className="product-float product-float-b"><span>NOW PLAYING</span><strong>IN YOUR ELEMENT.</strong><i>ATMOS / AUDIO REACTIVE</i></div>
-        </motion.div>
-        <div className="cover-index" aria-hidden="true">A5 / STUDIO</div>\n        <div className="hero-signal" aria-hidden="true"><span>ATMOSPHERE ENGINE</span><i/><span>LIVE / PERSONAL / YOURS</span></div>
-      </section>
 
-      <section className="editorial-intro">
-        <div className="editorial-meta"><span>01 — The idea</span><span>Atmos / A5mos Studio</span></div>
-        <Enter><h2>Technology should<br />feel <i>personal.</i></h2></Enter>
-        <div className="intro-bottom">
-          <p>We believe the space you spend your time in should feel like your own. Atmos brings together considered visuals, expressive motion and music-aware experiences in one cohesive Windows environment.</p>
-          <span className="intro-stamp"><AtmosMark /> A different<br />kind of desktop.</span>
+        <div className="home-hero-bottomline">
+          <span>NOT ANOTHER WALLPAPER APP.</span>
+          <span>SCROLL TO ENTER <b>↓</b></span>
+          <span>BUILT BY {STUDIO_NAME.toUpperCase()}</span>
         </div>
       </section>
 
-      <section className="violet-interlude">
-        <div className="violet-interlude-top"><span>02 — The experience</span><span>Designed to move with you</span></div>
-        <Enter><p className="interlude-word">A T M O S</p></Enter>
-        <div className="interlude-bottom"><p>A little less ordinary.<br />A lot more <strong>you.</strong></p><span>VISUALS / MUSIC / AMBIENCE</span></div>
-        <div className="interlude-sun" aria-hidden="true"><div /><div /><div /><div /><div /><div /><div /><div /></div>
+      <section className="home-marquee" aria-label="Atmos capabilities">
+        <div className="home-marquee-track">
+          <span>LIVE WALLPAPERS</span><i>✳</i><span>VISUAL AUDIO</span><i>✳</i><span>LYRICS</span><i>✳</i><span>DESKTOP WIDGETS</span><i>✳</i><span>PERSONAL THEMES</span><i>✳</i>
+          <span>LIVE WALLPAPERS</span><i>✳</i><span>VISUAL AUDIO</span><i>✳</i><span>LYRICS</span><i>✳</i><span>DESKTOP WIDGETS</span><i>✳</i><span>PERSONAL THEMES</span><i>✳</i>
+        </div>
       </section>
 
-      <section className="editorial-showcase">
-        <div className="editorial-meta"><span>03 — Inside Atmos</span><span>A selected few moments</span></div>
-        <Enter><h2>Made to be<br /><i>experienced.</i></h2></Enter>
-        <Enter className="showcase-feature">
-          <div className="showcase-image"><img src="/screenshots/atmosphere.png" alt="Atmos immersive atmosphere and wallpaper experience" loading="lazy" /></div>
-          <div className="showcase-caption"><span>01 / Living environments</span><p>Give your desktop a sense of place.</p></div>
-        </Enter>
-        <Enter className="showcase-feature showcase-feature-reverse">
-          <div className="showcase-image"><img src="/screenshots/lyrics.png" alt="Atmos music and synced lyrics experience" loading="lazy" /></div>
-          <div className="showcase-caption"><span>02 / Music in motion</span><p>Let what you listen to shape what you see.</p></div>
-        </Enter>
-        <div className="showcase-endline"><span>Not every detail needs to be shown.</span><button onClick={() => onNavigate("gallery")}>Explore selected views <ArrowRight size={15} /></button></div>
+      <section className="home-manifesto">
+        <div className="home-section-label"><span>01 / THE IDEA</span><span>AN OPERATING SYSTEM FOR YOUR AESTHETIC</span></div>
+        <div className="home-manifesto-grid">
+          <h2>Your screen is<br />more than a <em>surface.</em></h2>
+          <div className="home-manifesto-copy">
+            <p>It is the space you return to, the music you live in, the atmosphere that follows your day. Atmos brings those moments together in one expressive layer for Windows.</p>
+            <button className="home-text-link" onClick={() => onNavigate("features")}>Discover what makes it different <ArrowRight size={16} /></button>
+          </div>
+        </div>
+        <div className="home-manifesto-rule"><span>ATMOS / 2026</span><span>DESIGN YOUR EVERYDAY</span></div>
       </section>
 
-      <section className="studio-statement">
-        <div className="editorial-meta"><span>04 — Our point of view</span><span>Built with intention</span></div>
-        <Enter><h2>Less noise.<br /><i>More feeling.</i></h2></Enter>
-        <div className="statement-bottom"><p>Atmos is being shaped around the details: the transitions, the atmosphere, the way everything comes together. A desktop experience that feels designed—not assembled.</p><span>AN A5MOS STUDIO PRODUCT</span></div>
+      <section className="home-experiences">
+        <div className="home-section-label"><span>02 / THE EXPERIENCE</span><span>FOUR WAYS TO MAKE IT YOURS</span></div>
+        <div className="home-experience-grid">
+          <button className="home-experience-card home-experience-large" onClick={() => onNavigate("gallery")}>
+            <img src="/screenshots/atmosphere.png" alt="Atmos living desktop environments" loading="lazy" />
+            <span className="home-image-shade" />
+            <span className="home-experience-number">01 / ENVIRONMENTS</span>
+            <span className="home-experience-title">A world that<br /><em>moves with you.</em></span>
+            <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
+          </button>
+          <button className="home-experience-card" onClick={() => onNavigate("gallery")}>
+            <img src="/screenshots/pulse.png" alt="Atmos audio reactive visualizer" loading="lazy" />
+            <span className="home-image-shade" />
+            <span className="home-experience-number">02 / SOUND</span>
+            <span className="home-experience-title">See what<br /><em>you hear.</em></span>
+            <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
+          </button>
+          <button className="home-experience-card" onClick={() => onNavigate("gallery")}>
+            <img src="/screenshots/widgets.png" alt="Atmos desktop widgets" loading="lazy" />
+            <span className="home-image-shade" />
+            <span className="home-experience-number">03 / WIDGETS</span>
+            <span className="home-experience-title">Details in<br /><em>their place.</em></span>
+            <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
+          </button>
+          <button className="home-experience-card home-experience-wide" onClick={() => onNavigate("gallery")}>
+            <img src="/screenshots/lyrics.png" alt="Atmos synchronized lyrics interface" loading="lazy" />
+            <span className="home-image-shade" />
+            <span className="home-experience-number">04 / LISTENING</span>
+            <span className="home-experience-title">Let every track<br /><em>leave a trace.</em></span>
+            <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
+          </button>
+        </div>
       </section>
 
-      <section className="peach-editorial">
-        <div className="peach-orb" aria-hidden="true" /><div className="peach-glass-sphere" aria-hidden="true"><span/><span/><span/></div>
-        <div className="editorial-meta"><span>05 — A little extra</span><span>Atmos Peach</span></div>
-        <Enter><p className="peach-overline"><Sparkles size={14} /> THE ELEVATED EDITION</p><h2>For those who<br />want <i>more.</i></h2></Enter>
-        <div className="peach-bottom"><p>Meet Atmos Peach: a deeper expression of the Atmos experience, with more room to personalise and make it your own.</p><button className="editorial-pill editorial-pill-dark" onClick={() => onNavigate("peach")}>Discover Peach <ArrowRight size={16} /></button></div>
+      <section className="home-peach">
+        <div className="home-peach-orbit home-peach-orbit-one" />
+        <div className="home-peach-orbit home-peach-orbit-two" />
+        <div className="home-peach-copy">
+          <span className="home-section-tag"><Sparkles size={13} /> THE ELEVATED EDITION</span>
+          <p className="home-peach-kicker">ATMOS / 02</p>
+          <h2>For the ones<br />who want <em>more.</em></h2>
+          <p className="home-peach-description">Atmos Peach takes personalisation further with the full creative toolkit, advanced scenes and room to make every screen your own.</p>
+          <button className="home-button-dark" onClick={() => onNavigate("peach")}>Meet Atmos Peach <ArrowRight size={16} /></button>
+        </div>
+        <div className="home-peach-art" aria-hidden="true">
+          <div className="home-peach-glass" />
+          <span>PEACH<br />EDITION</span>
+        </div>
+        <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </section>
 
-      <section className="editorial-outro">
-        <div className="outro-mark"><AtmosMark /></div>
-        <p className="outro-kicker">A new atmosphere is taking shape.</p>
-        <h2>Make it<br /><i>yours.</i></h2>
-        <button className="editorial-pill" onClick={() => onNavigate("download")}><Download size={15} /> Explore Atmos <ArrowRight size={15} /></button>
-        <div className="outro-foot"><span>Designed for Windows</span><span>{STUDIO_NAME}</span><span>© 2026</span></div>
+      <section className="home-final-cta">
+        <div className="home-final-mark"><AtmosMark /></div>
+        <p>YOUR WINDOWS. YOUR WORLD.</p>
+        <h2>Find your<br /><em>atmosphere.</em></h2>
+        <div className="home-final-actions">
+          <button className="home-button-primary" onClick={() => onNavigate("download")}><Download size={15} /> Download Atmos <ArrowDownRight size={15} /></button>
+          <button className="home-button-quiet" onClick={() => onNavigate("features")}>Explore all features <ArrowRight size={15} /></button>
+        </div>
+        <div className="home-final-foot"><span>DESIGNED FOR WINDOWS</span><span>{STUDIO_NAME}</span><span>© 2026</span></div>
       </section>
+
       <p className="sr-only">Current release architecture: {release.architecture}</p>
     </div>
   );
