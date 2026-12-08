@@ -158,7 +158,7 @@ export function App() {
                 })}
               </nav>
 
-              <div className="flex items-center gap-2">
+              <div className="site-nav-actions flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => navigate("download")}
