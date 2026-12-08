@@ -212,7 +212,8 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
 
   return (
     <div className="peach-page space-y-10">
-      <div className="peach-hero max-w-3xl">\n        <div className="peach-orbit-art" aria-hidden="true"><span className="peach-orbit peach-orbit-one"/><span className="peach-orbit peach-orbit-two"/><span className="peach-orbit peach-orbit-three"/><span className="peach-orb-core"/></div>
+      <div className="peach-hero max-w-3xl">
+        <div className="peach-orbit-art" aria-hidden="true"><span className="peach-orbit peach-orbit-one"/><span className="peach-orbit peach-orbit-two"/><span className="peach-orbit peach-orbit-three"/><span className="peach-orb-core"/></div>
         <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
           Editions
         </div>
