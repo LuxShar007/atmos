@@ -58,7 +58,7 @@ export interface PeachPurchaseRecord {
   email: string;
   status: "pending" | "processing" | "fulfilled" | "failed";
   keygenLicenseId: string | null;
-  deliveryStatus: "pending" | "sent" | "failed";
+  deliveryStatus: "pending" | "accepted" | "delivered" | "bounced" | "failed";
 }
 
 export interface CustomerDevice {
@@ -142,8 +142,10 @@ export interface PeachEnv {
   KEYGEN_POLICY_PEACH_1_DEVICE?: string;
   KEYGEN_POLICY_PEACH_3_DEVICES?: string;
   KEYGEN_POLICY_PEACH_5_DEVICES?: string;
-  EMAIL_API_KEY?: string;
-  EMAIL_FROM?: string;
+  SENDGRID_API_KEY?: string;
+  SENDGRID_FROM_EMAIL?: string;
+  SENDGRID_FROM_NAME?: string;
+  SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY?: string;
   PUBLIC_SITE_URL?: string;
 }
 
@@ -255,7 +257,9 @@ export function resolveTierFromPaddlePriceId(env: PeachEnv, priceId: string): Pe
 export function getPublicPeachConfig(env: PeachEnv) {
   const environment = getPublicPaddleEnvironment(env);
   const clientToken = env.PADDLE_CLIENT_TOKEN?.trim() || null;
-  const deliveryConfigured = Boolean(env.EMAIL_API_KEY?.trim() && env.EMAIL_FROM?.trim());
+  const deliveryConfigured = Boolean(
+    env.SENDGRID_API_KEY?.trim() && env.SENDGRID_FROM_EMAIL?.trim(),
+  );
   const deliveryReadyForEnv = environment === "sandbox" || deliveryConfigured;
   const tiers = (Object.keys(PEACH_TIERS) as PeachTierId[]).map((tierId) => {
     const meta = PEACH_TIERS[tierId];
@@ -467,7 +471,9 @@ export async function handlePaddleWebhook(
   }
 
   if (purchase.keygenLicenseId) {
-    if (mailer && purchase.deliveryStatus !== "sent" && keygen.getLicenseById) {
+    const alreadyAcceptedOrDelivered =
+      purchase.deliveryStatus === "accepted" || purchase.deliveryStatus === "delivered";
+    if (mailer && !alreadyAcceptedOrDelivered && keygen.getLicenseById) {
       const existing = await keygen.getLicenseById(purchase.keygenLicenseId);
       if (existing?.licenseKey) {
         try {
@@ -478,7 +484,7 @@ export async function handlePaddleWebhook(
             licenseKey: existing.licenseKey,
             purchaseId: purchase.purchaseId,
           });
-          await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "sent" });
+          await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "accepted" });
         } catch {
           await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "failed" });
         }
@@ -546,7 +552,7 @@ export async function handlePaddleWebhook(
       licenseKey: issued.licenseKey,
       purchaseId: purchase.purchaseId,
     });
-    await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "sent" });
+    await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "accepted" });
   } catch {
     await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "failed" });
   }
@@ -649,4 +655,115 @@ export async function createAuthenticatedPortalSession(
     throw new Error("Customer portal is not supported by the active payment adapter.");
   }
   return paddle.createCustomerPortalSession(customerId);
+}
+
+function base64ToUint8Array(b64: string): Uint8Array {
+  const clean = b64
+    .replace(/-----BEGIN PUBLIC KEY-----/g, "")
+    .replace(/-----END PUBLIC KEY-----/g, "")
+    .replace(/\s+/g, "");
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * Verifies Twilio SendGrid Signed Event Webhook (ECDSA P-256 / SHA-256)
+ * over `${timestamp}${rawBody}`.
+ */
+export async function verifySendGridEventSignature(input: {
+  publicKeyPemOrBase64: string;
+  rawBody: string;
+  signatureBase64: string;
+  timestamp: string;
+}): Promise<boolean> {
+  if (
+    !input.publicKeyPemOrBase64.trim() ||
+    !input.rawBody ||
+    !input.signatureBase64.trim() ||
+    !input.timestamp.trim()
+  ) {
+    return false;
+  }
+  try {
+    const keyBytes = base64ToUint8Array(input.publicKeyPemOrBase64);
+    const sigBytes = base64ToUint8Array(input.signatureBase64);
+    const key = await crypto.subtle.importKey(
+      "spki",
+      keyBytes.buffer as ArrayBuffer,
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"],
+    );
+    const payload = new TextEncoder().encode(`${input.timestamp}${input.rawBody}`);
+    return await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      sigBytes.buffer as ArrayBuffer,
+      payload,
+    );
+  } catch {
+    return false;
+  }
+}
+
+export interface SendGridWebhookEventItem {
+  event?: string;
+  purchaseId?: string;
+  sg_event_id?: string;
+}
+
+export async function handleSendGridEventWebhook(
+  env: PeachEnv,
+  store: PeachStore,
+  input: {
+    rawBody: string;
+    signatureHeader: string;
+    timestampHeader: string;
+  },
+): Promise<{ status: number; processed: number }> {
+  const pubKey = env.SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY?.trim() ?? "";
+  if (!pubKey) {
+    return { status: 503, processed: 0 };
+  }
+  const ok = await verifySendGridEventSignature({
+    publicKeyPemOrBase64: pubKey,
+    rawBody: input.rawBody,
+    signatureBase64: input.signatureHeader,
+    timestamp: input.timestampHeader,
+  });
+  if (!ok) {
+    return { status: 401, processed: 0 };
+  }
+
+  let events: SendGridWebhookEventItem[];
+  try {
+    const parsed = JSON.parse(input.rawBody);
+    if (!Array.isArray(parsed)) return { status: 400, processed: 0 };
+    events = parsed;
+  } catch {
+    return { status: 400, processed: 0 };
+  }
+
+  let processed = 0;
+  for (const ev of events) {
+    const purchaseId = ev.purchaseId?.trim();
+    const kind = ev.event?.trim().toLowerCase();
+    if (!purchaseId || !kind) continue;
+
+    if (kind === "delivered") {
+      await store.updatePurchase(purchaseId, { deliveryStatus: "delivered" });
+      processed += 1;
+    } else if (kind === "bounce" || kind === "dropped") {
+      await store.updatePurchase(purchaseId, { deliveryStatus: "bounced" });
+      processed += 1;
+    } else if (kind === "deferred") {
+      await store.updatePurchase(purchaseId, { deliveryStatus: "accepted" });
+      processed += 1;
+    }
+  }
+  return { status: 200, processed };
 }

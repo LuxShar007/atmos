@@ -2,7 +2,7 @@ import { getPublicPaddleEnvironment, handlePaddleWebhook } from "../_lib/peachBa
 import {
   getEnvFromProcess,
   LiveKeygenAdminGateway,
-  ResendEmailGateway,
+  SendGridEmailGateway,
   TursoPeachStore,
 } from "../_lib/vercelAdapters.js";
 import {
@@ -29,7 +29,7 @@ export default async function handler(
 
   const env = getEnvFromProcess();
   const paddleEnv = getPublicPaddleEnvironment(env);
-  const hasEmailConfig = Boolean(env.EMAIL_API_KEY && env.EMAIL_FROM);
+  const hasEmailConfig = Boolean(env.SENDGRID_API_KEY?.trim() && env.SENDGRID_FROM_EMAIL?.trim());
   if (
     !paddleEnv ||
     !env.TURSO_DATABASE_URL ||
@@ -56,8 +56,12 @@ export default async function handler(
     PEACH_5_DEVICES: env.KEYGEN_POLICY_PEACH_5_DEVICES,
   });
   const mailer =
-    hasEmailConfig && env.EMAIL_API_KEY && env.EMAIL_FROM
-      ? new ResendEmailGateway(env.EMAIL_API_KEY, env.EMAIL_FROM)
+    hasEmailConfig && env.SENDGRID_API_KEY && env.SENDGRID_FROM_EMAIL
+      ? new SendGridEmailGateway(
+          env.SENDGRID_API_KEY,
+          env.SENDGRID_FROM_EMAIL,
+          env.SENDGRID_FROM_NAME || "Atmos",
+        )
       : null;
 
   const result = await handlePaddleWebhook(env, store, keygen, mailer, {

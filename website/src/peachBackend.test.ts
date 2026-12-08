@@ -5,6 +5,7 @@ import {
   deactivateCustomerDevice,
   getPublicPeachConfig,
   handlePaddleWebhook,
+  handleSendGridEventWebhook,
   hmacSha256Hex,
   PaddleApiError,
   requestManageLink,
@@ -19,7 +20,7 @@ import {
   type PeachPurchaseRecord,
   type PeachStore,
 } from "../api/_lib/peachBackend";
-import { parsePaddleApiError } from "../api/_lib/vercelAdapters";
+import { parsePaddleApiError, SendGridEmailGateway } from "../api/_lib/vercelAdapters";
 
 class InMemoryPeachStore implements PeachStore {
   purchases = new Map<string, PeachPurchaseRecord>();
@@ -569,8 +570,9 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       PADDLE_PRICE_ID_PEACH_1_DEVICE: "pri_live_1",
       PADDLE_PRICE_ID_PEACH_3_DEVICES: "pri_live_3",
       PADDLE_PRICE_ID_PEACH_5_DEVICES: "pri_live_5",
-      EMAIL_API_KEY: "re_live_123",
-      EMAIL_FROM: "Atmos <licenses@a5mos.example>",
+      SENDGRID_API_KEY: "SG.live_123",
+      SENDGRID_FROM_EMAIL: "licenses@a5mos.example",
+      SENDGRID_FROM_NAME: "Atmos",
     });
     expect(prodWithEmail.deliveryConfigured).toBe(true);
     expect(prodWithEmail.checkoutEnabled).toBe(true);
@@ -695,7 +697,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
 
       const persisted = await store.getPurchase(checkout.purchaseId);
       expect(persisted?.status).toBe("fulfilled");
-      expect(persisted?.deliveryStatus).toBe("sent");
+      expect(persisted?.deliveryStatus).toBe("accepted");
       expect(persisted?.maxDevices).toBe(tc.maxDevices);
 
       // Manage link -> session -> device deactivation -> portal session
@@ -750,7 +752,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     }
     expect(failIssued).toBe(0);
 
-    // Resend email failure marks deliveryStatus="failed" (never silently "sent")
+    // SendGrid email failure marks deliveryStatus="failed" (never silently "accepted" or "delivered")
     const emailFailStore = new InMemoryPeachStore();
     const emailFailCheckout = await createPeachCheckout(
       env,
@@ -778,7 +780,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
         async deactivateDevice() {},
       },
       {
-        async sendPeachLicenseEmail() { throw new Error("Resend 503"); },
+        async sendPeachLicenseEmail() { throw new Error("SendGrid 503"); },
         async sendManageLinkEmail() {},
       },
       { rawBody: emailFailBody, signatureHeader: emailFailSig, nowSecs: now },
@@ -798,5 +800,113 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
         { email: "db@example.com", tier: "PEACH_1_DEVICE" },
       ),
     ).rejects.toThrow(/Turso connection refused/);
+  });
+
+  it("validates SendGridEmailGateway delivery acceptance, safe errors, and SendGrid Event Webhook ECDSA tracking", async () => {
+    expect(() => new SendGridEmailGateway("", "licenses@a5mos.example")).toThrow(/SENDGRID_API_KEY/);
+    expect(() => new SendGridEmailGateway("SG.test_key", "")).toThrow(/SENDGRID_FROM_EMAIL/);
+
+    const originalFetch = globalThis.fetch;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    try {
+      globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+        calls.push({ url: String(url), init });
+        return new Response(null, {
+          status: 202,
+          headers: { "x-message-id": "sg_msg_test_001" },
+        });
+      }) as typeof fetch;
+
+      const sg = new SendGridEmailGateway("SG.secret_api_key_value", "licenses@a5mos.example", "Atmos");
+      await sg.sendPeachLicenseEmail({
+        to: "controlled-test@a5mos.example",
+        tier: "PEACH_3_DEVICES",
+        maxDevices: 3,
+        licenseKey: "PEACH-TEST-LICENSE-SECRET",
+        purchaseId: "peach_3d_sg_1",
+      });
+      await sg.sendManageLinkEmail({
+        to: "controlled-test@a5mos.example",
+        manageUrl: "https://a5mos.vercel.app/manage?token=tok123",
+      });
+
+      expect(calls).toHaveLength(2);
+      expect(calls[0]!.url).toBe("https://api.sendgrid.com/v3/mail/send");
+      const reqHeaders = calls[0]!.init?.headers as Record<string, string>;
+      expect(reqHeaders.Authorization).toBe("Bearer SG.secret_api_key_value");
+      const sentPayload = JSON.parse(String(calls[0]!.init?.body));
+      expect(sentPayload.from).toEqual({ email: "licenses@a5mos.example", name: "Atmos" });
+      expect(sentPayload.personalizations[0].to).toEqual([{ email: "controlled-test@a5mos.example" }]);
+      expect(sentPayload.personalizations[0].custom_args.purchaseId).toBe("peach_3d_sg_1");
+
+      globalThis.fetch = (async () => new Response("Unauthorized", { status: 401 })) as typeof fetch;
+      let errMsg = "";
+      try {
+        await sg.sendPeachLicenseEmail({
+          to: "controlled-test@a5mos.example",
+          tier: "PEACH_1_DEVICE",
+          maxDevices: 1,
+          licenseKey: "PEACH-DO-NOT-LEAK",
+          purchaseId: "peach_1d_sg_fail",
+        });
+      } catch (err) {
+        errMsg = err instanceof Error ? err.message : String(err);
+      }
+      expect(errMsg).toContain("401");
+      expect(errMsg).not.toContain("SG.secret_api_key_value");
+      expect(errMsg).not.toContain("PEACH-DO-NOT-LEAK");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+
+    // SendGrid Signed Event Webhook verification (ECDSA P-256)
+    const kp = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"],
+    );
+    const spki = await crypto.subtle.exportKey("spki", kp.publicKey);
+    const pubB64 = btoa(String.fromCharCode(...new Uint8Array(spki)));
+
+    const store = new InMemoryPeachStore();
+    await store.createPurchase({
+      purchaseId: "peach_sg_evt_1",
+      paddleTransactionId: "txn_sg_evt_1",
+      paddlePriceId: "pri_peach_1_dev",
+      amount: "49900",
+      currency: "INR",
+      product: "atmos-peach",
+      tier: "PEACH_1_DEVICE",
+      maxDevices: 1,
+      email: "buyer@a5mos.example",
+      status: "fulfilled",
+      keygenLicenseId: "lic_sg_1",
+      deliveryStatus: "accepted",
+    });
+
+    const ts = "1796660000";
+    const deliveredBody = JSON.stringify([{ event: "delivered", purchaseId: "peach_sg_evt_1" }]);
+    const sigBuf = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      kp.privateKey,
+      new TextEncoder().encode(`${ts}${deliveredBody}`),
+    );
+    const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sigBuf)));
+
+    const badRes = await handleSendGridEventWebhook(
+      { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+      store,
+      { rawBody: deliveredBody, signatureHeader: "invalid", timestampHeader: ts },
+    );
+    expect(badRes.status).toBe(401);
+    expect((await store.getPurchase("peach_sg_evt_1"))?.deliveryStatus).toBe("accepted");
+
+    const okRes = await handleSendGridEventWebhook(
+      { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+      store,
+      { rawBody: deliveredBody, signatureHeader: sigB64, timestampHeader: ts },
+    );
+    expect(okRes).toEqual({ status: 200, processed: 1 });
+    expect((await store.getPurchase("peach_sg_evt_1"))?.deliveryStatus).toBe("delivered");
   });
 });

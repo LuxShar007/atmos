@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS peach_orders (
   email TEXT NOT NULL,
   status TEXT NOT NULL, -- pending | fulfilled | failed
   keygen_license_id TEXT UNIQUE,
-  delivery_status TEXT NOT NULL DEFAULT 'pending', -- pending | sent | failed
+  delivery_status TEXT NOT NULL DEFAULT 'pending', -- pending | accepted | delivered | bounced | failed
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
