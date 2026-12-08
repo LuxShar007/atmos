@@ -760,7 +760,9 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     const spki = await crypto.subtle.exportKey("spki", kp.publicKey);
     const pubB64 = btoa(String.fromCharCode(...new Uint8Array(spki)));
     const ts = "1796660000";
-    const evBody = JSON.stringify([{ event: "delivered", purchaseId: checkout.purchaseId }]);
+    const evBody = JSON.stringify([
+      { event: "delivered", purchaseId: checkout.purchaseId, sg_event_id: "sg_evt_unique_1" },
+    ]);
     const evSigBuf = await crypto.subtle.sign(
       { name: "ECDSA", hash: "SHA-256" },
       kp.privateKey,
@@ -773,6 +775,32 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       { rawBody: evBody, signatureHeader: evSigB64, timestampHeader: ts },
     );
     expect(sgRes).toEqual({ status: 200, processed: 1 });
+    expect((await store.getPurchase(checkout.purchaseId))?.deliveryStatus).toBe("delivered");
+
+    // Duplicate sg_event_id is idempotent
+    const sgDup = await handleSendGridEventWebhook(
+      { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+      store,
+      { rawBody: evBody, signatureHeader: evSigB64, timestampHeader: ts },
+    );
+    expect(sgDup).toEqual({ status: 200, processed: 0 });
+
+    // Out-of-order deferred/bounce cannot overwrite terminal 'delivered' status
+    const staleBody = JSON.stringify([
+      { event: "deferred", purchaseId: checkout.purchaseId, sg_event_id: "sg_evt_stale_1" },
+      { event: "bounce", purchaseId: checkout.purchaseId, sg_event_id: "sg_evt_stale_2" },
+    ]);
+    const staleSigBuf = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      kp.privateKey,
+      new TextEncoder().encode(`${ts}${staleBody}`),
+    );
+    const staleSigB64 = btoa(String.fromCharCode(...new Uint8Array(staleSigBuf)));
+    await handleSendGridEventWebhook(
+      { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+      store,
+      { rawBody: staleBody, signatureHeader: staleSigB64, timestampHeader: ts },
+    );
     expect((await store.getPurchase(checkout.purchaseId))?.deliveryStatus).toBe("delivered");
   });
 });

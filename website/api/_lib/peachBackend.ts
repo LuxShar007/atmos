@@ -734,6 +734,7 @@ export async function verifySendGridEventSignature(input: {
 export interface SendGridWebhookEventItem {
   event?: string;
   purchaseId?: string;
+  sg_event_id?: string;
 }
 
 export async function handleSendGridEventWebhook(
@@ -774,14 +775,33 @@ export async function handleSendGridEventWebhook(
     const kind = ev.event?.trim().toLowerCase();
     if (!purchaseId || !kind) continue;
 
+    const sgEventId = ev.sg_event_id?.trim();
+    const dedupeKey = sgEventId ? `sg:${sgEventId}` : null;
+    if (dedupeKey && (await store.hasWebhookEvent(dedupeKey))) {
+      continue;
+    }
+
+    const purchase = await store.getPurchase(purchaseId);
+    if (!purchase) continue;
+
+    const cur = purchase.deliveryStatus;
     if (kind === "delivered") {
-      await store.updatePurchase(purchaseId, { deliveryStatus: "delivered" });
+      if (cur !== "delivered") {
+        await store.updatePurchase(purchaseId, { deliveryStatus: "delivered" });
+      }
+      if (dedupeKey) await store.recordWebhookEvent(dedupeKey, "sendgrid.delivered");
       processed += 1;
     } else if (kind === "bounce" || kind === "dropped") {
-      await store.updatePurchase(purchaseId, { deliveryStatus: "bounced" });
+      if (cur !== "delivered" && cur !== "bounced") {
+        await store.updatePurchase(purchaseId, { deliveryStatus: "bounced" });
+      }
+      if (dedupeKey) await store.recordWebhookEvent(dedupeKey, `sendgrid.${kind}`);
       processed += 1;
     } else if (kind === "deferred") {
-      await store.updatePurchase(purchaseId, { deliveryStatus: "accepted" });
+      if (cur === "pending" || cur === "failed") {
+        await store.updatePurchase(purchaseId, { deliveryStatus: "accepted" });
+      }
+      if (dedupeKey) await store.recordWebhookEvent(dedupeKey, "sendgrid.deferred");
       processed += 1;
     }
   }
