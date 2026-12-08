@@ -576,4 +576,227 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     expect(prodWithEmail.checkoutEnabled).toBe(true);
     expect(prodWithEmail.tiers.every((t) => t.configured)).toBe(true);
   });
+
+  it("completes full Sandbox E2E flow across 1, 3, and 5 device tiers, concurrent webhooks, failed transactions, and email/DB failures", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const tierCases: Array<{
+      tier: "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
+      priceId: string;
+      maxDevices: number;
+    }> = [
+      { tier: "PEACH_1_DEVICE", priceId: "pri_peach_1_dev", maxDevices: 1 },
+      { tier: "PEACH_3_DEVICES", priceId: "pri_peach_3_dev", maxDevices: 3 },
+      { tier: "PEACH_5_DEVICES", priceId: "pri_peach_5_dev", maxDevices: 5 },
+    ];
+
+    for (const tc of tierCases) {
+      const store = new InMemoryPeachStore();
+      const sentEmails: Array<{ to: string; licenseKey: string; tier: string }> = [];
+      const manageLinks: Array<{ to: string; manageUrl: string }> = [];
+      let portalCustomerSeen: string | null = null;
+      let devices: CustomerDevice[] = [
+        {
+          id: `mach_${tc.maxDevices}_1`,
+          name: "DESKTOP-WIN11",
+          fingerprintShort: "abc123def456",
+          platform: "Windows",
+          activatedAt: "2026-12-08T00:00:00Z",
+        },
+      ];
+      let issuedCount = 0;
+
+      const paddle: PaddleGateway = {
+        async createTransaction() {
+          return { transactionId: `txn_${tc.tier}` };
+        },
+        async createCustomerPortalSession(customerId: string) {
+          portalCustomerSeen = customerId;
+          return { url: `https://sandbox-customer-portal.paddle.com/${customerId}` };
+        },
+      };
+
+      const keygen: KeygenAdminGateway = {
+        async createPerpetualPeachLicense(input) {
+          issuedCount += 1;
+          expect(input.maxDevices).toBe(tc.maxDevices);
+          return {
+            licenseId: `lic_${tc.tier}`,
+            licenseKey: `PEACH-${tc.maxDevices}D-KEY-XYZ`,
+          };
+        },
+        async listLicenseDevices(licenseId) {
+          return {
+            licenseId,
+            tier: tc.tier,
+            licenseKeyMasked: "PEACH-****",
+            maxDevices: tc.maxDevices,
+            devices,
+          };
+        },
+        async deactivateDevice(_licenseId, machineId) {
+          devices = devices.filter((d) => d.id !== machineId);
+        },
+      };
+
+      const mailer: EmailGateway = {
+        async sendPeachLicenseEmail(input) {
+          sentEmails.push({ to: input.to, licenseKey: input.licenseKey, tier: input.tier });
+        },
+        async sendManageLinkEmail(input) {
+          manageLinks.push(input);
+        },
+      };
+
+      const checkout = await createPeachCheckout(env, store, paddle, {
+        email: `buyer_${tc.maxDevices}@example.com`,
+        tier: tc.tier,
+      });
+      expect(checkout.maxDevices).toBe(tc.maxDevices);
+
+      // Concurrent webhook deliveries with different event_ids for same transaction
+      const mkBody = (eventId: string) =>
+        JSON.stringify({
+          event_id: eventId,
+          event_type: "transaction.completed",
+          data: {
+            id: checkout.transactionId,
+            status: "completed",
+            currency_code: "INR",
+            customer_id: `ctm_${tc.tier}`,
+            custom_data: { purchase_id: checkout.purchaseId, tier: tc.tier },
+            details: { totals: { total: "49900" } },
+            items: [{ price: { id: tc.priceId }, quantity: 1 }],
+          },
+        });
+
+      const bodyA = mkBody(`evt_${tc.tier}_a`);
+      const bodyB = mkBody(`evt_${tc.tier}_b`);
+      const [sigA, sigB] = await Promise.all([
+        signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, bodyA),
+        signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, bodyB),
+      ]);
+
+      const [resA, resB] = await Promise.all([
+        handlePaddleWebhook(env, store, keygen, mailer, {
+          rawBody: bodyA,
+          signatureHeader: sigA,
+          nowSecs: now,
+        }),
+        handlePaddleWebhook(env, store, keygen, mailer, {
+          rawBody: bodyB,
+          signatureHeader: sigB,
+          nowSecs: now,
+        }),
+      ]);
+      expect([resA.status, resB.status].every((s) => s === 200 || s === 409)).toBe(true);
+      expect(issuedCount).toBe(1);
+      expect(sentEmails).toHaveLength(1);
+      expect(sentEmails[0]!.to).toBe(`buyer_${tc.maxDevices}@example.com`);
+
+      const persisted = await store.getPurchase(checkout.purchaseId);
+      expect(persisted?.status).toBe("fulfilled");
+      expect(persisted?.deliveryStatus).toBe("sent");
+      expect(persisted?.maxDevices).toBe(tc.maxDevices);
+
+      // Manage link -> session -> device deactivation -> portal session
+      await requestManageLink(env, store, mailer, `buyer_${tc.maxDevices}@example.com`);
+      expect(manageLinks).toHaveLength(1);
+      const token = new URL(manageLinks[0]!.manageUrl).searchParams.get("token")!;
+
+      const session = await resolveManageSession(store, keygen, token);
+      expect(session?.license.maxDevices).toBe(tc.maxDevices);
+      expect(session?.license.devices).toHaveLength(1);
+
+      const deactivated = await deactivateCustomerDevice(
+        store,
+        keygen,
+        token,
+        `mach_${tc.maxDevices}_1`,
+      );
+      expect(deactivated.ok).toBe(true);
+      expect(deactivated.license?.devices).toHaveLength(0);
+
+      const portal = await createAuthenticatedPortalSession(store, paddle, token);
+      expect(portalCustomerSeen).toBe(`ctm_${tc.tier}`);
+      expect(portal.url).toContain(`ctm_${tc.tier}`);
+    }
+
+    // Failed, cancelled & incomplete transactions never generate licenses
+    const failStore = new InMemoryPeachStore();
+    let failIssued = 0;
+    const failKeygen: KeygenAdminGateway = {
+      async createPerpetualPeachLicense() {
+        failIssued += 1;
+        return { licenseId: "lic_should_not_exist", licenseKey: "BAD" };
+      },
+      async listLicenseDevices(licenseId) {
+        return { licenseId, tier: null, licenseKeyMasked: "****", maxDevices: 1, devices: [] };
+      },
+      async deactivateDevice() {},
+    };
+    for (const badEvent of [
+      { event_id: "evt_fail_1", event_type: "transaction.payment_failed", data: { id: "txn_f1", status: "past_due" } },
+      { event_id: "evt_cancel_1", event_type: "transaction.canceled", data: { id: "txn_c1", status: "canceled" } },
+      { event_id: "evt_draft_1", event_type: "transaction.completed", data: { id: "txn_d1", status: "draft" } },
+    ]) {
+      const raw = JSON.stringify(badEvent);
+      const sig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, raw);
+      const res = await handlePaddleWebhook(env, failStore, failKeygen, null, {
+        rawBody: raw,
+        signatureHeader: sig,
+        nowSecs: now,
+      });
+      expect(res.status).toBe(200);
+    }
+    expect(failIssued).toBe(0);
+
+    // Resend email failure marks deliveryStatus="failed" (never silently "sent")
+    const emailFailStore = new InMemoryPeachStore();
+    const emailFailCheckout = await createPeachCheckout(
+      env,
+      emailFailStore,
+      { async createTransaction() { return { transactionId: "txn_efail" }; } },
+      { email: "efail@example.com", tier: "PEACH_1_DEVICE" },
+    );
+    const emailFailBody = JSON.stringify({
+      event_id: "evt_efail",
+      event_type: "transaction.completed",
+      data: {
+        id: "txn_efail",
+        status: "completed",
+        custom_data: { purchase_id: emailFailCheckout.purchaseId },
+        items: [{ price: { id: "pri_peach_1_dev" }, quantity: 1 }],
+      },
+    });
+    const emailFailSig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, emailFailBody);
+    await handlePaddleWebhook(
+      env,
+      emailFailStore,
+      {
+        async createPerpetualPeachLicense() { return { licenseId: "lic_efail", licenseKey: "KEY-EFAIL" }; },
+        async listLicenseDevices(licenseId) { return { licenseId, tier: "PEACH_1_DEVICE", licenseKeyMasked: "****", maxDevices: 1, devices: [] }; },
+        async deactivateDevice() {},
+      },
+      {
+        async sendPeachLicenseEmail() { throw new Error("Resend 503"); },
+        async sendManageLinkEmail() {},
+      },
+      { rawBody: emailFailBody, signatureHeader: emailFailSig, nowSecs: now },
+    );
+    expect((await emailFailStore.getPurchase(emailFailCheckout.purchaseId))?.deliveryStatus).toBe("failed");
+
+    // DB failure propagates cleanly
+    const brokenStore = new InMemoryPeachStore();
+    brokenStore.createPurchase = async () => {
+      throw new Error("Turso connection refused");
+    };
+    await expect(
+      createPeachCheckout(
+        env,
+        brokenStore,
+        { async createTransaction() { return { transactionId: "txn_never" }; } },
+        { email: "db@example.com", tier: "PEACH_1_DEVICE" },
+      ),
+    ).rejects.toThrow(/Turso connection refused/);
+  });
 });
