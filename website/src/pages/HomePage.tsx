@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ArrowRight, Check, Download, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Download, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
+import { SuperlocalOrbToken } from "@/components/SuperlocalOrbToken";
 import {
   INSTALLER_FILENAME,
   STUDIO_NAME,
@@ -79,11 +80,16 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
   const [surface, setSurface] = useState(PRODUCT_SURFACES[0]);
   const [scene, setScene] = useState(ATMOSPHERE_SCENES[0]);
   const [orbMode, setOrbMode] = useState<"expanded" | "mini-dot">("expanded");
+  const [openAccordion, setOpenAccordion] = useState<string>("01");
 
   return (
     <div className="space-y-28 pb-12">
-      {/* 1. Cinematic Hero */}
+      {/* 1. Cinematic Hero (Superlocal 2026 Dot-Matrix & 3D Token Inspired) */}
       <section className="relative pt-8 sm:pt-14">
+        <div
+          aria-hidden="true"
+          className="atmos-grain pointer-events-none absolute -inset-x-6 -top-8 bottom-0 -z-20 opacity-45 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_78%)]"
+        />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-12 left-1/2 -z-10 h-72 w-[min(90vw,760px)] -translate-x-1/2 rounded-full opacity-35 blur-[110px]"
@@ -140,8 +146,13 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             </button>
           </div>
 
+          {/* Interactive 3D Dot-Matrix Atmos Token */}
+          <div className="mt-8">
+            <SuperlocalOrbToken />
+          </div>
+
           {/* Portfolio-inspired numbered quick-browse chips */}
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
             {(
               [
                 { num: "01", label: "Features", route: "features" },
@@ -163,6 +174,92 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             ))}
           </div>
         </motion.div>
+
+        {/* Superlocal-inspired Interactive System Accordion */}
+        <div className="mx-auto mt-14 max-w-4xl">
+          <div className="mb-3 flex items-center justify-between px-1 font-mono text-[11px] uppercase tracking-[0.22em] text-white/45">
+            <span>System Index · v{release.version}</span>
+            <span>Interactive Spec</span>
+          </div>
+          <div className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 bg-[#08080c]/80 backdrop-blur-xl">
+            {(
+              [
+                {
+                  id: "01",
+                  title: "Fluid Edge Light & Orb Bypass",
+                  tag: "CLOCKWISE · RGB · BEAT",
+                  detail:
+                    "A beat-reactive liquid perimeter line that flows clockwise or anticlockwise in custom RGB or spectrum, and smoothly curves around the Atmos Orb in a semicircle wherever it sits on screen.",
+                },
+                {
+                  id: "02",
+                  title: "Water-Ripple Analog Clock",
+                  tag: "LIQUID GLASS DIAL",
+                  detail:
+                    "Replaces static digital timestamps with a concentric water-rippling analog dial, rotating liquid caustics, and luminous hands.",
+                },
+                {
+                  id: "03",
+                  title: "4K Desktop Wallpapers & Dock",
+                  tag: "4K UHD · REPOSITIONABLE",
+                  detail:
+                    "Categorized 4K UHD desktop wallpapers (Abstract, Nature, Minimal, Space, Cyber) paired with a scalable, draggable frosted-glass control dock.",
+                },
+                {
+                  id: "04",
+                  title: "Kinetic & Apple-Style Lyrics",
+                  tag: "26 MOTION MODES",
+                  detail:
+                    "Dual flagship lyrics experiences with word-timed kinetic typography, Fisheye Lens, Spotlight, and live Atmos Orb preset cycling.",
+                },
+              ] as const
+            ).map((row) => {
+              const isOpen = openAccordion === row.id;
+              return (
+                <div key={row.id} className="transition-colors hover:bg-white/[0.02]">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenAccordion(isOpen ? "" : row.id)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left"
+                  >
+                    <div className="flex items-center gap-4">
+                      <span className="font-mono text-xs text-[#06b6d4]">{row.id}</span>
+                      <span className="text-sm font-medium text-white sm:text-base">
+                        {row.title}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="hidden rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] text-white/60 sm:inline">
+                        {row.tag}
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 text-white/50 transition-transform duration-200 ${
+                          isOpen ? "rotate-180 text-[#B8A9FF]" : ""
+                        }`}
+                      />
+                    </div>
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <p className="px-5 pb-4 pl-12 text-xs leading-relaxed text-white/65 sm:text-sm">
+                          {row.detail}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         {/* 2. Interactive Product Showcase */}
         <div className="mt-14 space-y-4">
