@@ -118,7 +118,7 @@ describe("Atmos Website & Release Service", () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline"));
 
     render(<App />);
-    expect(screen.getByText(/Your desktop\. Your atmosphere\./i)).toBeInTheDocument();
+    expect(screen.getByText(/THE DESKTOP, RE-ENGINEERED/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Download" }));
     await waitFor(() => {
@@ -128,7 +128,7 @@ describe("Atmos Website & Release Service", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Features" }));
-    expect(await screen.findByRole("heading", { name: "Features" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Not just a/i })).toBeInTheDocument();
   });
 
   it("renders separate Stable and Preview / Release Candidate sections on Download page", async () => {

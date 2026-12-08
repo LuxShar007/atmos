@@ -119,20 +119,21 @@ export function App() {
 
         <SignatureIntro />
 
-        <header className="sticky top-0 z-30 pt-3 sm:pt-4">
+        <header className="site-header sticky top-0 z-30 pt-3 sm:pt-4">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-[#0C0C11]/85 px-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+            <div className="site-nav-shell flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-[#0C0C11]/85 px-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+              <span className="nav-glass-glint" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => navigate("home")}
                 aria-current={route === "home" ? "page" : undefined}
-                className="flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
+                className="site-nav-brand flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
               >
                 <AtmosMark className="h-6 w-6 shrink-0" />
                 <span className="text-sm font-semibold tracking-[0.16em] text-white">ATMOS</span>
               </button>
 
-              <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+              <nav className="site-nav-links hidden items-center gap-1 md:flex" aria-label="Primary">
                 {NAV_ITEMS.map((item) => {
                   const active = route === item.id;
                   return (
@@ -158,7 +159,7 @@ export function App() {
                 })}
               </nav>
 
-              <div className="flex items-center gap-2">
+              <div className="site-nav-actions flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => navigate("download")}
@@ -210,9 +211,10 @@ export function App() {
           </div>
         </header>
 
-        <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+        <main id="main-content" className="site-main mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
           <AnimatePresence mode="wait">
             <motion.div
+              className="site-page"
               key={route}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -246,7 +248,7 @@ export function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="border-t border-white/8 py-8">
+        <footer className="site-footer border-t border-white/8 py-8">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-white/55 sm:flex-row sm:px-6">
             <span className="inline-flex items-center gap-2">
               <AtmosMark className="h-4 w-4 shrink-0" />
