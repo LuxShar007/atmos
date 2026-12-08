@@ -1,3 +1,9 @@
+import sgMail from "@sendgrid/mail";
+import {
+  renderFulfillmentFailureEmail,
+  renderManageLinkEmail,
+  renderPeachLicenseEmail,
+} from "./emailTemplates.js";
 import {
   isValidPeachTier,
   PaddleApiError,
@@ -36,8 +42,13 @@ export function getEnvFromProcess(): VercelPeachEnv {
     KEYGEN_POLICY_PEACH_1_DEVICE: env.KEYGEN_POLICY_PEACH_1_DEVICE,
     KEYGEN_POLICY_PEACH_3_DEVICES: env.KEYGEN_POLICY_PEACH_3_DEVICES,
     KEYGEN_POLICY_PEACH_5_DEVICES: env.KEYGEN_POLICY_PEACH_5_DEVICES,
-    EMAIL_API_KEY: env.EMAIL_API_KEY,
+    SENDGRID_API_KEY: env.SENDGRID_API_KEY,
     EMAIL_FROM: env.EMAIL_FROM,
+    EMAIL_FROM_NAME: env.EMAIL_FROM_NAME,
+    EMAIL_REPLY_TO: env.EMAIL_REPLY_TO,
+    SENDGRID_FROM_EMAIL: env.SENDGRID_FROM_EMAIL,
+    SENDGRID_FROM_NAME: env.SENDGRID_FROM_NAME,
+    SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: env.SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY,
     PUBLIC_SITE_URL: env.PUBLIC_SITE_URL,
   };
 }
@@ -573,8 +584,94 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
   }
 }
 
-export class ResendEmailGateway implements EmailGateway {
-  constructor(private apiKey: string, private from: string) {}
+function parseSenderAddress(raw: string): { email: string; name?: string } {
+  const trimmed = raw.trim();
+  const match = /^(.*)<([^<>]+)>$/.exec(trimmed);
+  if (match) {
+    const name = match[1]?.trim().replace(/^["']|["']$/g, "");
+    const email = match[2]?.trim() ?? "";
+    return name ? { email, name } : { email };
+  }
+  return { email: trimmed };
+}
+
+export function resolveSendGridConfig(env: PeachEnv): {
+  apiKey: string;
+  fromEmail: string;
+  fromName: string;
+  replyToEmail: string;
+} | null {
+  const apiKey = env.SENDGRID_API_KEY?.trim() ?? "";
+  const rawFrom = (env.EMAIL_FROM ?? env.SENDGRID_FROM_EMAIL)?.trim() ?? "";
+  if (!apiKey || !rawFrom) return null;
+  const parsed = parseSenderAddress(rawFrom);
+  if (!parsed.email) return null;
+  const fromName =
+    (env.EMAIL_FROM_NAME ?? env.SENDGRID_FROM_NAME)?.trim() ||
+    parsed.name ||
+    "A5mos Studio";
+  const rawReply = env.EMAIL_REPLY_TO?.trim();
+  const replyToEmail = rawReply ? parseSenderAddress(rawReply).email : parsed.email;
+  return {
+    apiKey,
+    fromEmail: parsed.email,
+    fromName,
+    replyToEmail: replyToEmail || parsed.email,
+  };
+}
+
+export function createSendGridGatewayFromEnv(env: PeachEnv): SendGridEmailGateway | null {
+  const cfg = resolveSendGridConfig(env);
+  if (!cfg) return null;
+  return new SendGridEmailGateway(cfg.apiKey, cfg.fromEmail, cfg.fromName, cfg.replyToEmail);
+}
+
+export class SendGridEmailGateway implements EmailGateway {
+  public readonly replyToEmail: string;
+
+  constructor(
+    private apiKey: string,
+    private fromEmail: string,
+    private fromName = "A5mos Studio",
+    replyToEmail?: string,
+  ) {
+    if (!apiKey.trim()) {
+      throw new Error("SENDGRID_API_KEY is required.");
+    }
+    if (!fromEmail.trim()) {
+      throw new Error("EMAIL_FROM is required.");
+    }
+    this.replyToEmail = replyToEmail?.trim() || fromEmail.trim();
+  }
+
+  private async sendMessage(msg: {
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+    customArgs?: Record<string, string>;
+  }): Promise<{ messageId: string | null }> {
+    sgMail.setApiKey(this.apiKey);
+    const [response] = await sgMail.send({
+      to: msg.to,
+      from: {
+        email: this.fromEmail,
+        name: this.fromName,
+      },
+      replyTo: this.replyToEmail,
+      subject: msg.subject,
+      text: msg.text,
+      html: msg.html,
+      ...(msg.customArgs ? { customArgs: msg.customArgs } : {}),
+    });
+    const status = response?.statusCode ?? 0;
+    if (status < 200 || status >= 300) {
+      throw new Error(`SendGrid API rejected email request (${status}).`);
+    }
+    const headers = (response?.headers ?? {}) as Record<string, string | undefined>;
+    const messageId = headers["x-message-id"] ?? null;
+    return { messageId };
+  }
 
   async sendPeachLicenseEmail(input: {
     to: string;
@@ -583,50 +680,62 @@ export class ResendEmailGateway implements EmailGateway {
     licenseKey: string;
     purchaseId: string;
   }): Promise<void> {
-    const tierMeta = PEACH_TIERS[input.tier];
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: this.from,
-        to: [input.to],
-        subject: `Your ${tierMeta.label} License Key`,
-        text: [
-          `Thank you for purchasing ${tierMeta.label} (Lifetime license · ${tierMeta.subtitle}).`,
-          "",
-          `Purchase Reference: ${input.purchaseId}`,
-          `License Key: ${input.licenseKey}`,
-          "",
-          "To activate:",
-          "1. Open Atmos on Windows and go to Settings -> License.",
-          "2. Paste your license key and click Activate.",
-        ].join("\n"),
-      }),
+    const rendered = renderPeachLicenseEmail({
+      tier: input.tier,
+      maxDevices: input.maxDevices,
+      licenseKey: input.licenseKey,
+      purchaseId: input.purchaseId,
+      replyToEmail: this.replyToEmail,
     });
-    if (!res.ok) {
-      throw new Error(`Email delivery failed (${res.status}).`);
-    }
+    const result = await this.sendMessage({
+      to: input.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      customArgs: { purchaseId: input.purchaseId, tier: input.tier },
+    });
+    console.info(
+      `[sendgrid] accepted license email purchaseId=${input.purchaseId} messageId=${result.messageId ?? "none"}`,
+    );
   }
 
   async sendManageLinkEmail(input: { to: string; manageUrl: string }): Promise<void> {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: this.from,
-        to: [input.to],
-        subject: "Manage Your Atmos Peach Devices",
-        text: `Open this link within 30 minutes to view or deactivate your Atmos Peach Windows devices:\n\n${input.manageUrl}`,
-      }),
+    const rendered = renderManageLinkEmail({
+      manageUrl: input.manageUrl,
+      replyToEmail: this.replyToEmail,
     });
-    if (!res.ok) {
-      throw new Error(`Manage link email failed (${res.status}).`);
-    }
+    const result = await this.sendMessage({
+      to: input.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+    });
+    console.info(
+      `[sendgrid] accepted manage-link email messageId=${result.messageId ?? "none"}`,
+    );
+  }
+
+  async sendFulfillmentFailureEmail(input: {
+    to: string;
+    tier: PeachTierId;
+    purchaseId: string;
+    reason: string;
+  }): Promise<void> {
+    const rendered = renderFulfillmentFailureEmail({
+      tier: input.tier,
+      purchaseId: input.purchaseId,
+      reason: input.reason,
+      replyToEmail: this.replyToEmail,
+    });
+    const result = await this.sendMessage({
+      to: input.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      customArgs: { purchaseId: input.purchaseId, kind: "failure_notice" },
+    });
+    console.info(
+      `[sendgrid] accepted failure notice purchaseId=${input.purchaseId} messageId=${result.messageId ?? "none"}`,
+    );
   }
 }

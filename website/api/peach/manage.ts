@@ -4,9 +4,9 @@ import {
   resolveManageSession,
 } from "../_lib/peachBackend.js";
 import {
+  createSendGridGatewayFromEnv,
   getEnvFromProcess,
   LiveKeygenAdminGateway,
-  ResendEmailGateway,
   TursoPeachStore,
   type VercelPeachEnv,
 } from "../_lib/vercelAdapters.js";
@@ -37,12 +37,12 @@ export default async function handler(
   const store = new TursoPeachStore(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN);
 
   if (req.method === "POST") {
-    if (!env.EMAIL_API_KEY || !env.EMAIL_FROM) {
+    const mailer = createSendGridGatewayFromEnv(env);
+    if (!mailer) {
       res.status(503).json({ error: "Email delivery is not configured." });
       return;
     }
     const body = await readJsonBody<{ email?: string }>(req);
-    const mailer = new ResendEmailGateway(env.EMAIL_API_KEY, env.EMAIL_FROM);
     res.status(200).json(await requestManageLink(env, store, mailer, body.email ?? ""));
     return;
   }

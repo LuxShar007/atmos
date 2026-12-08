@@ -1,8 +1,8 @@
-import { getPublicPaddleEnvironment, handlePaddleWebhook } from "../_lib/peachBackend.js";
+import { getPublicPaddleEnvironment, handlePaddleWebhook, isSendGridConfigured } from "../_lib/peachBackend.js";
 import {
+  createSendGridGatewayFromEnv,
   getEnvFromProcess,
   LiveKeygenAdminGateway,
-  ResendEmailGateway,
   TursoPeachStore,
 } from "../_lib/vercelAdapters.js";
 import {
@@ -29,7 +29,7 @@ export default async function handler(
 
   const env = getEnvFromProcess();
   const paddleEnv = getPublicPaddleEnvironment(env);
-  const hasEmailConfig = Boolean(env.EMAIL_API_KEY && env.EMAIL_FROM);
+  const hasEmailConfig = isSendGridConfigured(env);
   if (
     !paddleEnv ||
     !env.TURSO_DATABASE_URL ||
@@ -55,10 +55,7 @@ export default async function handler(
     PEACH_3_DEVICES: env.KEYGEN_POLICY_PEACH_3_DEVICES,
     PEACH_5_DEVICES: env.KEYGEN_POLICY_PEACH_5_DEVICES,
   });
-  const mailer =
-    hasEmailConfig && env.EMAIL_API_KEY && env.EMAIL_FROM
-      ? new ResendEmailGateway(env.EMAIL_API_KEY, env.EMAIL_FROM)
-      : null;
+  const mailer = createSendGridGatewayFromEnv(env);
 
   const result = await handlePaddleWebhook(env, store, keygen, mailer, {
     rawBody,
