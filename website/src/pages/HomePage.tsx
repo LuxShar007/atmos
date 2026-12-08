@@ -16,8 +16,16 @@ interface HomePageProps {
 const ease = [0.22, 1, 0.36, 1] as const;
 
 export function HomePage({ release, onNavigate }: HomePageProps) {
+  const pageRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: pageRef, offset: ["start start", "end end"] });
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 });
+  const heroVisualY = useTransform(scrollYProgress, [0, 0.22], [0, -54]);
+  const peachVisualY = useTransform(scrollYProgress, [0.42, 0.88], [42, -42]);
+
   return (
-    <div className="atmos-editorial home-v3">
+    <div ref={pageRef} className="atmos-editorial home-v3">
+      <motion.div className="home-scroll-progress" style={{ scaleX: reduceMotion ? 0 : smoothProgress }} aria-hidden="true" />
       <section className="home-hero">
         <div className="home-hero-grid" aria-hidden="true" />
         <div className="home-hero-orb home-hero-orb-a" aria-hidden="true" />
@@ -70,6 +78,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
 
           <motion.div
             className="home-visual-stage"
+            style={{ y: reduceMotion ? 0 : heroVisualY }}
             initial={{ opacity: 0, y: 40, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 1.05, delay: 0.12, ease }}
@@ -181,7 +190,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           <h2>For the ones<br />who want <em>more.</em></h2>
           <p className="home-peach-description">Atmos Peach takes personalisation further with the full creative toolkit, advanced scenes and room to make every screen your own.</p>
           <button className="home-button-dark" onClick={() => onNavigate("peach")}>Meet Atmos Peach <ArrowRight size={16} /></button>
-        </div>
+        </motion.div>
         <motion.div className="home-peach-art" style={{ y: reduceMotion ? 0 : peachVisualY }} aria-hidden="true">
           <div className="home-peach-glass" />
           <span>PEACH<br />EDITION</span>
