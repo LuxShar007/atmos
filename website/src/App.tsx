@@ -126,13 +126,13 @@ export function App() {
                 type="button"
                 onClick={() => navigate("home")}
                 aria-current={route === "home" ? "page" : undefined}
-                className="flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
+                className="site-nav-brand flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
               >
                 <AtmosMark className="h-6 w-6 shrink-0" />
                 <span className="text-sm font-semibold tracking-[0.16em] text-white">ATMOS</span>
               </button>
 
-              <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+              <nav className="site-nav-links hidden items-center gap-1 md:flex" aria-label="Primary">
                 {NAV_ITEMS.map((item) => {
                   const active = route === item.id;
                   return (
