@@ -42,9 +42,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               THE DESKTOP, RE-ENGINEERED
             </motion.p>
             <motion.h1
-              initial={{ opacity: 0, y: 30, filter: "blur(10px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              transition={{ duration: 0.9, ease }}
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.72, ease }}
             >
               Make room<br />for <em>Atmos.</em>
             </motion.h1>
