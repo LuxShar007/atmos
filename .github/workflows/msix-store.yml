@@ -15,7 +15,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c4e79-ac9f-4b35-8f40-8554bb453278 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -45,7 +45,7 @@ jobs:
         run: pwsh -File scripts/package-msix.ps1
 
       - name: Upload MSIX artifact for manual Partner Center submission
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e91b8886e495f079eb # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: atmos-desktop-setup-msix-x64
           path: msix/Atmos-DesktopSetup_*_x64.msix
