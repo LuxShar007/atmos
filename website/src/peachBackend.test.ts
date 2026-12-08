@@ -4,6 +4,7 @@ import {
   createAuthenticatedPortalSession,
   createPeachCheckout,
   deactivateCustomerDevice,
+  derEcdsaToP1363,
   getPublicPeachConfig,
   handlePaddleWebhook,
   handleSendGridEventWebhook,
@@ -13,6 +14,7 @@ import {
   resolveManageSession,
   resolvePaddleEnvironment,
   resolveTierFromPaddlePriceId,
+  verifySendGridEventSignature,
   type CustomerDevice,
   type EmailGateway,
   type KeygenAdminGateway,
@@ -760,6 +762,21 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       await readStrictRawBody({ headers: {}, body: '{"ok":true}' }),
     ).toBe('{"ok":true}');
 
+    const encodeDerInt = (raw32: Uint8Array): number[] => {
+      let i = 0;
+      while (i < raw32.length - 1 && raw32[i] === 0) i++;
+      const trimmed = raw32.subarray(i);
+      const needsPad = (trimmed[0]! & 0x80) !== 0;
+      return [0x02, trimmed.length + (needsPad ? 1 : 0), ...(needsPad ? [0x00] : []), ...trimmed];
+    };
+    const p1363ToDer = (sigBuf: ArrayBuffer): string => {
+      const p1363 = new Uint8Array(sigBuf);
+      const rDer = encodeDerInt(p1363.subarray(0, 32));
+      const sDer = encodeDerInt(p1363.subarray(32, 64));
+      const der = new Uint8Array([0x30, rDer.length + sDer.length, ...rDer, ...sDer]);
+      return btoa(String.fromCharCode(...der));
+    };
+
     const kp = await crypto.subtle.generateKey(
       { name: "ECDSA", namedCurve: "P-256" },
       true,
@@ -777,7 +794,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       kp.privateKey,
       new TextEncoder().encode(`${ts}${evBody}`),
     );
-    const evSigB64 = btoa(String.fromCharCode(...new Uint8Array(evSigBuf)));
+    const evSigB64 = p1363ToDer(evSigBuf);
 
     // Empty raw body rejected
     expect(
@@ -839,12 +856,108 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       kp.privateKey,
       new TextEncoder().encode(`${ts}${staleBody}`),
     );
-    const staleSigB64 = btoa(String.fromCharCode(...new Uint8Array(staleSigBuf)));
+    const staleSigB64 = p1363ToDer(staleSigBuf);
     await handleSendGridEventWebhook(
       { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
       store,
       { rawBody: staleBody, signatureHeader: staleSigB64, timestampHeader: ts, nowSecs: tsNum },
     );
     expect((await store.getPurchase(checkout.purchaseId))?.deliveryStatus).toBe("delivered");
+  });
+
+  it("verifies SendGrid ASN.1 DER ECDSA signatures and rejects malformed DER inputs", async () => {
+    // 1. Regression test with a known ECDSA P-256 test keypair (PEM) and Node-generated ASN.1 DER signature
+    const knownPublicKeyPem = [
+      "-----BEGIN PUBLIC KEY-----",
+      "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXu/ROdgszGRYyU6ABw0Kjb+5tqu8",
+      "/TBd7cYF+Qw/+ZwYRt/dM/HFq4rJq3wwNMJ034bpNozmnarzFQJI3fUDCA==",
+      "-----END PUBLIC KEY-----",
+    ].join("\n");
+    const knownTs = "1796660000";
+    const knownBody = '[{"event":"delivered","custom_args":{"purchaseId":"peach_reg_1"},"sg_event_id":"sg_reg_1"}]';
+    const knownDerSigB64 =
+      "MEUCIQDqxmm+fio/UwhAtpeUJrM7ySifwN1IPl1DzATSW+J1pQIgSI1wYgEUfWkFHcZ/f/6uuCjIYiO7isqGaJYm3hsyNpg=";
+
+    expect(
+      await verifySendGridEventSignature({
+        publicKeyPemOrBase64: knownPublicKeyPem,
+        rawBody: knownBody,
+        signatureBase64: knownDerSigB64,
+        timestamp: knownTs,
+        nowSecs: 1796660010,
+      }),
+    ).toBe(true);
+
+    // Invalid signature / tampered body / expired timestamp rejected
+    expect(
+      await verifySendGridEventSignature({
+        publicKeyPemOrBase64: knownPublicKeyPem,
+        rawBody: `${knownBody} `,
+        signatureBase64: knownDerSigB64,
+        timestamp: knownTs,
+        nowSecs: 1796660010,
+      }),
+    ).toBe(false);
+    expect(
+      await verifySendGridEventSignature({
+        publicKeyPemOrBase64: knownPublicKeyPem,
+        rawBody: knownBody,
+        signatureBase64: knownDerSigB64,
+        timestamp: knownTs,
+        nowSecs: 1796660301,
+      }),
+    ).toBe(false);
+
+    // Raw 64-byte P1363 (non-DER) signature must be rejected
+    const p1363Bytes = derEcdsaToP1363(
+      Uint8Array.from(atob(knownDerSigB64), (c) => c.charCodeAt(0)),
+    )!;
+    expect(p1363Bytes).toBeInstanceOf(Uint8Array);
+    expect(p1363Bytes.length).toBe(64);
+    expect(
+      await verifySendGridEventSignature({
+        publicKeyPemOrBase64: knownPublicKeyPem,
+        rawBody: knownBody,
+        signatureBase64: btoa(String.fromCharCode(...p1363Bytes)),
+        timestamp: knownTs,
+        nowSecs: 1796660010,
+      }),
+    ).toBe(false);
+
+    // 2. Valid DER conversion: leading 0x00 sign padding + short (<32 byte) integer left-padding
+    const rPadded = [0x00, 0x80, ...new Array(31).fill(0x11)]; // 33 bytes -> 32 bytes (0x80, 0x11...)
+    const sShort = [0x22, 0x33]; // 2 bytes -> 30 leading zeros + [0x22, 0x33]
+    const validDer = new Uint8Array([
+      0x30,
+      2 + rPadded.length + 2 + sShort.length,
+      0x02,
+      rPadded.length,
+      ...rPadded,
+      0x02,
+      sShort.length,
+      ...sShort,
+    ]);
+    const converted = derEcdsaToP1363(validDer);
+    expect(converted).not.toBeNull();
+    expect(converted!.length).toBe(64);
+    expect(converted![0]).toBe(0x80);
+    expect(converted![1]).toBe(0x11);
+    expect(converted![32]).toBe(0x00);
+    expect(converted![62]).toBe(0x22);
+    expect(converted![63]).toBe(0x33);
+
+    // 3. Reject malformed DER, invalid sequence lengths, negative integers, oversized integers, trailing bytes
+    expect(derEcdsaToP1363(new Uint8Array([0x31, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01]))).toBeNull(); // wrong outer tag
+    expect(derEcdsaToP1363(new Uint8Array([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01, 0x00]))).toBeNull(); // trailing byte
+    expect(derEcdsaToP1363(new Uint8Array([0x30, 0x08, 0x02, 0x01, 0x01, 0x02, 0x01, 0x01]))).toBeNull(); // invalid sequence length
+    expect(derEcdsaToP1363(new Uint8Array([0x30, 0x06, 0x02, 0x01, 0x80, 0x02, 0x01, 0x01]))).toBeNull(); // negative r
+    expect(derEcdsaToP1363(new Uint8Array([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0xff]))).toBeNull(); // negative s
+    expect(derEcdsaToP1363(new Uint8Array([0x30, 0x07, 0x02, 0x02, 0x00, 0x7f, 0x02, 0x01, 0x01]))).toBeNull(); // non-minimal leading zero
+    const oversized33 = new Array(33).fill(0x01);
+    expect(
+      derEcdsaToP1363(
+        new Uint8Array([0x30, 2 + 33 + 3, 0x02, 33, ...oversized33, 0x02, 0x01, 0x01]),
+      ),
+    ).toBeNull(); // oversized 33-byte integer
   });
 });

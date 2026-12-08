@@ -697,6 +697,57 @@ function base64ToUint8Array(b64: string): Uint8Array {
   return bytes;
 }
 
+function readDerInteger32(
+  der: Uint8Array,
+  offset: number,
+): { bytes: Uint8Array; nextOffset: number } | null {
+  if (offset + 2 > der.length || der[offset] !== 0x02) {
+    return null;
+  }
+  const len = der[offset + 1]!;
+  if (len < 1 || (len & 0x80) !== 0 || offset + 2 + len > der.length) {
+    return null;
+  }
+  const val = der.subarray(offset + 2, offset + 2 + len);
+  // Reject negative DER integers (high bit set without leading 0x00 sign byte).
+  if ((val[0]! & 0x80) !== 0) {
+    return null;
+  }
+  // Reject non-minimal DER leading zero padding.
+  if (len > 1 && val[0] === 0x00 && (val[1]! & 0x80) === 0) {
+    return null;
+  }
+  const stripped = val[0] === 0x00 && len > 1 ? val.subarray(1) : val;
+  if (stripped.length > 32) {
+    return null;
+  }
+  const out = new Uint8Array(32);
+  out.set(stripped, 32 - stripped.length);
+  return { bytes: out, nextOffset: offset + 2 + len };
+}
+
+export function derEcdsaToP1363(der: Uint8Array): Uint8Array | null {
+  if (der.length < 8 || der[0] !== 0x30) {
+    return null;
+  }
+  const seqLen = der[1]!;
+  if ((seqLen & 0x80) !== 0 || 2 + seqLen !== der.length) {
+    return null;
+  }
+  const r = readDerInteger32(der, 2);
+  if (!r) {
+    return null;
+  }
+  const s = readDerInteger32(der, r.nextOffset);
+  if (!s || s.nextOffset !== der.length) {
+    return null;
+  }
+  const out = new Uint8Array(64);
+  out.set(r.bytes, 0);
+  out.set(s.bytes, 32);
+  return out;
+}
+
 export async function verifySendGridEventSignature(input: {
   publicKeyPemOrBase64: string;
   rawBody: string;
@@ -723,7 +774,11 @@ export async function verifySendGridEventSignature(input: {
   }
   try {
     const keyBytes = base64ToUint8Array(input.publicKeyPemOrBase64);
-    const sigBytes = base64ToUint8Array(input.signatureBase64);
+    const derBytes = base64ToUint8Array(input.signatureBase64);
+    const p1363Sig = derEcdsaToP1363(derBytes);
+    if (!p1363Sig) {
+      return false;
+    }
     const key = await crypto.subtle.importKey(
       "spki",
       keyBytes.buffer as ArrayBuffer,
@@ -735,7 +790,7 @@ export async function verifySendGridEventSignature(input: {
     return await crypto.subtle.verify(
       { name: "ECDSA", hash: "SHA-256" },
       key,
-      sigBytes.buffer as ArrayBuffer,
+      p1363Sig.buffer as ArrayBuffer,
       payload,
     );
   } catch {
