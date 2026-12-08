@@ -14,6 +14,7 @@ import {
   resolveManageSession,
   resolvePaddleEnvironment,
   resolveTierFromPaddlePriceId,
+  sendSafeTestPeachLicenseEmail,
   verifySendGridEventSignature,
   type CustomerDevice,
   type EmailGateway,
@@ -959,5 +960,143 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
         new Uint8Array([0x30, 2 + 33 + 3, 0x02, 33, ...oversized33, 0x02, 0x01, 0x01]),
       ),
     ).toBeNull(); // oversized 33-byte integer
+  });
+
+  it("sends safe Peach test emails without fulfillment and isolates test webhook events from real orders", async () => {
+    const store = new InMemoryPeachStore();
+    const sendSpy = vi.spyOn(sgMail, "send").mockResolvedValue([
+      { statusCode: 202, headers: { "x-message-id": "sg_test_msg_001" }, body: "" } as never,
+      {},
+    ]);
+    try {
+      const env: PeachEnv = {
+        SENDGRID_API_KEY: "SG.test-key",
+        EMAIL_FROM: "studioa5mos@gmail.com",
+        EMAIL_FROM_NAME: "A5mos Studio",
+        EMAIL_REPLY_TO: "studioa5mos@gmail.com",
+      };
+      const gateway = createSendGridGatewayFromEnv(env)!;
+
+      // 1. Missing SendGrid config handled safely
+      expect(await sendSafeTestPeachLicenseEmail({}, gateway, { to: "qa@example.com" })).toEqual({
+        ok: false,
+        error: "SendGrid email delivery is not configured.",
+      });
+      expect(sendSpy).not.toHaveBeenCalled();
+
+      // 2. Invalid, bulk, and header-injection emails rejected
+      for (const bad of ["", "not-an-email", "a@b.com, c@d.com", "a@b.com; c@d.com", "a@b.com\nBcc: x@y.com"]) {
+        const res = await sendSafeTestPeachLicenseEmail(env, gateway, { to: bad });
+        expect(res.ok).toBe(false);
+      }
+      expect(sendSpy).not.toHaveBeenCalled();
+
+      // 3. Valid test email uses real template with dummy license & test_peach_ prefix
+      const sent = await sendSafeTestPeachLicenseEmail(env, gateway, { to: "QA@Example.com" });
+      expect(sent.ok).toBe(true);
+      if (sent.ok) {
+        expect(sent.statusCode).toBe(202);
+        expect(sent.messageId).toBe("sg_test_msg_001");
+        expect(sent.testId).toMatch(/^test_peach_[0-9a-f]{12}$/);
+
+        expect(sendSpy).toHaveBeenCalledTimes(1);
+        const mailArg = sendSpy.mock.calls[0]![0] as {
+          to: string;
+          subject: string;
+          text: string;
+          html: string;
+          customArgs?: Record<string, string>;
+        };
+        expect(mailArg.to).toBe("qa@example.com");
+        expect(mailArg.subject).toBe("[TEST] Your Atmos Peach — 1 Device License Key");
+        expect(mailArg.text).toContain("ATMOS-TEST-NOT-A-REAL-LICENSE");
+        expect(mailArg.text).toContain("TEST EMAIL");
+        expect(mailArg.html).toContain("ATMOS-TEST-NOT-A-REAL-LICENSE");
+        expect(mailArg.customArgs).toEqual({
+          purchaseId: sent.testId,
+          testId: sent.testId,
+          testMode: "true",
+          tier: "PEACH_1_DEVICE",
+        });
+
+        // 4. Seed a real purchase record to prove test webhook events cannot touch real orders
+        await store.createPurchase({
+          purchaseId: "peach_real_1",
+          email: "real@example.com",
+          product: "atmos-peach",
+          tier: "PEACH_1_DEVICE",
+          maxDevices: 1,
+          paddleTransactionId: "txn_real_1",
+          paddlePriceId: "pri_real_1",
+          currency: "INR",
+          amount: "14900",
+          status: "fulfilled",
+          keygenLicenseId: "lic_real_1",
+          deliveryStatus: "accepted",
+        });
+
+        const kp = await crypto.subtle.generateKey(
+          { name: "ECDSA", namedCurve: "P-256" },
+          true,
+          ["sign", "verify"],
+        );
+        const spki = await crypto.subtle.exportKey("spki", kp.publicKey);
+        const pubB64 = btoa(String.fromCharCode(...new Uint8Array(spki)));
+        const tsNum = 1796660000;
+        const ts = String(tsNum);
+        const testEventsBody = JSON.stringify([
+          {
+            event: "delivered",
+            custom_args: { purchaseId: sent.testId, testId: sent.testId, testMode: "true" },
+            sg_event_id: "sg_test_evt_1",
+          },
+          {
+            // Even if purchaseId collides with a real order, testMode="true" must never update peach_orders
+            event: "bounce",
+            custom_args: { purchaseId: "peach_real_1", testId: sent.testId, testMode: "true" },
+            sg_event_id: "sg_test_evt_2",
+          },
+        ]);
+
+        const sigBuf = await crypto.subtle.sign(
+          { name: "ECDSA", hash: "SHA-256" },
+          kp.privateKey,
+          new TextEncoder().encode(`${ts}${testEventsBody}`),
+        );
+        const p1363 = new Uint8Array(sigBuf);
+        const encInt = (raw32: Uint8Array) => {
+          let i = 0;
+          while (i < raw32.length - 1 && raw32[i] === 0) i++;
+          const t = raw32.subarray(i);
+          const pad = (t[0]! & 0x80) !== 0;
+          return [0x02, t.length + (pad ? 1 : 0), ...(pad ? [0x00] : []), ...t];
+        };
+        const rD = encInt(p1363.subarray(0, 32));
+        const sD = encInt(p1363.subarray(32, 64));
+        const derB64 = btoa(String.fromCharCode(0x30, rD.length + sD.length, ...rD, ...sD));
+
+        // Invalid signature still rejected
+        expect(
+          await handleSendGridEventWebhook(
+            { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+            store,
+            { rawBody: testEventsBody, signatureHeader: "invalid", timestampHeader: ts, nowSecs: tsNum },
+          ),
+        ).toEqual({ status: 401, processed: 0 });
+
+        // Valid signature records test events in webhook_events and leaves real purchase untouched
+        const whRes = await handleSendGridEventWebhook(
+          { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+          store,
+          { rawBody: testEventsBody, signatureHeader: derB64, timestampHeader: ts, nowSecs: tsNum },
+        );
+        expect(whRes).toEqual({ status: 200, processed: 2 });
+        expect(await store.hasWebhookEvent("sg:sg_test_evt_1")).toBe(true);
+        expect(await store.hasWebhookEvent("sg:sg_test_evt_2")).toBe(true);
+        expect((await store.getPurchase("peach_real_1"))?.deliveryStatus).toBe("accepted");
+      }
+    } finally {
+      sendSpy.mockRestore();
+    }
   });
 });

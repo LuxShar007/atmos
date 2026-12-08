@@ -135,6 +135,12 @@ export interface EmailGateway {
     purchaseId: string;
     reason: string;
   }): Promise<void>;
+  sendTestPeachLicenseEmail?(input: {
+    to: string;
+    tier: PeachTierId;
+    maxDevices: number;
+    testId: string;
+  }): Promise<{ statusCode: number; messageId: string | null }>;
 }
 
 export interface PeachEnv {
@@ -801,9 +807,49 @@ export async function verifySendGridEventSignature(input: {
 export interface SendGridWebhookEventItem {
   event?: string;
   purchaseId?: string;
-  custom_args?: { purchaseId?: string };
-  unique_args?: { purchaseId?: string };
+  custom_args?: { purchaseId?: string; testId?: string; testMode?: string };
+  unique_args?: { purchaseId?: string; testId?: string; testMode?: string };
   sg_event_id?: string;
+}
+
+export async function sendSafeTestPeachLicenseEmail(
+  env: PeachEnv,
+  mailer: EmailGateway | null,
+  input: { to: string; tier?: PeachTierId },
+): Promise<
+  | { ok: true; statusCode: number; messageId: string | null; testId: string }
+  | { ok: false; error: string }
+> {
+  if (!isSendGridConfigured(env) || !mailer?.sendTestPeachLicenseEmail) {
+    return { ok: false, error: "SendGrid email delivery is not configured." };
+  }
+  const raw = input.to ?? "";
+  if (/[\r\n,;]/.test(raw)) {
+    return { ok: false, error: "A single valid recipient email address is required." };
+  }
+  const cleanEmail = raw.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { ok: false, error: "A single valid recipient email address is required." };
+  }
+  const tier: PeachTierId = input.tier && isValidPeachTier(input.tier) ? input.tier : "PEACH_1_DEVICE";
+  const rand = new Uint8Array(6);
+  crypto.getRandomValues(rand);
+  const hex = Array.from(rand)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const testId = `test_peach_${hex}`;
+  const res = await mailer.sendTestPeachLicenseEmail({
+    to: cleanEmail,
+    tier,
+    maxDevices: PEACH_TIERS[tier].maxDevices,
+    testId,
+  });
+  return {
+    ok: true,
+    statusCode: res.statusCode,
+    messageId: res.messageId,
+    testId,
+  };
 }
 
 export async function handleSendGridEventWebhook(
@@ -850,8 +896,14 @@ export async function handleSendGridEventWebhook(
       ev.unique_args?.purchaseId ??
       ev.purchaseId
     )?.trim();
+    const testId = (ev.custom_args?.testId ?? ev.unique_args?.testId)?.trim();
+    const isTestEvent =
+      ev.custom_args?.testMode === "true" ||
+      ev.unique_args?.testMode === "true" ||
+      Boolean(purchaseId?.startsWith("test_peach_")) ||
+      Boolean(testId?.startsWith("test_peach_"));
     const kind = ev.event?.trim().toLowerCase();
-    if (!purchaseId || !kind) continue;
+    if (!kind || (!purchaseId && !testId)) continue;
 
     const sgEventId = ev.sg_event_id?.trim();
     const dedupeKey = sgEventId ? `sg:${sgEventId}` : null;
@@ -859,6 +911,18 @@ export async function handleSendGridEventWebhook(
       continue;
     }
 
+    if (isTestEvent) {
+      if (kind === "delivered" || kind === "bounce" || kind === "dropped" || kind === "deferred") {
+        const refId = testId ?? purchaseId ?? "unknown";
+        const key = dedupeKey ?? `sg_test:${refId}:${kind}`;
+        await store.recordWebhookEvent(key, `sendgrid.test.${kind}`);
+        console.info(`[sendgrid:test] event=${kind} testId=${refId}`);
+        processed += 1;
+      }
+      continue;
+    }
+
+    if (!purchaseId) continue;
     const purchase = await store.getPurchase(purchaseId);
     if (!purchase) continue;
 

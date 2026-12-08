@@ -115,6 +115,37 @@ export function renderPeachLicenseEmail(input: {
   };
 }
 
+export const TEST_PEACH_DUMMY_LICENSE_KEY = "ATMOS-TEST-NOT-A-REAL-LICENSE";
+
+export function renderTestPeachLicenseEmail(input: {
+  tier: PeachTierId;
+  maxDevices: number;
+  testId: string;
+  replyToEmail: string;
+}): { subject: string; text: string; html: string } {
+  const base = renderPeachLicenseEmail({
+    tier: input.tier,
+    maxDevices: input.maxDevices,
+    licenseKey: TEST_PEACH_DUMMY_LICENSE_KEY,
+    purchaseId: input.testId,
+    replyToEmail: input.replyToEmail,
+  });
+  const testNoticeText =
+    "[TEST EMAIL — NOT A REAL PURCHASE OR LICENSE. No payment was processed and no Keygen license was issued.]";
+  const testNoticeHtml =
+    `<div style="margin:0 0 16px;padding:10px 14px;border-radius:8px;background-color:rgba(255,159,122,0.14);border:1px solid rgba(255,159,122,0.4);color:#ffd2bf;font-size:12px;font-weight:600;">` +
+    `TEST EMAIL — NOT A REAL PURCHASE OR LICENSE. No Paddle charge or Keygen license was created.` +
+    `</div>`;
+  return {
+    subject: `[TEST] ${base.subject}`,
+    text: `${testNoticeText}\n\n${base.text}`,
+    html: base.html.replace(
+      '<p style="margin:0 0 16px;">',
+      `${testNoticeHtml}<p style="margin:0 0 16px;">`,
+    ),
+  };
+}
+
 export function renderManageLinkEmail(input: {
   manageUrl: string;
   replyToEmail: string;

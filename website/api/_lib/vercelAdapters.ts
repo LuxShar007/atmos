@@ -3,6 +3,7 @@ import {
   renderFulfillmentFailureEmail,
   renderManageLinkEmail,
   renderPeachLicenseEmail,
+  renderTestPeachLicenseEmail,
 } from "./emailTemplates.js";
 import {
   isValidPeachTier,
@@ -650,7 +651,7 @@ export class SendGridEmailGateway implements EmailGateway {
     text: string;
     html: string;
     customArgs?: Record<string, string>;
-  }): Promise<{ messageId: string | null }> {
+  }): Promise<{ statusCode: number; messageId: string | null }> {
     sgMail.setApiKey(this.apiKey);
     const [response] = await sgMail.send({
       to: msg.to,
@@ -670,7 +671,7 @@ export class SendGridEmailGateway implements EmailGateway {
     }
     const headers = (response?.headers ?? {}) as Record<string, string | undefined>;
     const messageId = headers["x-message-id"] ?? null;
-    return { messageId };
+    return { statusCode: status, messageId };
   }
 
   async sendPeachLicenseEmail(input: {
@@ -737,5 +738,35 @@ export class SendGridEmailGateway implements EmailGateway {
     console.info(
       `[sendgrid] accepted failure notice purchaseId=${input.purchaseId} messageId=${result.messageId ?? "none"}`,
     );
+  }
+
+  async sendTestPeachLicenseEmail(input: {
+    to: string;
+    tier: PeachTierId;
+    maxDevices: number;
+    testId: string;
+  }): Promise<{ statusCode: number; messageId: string | null }> {
+    const rendered = renderTestPeachLicenseEmail({
+      tier: input.tier,
+      maxDevices: input.maxDevices,
+      testId: input.testId,
+      replyToEmail: this.replyToEmail,
+    });
+    const result = await this.sendMessage({
+      to: input.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      customArgs: {
+        purchaseId: input.testId,
+        testId: input.testId,
+        testMode: "true",
+        tier: input.tier,
+      },
+    });
+    console.info(
+      `[sendgrid:test] accepted testId=${input.testId} status=${result.statusCode} messageId=${result.messageId ?? "none"}`,
+    );
+    return result;
   }
 }
