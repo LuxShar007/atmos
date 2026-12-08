@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Disc3,
   LayoutGrid,
-  Lock,
   Monitor,
   Pause,
   Play,
@@ -35,7 +34,7 @@ interface HomePageProps {
   onTogglePulse: (enabled: boolean) => void;
   onToggleCompanion: () => void;
   onToggleWallpaper: () => void;
-  onToggleLockscreen: () => void;
+  onToggleLockscreen?: () => void;
 }
 
 export function HomePage({
@@ -47,7 +46,6 @@ export function HomePage({
   onTogglePulse,
   onToggleCompanion,
   onToggleWallpaper,
-  onToggleLockscreen,
 }: HomePageProps) {
   const activeScene = getSceneDescriptor(snapshot.scene.activeSceneId);
   const activeTheme = snapshot.themes.find(
@@ -328,27 +326,6 @@ export function HomePage({
                   snapshot.settings.desktopWallpaperEnabled ? "bg-emerald-400" : "bg-white/20"
                 }`}
               />
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleLockscreen}
-              className="flex cursor-pointer items-center justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.03] px-3.5 py-3 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)] hover:bg-white/[0.05]"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.07] text-[var(--atmos-highlight)]">
-                  <Lock className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="text-[13px] font-medium text-[var(--atmos-text-primary)]">
-                    Lock Screen
-                  </div>
-                  <div className="text-[11px] text-[var(--atmos-text-secondary)]">
-                    Fullscreen stage
-                  </div>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-[var(--atmos-text-muted)]" />
             </button>
           </div>
         </GlassSurface>

@@ -5,7 +5,6 @@ import {
   AppWindow,
   Home,
   LayoutGrid,
-  Lock,
   Minus,
   Monitor,
   Music2,
@@ -16,7 +15,7 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
 import { AtmosMark } from "@/components/AtmosMark";
@@ -405,21 +404,6 @@ export function MainApp() {
               )}
             />
           </button>
-
-          <button
-            type="button"
-            title="Lock Screen"
-            aria-label="Lock Screen"
-            onClick={() => void toggleLockscreen(true)}
-            className="atmos-accent-ring flex w-full cursor-pointer items-center justify-center lg:justify-between rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] px-2 lg:px-3 py-2.5 text-left transition-colors hover:border-[rgba(var(--atmos-accent-rgb),0.45)]"
-          >
-            <div className="flex items-center gap-2.5">
-              <Lock className="h-4 w-4 shrink-0 text-[var(--atmos-highlight)]" />
-              <span className="hidden lg:inline text-[12px] font-medium text-[var(--atmos-text-primary)]">
-                Lock Screen
-              </span>
-            </div>
-          </button>
         </div>
       </motion.aside>
 
@@ -440,12 +424,10 @@ export function MainApp() {
         )}
 
         <Suspense fallback={null}>
-        <AnimatePresence mode="wait">
         <motion.div
           key={activeTab}
           initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.985, filter: "blur(5px)" }}
           animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-          exit={reducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.99, filter: "blur(3px)" }}
           transition={
             reducedMotion
               ? { duration: 0 }
@@ -536,7 +518,6 @@ export function MainApp() {
               />
             )}
           </motion.div>
-        </AnimatePresence>
         </Suspense>
       </main>
       </div>

@@ -40,7 +40,6 @@ export function CompanionView() {
     updateSettings,
     toggleCompanion,
     toggleWallpaper,
-    toggleLockscreen,
   } = useAtmosApp();
   const windowSuspended = useWindowSuspended();
   const [expanded, setExpanded] = useState(false);
@@ -516,39 +515,24 @@ export function CompanionView() {
               })}
             </div>
 
-            {/* Desktop Cover Art Shader Mode Quick Switcher */}
+            {/* Desktop Cover Art Shader Mode Quick Switcher (Oil Paint & Retro) */}
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-medium text-white/65">
                 <span>Cover Background</span>
                 <span className="text-white/80">
-                  {snapshot.settings.wallpaperCoverStyle === "animated-cover"
-                    ? "Alive"
-                    : snapshot.settings.wallpaperCoverStyle === "moving-cover"
-                      ? "Move"
-                      : snapshot.settings.wallpaperCoverStyle === "flow-cover"
-                        ? "Flow"
-                        : snapshot.settings.wallpaperCoverStyle === "oil-paint"
-                          ? "Oil Paint"
-                          : snapshot.settings.wallpaperCoverStyle === "retro"
-                            ? "Retro"
-                            : snapshot.settings.wallpaperCoverStyle === "crumpled-paper"
-                              ? "Crumpled"
-                              : snapshot.settings.wallpaperCoverStyle === "default-cover"
-                                ? "Fill"
-                                : "Off"}
+                  {snapshot.settings.wallpaperCoverStyle === "oil-paint"
+                    ? "Oil Paint"
+                    : snapshot.settings.wallpaperCoverStyle === "retro"
+                      ? "Retro"
+                      : "Off"}
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-3 gap-1">
                 {(
                   [
                     { id: "none", label: "Off" },
-                    { id: "default-cover", label: "Fill" },
-                    { id: "moving-cover", label: "Move" },
-                    { id: "flow-cover", label: "Flow" },
-                    { id: "animated-cover", label: "Alive" },
                     { id: "oil-paint", label: "Oil Paint" },
                     { id: "retro", label: "Retro" },
-                    { id: "crumpled-paper", label: "Crumpled" },
                   ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
                 ).map((c) => (
                   <button
@@ -678,14 +662,6 @@ export function CompanionView() {
                         snapshot.settings.wallpaperShowLyrics
                       ? "Lyrics"
                       : "Stage"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void toggleLockscreen(true)}
-                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2 py-1.5 text-[11px] font-medium text-[var(--atmos-text-secondary)] transition-colors hover:text-white"
-              >
-                <Lock className="h-3 w-3" />
-                Lock
               </button>
               <button
                 type="button"

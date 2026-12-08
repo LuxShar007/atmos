@@ -3,7 +3,6 @@ import { motion } from "motion/react";
 import {
   Disc3,
   LayoutGrid,
-  Lock,
   Move,
   Music2,
   Pause,
@@ -37,13 +36,8 @@ interface DesktopControlDockProps {
 }
 
 const COVER_CYCLE: ReadonlyArray<WallpaperCoverStyle> = [
-  "default-cover",
-  "moving-cover",
-  "animated-cover",
   "oil-paint",
   "retro",
-  "motion-video",
-  "crumpled-paper",
   "none",
 ];
 
@@ -54,7 +48,6 @@ export function DesktopControlDock({
   onControlMedia,
   onUpdateSettings,
   onToggleMute,
-  onToggleLockscreen,
   qualityProfile = "balanced",
   reducedMotion = false,
 }: DesktopControlDockProps) {
@@ -90,7 +83,7 @@ export function DesktopControlDock({
   const cycleCoverStyle = () => {
     const current = settings.wallpaperCoverStyle ?? "none";
     const idx = COVER_CYCLE.indexOf(current);
-    const next = COVER_CYCLE[(idx + 1) % COVER_CYCLE.length] ?? "default-cover";
+    const next = COVER_CYCLE[(idx + 1) % COVER_CYCLE.length] ?? "oil-paint";
     onUpdateSettings({ wallpaperCoverStyle: next });
   };
 
@@ -336,19 +329,6 @@ export function DesktopControlDock({
           className={`h-8 w-8 ${glassBtn} ${isEco ? "bg-[#12141E]/80" : "backdrop-blur-xl"} ${muted ? activeGlassBtn : ""}`}
         >
           {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-        </motion.button>
-
-        <motion.button
-          type="button"
-          whileHover={springHover}
-          whileTap={springTap}
-          transition={springTransition}
-          title="Lockscreen view"
-          aria-label="Toggle lockscreen"
-          onClick={() => onToggleLockscreen?.()}
-          className={`h-8 w-8 ${glassBtn} ${isEco ? "bg-[#12141E]/80" : "backdrop-blur-xl"}`}
-        >
-          <Lock className="h-3.5 w-3.5" />
         </motion.button>
       </div>
     </div>
