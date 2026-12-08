@@ -332,6 +332,13 @@ export interface AppSettings {
   artistSpotlightEnabled?: boolean;
   artistSpotlightDurationSecs?: number;
   artistSpotlightReplayNonce?: number;
+  dockEnabled?: boolean;
+  dockScale?: number;
+  dockPosX?: number;
+  dockPosY?: number;
+  edgeLightDirection?: "clockwise" | "anticlockwise";
+  edgeLightRgbColor?: string;
+  desktopWallpaperImageUrl?: string;
 }
 
 export interface MonitorInfo {

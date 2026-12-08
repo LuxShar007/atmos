@@ -16,7 +16,7 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
 import { AtmosMark } from "@/components/AtmosMark";
@@ -440,11 +440,17 @@ export function MainApp() {
         )}
 
         <Suspense fallback={null}>
+        <AnimatePresence mode="wait">
         <motion.div
           key={activeTab}
-          initial={reducedMotion ? false : { opacity: 0.6, x: 12 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+          initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.985, filter: "blur(5px)" }}
+          animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+          exit={reducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.99, filter: "blur(3px)" }}
+          transition={
+            reducedMotion
+              ? { duration: 0 }
+              : { type: "spring", stiffness: 390, damping: 32, mass: 0.82 }
+          }
           className={snapshot.settings.motionBlurEnabled && !reducedMotion ? "atmos-motion-blur-ui-entry" : undefined}
         >
             {activeTab === "home" && (
@@ -530,6 +536,7 @@ export function MainApp() {
               />
             )}
           </motion.div>
+        </AnimatePresence>
         </Suspense>
       </main>
       </div>

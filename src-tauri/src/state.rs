@@ -526,6 +526,40 @@ impl AppState {
         if let Some(nonce) = patch.artist_spotlight_replay_nonce {
             guard.artist_spotlight_replay_nonce = nonce;
         }
+        if let Some(enabled) = patch.dock_enabled {
+            guard.dock_enabled = enabled;
+        }
+        if let Some(scale) = patch.dock_scale {
+            if scale.is_finite() {
+                guard.dock_scale = scale.clamp(0.7, 1.5);
+            }
+        }
+        if let Some(px) = patch.dock_pos_x {
+            if px.is_finite() {
+                guard.dock_pos_x = px.clamp(8.0, 92.0);
+            }
+        }
+        if let Some(py) = patch.dock_pos_y {
+            if py.is_finite() {
+                guard.dock_pos_y = py.clamp(8.0, 96.0);
+            }
+        }
+        if let Some(dir) = patch.edge_light_direction {
+            if matches!(dir.as_str(), "clockwise" | "anticlockwise") {
+                guard.edge_light_direction = dir;
+            }
+        }
+        if let Some(rgb) = patch.edge_light_rgb_color {
+            if rgb == "spectrum" || is_valid_hex_color(&rgb) {
+                guard.edge_light_rgb_color = rgb;
+            }
+        }
+        if let Some(url) = patch.desktop_wallpaper_image_url {
+            let trimmed = url.trim();
+            if trimmed.len() <= 2048 && !trimmed.chars().any(char::is_control) {
+                guard.desktop_wallpaper_image_url = trimmed.to_string();
+            }
+        }
         if let Some(color) = patch.wallpaper_accent_color {
             if is_valid_hex_color(&color) {
                 guard.wallpaper_accent_color = color;

@@ -877,6 +877,13 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     wallpaperYoutubeVideoUrl: "",
     launchOnStartup: false,
     wallpaperEditMode: false,
+    dockEnabled: true,
+    dockScale: 1.0,
+    dockPosX: 50,
+    dockPosY: 94,
+    edgeLightDirection: "clockwise",
+    edgeLightRgbColor: "#A855F7",
+    desktopWallpaperImageUrl: "",
   };
 
   return {
@@ -977,4 +984,16 @@ export async function setWallpaperInteractiveRects(
 ): Promise<void> {
   if (!isDesktopRuntime()) return;
   await invoke("set_wallpaper_interactive_rects", { rects }).catch(() => {});
+}
+
+export interface CompanionScreenBounds {
+  cx: number;
+  cy: number;
+  radius: number;
+  visible: boolean;
+}
+
+export async function reportCompanionBounds(bounds: CompanionScreenBounds): Promise<void> {
+  if (!isDesktopRuntime()) return;
+  await invoke("report_companion_bounds", { bounds }).catch(() => {});
 }

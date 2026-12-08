@@ -286,6 +286,40 @@ pub struct AppSettings {
     pub artist_spotlight_duration_secs: f64,
     #[serde(default)]
     pub artist_spotlight_replay_nonce: u32,
+    #[serde(default = "default_ambient_effect_enabled")]
+    pub dock_enabled: bool,
+    #[serde(default = "default_dock_scale")]
+    pub dock_scale: f64,
+    #[serde(default = "default_dock_pos_x")]
+    pub dock_pos_x: f64,
+    #[serde(default = "default_dock_pos_y")]
+    pub dock_pos_y: f64,
+    #[serde(default = "default_edge_light_direction")]
+    pub edge_light_direction: String,
+    #[serde(default = "default_edge_light_rgb_color")]
+    pub edge_light_rgb_color: String,
+    #[serde(default)]
+    pub desktop_wallpaper_image_url: String,
+}
+
+fn default_dock_scale() -> f64 {
+    1.0
+}
+
+fn default_dock_pos_x() -> f64 {
+    50.0
+}
+
+fn default_dock_pos_y() -> f64 {
+    94.0
+}
+
+fn default_edge_light_direction() -> String {
+    "clockwise".into()
+}
+
+fn default_edge_light_rgb_color() -> String {
+    "#A855F7".into()
 }
 
 fn default_artist_spotlight_duration() -> f64 {
@@ -428,6 +462,13 @@ impl Default for AppSettings {
             artist_spotlight_enabled: true,
             artist_spotlight_duration_secs: 5.5,
             artist_spotlight_replay_nonce: 0,
+            dock_enabled: true,
+            dock_scale: 1.0,
+            dock_pos_x: 50.0,
+            dock_pos_y: 94.0,
+            edge_light_direction: default_edge_light_direction(),
+            edge_light_rgb_color: default_edge_light_rgb_color(),
+            desktop_wallpaper_image_url: String::new(),
         }
     }
 }
@@ -504,6 +545,13 @@ pub struct AppSettingsPatch {
     pub artist_spotlight_enabled: Option<bool>,
     pub artist_spotlight_duration_secs: Option<f64>,
     pub artist_spotlight_replay_nonce: Option<u32>,
+    pub dock_enabled: Option<bool>,
+    pub dock_scale: Option<f64>,
+    pub dock_pos_x: Option<f64>,
+    pub dock_pos_y: Option<f64>,
+    pub edge_light_direction: Option<String>,
+    pub edge_light_rgb_color: Option<String>,
+    pub desktop_wallpaper_image_url: Option<String>,
 }
 
 pub fn default_modes() -> Vec<PersonalModePreset> {

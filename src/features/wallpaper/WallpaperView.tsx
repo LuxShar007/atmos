@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { Disc3 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
@@ -13,7 +14,13 @@ import { ExpandableDesktopWidget } from "@/features/widgets/ExpandableDesktopWid
 import { ArtistSpotlight } from "@/components/ArtistSpotlight";
 import { DesktopControlDock } from "@/components/DesktopControlDock";
 import { VolumeHud } from "@/components/VolumeHud";
-import { getSystemVolume, setSystemVolume, setWallpaperInteractiveRects } from "@/services/tauriBridge";
+import {
+  getSystemVolume,
+  isDesktopRuntime,
+  setSystemVolume,
+  setWallpaperInteractiveRects,
+  type CompanionScreenBounds,
+} from "@/services/tauriBridge";
 import { readWidgetOverrides } from "@/lib/widgetLayouts";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
@@ -50,6 +57,7 @@ export function WallpaperView() {
   // Smooth transient track announcement toast when song changes on desktop
   const [bannerSessionKey, setBannerSessionKey] = useState<string | null>(null);
   const [expandedWidgetId, setExpandedWidgetId] = useState<string | null>(null);
+  const [orbBounds, setOrbBounds] = useState<CompanionScreenBounds | null>(null);
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
   const prevTrackRef = useRef<string>("");
 
@@ -80,7 +88,28 @@ export function WallpaperView() {
     }
   }, [isDesktopMode]);
 
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listen<CompanionScreenBounds>("atmos://companion-bounds", (event) => {
+      if (!disposed) {
+        setOrbBounds(event.payload);
+      }
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
   const dockVisible = Boolean(snapshot && !windowSuspended && snapshot.settings.desktopWallpaperEnabled);
+  const dockLayoutKey = snapshot
+    ? `${snapshot.settings.dockEnabled ?? true}:${snapshot.settings.dockScale ?? 1}:${snapshot.settings.dockPosX ?? 50}:${snapshot.settings.dockPosY ?? 94}`
+    : "";
   const widgetRectKey = snapshot
     ? snapshot.widgets
         .filter((w) => w.visible)
@@ -139,6 +168,7 @@ export function WallpaperView() {
     isDesktopMode,
     widgetRectKey,
     expandedWidgetId,
+    dockLayoutKey,
   ]);
 
   if (!snapshot) {
@@ -185,6 +215,14 @@ export function WallpaperView() {
       }}
     >
       <MotionBlurFilters intensity={settings.motionBlurIntensity} />
+      {/* 4K Desktop Wallpaper Layer (Outside of Wall Mode / Custom 4K Gallery) */}
+      {isDesktopMode && settings.desktopWallpaperImageUrl && (
+        <img
+          src={settings.desktopWallpaperImageUrl}
+          alt="Atmos 4K Desktop Wallpaper"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
+        />
+      )}
       {!isDesktopMode && (
         <>
           {/* Full-Monitor GPU Shader & Particle Wallpaper (Wall Mode) */}
@@ -448,9 +486,12 @@ export function WallpaperView() {
         />
       )}
 
-      {/* Perimeter Steady / Beat-Orbit Screen Edge Light */}
+      {/* Perimeter Fluid / Beat-Orbit Screen Edge Light with Orb Semicircle Bypass */}
       <ScreenEdgeLight
         mode={settings.screenEdgeLight ?? "off"}
+        direction={settings.edgeLightDirection ?? "clockwise"}
+        customRgbColor={settings.edgeLightRgbColor}
+        orbBypass={orbBounds}
         accentHex={
           scene.albumArtTint && scene.extractedPalette?.[0]
             ? scene.extractedPalette[0]

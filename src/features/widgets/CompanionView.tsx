@@ -26,7 +26,7 @@ import {
   subscribeSleepTimer,
   type SleepTimerState,
 } from "@/lib/sleepTimerStore";
-import { isDesktopRuntime, showMainWindow } from "@/services/tauriBridge";
+import { isDesktopRuntime, reportCompanionBounds, showMainWindow } from "@/services/tauriBridge";
 import { useUpdaterState } from "@/services/updaterService";
 import { formatDurationSeconds } from "@/lib/formatters";
 import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
@@ -44,6 +44,7 @@ export function CompanionView() {
   } = useAtmosApp();
   const windowSuspended = useWindowSuspended();
   const [expanded, setExpanded] = useState(false);
+  const [orbHovered, setOrbHovered] = useState(false);
   const [panelMounted, setPanelMounted] = useState(false);
   const companionExpanded = expanded && snapshot?.settings.companionVisible !== false;
   const updater = useUpdaterState();
@@ -146,6 +147,54 @@ export function CompanionView() {
       if (closeTimer !== null) window.clearTimeout(closeTimer);
     };
   }, [companionExpanded, compactWindowSize]);
+
+  const companionVisible = snapshot?.settings.companionVisible !== false;
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    const win = getCurrentWindow();
+    let disposed = false;
+
+    const pushBounds = async () => {
+      if (disposed) return;
+      try {
+        const [outerPos, outerSize, monitor] = await Promise.all([
+          win.outerPosition(),
+          win.outerSize(),
+          currentMonitor(),
+        ]);
+        if (disposed) return;
+        const scale = Math.max(1, monitor?.scaleFactor ?? 1);
+        const monX = (monitor?.position.x ?? 0) / scale;
+        const monY = (monitor?.position.y ?? 0) / scale;
+        const w = outerSize.width / scale;
+        const cx = outerPos.x / scale - monX + w / 2;
+        const orbDiameter = companionExpanded || orbHovered ? 72 : 36;
+        const cy = outerPos.y / scale - monY + 12 + orbDiameter / 2;
+        await reportCompanionBounds({
+          cx,
+          cy,
+          radius: orbDiameter / 2,
+          visible: companionVisible,
+        });
+      } catch {
+        // Ignore transient window geometry errors
+      }
+    };
+
+    void pushBounds();
+    let unlistenMove: (() => void) | undefined;
+    void win.onMoved(() => {
+      void pushBounds();
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlistenMove = fn;
+    });
+
+    return () => {
+      disposed = true;
+      unlistenMove?.();
+    };
+  }, [companionVisible, companionExpanded, orbHovered]);
 
   if (!snapshot) {
     return null;
@@ -260,24 +309,28 @@ export function CompanionView() {
 
   return (
     <div className="flex h-screen w-screen flex-col items-center bg-transparent pt-3 select-none">
-      {/* Crystal-Clear GPU-Animated Atmos Droplet / Orb (or Ultra-Minimal Mini Dot) */}
+      {/* Crystal-Clear GPU-Animated Atmos Droplet / Orb (Minimized idle -> Medium on hover -> Full panel on click) */}
       <motion.button
         type="button"
         aria-label="Toggle Atmos orb controls"
-        title="Click for controls · Double-click to Play/Pause · Drag to move"
+        title="Hover to preview · Click for controls · Double-click to Play/Pause · Drag to move"
+        onMouseEnter={() => setOrbHovered(true)}
         onMouseDown={handleOrbMouseDown}
         onMouseUp={handleOrbMouseUp}
-        onMouseLeave={handleOrbMouseUp}
+        onMouseLeave={() => {
+          setOrbHovered(false);
+          handleOrbMouseUp();
+        }}
         onMouseMove={handleOrbMouseMove}
         onClick={handleOrbClick}
         onDoubleClick={handleOrbDoubleClick}
         animate={{
-          width: isMiniDot ? 24 : 72,
-          height: isMiniDot ? 24 : 72,
+          width: isMiniDot ? 24 : companionExpanded || orbHovered ? 72 : 36,
+          height: isMiniDot ? 24 : companionExpanded || orbHovered ? 72 : 36,
         }}
         whileHover={reducedMotion ? undefined : { scale: isMiniDot ? 1.18 : 1.06 }}
         whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-        transition={{ type: "spring", stiffness: 380, damping: 26 }}
+        transition={{ type: "spring", stiffness: 420, damping: 26 }}
         className="group/orb relative isolate flex cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/40 bg-transparent shadow-[0_2px_8px_rgba(0,0,0,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.75),inset_0_-6px_14px_rgba(0,0,0,0.18)] before:pointer-events-none before:absolute before:inset-[3px] before:rounded-full before:border before:border-white/18 before:content-[''] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:content-[''] after:bg-[radial-gradient(ellipse_at_30%_12%,rgba(255,255,255,0.68),transparent_36%),radial-gradient(ellipse_at_76%_88%,rgba(145,120,255,0.20),transparent_48%)] after:opacity-80"
       >
         <span aria-hidden="true" className="pointer-events-none absolute left-[18%] top-[10%] z-20 h-[22%] w-[46%] -rotate-[28deg] rounded-full bg-gradient-to-r from-white/70 via-white/25 to-transparent blur-[1px] opacity-80" />

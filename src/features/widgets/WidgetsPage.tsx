@@ -34,6 +34,11 @@ import {
   type WidgetSizePreset,
   type WidgetVisualOverride,
 } from "@/lib/widgetLayouts";
+import {
+  CURATED_4K_WALLPAPERS,
+  WALLPAPER_CATEGORIES,
+  type WallpaperCategory,
+} from "@/lib/wallpaperCatalog";
 import { listMonitors } from "@/services/tauriBridge";
 import type {
   AliveMotionSource,
@@ -156,6 +161,8 @@ export function WidgetsPage({
   );
   const [layoutName, setLayoutName] = useState("Studio Setup");
   const [layoutStatus, setLayoutStatus] = useState<string | null>(null);
+  const [wallpaperCat, setWallpaperCat] = useState<WallpaperCategory>("all");
+  const [widgetCat, setWidgetCat] = useState<"all" | "media" | "productivity" | "system">("all");
   const layoutImportRef = useRef<HTMLInputElement | null>(null);
 
   const updateOverride = (widgetId: string, patch: Partial<WidgetVisualOverride>) => {
@@ -537,17 +544,46 @@ export function WidgetsPage({
           <GlassSurface className="space-y-3 p-4">
             <div>
               <div className="mb-2 flex items-center justify-between text-[13px] font-semibold text-[var(--atmos-text-primary)]">
-                <span>Components</span>
+                <span>Widget Catalog</span>
                 <span className="text-[10px] font-medium text-[var(--atmos-text-secondary)]">
                   Free &amp; Peach
                 </span>
+              </div>
+              <div className="mb-2.5 flex flex-wrap gap-1">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "media", label: "Media" },
+                    { id: "productivity", label: "Time & Focus" },
+                    { id: "system", label: "System" },
+                  ] as const
+                ).map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setWidgetCat(cat.id)}
+                    className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
+                      widgetCat === cat.id
+                        ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                        : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
               </div>
               <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--atmos-text-muted)]">
                 Atmos Free
               </div>
               <div className="space-y-1.5">
                 {widgets
-                  .filter((w) => FREE_WIDGETS.has(w.kind))
+                  .filter((w) => {
+                    if (!FREE_WIDGETS.has(w.kind)) return false;
+                    if (widgetCat === "all") return true;
+                    if (widgetCat === "media") return w.kind === "now-playing" || w.kind === "album-artwork" || w.kind === "lyrics-sync" || w.kind === "audio-waveform";
+                    if (widgetCat === "productivity") return w.kind === "ambient-clock" || w.kind === "focus-timer" || w.kind === "calendar-agenda" || w.kind === "weather" || w.kind === "countdown" || w.kind === "personal-quote";
+                    return w.kind === "system-hud" || w.kind === "battery" || w.kind === "scene-switcher";
+                  })
                   .map((widget) => {
                     const active = selected?.id === widget.id;
                     return (
@@ -595,7 +631,13 @@ export function WidgetsPage({
               </div>
               <div className="space-y-1.5">
                 {widgets
-                  .filter((w) => !FREE_WIDGETS.has(w.kind))
+                  .filter((w) => {
+                    if (FREE_WIDGETS.has(w.kind)) return false;
+                    if (widgetCat === "all") return true;
+                    if (widgetCat === "media") return w.kind === "now-playing" || w.kind === "album-artwork" || w.kind === "lyrics-sync" || w.kind === "audio-waveform";
+                    if (widgetCat === "productivity") return w.kind === "ambient-clock" || w.kind === "focus-timer" || w.kind === "calendar-agenda" || w.kind === "weather" || w.kind === "countdown" || w.kind === "personal-quote";
+                    return w.kind === "system-hud" || w.kind === "battery" || w.kind === "scene-switcher";
+                  })
                   .map((widget) => {
                     const active = selected?.id === widget.id;
                     return (
@@ -1030,11 +1072,11 @@ export function WidgetsPage({
                 })}
               </div>
             </div>
-            <div className="space-y-1.5 pt-1">
+            <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between text-[12px] font-medium text-[var(--atmos-text-secondary)]">
                 <span>Screen Edge Light</span>
                 <span className="rounded-full border border-amber-300/35 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-semibold text-amber-200">
-                  Beat Orbit · Peach
+                  Fluid Line · Beat
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -1058,6 +1100,176 @@ export function WidgetsPage({
                     {opt.label}
                   </button>
                 ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { id: "clockwise", label: "Clockwise ↻" },
+                    { id: "anticlockwise", label: "Anticlockwise ↺" },
+                  ] as const
+                ).map((dir) => (
+                  <button
+                    key={dir.id}
+                    type="button"
+                    onClick={() => void onUpdateSettings({ edgeLightDirection: dir.id })}
+                    className={`cursor-pointer rounded-lg border py-1 text-[10px] font-medium transition-colors ${
+                      (settings.edgeLightDirection ?? "clockwise") === dir.id
+                        ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.18)] text-white"
+                        : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                    }`}
+                  >
+                    {dir.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] px-2.5 py-2">
+                <span className="text-[11px] font-medium text-[var(--atmos-text-secondary)]">
+                  Custom RGB
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { id: "spectrum", label: "RGB", bg: "linear-gradient(135deg,#a855f7,#06b6d4,#ec4899)" },
+                    { id: "#A855F7", label: "Violet", bg: "#A855F7" },
+                    { id: "#06B6D4", label: "Cyan", bg: "#06B6D4" },
+                    { id: "#FF9F7A", label: "Peach", bg: "#FF9F7A" },
+                    { id: "#34D399", label: "Emerald", bg: "#34D399" },
+                  ].map((swatch) => {
+                    const active = (settings.edgeLightRgbColor ?? "#A855F7") === swatch.id;
+                    return (
+                      <button
+                        key={swatch.id}
+                        type="button"
+                        title={swatch.label}
+                        onClick={() => void onUpdateSettings({ edgeLightRgbColor: swatch.id })}
+                        style={{ background: swatch.bg }}
+                        className={`h-4 w-4 cursor-pointer rounded-full border ${
+                          active ? "scale-110 border-white ring-2 ring-white/35" : "border-white/25"
+                        }`}
+                      />
+                    );
+                  })}
+                  <input
+                    type="color"
+                    aria-label="Custom edge light RGB color"
+                    value={
+                      settings.edgeLightRgbColor && settings.edgeLightRgbColor.startsWith("#")
+                        ? settings.edgeLightRgbColor
+                        : "#A855F7"
+                    }
+                    onChange={(e) => void onUpdateSettings({ edgeLightRgbColor: e.target.value })}
+                    className="h-5 w-6 cursor-pointer rounded border border-white/20 bg-transparent p-0"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Control Dock Controls */}
+            <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
+                  Bottom Control Dock
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void onUpdateSettings({ dockPosX: 50, dockPosY: 94, dockScale: 1.0 })}
+                  className="cursor-pointer rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-white/75 hover:text-white"
+                >
+                  Reset
+                </button>
+              </div>
+              <ToggleSwitch
+                label="Show bottom dock"
+                checked={settings.dockEnabled ?? true}
+                onChange={(dockEnabled) => void onUpdateSettings({ dockEnabled })}
+              />
+              <SliderControl
+                label="Dock Scale"
+                value={settings.dockScale ?? 1.0}
+                min={0.7}
+                max={1.5}
+                step={0.05}
+                valueLabel={`${Math.round((settings.dockScale ?? 1.0) * 100)}%`}
+                onChange={(dockScale) => void onUpdateSettings({ dockScale })}
+              />
+              <p className="text-[10px] text-[var(--atmos-text-secondary)]">
+                Enable &ldquo;Reposition on Desktop&rdquo; to drag the bottom dock anywhere on screen.
+              </p>
+            </div>
+
+            {/* 4K Desktop Wallpaper Gallery (Outside of Wall Mode) */}
+            <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-medium text-[var(--atmos-text-primary)]">
+                  4K Desktop Wallpapers
+                </span>
+                {settings.desktopWallpaperImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => void onUpdateSettings({ desktopWallpaperImageUrl: "" })}
+                    className="cursor-pointer rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-white/75 hover:text-white"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {WALLPAPER_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setWallpaperCat(cat.id)}
+                    className={`cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                      wallpaperCat === cat.id
+                        ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
+                        : "border-white/10 bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                {CURATED_4K_WALLPAPERS.filter(
+                  (wp) => wallpaperCat === "all" || wp.category === wallpaperCat,
+                ).map((wp) => {
+                  const selectedWp = settings.desktopWallpaperImageUrl === wp.url;
+                  return (
+                    <button
+                      key={wp.id}
+                      type="button"
+                      onClick={() => {
+                        void onUpdateSettings({
+                          desktopWallpaperImageUrl: wp.url,
+                          desktopExperienceMode: "desktop",
+                        });
+                        if (!settings.desktopWallpaperEnabled) {
+                          void onToggleWallpaper(true);
+                        }
+                      }}
+                      className={`group relative h-14 cursor-pointer overflow-hidden rounded-lg border text-left transition-all ${
+                        selectedWp
+                          ? "border-white ring-1 ring-white/50"
+                          : "border-white/12 hover:border-white/35"
+                      }`}
+                    >
+                      <img
+                        src={wp.url}
+                        alt={wp.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                      <div className="absolute inset-x-1.5 bottom-1 flex items-center justify-between gap-1">
+                        <span className="truncate text-[10px] font-medium text-white">
+                          {wp.title}
+                        </span>
+                        <span className="shrink-0 rounded bg-white/15 px-1 text-[8px] font-semibold text-white/85">
+                          4K
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div className="space-y-1.5 pt-1">

@@ -1085,6 +1085,21 @@ pub fn set_wallpaper_interactive_rects(
     let _ = rects;
 }
 
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompanionScreenBounds {
+    pub cx: f64,
+    pub cy: f64,
+    pub radius: f64,
+    pub visible: bool,
+}
+
+#[tauri::command]
+pub fn report_companion_bounds(app: AppHandle, bounds: CompanionScreenBounds) {
+    use tauri::Emitter;
+    let _ = app.emit_to("wallpaper", "atmos://companion-bounds", bounds);
+}
+
 #[tauri::command]
 pub fn update_lyrics_offset(
     app: AppHandle,

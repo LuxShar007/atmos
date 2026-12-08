@@ -314,7 +314,21 @@
   animation: atmos-water-caustic 14s linear infinite;
 }
 
+/* Apple-style spring tactile micro-interactions across buttons & cards */
+button,
+[role="button"] {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button:active:not(:disabled),
+[role="button"]:active {
+  transform: scale(0.965);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .atmos-depth-layer, .atmos-depth-canvas { transform: none !important; transition: none !important; }
   .atmos-aura-layer, .atmos-cinema-sweep, .atmos-water-ripple-ring, .atmos-water-caustic-spin { animation: none !important; }
+  button:active:not(:disabled), [role="button"]:active { transform: none !important; }
 }

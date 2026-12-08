@@ -292,6 +292,7 @@ pub fn run() {
             commands::get_system_volume,
             commands::set_system_volume,
             commands::set_wallpaper_interactive_rects,
+            commands::report_companion_bounds,
         ]);
 
     let app = builder
