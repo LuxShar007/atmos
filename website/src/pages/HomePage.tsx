@@ -194,7 +194,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <motion.div className="home-peach-art" style={{ y: reduceMotion ? 0 : peachVisualY }} aria-hidden="true">
           <div className="home-peach-glass" />
           <span>PEACH<br />EDITION</span>
-        </div>
+        </motion.div>
         <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </section>
 
@@ -207,7 +207,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           <button className="home-button-quiet" onClick={() => onNavigate("features")}>Explore all features <ArrowRight size={15} /></button>
         </div>
         <div className="home-final-foot"><span>DESIGNED FOR WINDOWS</span><span>{STUDIO_NAME}</span><span>© 2026</span></div>
-      </section>
+      </motion.section>
 
       <p className="sr-only">Current release architecture: {release.architecture}</p>
     </div>
