@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Analytics } from "@vercel/analytics/react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { SignatureIntro } from "@/components/SignatureIntro";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
 import {
   CHANGELOG,
   STABLE_FALLBACK_RELEASE,
@@ -11,6 +12,13 @@ import {
   type ChangelogEntry,
   type PublishedReleaseInfo,
 } from "@/config/release";
+import { AccountPage } from "@/pages/AccountPage";
+import {
+  ForgotPasswordPage,
+  LoginPage,
+  SignupPage,
+  VerifyEmailPage,
+} from "@/pages/AuthPages";
 import { DownloadPage } from "@/pages/DownloadPage";
 import { FeaturesPage } from "@/pages/FeaturesPage";
 import { GalleryPage } from "@/pages/GalleryPage";
@@ -53,6 +61,11 @@ const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
   { id: "terms", path: "/terms" },
   { id: "refunds", path: "/refunds" },
   { id: "contact", path: "/contact" },
+  { id: "login", path: "/login" },
+  { id: "signup", path: "/signup" },
+  { id: "verify-email", path: "/verify-email" },
+  { id: "forgot-password", path: "/forgot-password" },
+  { id: "account", path: "/account" },
 ];
 
 function routeFromPathname(pathname: string): WebsiteRoute {
@@ -61,6 +74,15 @@ function routeFromPathname(pathname: string): WebsiteRoute {
 }
 
 export function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  );
+}
+
+function AppShell() {
+  const { user } = useAuth();
   const [route, setRoute] = useState<WebsiteRoute>(() =>
     typeof window !== "undefined" ? routeFromPathname(window.location.pathname) : "home",
   );
@@ -161,6 +183,14 @@ export function App() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => navigate(user ? "account" : "login")}
+                  aria-current={route === "account" || route === "login" ? "page" : undefined}
+                  className="hidden rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/85 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] sm:inline-flex"
+                >
+                  {user ? "Account" : "Sign In"}
+                </button>
+                <button
+                  type="button"
                   onClick={() => navigate("download")}
                   aria-current={route === "download" ? "page" : undefined}
                   className="hidden rounded-xl bg-[#7C5CFF] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_6px_20px_-4px_rgba(124,92,255,0.6)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] sm:inline-flex"
@@ -186,6 +216,7 @@ export function App() {
                     { id: "home" as const, label: "Home" },
                     ...NAV_ITEMS,
                     { id: "download" as const, label: "Download" },
+                    { id: (user ? "account" : "login") as WebsiteRoute, label: user ? "Account" : "Sign In" },
                     { id: "manage" as const, label: "Manage Devices" },
                     { id: "terms" as const, label: "Terms" },
                     { id: "privacy" as const, label: "Privacy" },
@@ -242,6 +273,11 @@ export function App() {
               {route === "terms" && <TermsPage />}
               {route === "refunds" && <RefundsPage />}
               {route === "contact" && <ContactPage onNavigate={navigate} />}
+              {route === "login" && <LoginPage onNavigate={navigate} />}
+              {route === "signup" && <SignupPage onNavigate={navigate} />}
+              {route === "verify-email" && <VerifyEmailPage onNavigate={navigate} />}
+              {route === "forgot-password" && <ForgotPasswordPage onNavigate={navigate} />}
+              {route === "account" && <AccountPage onNavigate={navigate} />}
             </motion.div>
           </AnimatePresence>
         </main>

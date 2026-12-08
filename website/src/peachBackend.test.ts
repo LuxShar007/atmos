@@ -1,16 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
 import sgMail from "@sendgrid/mail";
 import {
+  confirmAccountOrderLink,
   createAuthenticatedPortalSession,
   createPeachCheckout,
+  deactivateAccountDevice,
   deactivateCustomerDevice,
   derEcdsaToP1363,
+  getAccountSummary,
   getPublicPeachConfig,
   handlePaddleWebhook,
   handleSendGridEventWebhook,
   hmacSha256Hex,
   PaddleApiError,
+  recoverAccountLicense,
+  requestAccountOrderLink,
   requestManageLink,
+  requireVerifiedFirebaseUser,
   resolveManageSession,
   resolvePaddleEnvironment,
   resolveTierFromPaddlePriceId,
@@ -24,6 +30,7 @@ import {
   type PeachPurchaseRecord,
   type PeachStore,
 } from "../api/_lib/peachBackend";
+import type { VerifiedFirebaseUser } from "../api/_lib/firebaseAdmin";
 import {
   createSendGridGatewayFromEnv,
   parsePaddleApiError,
@@ -36,6 +43,11 @@ class InMemoryPeachStore implements PeachStore {
   customers = new Map<string, string>();
   events = new Set<string>();
   tokens = new Map<string, { email: string; expiresAt: number }>();
+  linkTokens = new Map<
+    string,
+    { orderId: string; email: string; requestedByUid: string; expiresAt: number; used: boolean }
+  >();
+  auditEvents: Array<{ eventType: string; firebaseUid: string; orderId?: string | null }> = [];
 
   async createPurchase(purchase: PeachPurchaseRecord) {
     this.purchases.set(purchase.purchaseId, { ...purchase });
@@ -91,6 +103,41 @@ class InMemoryPeachStore implements PeachStore {
       if (e === email) return { customerId, email: e };
     }
     return null;
+  }
+  async listPurchasesByFirebaseUid(firebaseUid: string) {
+    return Array.from(this.purchases.values()).filter((p) => p.firebaseUid === firebaseUid);
+  }
+  async saveAccountLinkToken(input: {
+    tokenHash: string;
+    orderId: string;
+    email: string;
+    requestedByUid: string;
+    expiresAt: number;
+  }) {
+    this.linkTokens.set(input.tokenHash, { ...input, used: false });
+  }
+  async consumeAccountLinkToken(tokenHash: string, requestedByUid: string, nowSecs?: number) {
+    const rec = this.linkTokens.get(tokenHash);
+    const now = nowSecs ?? Math.floor(Date.now() / 1000);
+    if (!rec || rec.used || rec.requestedByUid !== requestedByUid || rec.expiresAt < now) {
+      return null;
+    }
+    rec.used = true;
+    return { orderId: rec.orderId, email: rec.email };
+  }
+  async claimUnownedOrderForUid(orderId: string, firebaseUid: string) {
+    const cur = this.purchases.get(orderId);
+    if (!cur || cur.firebaseUid || cur.status !== "fulfilled") return false;
+    this.purchases.set(orderId, {
+      ...cur,
+      firebaseUid,
+      claimSource: "link_token",
+      claimedAt: new Date().toISOString(),
+    });
+    return true;
+  }
+  async recordAuditEvent(input: { eventType: string; firebaseUid: string; orderId?: string | null }) {
+    this.auditEvents.push(input);
   }
 }
 
@@ -1133,5 +1180,185 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
         nowMs: now,
       }),
     ).toBe(true);
+  });
+
+  it("enforces Firebase verification, account ownership, cross-account isolation, and safe order linking", async () => {
+    const store = new InMemoryPeachStore();
+    const userA: VerifiedFirebaseUser = {
+      uid: "fb_uid_a",
+      email: "owner@example.com",
+      emailVerified: true,
+      displayName: "Owner A",
+      provider: "google.com",
+      createdAt: "2026-12-08T00:00:00Z",
+    };
+    const userB: VerifiedFirebaseUser = {
+      uid: "fb_uid_b",
+      email: "other@example.com",
+      emailVerified: true,
+      displayName: "Other B",
+      provider: "password",
+      createdAt: "2026-12-08T00:00:00Z",
+    };
+    const unverifiedUser: VerifiedFirebaseUser = {
+      ...userA,
+      emailVerified: false,
+    };
+
+    const verifier = {
+      async verifyIdToken(tok: string) {
+        if (tok === "tok_a") return userA;
+        if (tok === "tok_b") return userB;
+        if (tok === "tok_unverified") return unverifiedUser;
+        return null;
+      },
+    };
+
+    // 1. Unauthorized / expired / unverified checks
+    expect((await requireVerifiedFirebaseUser(verifier, null)).ok).toBe(false);
+    expect(await requireVerifiedFirebaseUser(verifier, "expired-tok")).toEqual({
+      ok: false,
+      status: 401,
+      error: "Invalid or expired authentication session.",
+    });
+    expect(await requireVerifiedFirebaseUser(verifier, "tok_unverified")).toEqual({
+      ok: false,
+      status: 403,
+      error: "Please verify your email address before accessing Atmos Peach licensing.",
+    });
+    expect((await requireVerifiedFirebaseUser(verifier, "tok_a")).ok).toBe(true);
+
+    // 2. Authenticated checkout associates purchase with Firebase UID
+    const checkout = await createPeachCheckout(
+      env,
+      store,
+      { async createTransaction() { return { transactionId: "txn_fb_1" }; } },
+      { email: userA.email, tier: "PEACH_3_DEVICES", firebaseUid: userA.uid },
+    );
+    expect((await store.getPurchase(checkout.purchaseId))?.firebaseUid).toBe(userA.uid);
+
+    const deactivated: string[] = [];
+    const keygen: KeygenAdminGateway = {
+      async createPerpetualPeachLicense() {
+        return { licenseId: "lic_fb_1", licenseKey: "PEACH-FB-KEY-9999" };
+      },
+      async getLicenseById() {
+        return { licenseId: "lic_fb_1", licenseKey: "PEACH-FB-KEY-9999" };
+      },
+      async listLicenseDevices() {
+        return {
+          licenseId: "lic_fb_1",
+          tier: "PEACH_3_DEVICES",
+          licenseKeyMasked: "PEACH-****",
+          maxDevices: 3,
+          devices: [{ id: "m_1", name: "WinPC", fingerprintShort: "abc123", platform: "Windows", activatedAt: "" }],
+        };
+      },
+      async deactivateDevice(_licId, machineId) {
+        deactivated.push(machineId);
+      },
+    };
+    const sentLinkUrls: string[] = [];
+    const mailer: EmailGateway = {
+      async sendPeachLicenseEmail() {},
+      async sendManageLinkEmail() {},
+      async sendAccountLinkEmail(input) {
+        sentLinkUrls.push(input.linkUrl);
+      },
+    };
+
+    const now = Math.floor(Date.now() / 1000);
+    const webhookBody = JSON.stringify({
+      event_id: "evt_fb_1",
+      event_type: "transaction.completed",
+      data: {
+        id: "txn_fb_1",
+        status: "completed",
+        customer_id: "ctm_fb_1",
+        custom_data: { purchase_id: checkout.purchaseId },
+        items: [{ price: { id: "pri_peach_3_dev" }, quantity: 1 }],
+      },
+    });
+    const sig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, webhookBody);
+    expect(await handlePaddleWebhook(env, store, keygen, mailer, { rawBody: webhookBody, signatureHeader: sig, nowSecs: now })).toEqual({
+      status: 200,
+      outcome: "license_issued",
+    });
+
+    // 3. Summary masks license key, recovery reveals key to owner only, cross-account blocked (403)
+    const summaryA = await getAccountSummary(store, keygen, userA);
+    expect(summaryA.activeLicense?.licenseKeyMasked).toBe("PEACH-****");
+    expect(summaryA.purchases.length).toBe(1);
+
+    expect(await recoverAccountLicense(store, keygen, userB, checkout.purchaseId)).toEqual({
+      ok: false,
+      status: 403,
+      error: "You are not authorized to access this license.",
+    });
+    expect(await deactivateAccountDevice(store, keygen, userB, checkout.purchaseId, "m_1")).toEqual({
+      ok: false,
+      status: 403,
+      error: "You are not authorized to manage this order.",
+    });
+
+    const recovered = await recoverAccountLicense(store, keygen, userA, checkout.purchaseId);
+    expect(recovered).toEqual({
+      ok: true,
+      orderId: checkout.purchaseId,
+      licenseKey: "PEACH-FB-KEY-9999",
+      tier: "PEACH_3_DEVICES",
+      maxDevices: 3,
+    });
+    const deactRes = await deactivateAccountDevice(store, keygen, userA, checkout.purchaseId, "m_1");
+    expect(deactRes.ok).toBe(true);
+    expect(deactivated).toEqual(["m_1"]);
+
+    // 4. Existing purchaser safe account-linking challenge
+    await store.createPurchase({
+      purchaseId: "peach_legacy_1",
+      paddleTransactionId: "txn_legacy_1",
+      paddleCustomerId: null,
+      paddlePriceId: "pri_peach_1_dev",
+      amount: "14900",
+      currency: "INR",
+      product: "atmos-peach",
+      tier: "PEACH_1_DEVICE",
+      maxDevices: 1,
+      email: "owner@example.com",
+      status: "fulfilled",
+      keygenLicenseId: "lic_legacy_1",
+      deliveryStatus: "delivered",
+    });
+
+    // Wrong email cannot request link (403)
+    expect(await requestAccountOrderLink(env, store, mailer, userB, "peach_legacy_1")).toEqual({
+      ok: false,
+      status: 403,
+      error: "This order belongs to a different email address than your signed-in account.",
+    });
+
+    // Matching email sends verification challenge link
+    expect(await requestAccountOrderLink(env, store, mailer, userA, "peach_legacy_1")).toEqual({ ok: true });
+    const token = new URL(sentLinkUrls[0]!).searchParams.get("token") ?? new URL(sentLinkUrls[0]!).searchParams.get("linkToken")!;
+    expect(token).toBeTruthy();
+
+    // Another UID cannot consume userA's link token
+    expect(await confirmAccountOrderLink(store, userB, token)).toEqual({
+      ok: false,
+      status: 401,
+      error: "Invalid, expired, or already-used account link token.",
+    });
+
+    // Owner confirms link token -> order claimed once, cannot be claimed again
+    expect(await confirmAccountOrderLink(store, userA, token)).toEqual({
+      ok: true,
+      orderId: "peach_legacy_1",
+    });
+    expect((await store.getPurchase("peach_legacy_1"))?.firebaseUid).toBe(userA.uid);
+    expect(await requestAccountOrderLink(env, store, mailer, userA, "peach_legacy_1")).toEqual({
+      ok: false,
+      status: 409,
+      error: "This order is already linked to an Atmos Account.",
+    });
   });
 });

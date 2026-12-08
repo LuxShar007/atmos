@@ -22,7 +22,12 @@ export type WebsiteRoute =
   | "privacy"
   | "terms"
   | "refunds"
-  | "contact";
+  | "contact"
+  | "login"
+  | "signup"
+  | "verify-email"
+  | "forgot-password"
+  | "account";
 
 interface HomePageProps {
   release: PublishedReleaseInfo;

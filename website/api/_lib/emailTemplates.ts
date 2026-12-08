@@ -146,6 +146,42 @@ export function renderTestPeachLicenseEmail(input: {
   };
 }
 
+export function renderAccountLinkEmail(input: {
+  linkUrl: string;
+  orderId: string;
+  replyToEmail: string;
+}): { subject: string; text: string; html: string } {
+  const subject = "Confirm Linking Your Atmos Peach Order";
+  const text = [
+    `We received a request to link Atmos Peach order ${input.orderId} to your Atmos Account.`,
+    "",
+    "If you initiated this request, open the secure link below within 15 minutes while signed in:",
+    input.linkUrl,
+    "",
+    `If you did not request this, ignore this email or contact ${input.replyToEmail}.`,
+  ].join("\n");
+
+  const safeUrl = escapeHtml(input.linkUrl);
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">Confirm linking Atmos Peach order <span style="font-family:Consolas,Menlo,monospace;color:#ffffff;">${escapeHtml(input.orderId)}</span> to your Atmos Account. This link expires in <strong style="color:#ffffff;">15 minutes</strong>.</p>
+    <div style="margin:22px 0;">
+      <a href="${safeUrl}" style="display:inline-block;padding:12px 22px;border-radius:10px;background-color:#7c5cff;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">Confirm Order Link</a>
+    </div>
+    <p style="margin:0;font-size:12px;color:#9a9aae;word-break:break-all;">Or open this link directly:<br /><a href="${safeUrl}" style="color:#b8a9ff;">${safeUrl}</a></p>
+  `;
+
+  return {
+    subject,
+    text,
+    html: wrapAtmosEmailShell({
+      eyebrow: "Atmos Account · Security",
+      heading: "Confirm Order Link",
+      bodyHtml,
+      replyToEmail: input.replyToEmail,
+    }),
+  };
+}
+
 export function renderManageLinkEmail(input: {
   manageUrl: string;
   replyToEmail: string;

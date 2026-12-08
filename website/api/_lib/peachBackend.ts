@@ -1,3 +1,8 @@
+import type {
+  FirebaseTokenVerifier,
+  VerifiedFirebaseUser,
+} from "./firebaseAdmin.js";
+
 export type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
 export type PaddleEnvironment = "sandbox" | "production";
 
@@ -58,6 +63,10 @@ export interface PeachPurchaseRecord {
   tier: PeachTierId;
   maxDevices: number;
   email: string;
+  firebaseUid?: string | null;
+  claimedAt?: string | null;
+  claimSource?: "checkout" | "link_token" | null;
+  createdAt?: string | null;
   status: "pending" | "processing" | "fulfilled" | "failed";
   keygenLicenseId: string | null;
   deliveryStatus: "pending" | "accepted" | "delivered" | "bounced" | "failed";
@@ -90,8 +99,28 @@ export interface PeachStore {
   saveManageToken(tokenHash: string, email: string, expiresAt: number): Promise<void>;
   getManageToken(tokenHash: string): Promise<{ email: string; expiresAt: number } | null>;
   getFulfilledPurchaseByEmail(email: string): Promise<PeachPurchaseRecord | null>;
-  upsertCustomer?(customerId: string, email: string): Promise<void>;
+  upsertCustomer?(customerId: string, email: string, firebaseUid?: string | null): Promise<void>;
   getCustomerByEmail?(email: string): Promise<{ customerId: string; email: string } | null>;
+  listPurchasesByFirebaseUid?(firebaseUid: string): Promise<PeachPurchaseRecord[]>;
+  saveAccountLinkToken?(input: {
+    tokenHash: string;
+    orderId: string;
+    email: string;
+    requestedByUid: string;
+    expiresAt: number;
+  }): Promise<void>;
+  consumeAccountLinkToken?(
+    tokenHash: string,
+    requestedByUid: string,
+    nowSecs?: number,
+  ): Promise<{ orderId: string; email: string } | null>;
+  claimUnownedOrderForUid?(orderId: string, firebaseUid: string): Promise<boolean>;
+  recordAuditEvent?(input: {
+    eventType: string;
+    firebaseUid: string;
+    orderId?: string | null;
+    detail?: string | null;
+  }): Promise<void>;
 }
 
 export interface PaddleGateway {
@@ -141,6 +170,11 @@ export interface EmailGateway {
     maxDevices: number;
     testId: string;
   }): Promise<{ statusCode: number; messageId: string | null }>;
+  sendAccountLinkEmail?(input: {
+    to: string;
+    orderId: string;
+    linkUrl: string;
+  }): Promise<void>;
 }
 
 export interface PeachEnv {
@@ -308,7 +342,7 @@ export async function createPeachCheckout(
   env: PeachEnv,
   store: PeachStore,
   paddle: PaddleGateway,
-  input: { email: string; tier: string },
+  input: { email: string; tier: string; firebaseUid?: string | null },
 ): Promise<{
   purchaseId: string;
   transactionId: string;
@@ -350,6 +384,9 @@ export async function createPeachCheckout(
     tier,
     maxDevices: meta.maxDevices,
     email: cleanEmail,
+    firebaseUid: input.firebaseUid ?? null,
+    claimedAt: input.firebaseUid ? new Date().toISOString() : null,
+    claimSource: input.firebaseUid ? "checkout" : null,
     status: "pending",
     keygenLicenseId: null,
     deliveryStatus: "pending",
@@ -556,7 +593,7 @@ export async function handlePaddleWebhook(
 
   const customerId = tx.customer_id ?? tx.customer?.id ?? null;
   if (customerId && store.upsertCustomer) {
-    await store.upsertCustomer(customerId, purchase.email);
+    await store.upsertCustomer(customerId, purchase.email, purchase.firebaseUid ?? null);
   }
 
   await store.updatePurchase(purchase.purchaseId, {
@@ -948,4 +985,275 @@ export async function handleSendGridEventWebhook(
     }
   }
   return { status: 200, processed };
+}
+
+export async function requireVerifiedFirebaseUser(
+  verifier: FirebaseTokenVerifier | null,
+  bearerToken: string | null,
+  opts: { requireEmailVerified?: boolean } = {},
+): Promise<
+  | { ok: true; user: VerifiedFirebaseUser }
+  | { ok: false; status: 401 | 403 | 503; error: string }
+> {
+  if (!verifier) {
+    return { ok: false, status: 503, error: "Firebase authentication is not configured on the server." };
+  }
+  if (!bearerToken) {
+    return { ok: false, status: 401, error: "Authentication required. Please sign in." };
+  }
+  const user = await verifier.verifyIdToken(bearerToken);
+  if (!user) {
+    return { ok: false, status: 401, error: "Invalid or expired authentication session." };
+  }
+  if (opts.requireEmailVerified !== false && !user.emailVerified) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Please verify your email address before accessing Atmos Peach licensing.",
+    };
+  }
+  return { ok: true, user };
+}
+
+export async function getAccountSummary(
+  store: PeachStore,
+  keygen: KeygenAdminGateway | null,
+  user: VerifiedFirebaseUser,
+) {
+  const purchases = store.listPurchasesByFirebaseUid
+    ? await store.listPurchasesByFirebaseUid(user.uid)
+    : [];
+  const fulfilled = purchases.find((p) => p.status === "fulfilled" && p.keygenLicenseId) ?? null;
+  let activeLicense: (CustomerLicenseSummary & { orderId: string; purchasedAt: string | null }) | null = null;
+  if (fulfilled?.keygenLicenseId && keygen) {
+    try {
+      const summary = await keygen.listLicenseDevices(fulfilled.keygenLicenseId);
+      activeLicense = {
+        ...summary,
+        tier: summary.tier ?? fulfilled.tier,
+        maxDevices: summary.maxDevices || fulfilled.maxDevices,
+        orderId: fulfilled.purchaseId,
+        purchasedAt: fulfilled.createdAt ?? null,
+      };
+    } catch {
+      activeLicense = {
+        licenseId: fulfilled.keygenLicenseId,
+        tier: fulfilled.tier,
+        licenseKeyMasked: "PEACH-****",
+        maxDevices: fulfilled.maxDevices,
+        devices: [],
+        orderId: fulfilled.purchaseId,
+        purchasedAt: fulfilled.createdAt ?? null,
+      };
+    }
+  }
+  return {
+    user: {
+      uid: user.uid,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      displayName: user.displayName,
+      provider: user.provider,
+      createdAt: user.createdAt,
+    },
+    purchases: purchases.map((p) => ({
+      orderId: p.purchaseId,
+      tier: p.tier,
+      maxDevices: p.maxDevices,
+      status: p.status,
+      deliveryStatus: p.deliveryStatus,
+      amount: p.amount,
+      currency: p.currency,
+      createdAt: p.createdAt ?? null,
+      claimedAt: p.claimedAt ?? null,
+      hasLicense: Boolean(p.keygenLicenseId),
+    })),
+    activeLicense,
+  };
+}
+
+export async function recoverAccountLicense(
+  store: PeachStore,
+  keygen: KeygenAdminGateway,
+  user: VerifiedFirebaseUser,
+  orderId: string,
+): Promise<
+  | { ok: true; orderId: string; licenseKey: string; tier: PeachTierId; maxDevices: number }
+  | { ok: false; status: 400 | 403 | 404 | 502; error: string }
+> {
+  const cleanId = orderId.trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, error: "Order ID is required." };
+  }
+  const purchase = await store.getPurchase(cleanId);
+  if (!purchase) {
+    return { ok: false, status: 404, error: "Order not found." };
+  }
+  if (!purchase.firebaseUid || purchase.firebaseUid !== user.uid) {
+    return { ok: false, status: 403, error: "You are not authorized to access this license." };
+  }
+  if (purchase.status !== "fulfilled" || !purchase.keygenLicenseId || !keygen.getLicenseById) {
+    return { ok: false, status: 404, error: "No active license is available for this order." };
+  }
+  const lic = await keygen.getLicenseById(purchase.keygenLicenseId);
+  if (!lic?.licenseKey) {
+    return { ok: false, status: 502, error: "Unable to retrieve license key from Keygen." };
+  }
+  await store.recordAuditEvent?.({
+    eventType: "license_recovered",
+    firebaseUid: user.uid,
+    orderId: purchase.purchaseId,
+    detail: `tier=${purchase.tier}`,
+  });
+  return {
+    ok: true,
+    orderId: purchase.purchaseId,
+    licenseKey: lic.licenseKey,
+    tier: purchase.tier,
+    maxDevices: purchase.maxDevices,
+  };
+}
+
+export async function deactivateAccountDevice(
+  store: PeachStore,
+  keygen: KeygenAdminGateway,
+  user: VerifiedFirebaseUser,
+  orderId: string,
+  machineId: string,
+): Promise<
+  | { ok: true; license: CustomerLicenseSummary }
+  | { ok: false; status: 400 | 403 | 404; error: string }
+> {
+  const cleanOrderId = orderId.trim();
+  const cleanMachineId = machineId.trim();
+  if (!cleanOrderId || !cleanMachineId) {
+    return { ok: false, status: 400, error: "Order ID and machine ID are required." };
+  }
+  const purchase = await store.getPurchase(cleanOrderId);
+  if (!purchase) {
+    return { ok: false, status: 404, error: "Order not found." };
+  }
+  if (!purchase.firebaseUid || purchase.firebaseUid !== user.uid) {
+    return { ok: false, status: 403, error: "You are not authorized to manage this order." };
+  }
+  if (!purchase.keygenLicenseId) {
+    return { ok: false, status: 404, error: "No license associated with this order." };
+  }
+  await keygen.deactivateDevice(purchase.keygenLicenseId, cleanMachineId);
+  await store.recordAuditEvent?.({
+    eventType: "device_deactivated",
+    firebaseUid: user.uid,
+    orderId: purchase.purchaseId,
+    detail: `machineId=${cleanMachineId}`,
+  });
+  const updated = await keygen.listLicenseDevices(purchase.keygenLicenseId);
+  return {
+    ok: true,
+    license: {
+      ...updated,
+      tier: updated.tier ?? purchase.tier,
+      maxDevices: updated.maxDevices || purchase.maxDevices,
+    },
+  };
+}
+
+export async function createAccountPortalSession(
+  store: PeachStore,
+  paddle: PaddleGateway,
+  user: VerifiedFirebaseUser,
+): Promise<{ url: string }> {
+  const purchases = store.listPurchasesByFirebaseUid
+    ? await store.listPurchasesByFirebaseUid(user.uid)
+    : [];
+  const withCust = purchases.find((p) => p.paddleCustomerId);
+  const customerId = withCust?.paddleCustomerId ?? null;
+  if (!customerId) {
+    throw new Error("No Paddle customer record found for this account yet.");
+  }
+  if (!paddle.createCustomerPortalSession) {
+    throw new Error("Customer portal is not supported by the active payment adapter.");
+  }
+  return paddle.createCustomerPortalSession(customerId);
+}
+
+export async function requestAccountOrderLink(
+  env: PeachEnv,
+  store: PeachStore,
+  mailer: EmailGateway,
+  user: VerifiedFirebaseUser,
+  orderOrTxnId: string,
+): Promise<{ ok: true } | { ok: false; status: 400 | 403 | 404 | 409; error: string }> {
+  const ref = orderOrTxnId.trim();
+  if (!ref) {
+    return { ok: false, status: 400, error: "Order ID or Paddle transaction ID is required." };
+  }
+  if (!mailer.sendAccountLinkEmail || !store.saveAccountLinkToken) {
+    return { ok: false, status: 400, error: "Account linking is not available." };
+  }
+  const purchase = (await store.getPurchase(ref)) ?? (await store.getPurchaseByTransactionId(ref));
+  if (!purchase || purchase.status !== "fulfilled") {
+    return { ok: false, status: 404, error: "No eligible fulfilled order was found for that reference." };
+  }
+  if (purchase.firebaseUid) {
+    return { ok: false, status: 409, error: "This order is already linked to an Atmos Account." };
+  }
+  if (purchase.email.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
+    return {
+      ok: false,
+      status: 403,
+      error: "This order belongs to a different email address than your signed-in account.",
+    };
+  }
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  const rawToken = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const tokenHash = await sha256Hex(rawToken);
+  const expiresAt = Math.floor(Date.now() / 1000) + 900;
+  await store.saveAccountLinkToken({
+    tokenHash,
+    orderId: purchase.purchaseId,
+    email: purchase.email,
+    requestedByUid: user.uid,
+    expiresAt,
+  });
+  const siteUrl = (env.PUBLIC_SITE_URL || "https://a5mosstdio.vercel.app").replace(/\/+$/, "");
+  await mailer.sendAccountLinkEmail({
+    to: purchase.email,
+    orderId: purchase.purchaseId,
+    linkUrl: `${siteUrl}/account?linkToken=${rawToken}`,
+  });
+  return { ok: true };
+}
+
+export async function confirmAccountOrderLink(
+  store: PeachStore,
+  user: VerifiedFirebaseUser,
+  rawToken: string,
+  nowSecs?: number,
+): Promise<{ ok: true; orderId: string } | { ok: false; status: 400 | 401 | 409; error: string }> {
+  const clean = rawToken.trim();
+  if (!clean) {
+    return { ok: false, status: 400, error: "Link token is required." };
+  }
+  if (!store.consumeAccountLinkToken || !store.claimUnownedOrderForUid) {
+    return { ok: false, status: 400, error: "Account linking is not available." };
+  }
+  const tokenHash = await sha256Hex(clean);
+  const consumed = await store.consumeAccountLinkToken(tokenHash, user.uid, nowSecs);
+  if (!consumed) {
+    return { ok: false, status: 401, error: "Invalid, expired, or already-used account link token." };
+  }
+  const claimed = await store.claimUnownedOrderForUid(consumed.orderId, user.uid);
+  if (!claimed) {
+    return { ok: false, status: 409, error: "This order has already been claimed by an account." };
+  }
+  await store.recordAuditEvent?.({
+    eventType: "order_linked",
+    firebaseUid: user.uid,
+    orderId: consumed.orderId,
+    detail: "claim_source=link_token",
+  });
+  return { ok: true, orderId: consumed.orderId };
 }

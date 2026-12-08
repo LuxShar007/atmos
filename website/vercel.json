@@ -24,7 +24,7 @@
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' https://cdn.paddle.com https://sandbox-cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.paddle.com; font-src 'self' data:; frame-src https://*.paddle.com; connect-src 'self' https://api.github.com https://*.paddle.com; upgrade-insecure-requests"
+          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' https://cdn.paddle.com https://sandbox-cdn.paddle.com https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.paddle.com https://lh3.googleusercontent.com; font-src 'self' data:; frame-src https://*.paddle.com https://*.firebaseapp.com https://accounts.google.com; connect-src 'self' https://api.github.com https://*.paddle.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; upgrade-insecure-requests"
         }
       ]
     }

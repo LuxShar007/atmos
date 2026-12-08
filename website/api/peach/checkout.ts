@@ -1,6 +1,8 @@
+import { createFirebaseAdminVerifier, extractBearerToken } from "../_lib/firebaseAdmin.js";
 import {
   createPeachCheckout,
   PaddleApiError,
+  requireVerifiedFirebaseUser,
   resolvePaddleEnvironment,
 } from "../_lib/peachBackend.js";
 import {
@@ -36,13 +38,23 @@ export default async function handler(
     res.status(503).json({ error: "Atmos Peach checkout is not configured on the server yet." });
     return;
   }
+  const auth = await requireVerifiedFirebaseUser(
+    createFirebaseAdminVerifier(env),
+    extractBearerToken(req),
+    { requireEmailVerified: true },
+  );
+  if (!auth.ok) {
+    res.status(auth.status).json({ error: auth.error });
+    return;
+  }
   try {
-    const body = await readJsonBody<{ email?: string; tier?: string }>(req);
+    const body = await readJsonBody<{ tier?: string }>(req);
     const store = new TursoPeachStore(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN);
     const paddle = new LivePaddleGateway(env.PADDLE_API_KEY, resolvePaddleEnvironment(env));
     const checkout = await createPeachCheckout(env, store, paddle, {
-      email: body.email ?? "",
+      email: auth.user.email,
       tier: body.tier ?? "",
+      firebaseUid: auth.user.uid,
     });
     res.status(200).json(checkout);
   } catch (err) {

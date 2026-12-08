@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
-import { Check, KeyRound } from "lucide-react";
+import { Check, KeyRound, ShieldCheck } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import type { WebsiteRoute } from "@/pages/HomePage";
 
 export type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
@@ -61,11 +62,11 @@ interface PeachPageProps {
 }
 
 export function PeachPage({ onNavigate }: PeachPageProps) {
+  const { user, getIdToken } = useAuth();
   const [config, setConfig] = useState<PeachConfigResponse | null>(null);
   const [paddle, setPaddle] = useState<Paddle | null>(null);
   const [formattedPrices, setFormattedPrices] = useState<Record<string, string>>({});
   const [selectedTier, setSelectedTier] = useState<PeachTierId>("PEACH_3_DEVICES");
-  const [email, setEmail] = useState("");
   const [checkoutState, setCheckoutState] = useState<
     | { kind: "idle" }
     | { kind: "loading" }
@@ -171,11 +172,19 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedEmail = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    if (!user) {
+      onNavigate("login");
+      return;
+    }
+    if (!user.emailVerified) {
+      onNavigate("verify-email");
+      return;
+    }
+    const idToken = await getIdToken(true);
+    if (!idToken) {
       setCheckoutState({
         kind: "failed",
-        message: "Enter a valid email address for license delivery.",
+        message: "Your session expired. Please sign in again.",
       });
       return;
     }
@@ -192,8 +201,11 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
     try {
       const res = await fetch("/api/peach/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmedEmail, tier: activeTier.tier }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ tier: activeTier.tier }),
       });
       const data = (await res.json()) as {
         transactionId?: string;
@@ -209,7 +221,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
 
       paddle.Checkout.open({
         transactionId: data.transactionId,
-        customer: { email: trimmedEmail },
+        ...(user.email ? { customer: { email: user.email } } : {}),
         settings: {
           displayMode: "overlay",
           variant: "one-page",
@@ -332,33 +344,62 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           </div>
         </div>
 
-        <form onSubmit={(e) => void handleCheckout(e)} className="mt-5 flex flex-wrap gap-3">
-          <input
-            id="peach-checkout-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            aria-label="Email for Atmos Peach license delivery"
-            placeholder="Email address for license key delivery"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="min-w-[240px] flex-1 rounded-xl border border-white/14 bg-black/40 px-4 py-2.5 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#7C5CFF]"
-          />
-          <button
-            type="submit"
-            disabled={!canCheckout || checkoutState.kind === "loading"}
-            className="w-full rounded-xl bg-[#7C5CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-          >
-            {checkoutState.kind === "loading"
-              ? "Opening Checkout..."
-              : canCheckout
-                ? `Buy ${activeTier.name}`
-                : deliveryBlocked
-                  ? "Checkout paused (delivery setup pending)"
-                  : "Checkout unavailable"}
-          </button>
-        </form>
+        {!user ? (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/12 bg-black/40 p-4">
+            <div className="text-xs text-white/75">
+              Sign in with a verified Atmos Account to link your Atmos Peach license and device slots.
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate("login")}
+                className="rounded-xl bg-[#7C5CFF] px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
+              >
+                Sign In to Purchase
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate("signup")}
+                className="rounded-xl border border-white/15 bg-white/6 px-4 py-2 text-xs font-medium text-white hover:bg-white/12"
+              >
+                Create Account
+              </button>
+            </div>
+          </div>
+        ) : !user.emailVerified ? (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4">
+            <div className="text-xs text-amber-100">
+              Verify <strong>{user.email}</strong> before purchasing Atmos Peach.
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate("verify-email")}
+              className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-black"
+            >
+              Verify Email
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={(e) => void handleCheckout(e)} className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 rounded-xl border border-white/12 bg-black/40 px-4 py-2.5 text-xs text-white/80">
+              <ShieldCheck className="h-4 w-4 text-emerald-400" />
+              <span>Purchasing as <strong className="text-white">{user.email}</strong></span>
+            </div>
+            <button
+              type="submit"
+              disabled={!canCheckout || checkoutState.kind === "loading"}
+              className="w-full rounded-xl bg-[#7C5CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            >
+              {checkoutState.kind === "loading"
+                ? "Opening Checkout..."
+                : canCheckout
+                  ? `Buy ${activeTier.name}`
+                  : deliveryBlocked
+                    ? "Checkout paused (delivery setup pending)"
+                    : "Checkout unavailable"}
+            </button>
+          </form>
+        )}
 
         {deliveryBlocked && (
           <div className="mt-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-100">

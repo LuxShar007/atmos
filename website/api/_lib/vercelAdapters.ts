@@ -1,10 +1,12 @@
 import sgMail from "@sendgrid/mail";
 import {
+  renderAccountLinkEmail,
   renderFulfillmentFailureEmail,
   renderManageLinkEmail,
   renderPeachLicenseEmail,
   renderTestPeachLicenseEmail,
 } from "./emailTemplates.js";
+import type { FirebaseAdminEnv } from "./firebaseAdmin.js";
 import {
   isValidPeachTier,
   PaddleApiError,
@@ -20,7 +22,7 @@ import {
   type PeachTierId,
 } from "./peachBackend.js";
 
-export interface VercelPeachEnv extends PeachEnv {
+export interface VercelPeachEnv extends PeachEnv, FirebaseAdminEnv {
   TURSO_DATABASE_URL?: string;
   TURSO_AUTH_TOKEN?: string;
 }
@@ -51,6 +53,10 @@ export function getEnvFromProcess(): VercelPeachEnv {
     SENDGRID_FROM_NAME: env.SENDGRID_FROM_NAME,
     SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: env.SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY,
     PUBLIC_SITE_URL: env.PUBLIC_SITE_URL,
+    FIREBASE_PROJECT_ID: env.FIREBASE_PROJECT_ID,
+    FIREBASE_CLIENT_EMAIL: env.FIREBASE_CLIENT_EMAIL,
+    FIREBASE_PRIVATE_KEY: env.FIREBASE_PRIVATE_KEY,
+    FIREBASE_SERVICE_ACCOUNT_JSON: env.FIREBASE_SERVICE_ACCOUNT_JSON,
   };
 }
 
@@ -94,6 +100,10 @@ function rowToPurchase(row: Record<string, string | null>): PeachPurchaseRecord 
     tier,
     maxDevices: Number(row.max_devices ?? PEACH_TIERS[tier].maxDevices),
     email: row.email ?? "",
+    firebaseUid: row.firebase_uid ?? null,
+    claimedAt: row.claimed_at ?? null,
+    claimSource: (row.claim_source as PeachPurchaseRecord["claimSource"]) ?? null,
+    createdAt: row.created_at ?? null,
     status: (row.status ?? "pending") as PeachPurchaseRecord["status"],
     keygenLicenseId: row.keygen_license_id ?? null,
     deliveryStatus: (row.delivery_status ?? "pending") as PeachPurchaseRecord["deliveryStatus"],
@@ -153,8 +163,8 @@ export class TursoPeachStore implements PeachStore {
 
   async createPurchase(purchase: PeachPurchaseRecord): Promise<void> {
     await this.query(
-      `INSERT INTO peach_orders (order_id, paddle_transaction_id, paddle_customer_id, paddle_price_id, amount, currency, product, tier, max_devices, email, status, keygen_license_id, delivery_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO peach_orders (order_id, paddle_transaction_id, paddle_customer_id, paddle_price_id, amount, currency, product, tier, max_devices, email, firebase_uid, claimed_at, claim_source, status, keygen_license_id, delivery_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         purchase.purchaseId,
         purchase.paddleTransactionId,
@@ -166,6 +176,9 @@ export class TursoPeachStore implements PeachStore {
         purchase.tier,
         purchase.maxDevices,
         purchase.email,
+        purchase.firebaseUid ?? null,
+        purchase.claimedAt ?? null,
+        purchase.claimSource ?? null,
         purchase.status,
         purchase.keygenLicenseId,
         purchase.deliveryStatus,
@@ -276,11 +289,14 @@ export class TursoPeachStore implements PeachStore {
     return rows[0] ? rowToPurchase(rows[0]) : null;
   }
 
-  async upsertCustomer(customerId: string, email: string): Promise<void> {
+  async upsertCustomer(customerId: string, email: string, firebaseUid?: string | null): Promise<void> {
     await this.query(
-      `INSERT INTO customers (customer_id, email) VALUES (?, ?)
-       ON CONFLICT(customer_id) DO UPDATE SET email = excluded.email, updated_at = datetime('now')`,
-      [customerId, email],
+      `INSERT INTO customers (customer_id, email, firebase_uid) VALUES (?, ?, ?)
+       ON CONFLICT(customer_id) DO UPDATE SET
+         email = excluded.email,
+         firebase_uid = COALESCE(customers.firebase_uid, excluded.firebase_uid),
+         updated_at = datetime('now')`,
+      [customerId, email, firebaseUid ?? null],
     );
   }
 
@@ -291,6 +307,77 @@ export class TursoPeachStore implements PeachStore {
     );
     if (!rows[0] || !rows[0].customer_id || !rows[0].email) return null;
     return { customerId: rows[0].customer_id, email: rows[0].email };
+  }
+
+  async listPurchasesByFirebaseUid(firebaseUid: string): Promise<PeachPurchaseRecord[]> {
+    const rows = await this.query(
+      `SELECT * FROM peach_orders WHERE firebase_uid = ? ORDER BY created_at DESC LIMIT 50`,
+      [firebaseUid],
+    );
+    return rows.map(rowToPurchase);
+  }
+
+  async saveAccountLinkToken(input: {
+    tokenHash: string;
+    orderId: string;
+    email: string;
+    requestedByUid: string;
+    expiresAt: number;
+  }): Promise<void> {
+    await this.query(
+      `INSERT INTO account_link_tokens (token_hash, order_id, email, requested_by_uid, expires_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [input.tokenHash, input.orderId, input.email, input.requestedByUid, input.expiresAt],
+    );
+  }
+
+  async consumeAccountLinkToken(
+    tokenHash: string,
+    requestedByUid: string,
+    nowSecs?: number,
+  ): Promise<{ orderId: string; email: string } | null> {
+    const now = nowSecs ?? Math.floor(Date.now() / 1000);
+    const rows = await this.query(
+      `SELECT order_id, email FROM account_link_tokens
+       WHERE token_hash = ? AND requested_by_uid = ? AND used_at IS NULL AND expires_at >= ?
+       LIMIT 1`,
+      [tokenHash, requestedByUid, now],
+    );
+    if (!rows[0]?.order_id || !rows[0]?.email) return null;
+    const upd = await this.execute(
+      `UPDATE account_link_tokens SET used_at = ?
+       WHERE token_hash = ? AND requested_by_uid = ? AND used_at IS NULL AND expires_at >= ?`,
+      [now, tokenHash, requestedByUid, now],
+    );
+    if ((upd.affected_row_count ?? 0) !== 1) return null;
+    return { orderId: rows[0].order_id, email: rows[0].email };
+  }
+
+  async claimUnownedOrderForUid(orderId: string, firebaseUid: string): Promise<boolean> {
+    const res = await this.execute(
+      `UPDATE peach_orders
+       SET firebase_uid = ?,
+           claimed_at = datetime('now'),
+           claim_source = 'link_token',
+           updated_at = datetime('now')
+       WHERE order_id = ? AND firebase_uid IS NULL AND status = 'fulfilled'`,
+      [firebaseUid, orderId],
+    );
+    return (res.affected_row_count ?? 0) === 1;
+  }
+
+  async recordAuditEvent(input: {
+    eventType: string;
+    firebaseUid: string;
+    orderId?: string | null;
+    detail?: string | null;
+  }): Promise<void> {
+    const id = `evt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    await this.query(
+      `INSERT INTO account_audit_events (id, event_type, firebase_uid, order_id, detail)
+       VALUES (?, ?, ?, ?, ?)`,
+      [id, input.eventType, input.firebaseUid, input.orderId ?? null, input.detail ?? null],
+    );
   }
 }
 
@@ -768,5 +855,26 @@ export class SendGridEmailGateway implements EmailGateway {
       `[sendgrid:test] accepted testId=${input.testId} status=${result.statusCode} messageId=${result.messageId ?? "none"}`,
     );
     return result;
+  }
+
+  async sendAccountLinkEmail(input: {
+    to: string;
+    orderId: string;
+    linkUrl: string;
+  }): Promise<void> {
+    const rendered = renderAccountLinkEmail({
+      orderId: input.orderId,
+      linkUrl: input.linkUrl,
+      replyToEmail: this.replyToEmail,
+    });
+    const result = await this.sendMessage({
+      to: input.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+    });
+    console.info(
+      `[sendgrid] accepted account-link email orderId=${input.orderId} messageId=${result.messageId ?? "none"}`,
+    );
   }
 }
