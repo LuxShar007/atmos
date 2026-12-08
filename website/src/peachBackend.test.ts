@@ -26,6 +26,7 @@ import {
   parsePaddleApiError,
   SendGridEmailGateway,
 } from "../api/_lib/vercelAdapters";
+import { readStrictRawBody } from "../api/_lib/vercelTypes";
 
 class InMemoryPeachStore implements PeachStore {
   purchases = new Map<string, PeachPurchaseRecord>();
@@ -751,7 +752,14 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     expect(issuedCount).toBe(1);
     expect(failureNoticeCount).toBe(1);
 
-    // SendGrid Event Webhook ECDSA P-256 verification updates accepted -> delivered
+    // SendGrid Event Webhook ECDSA P-256 verification, replay window, custom_args, raw body, & monotonicity
+    expect(
+      await readStrictRawBody({ headers: {}, body: { parsed: "not-raw" } }),
+    ).toBeNull();
+    expect(
+      await readStrictRawBody({ headers: {}, body: '{"ok":true}' }),
+    ).toBe('{"ok":true}');
+
     const kp = await crypto.subtle.generateKey(
       { name: "ECDSA", namedCurve: "P-256" },
       true,
@@ -759,9 +767,10 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     );
     const spki = await crypto.subtle.exportKey("spki", kp.publicKey);
     const pubB64 = btoa(String.fromCharCode(...new Uint8Array(spki)));
-    const ts = "1796660000";
+    const tsNum = 1796660000;
+    const ts = String(tsNum);
     const evBody = JSON.stringify([
-      { event: "delivered", purchaseId: checkout.purchaseId, sg_event_id: "sg_evt_unique_1" },
+      { event: "delivered", custom_args: { purchaseId: checkout.purchaseId }, sg_event_id: "sg_evt_unique_1" },
     ]);
     const evSigBuf = await crypto.subtle.sign(
       { name: "ECDSA", hash: "SHA-256" },
@@ -769,10 +778,45 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       new TextEncoder().encode(`${ts}${evBody}`),
     );
     const evSigB64 = btoa(String.fromCharCode(...new Uint8Array(evSigBuf)));
+
+    // Empty raw body rejected
+    expect(
+      await handleSendGridEventWebhook(
+        { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+        store,
+        { rawBody: "", signatureHeader: evSigB64, timestampHeader: ts, nowSecs: tsNum },
+      ),
+    ).toEqual({ status: 400, processed: 0 });
+
+    // Invalid signature rejected
+    expect(
+      await handleSendGridEventWebhook(
+        { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+        store,
+        { rawBody: evBody, signatureHeader: "bad-sig", timestampHeader: ts, nowSecs: tsNum },
+      ),
+    ).toEqual({ status: 401, processed: 0 });
+
+    // Stale (>300s) and future (>60s) replayed timestamps rejected
+    expect(
+      await handleSendGridEventWebhook(
+        { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+        store,
+        { rawBody: evBody, signatureHeader: evSigB64, timestampHeader: ts, nowSecs: tsNum + 301 },
+      ),
+    ).toEqual({ status: 401, processed: 0 });
+    expect(
+      await handleSendGridEventWebhook(
+        { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
+        store,
+        { rawBody: evBody, signatureHeader: evSigB64, timestampHeader: ts, nowSecs: tsNum - 61 },
+      ),
+    ).toEqual({ status: 401, processed: 0 });
+
     const sgRes = await handleSendGridEventWebhook(
       { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
       store,
-      { rawBody: evBody, signatureHeader: evSigB64, timestampHeader: ts },
+      { rawBody: evBody, signatureHeader: evSigB64, timestampHeader: ts, nowSecs: tsNum },
     );
     expect(sgRes).toEqual({ status: 200, processed: 1 });
     expect((await store.getPurchase(checkout.purchaseId))?.deliveryStatus).toBe("delivered");
@@ -781,14 +825,14 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     const sgDup = await handleSendGridEventWebhook(
       { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
       store,
-      { rawBody: evBody, signatureHeader: evSigB64, timestampHeader: ts },
+      { rawBody: evBody, signatureHeader: evSigB64, timestampHeader: ts, nowSecs: tsNum },
     );
     expect(sgDup).toEqual({ status: 200, processed: 0 });
 
     // Out-of-order deferred/bounce cannot overwrite terminal 'delivered' status
     const staleBody = JSON.stringify([
-      { event: "deferred", purchaseId: checkout.purchaseId, sg_event_id: "sg_evt_stale_1" },
-      { event: "bounce", purchaseId: checkout.purchaseId, sg_event_id: "sg_evt_stale_2" },
+      { event: "deferred", custom_args: { purchaseId: checkout.purchaseId }, sg_event_id: "sg_evt_stale_1" },
+      { event: "bounce", custom_args: { purchaseId: checkout.purchaseId }, sg_event_id: "sg_evt_stale_2" },
     ]);
     const staleSigBuf = await crypto.subtle.sign(
       { name: "ECDSA", hash: "SHA-256" },
@@ -799,7 +843,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     await handleSendGridEventWebhook(
       { SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: pubB64 },
       store,
-      { rawBody: staleBody, signatureHeader: staleSigB64, timestampHeader: ts },
+      { rawBody: staleBody, signatureHeader: staleSigB64, timestampHeader: ts, nowSecs: tsNum },
     );
     expect((await store.getPurchase(checkout.purchaseId))?.deliveryStatus).toBe("delivered");
   });

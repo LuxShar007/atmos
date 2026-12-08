@@ -16,6 +16,8 @@ export class PaddleApiError extends Error {
 
 export const MAX_PADDLE_WEBHOOK_AGE_SECS = 300;
 export const MAX_PADDLE_WEBHOOK_FUTURE_SKEW_SECS = 60;
+export const MAX_SENDGRID_WEBHOOK_AGE_SECS = 300;
+export const MAX_SENDGRID_WEBHOOK_FUTURE_SKEW_SECS = 60;
 
 export const PEACH_TIERS: Record<
   PeachTierId,
@@ -700,12 +702,22 @@ export async function verifySendGridEventSignature(input: {
   rawBody: string;
   signatureBase64: string;
   timestamp: string;
+  nowSecs?: number;
 }): Promise<boolean> {
   if (
     !input.publicKeyPemOrBase64.trim() ||
     !input.rawBody ||
     !input.signatureBase64.trim() ||
-    !input.timestamp.trim()
+    !/^\d+$/.test(input.timestamp.trim())
+  ) {
+    return false;
+  }
+  const ts = Number(input.timestamp.trim());
+  const now = input.nowSecs ?? Math.floor(Date.now() / 1000);
+  if (
+    !Number.isFinite(ts) ||
+    now - ts > MAX_SENDGRID_WEBHOOK_AGE_SECS ||
+    ts - now > MAX_SENDGRID_WEBHOOK_FUTURE_SKEW_SECS
   ) {
     return false;
   }
@@ -719,7 +731,7 @@ export async function verifySendGridEventSignature(input: {
       false,
       ["verify"],
     );
-    const payload = new TextEncoder().encode(`${input.timestamp}${input.rawBody}`);
+    const payload = new TextEncoder().encode(`${input.timestamp.trim()}${input.rawBody}`);
     return await crypto.subtle.verify(
       { name: "ECDSA", hash: "SHA-256" },
       key,
@@ -734,6 +746,8 @@ export async function verifySendGridEventSignature(input: {
 export interface SendGridWebhookEventItem {
   event?: string;
   purchaseId?: string;
+  custom_args?: { purchaseId?: string };
+  unique_args?: { purchaseId?: string };
   sg_event_id?: string;
 }
 
@@ -744,17 +758,22 @@ export async function handleSendGridEventWebhook(
     rawBody: string;
     signatureHeader: string;
     timestampHeader: string;
+    nowSecs?: number;
   },
 ): Promise<{ status: number; processed: number }> {
   const pubKey = env.SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY?.trim() ?? "";
   if (!pubKey) {
     return { status: 503, processed: 0 };
   }
+  if (!input.rawBody) {
+    return { status: 400, processed: 0 };
+  }
   const ok = await verifySendGridEventSignature({
     publicKeyPemOrBase64: pubKey,
     rawBody: input.rawBody,
     signatureBase64: input.signatureHeader,
     timestamp: input.timestampHeader,
+    nowSecs: input.nowSecs,
   });
   if (!ok) {
     return { status: 401, processed: 0 };
@@ -771,7 +790,11 @@ export async function handleSendGridEventWebhook(
 
   let processed = 0;
   for (const ev of events) {
-    const purchaseId = ev.purchaseId?.trim();
+    const purchaseId = (
+      ev.custom_args?.purchaseId ??
+      ev.unique_args?.purchaseId ??
+      ev.purchaseId
+    )?.trim();
     const kind = ev.event?.trim().toLowerCase();
     if (!purchaseId || !kind) continue;
 
