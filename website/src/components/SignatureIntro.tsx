@@ -58,7 +58,7 @@ export function SignatureIntro() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
           onClick={() => setPhase("done")}
-          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-[#09090B]/96 backdrop-blur-2xl"
+          className="fixed inset-0 z-[120] flex cursor-pointer items-center justify-center bg-[#07060C]"
           aria-label="Atmos intro animation (click to skip)"
         >
           <div className="relative flex h-36 w-[340px] items-center justify-center sm:w-[380px]">
