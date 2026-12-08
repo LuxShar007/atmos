@@ -39,9 +39,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <motion.div initial={{ opacity: 0, y: 55, scale: .975 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 1.15, delay: .2, ease }} className="cover-product">
           <div className="cover-product-label"><span>01 / The Atmos interface</span><span>Made for Windows</span></div>
           <img src="/screenshots/home.png" alt="Atmos application interface on Windows" fetchPriority="high" />
-          <div className="cover-product-foot"><span>More than a desktop utility.</span><span>Scroll to explore ↓</span></div>
+          <div className="cover-product-foot"><span>More than a desktop utility.</span><span>Scroll to explore ↓</span></div>\n          <div className="product-float product-float-a"><span className="float-pulse"/><span>LIVE VISUALS</span><strong>144<span>Hz</span></strong></div>\n          <div className="product-float product-float-b"><span>NOW PLAYING</span><strong>IN YOUR ELEMENT.</strong><i>ATMOS / AUDIO REACTIVE</i></div>
         </motion.div>
-        <div className="cover-index" aria-hidden="true">A5 / STUDIO</div>
+        <div className="cover-index" aria-hidden="true">A5 / STUDIO</div>\n        <div className="hero-signal" aria-hidden="true"><span>ATMOSPHERE ENGINE</span><i/><span>LIVE / PERSONAL / YOURS</span></div>
       </section>
 
       <section className="editorial-intro">
@@ -81,7 +81,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
       </section>
 
       <section className="peach-editorial">
-        <div className="peach-orb" aria-hidden="true" />
+        <div className="peach-orb" aria-hidden="true" /><div className="peach-glass-sphere" aria-hidden="true"><span/><span/><span/></div>
         <div className="editorial-meta"><span>05 — A little extra</span><span>Atmos Peach</span></div>
         <Enter><p className="peach-overline"><Sparkles size={14} /> THE ELEVATED EDITION</p><h2>For those who<br />want <i>more.</i></h2></Enter>
         <div className="peach-bottom"><p>Meet Atmos Peach: a deeper expression of the Atmos experience, with more room to personalise and make it your own.</p><button className="editorial-pill editorial-pill-dark" onClick={() => onNavigate("peach")}>Discover Peach <ArrowRight size={16} /></button></div>
