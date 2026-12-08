@@ -1,5 +1,6 @@
 import { ArrowDownRight, ArrowRight, AudioLines, Download, Sparkles } from "lucide-react";
-import { motion } from "motion/react";
+import { useRef } from "react";
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
 
@@ -21,11 +22,6 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <div className="home-hero-grid" aria-hidden="true" />
         <div className="home-hero-orb home-hero-orb-a" aria-hidden="true" />
         <div className="home-hero-orb home-hero-orb-b" aria-hidden="true" />
-
-        <div className="home-hero-topline">
-          <span><i className="home-live-dot" /> A5MOS STUDIO PRESENTS</span>
-          <span>DESIGNED FOR WINDOWS <b>·</b> 01 / 04</span>
-        </div>
 
         <div className="home-hero-layout">
           <div className="home-hero-copy">
@@ -131,8 +127,10 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
       <section className="home-manifesto">
         <div className="home-section-label"><span>01 / THE IDEA</span><span>AN OPERATING SYSTEM FOR YOUR AESTHETIC</span></div>
         <div className="home-manifesto-grid">
-          <h2>Your screen is<br />more than a <em>surface.</em></h2>
-          <div className="home-manifesto-copy">
+          <motion.h2 initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.72, ease }}>
+            Your screen is<br />more than a <em>surface.</em>
+          </motion.h2>
+          <motion.div className="home-manifesto-copy" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.35 }} transition={{ duration: 0.65, delay: 0.1, ease }}>
             <p>It is the space you return to, the music you live in, the atmosphere that follows your day. Atmos brings those moments together in one expressive layer for Windows.</p>
             <button className="home-text-link" onClick={() => onNavigate("features")}>Discover what makes it different <ArrowRight size={16} /></button>
           </div>
@@ -177,21 +175,21 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
       <section className="home-peach">
         <div className="home-peach-orbit home-peach-orbit-one" />
         <div className="home-peach-orbit home-peach-orbit-two" />
-        <div className="home-peach-copy">
+        <motion.div className="home-peach-copy" initial={{ opacity: 0, x: -24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.75, ease }}>
           <span className="home-section-tag"><Sparkles size={13} /> THE ELEVATED EDITION</span>
           <p className="home-peach-kicker">ATMOS / 02</p>
           <h2>For the ones<br />who want <em>more.</em></h2>
           <p className="home-peach-description">Atmos Peach takes personalisation further with the full creative toolkit, advanced scenes and room to make every screen your own.</p>
           <button className="home-button-dark" onClick={() => onNavigate("peach")}>Meet Atmos Peach <ArrowRight size={16} /></button>
         </div>
-        <div className="home-peach-art" aria-hidden="true">
+        <motion.div className="home-peach-art" style={{ y: reduceMotion ? 0 : peachVisualY }} aria-hidden="true">
           <div className="home-peach-glass" />
           <span>PEACH<br />EDITION</span>
         </div>
         <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </section>
 
-      <section className="home-final-cta">
+      <motion.section className="home-final-cta" initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.22 }} transition={{ duration: 0.8, ease }}>
         <div className="home-final-mark"><AtmosMark /></div>
         <p>YOUR WINDOWS. YOUR WORLD.</p>
         <h2>Find your<br /><em>atmosphere.</em></h2>
