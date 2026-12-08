@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
+import { ComingSoonPage } from "@/pages/ComingSoonPage";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Analytics } from "@vercel/analytics/react";
 import { AtmosMark } from "@/components/AtmosMark";
@@ -60,7 +61,7 @@ function routeFromPathname(pathname: string): WebsiteRoute {
   return ALL_ROUTES.find((item) => item.path === clean)?.id ?? "home";
 }
 
-export function App() {
+export function FullWebsiteApp() {
   const [route, setRoute] = useState<WebsiteRoute>(() =>
     typeof window !== "undefined" ? routeFromPathname(window.location.pathname) : "home",
   );
@@ -282,4 +283,9 @@ export function App() {
       </MotionConfig>
     </>
   );
+}
+
+// Public site gate: keep the full application available in source while launch is pending.
+export function App() {
+  return <ComingSoonPage />;
 }
