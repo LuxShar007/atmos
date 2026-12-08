@@ -88,6 +88,26 @@ if ($MakeAppx) {
   if ($LASTEXITCODE -ne 0) {
     throw "makeappx.exe failed with exit code $LASTEXITCODE"
   }
+
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $zip = [System.IO.Compression.ZipFile]::OpenRead($OutMsix)
+  try {
+    $entries = $zip.Entries | ForEach-Object { $_.FullName }
+    foreach ($req in @("atmos-desktop.exe", "AppxManifest.xml", "Assets/StoreLogo.png", "Assets/Square44x44Logo.png", "Assets/Square150x150Logo.png", "Assets/Wide310x150Logo.png")) {
+      if ($entries -notcontains $req) {
+        throw "MSIX archive missing required entry: $req"
+      }
+    }
+    foreach ($forbidden in $entries) {
+      if ($forbidden -match '(Atmos-Setup\.exe|atmos-setup\.exe|\.pdb$|\.pfx$|\.env)') {
+        throw "MSIX archive contains forbidden file: $forbidden"
+      }
+    }
+    Write-Output "Verified MSIX archive entries ($($entries.Count) files, no installer/secrets/PDBs)."
+  } finally {
+    $zip.Dispose()
+  }
+
   Write-Output "Built MSIX package: $OutMsix"
 } else {
   throw "Windows SDK makeappx.exe (x64) not found on this machine. Staging directory is ready at $StagingDir."

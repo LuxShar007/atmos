@@ -31,8 +31,9 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Verify Store feature compilation & tests
+      - name: Verify Store feature formatting, compilation & tests
         run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --check
           cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --features msix-store --all-targets -- -D warnings
           cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --features msix-store
 
