@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowRight, Download, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
-import { INSTALLER_FILENAME, STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
+import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
 
 export type WebsiteRoute =
   | "home" | "features" | "gallery" | "peach" | "manage" | "welcome"
