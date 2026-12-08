@@ -10,7 +10,6 @@ export function ComingSoonPage() {
 
   return (
     <main className="launch-screen">
-      <div className="launch-grain" aria-hidden="true" />
       <header className="launch-header">
         <a className="launch-brand" href="/" aria-label="Atmos">
           <AtmosMark className="launch-brand-mark" />
@@ -64,12 +63,13 @@ export function ComingSoonPage() {
               type="button"
               className="launch-motion-toggle"
               onClick={() => setMotionActive((value) => !value)}
-              aria-pressed={motionActive}
+              aria-pressed={animateMotion}
+              disabled={Boolean(reduceMotion)}
             >
               {motionActive ? <Pause size={13} /> : <Play size={13} />}
-              {motionActive ? "Pause motion" : "Play motion"}
+              {animateMotion ? "Pause motion" : "Play motion"}
             </button>
-            <span className="launch-action-note">A small preview of the Atmos language.</span>
+            <span className="launch-action-note">{reduceMotion ? "Reduced motion is enabled." : "A small preview of the Atmos language."}</span>
           </motion.div>
 
           <div className="launch-facts">
