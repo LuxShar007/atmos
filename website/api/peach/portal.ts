@@ -8,6 +8,7 @@ import {
   TursoPeachStore,
 } from "../_lib/vercelAdapters.js";
 import {
+  checkRateLimit,
   readJsonBody,
   type VercelRequestLike,
   type VercelResponseLike,
@@ -19,6 +20,9 @@ export default async function handler(
 ): Promise<void> {
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed." });
+    return;
+  }
+  if (!checkRateLimit(req, res, { bucket: "peach-portal", limit: 10, windowMs: 60_000 })) {
     return;
   }
 

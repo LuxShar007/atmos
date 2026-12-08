@@ -613,7 +613,7 @@ export async function requestManageLink(
   const expiresAt = Math.floor(Date.now() / 1000) + 1800;
   await store.saveManageToken(tokenHash, cleanEmail, expiresAt);
 
-  const siteUrl = (env.PUBLIC_SITE_URL || "https://a5mos.vercel.app").replace(/\/+$/, "");
+  const siteUrl = (env.PUBLIC_SITE_URL || "https://a5mosstdio.vercel.app").replace(/\/+$/, "");
   await mailer.sendManageLinkEmail({
     to: cleanEmail,
     manageUrl: `${siteUrl}/manage?token=${token}`,

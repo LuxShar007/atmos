@@ -1,3 +1,9 @@
+import {
+  checkRateLimit,
+  type VercelRequestLike,
+  type VercelResponseLike,
+} from "./_lib/vercelTypes.js";
+
 export interface FeedbackRequest {
   rating?: number;
   category?: "love" | "bug" | "improvement";
@@ -7,11 +13,14 @@ export interface FeedbackRequest {
 }
 
 export default async function handler(
-  req: { method?: string; body?: FeedbackRequest },
-  res: { status: (code: number) => { json: (data: unknown) => void } },
+  req: VercelRequestLike & { body?: FeedbackRequest },
+  res: VercelResponseLike,
 ): Promise<void> {
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+  if (!checkRateLimit(req, res, { bucket: "feedback", limit: 10, windowMs: 60_000 })) {
     return;
   }
 

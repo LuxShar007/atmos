@@ -29,7 +29,7 @@ import {
   parsePaddleApiError,
   SendGridEmailGateway,
 } from "../api/_lib/vercelAdapters";
-import { readStrictRawBody } from "../api/_lib/vercelTypes";
+import { checkRateLimit, readStrictRawBody } from "../api/_lib/vercelTypes";
 
 class InMemoryPeachStore implements PeachStore {
   purchases = new Map<string, PeachPurchaseRecord>();
@@ -1098,5 +1098,40 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     } finally {
       sendSpy.mockRestore();
     }
+  });
+
+  it("enforces sliding-window rate limits per IP and bucket", () => {
+    const req = { headers: { "x-forwarded-for": "203.0.113.42, 10.0.0.1" } };
+    let statusCode = 0;
+    let bodyObj: unknown = null;
+    const headers: Record<string, string> = {};
+    const res = {
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(body: unknown) {
+        bodyObj = body;
+      },
+      setHeader(name: string, val: string) {
+        headers[name] = val;
+      },
+    };
+    const now = 1_700_000_000_000;
+    expect(checkRateLimit(req, res, { bucket: "test-rl", limit: 2, windowMs: 60_000, nowMs: now })).toBe(true);
+    expect(checkRateLimit(req, res, { bucket: "test-rl", limit: 2, windowMs: 60_000, nowMs: now })).toBe(true);
+    expect(checkRateLimit(req, res, { bucket: "test-rl", limit: 2, windowMs: 60_000, nowMs: now })).toBe(false);
+    expect(statusCode).toBe(429);
+    expect(headers["Retry-After"]).toBe("60");
+    expect(bodyObj).toEqual({ error: "Too many requests. Please try again shortly." });
+    // Separate IP is unaffected
+    expect(
+      checkRateLimit({ headers: { "x-forwarded-for": "203.0.113.99" } }, res, {
+        bucket: "test-rl",
+        limit: 2,
+        windowMs: 60_000,
+        nowMs: now,
+      }),
+    ).toBe(true);
   });
 });

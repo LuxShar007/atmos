@@ -87,15 +87,29 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           return;
         }
 
+        const hasPaymentLinkTxn =
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).has("_ptxn");
+
         const paddleInstance = await initializePaddle({
           environment: data.environment,
           token: data.paddleClientToken,
           eventCallback: (event) => {
             if (event.name === "checkout.completed") {
+              if (typeof window !== "undefined" && window.location.search.includes("_ptxn=")) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("_ptxn");
+                window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+              }
               onNavigate("welcome");
             } else if (event.name === "checkout.closed") {
+              if (typeof window !== "undefined" && window.location.search.includes("_ptxn=")) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("_ptxn");
+                window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+              }
               setCheckoutState((prev) =>
-                prev.kind === "loading"
+                prev.kind === "loading" || hasPaymentLinkTxn
                   ? { kind: "failed", message: "Checkout closed before payment completion." }
                   : prev,
               );
@@ -334,7 +348,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           <button
             type="submit"
             disabled={!canCheckout || checkoutState.kind === "loading"}
-            className="rounded-xl bg-[#7C5CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-xl bg-[#7C5CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {checkoutState.kind === "loading"
               ? "Opening Checkout..."

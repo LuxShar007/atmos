@@ -79,3 +79,41 @@ export async function readJsonBody<T = Record<string, unknown>>(
   if (!raw) return {} as T;
   return JSON.parse(raw) as T;
 }
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export function getClientIp(headers: Record<string, string | string[] | undefined>): string {
+  const xff = getHeader(headers, "x-forwarded-for");
+  if (xff) {
+    const first = xff.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return getHeader(headers, "x-real-ip").trim() || "unknown";
+}
+
+export function checkRateLimit(
+  req: VercelRequestLike,
+  res: VercelResponseLike,
+  opts: { bucket: string; limit: number; windowMs: number; nowMs?: number },
+): boolean {
+  const now = opts.nowMs ?? Date.now();
+  if (rateBuckets.size > 2000) {
+    for (const [k, v] of rateBuckets) {
+      if (v.resetAt <= now) rateBuckets.delete(k);
+    }
+  }
+  const key = `${opts.bucket}:${getClientIp(req.headers)}`;
+  const existing = rateBuckets.get(key);
+  if (!existing || existing.resetAt <= now) {
+    rateBuckets.set(key, { count: 1, resetAt: now + opts.windowMs });
+    return true;
+  }
+  if (existing.count >= opts.limit) {
+    const retrySecs = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+    res.setHeader("Retry-After", String(retrySecs));
+    res.status(429).json({ error: "Too many requests. Please try again shortly." });
+    return false;
+  }
+  existing.count += 1;
+  return true;
+}

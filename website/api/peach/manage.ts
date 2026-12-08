@@ -11,6 +11,7 @@ import {
   type VercelPeachEnv,
 } from "../_lib/vercelAdapters.js";
 import {
+  checkRateLimit,
   readJsonBody,
   type VercelRequestLike,
   type VercelResponseLike,
@@ -30,6 +31,9 @@ export default async function handler(
   res: VercelResponseLike,
 ): Promise<void> {
   const env = getEnvFromProcess();
+  if (!checkRateLimit(req, res, { bucket: "peach-manage", limit: 12, windowMs: 60_000 })) {
+    return;
+  }
   if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) {
     res.status(503).json({ error: "License management database is not configured." });
     return;
@@ -54,7 +58,7 @@ export default async function handler(
   }
 
   if (req.method === "GET") {
-    const parsedUrl = new URL(req.url ?? "/", "https://a5mos.vercel.app");
+    const parsedUrl = new URL(req.url ?? "/", "https://a5mosstdio.vercel.app");
     const token = parsedUrl.searchParams.get("token") ?? "";
     const session = await resolveManageSession(store, keygen, token);
     if (!session) {
