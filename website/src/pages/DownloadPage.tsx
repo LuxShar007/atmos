@@ -204,6 +204,14 @@ export function DownloadPage({
         </div>
       </div>
 
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#B8A9FF]/20 bg-[#B8A9FF]/[0.045] p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-medium text-white">First time installing Atmos?</p>
+          <p className="mt-1 text-xs text-white/50">Follow the field guide for installation and your first setup.</p>
+        </div>
+        <a href="/getting-started" className="inline-flex shrink-0 items-center gap-2 text-xs font-semibold text-[#CFC2FF] hover:text-white">Open Getting Started <ExternalLink className="h-3.5 w-3.5" /></a>
+      </div>
+
       <div className="atmos-stage rounded-3xl p-6">
         <div className="flex items-center gap-2 text-base font-semibold text-white">
           <ShieldCheck className="h-5 w-5 text-[#B8A9FF]" />
