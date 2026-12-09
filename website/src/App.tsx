@@ -195,7 +195,6 @@ export function App() {
                     { id: "privacy" as const, label: "Privacy" },
                     { id: "refunds" as const, label: "Refunds" },
                     { id: "contact" as const, label: "Contact" },
-                    { id: "getting-started" as const, label: "Getting Started" },
                   ].map((item) => (
                     <button
                       key={item.id}
