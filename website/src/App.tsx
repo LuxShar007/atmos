@@ -281,6 +281,9 @@ export function App() {
               <button type="button" onClick={() => navigate("contact")} className="hover:text-white">
                 Contact
               </button>
+              <button type="button" onClick={() => navigate("getting-started")} className="hover:text-white">
+                Getting Started
+              </button>
             </div>
           </div>
         </footer>
