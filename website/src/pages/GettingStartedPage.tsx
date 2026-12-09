@@ -18,13 +18,21 @@ const STEPS: GuideStep[] = [
   { id: "peach", eyebrow: "08 / OPTIONAL", title: "Explore Atmos Peach.", summary: "Unlock the elevated edition if you have purchased an Atmos Peach licence.", detail: ["Atmos Peach is optional. The core Atmos Free experience does not require a licence key.", "If you own Peach, open Settings → License in Atmos, paste the key delivered after purchase and select Activate.", "You can manage device activations from the website's Manage License page."], image: "/screenshots/studio.png", icon: Sparkles, optional: true },
 ];
 const STORAGE_KEY = "atmos-getting-started-progress";
+const COMPLETED_KEY = `${STORAGE_KEY}:completed`;
+
+function readCompleted(): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(COMPLETED_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && STEPS.some((step) => step.id === item)) : [];
+  } catch { return []; }
+}
 
 export function GettingStartedPage({ onNavigate }: { onNavigate: (route: WebsiteRoute) => void }) {
   const [activeIndex, setActiveIndex] = useState(() => {
     try { const saved = Number(window.localStorage.getItem(STORAGE_KEY) ?? "0"); return Number.isInteger(saved) && saved >= 0 && saved < STEPS.length ? saved : 0; }
     catch { return 0; }
   });
-  const [completed, setCompleted] = useState<string[]>([]);
+  const [completed, setCompleted] = useState<string[]>(readCompleted);
   const active = STEPS[activeIndex];
   const Icon = active.icon;
   const progress = Math.round((completed.length / STEPS.length) * 100);
@@ -36,7 +44,7 @@ export function GettingStartedPage({ onNavigate }: { onNavigate: (route: Website
       <section className="relative overflow-hidden border-b border-white/10 pb-10 pt-8 sm:pb-14 sm:pt-12">
         <div className="pointer-events-none absolute -right-20 -top-16 h-72 w-72 rounded-full bg-[#7C5CFF]/15 blur-3xl" />
         <div className="relative"><p className="text-[10px] font-semibold tracking-[0.22em] text-[#B8A9FF]">ATMOS / FIELD GUIDE</p><h1 className="mt-5 max-w-3xl text-5xl font-medium leading-[1.02] tracking-[-0.06em] text-white sm:text-7xl">Your first steps<br /><em className="font-normal text-[#B8A9FF]">into Atmos.</em></h1><p className="mt-6 max-w-xl text-sm leading-7 text-white/55 sm:text-base">A guided introduction to the desktop experience. Move through each chapter at your own pace.</p>
-          <div className="mt-8 max-w-xl"><div className="mb-2 flex items-center justify-between text-[10px] font-semibold tracking-[0.14em] text-white/45"><span>YOUR GUIDE PROGRESS</span><span>{progress}% COMPLETE</span></div><div className="h-1 overflow-hidden rounded-full bg-white/10"><motion.div className="h-full rounded-full bg-[#B8A9FF]" animate={{ width: `${progress}%` }} transition={{ duration: 0.35 }} /></div></div>
+          <div className="mt-8 max-w-xl"><div className="mb-2 flex items-center justify-between text-[10px] font-semibold tracking-[0.14em] text-white/45"><span>YOUR GUIDE PROGRESS</span><span>{completed.length} / {STEPS.length} CHAPTERS · {progress}%</span></div><div className="h-1 overflow-hidden rounded-full bg-white/10"><motion.div className="h-full rounded-full bg-[#B8A9FF]" animate={{ width: `${progress}%` }} transition={{ duration: 0.35 }} /></div>{progress === 100 && <button type="button" onClick={restartGuide} className="mt-3 text-[10px] font-semibold tracking-[0.12em] text-[#CFC2FF] hover:text-white">RESTART FIELD GUIDE ↗</button>}</div>
         </div>
       </section>
       <section className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -51,7 +59,7 @@ export function GettingStartedPage({ onNavigate }: { onNavigate: (route: Website
             <div className="p-5 sm:p-8"><div className="flex items-start justify-between gap-4"><div>{active.optional && <span className="mb-3 inline-flex rounded-full border border-[#B8A9FF]/25 px-2.5 py-1 text-[9px] font-semibold tracking-[0.12em] text-[#B8A9FF]">OPTIONAL CHAPTER</span>}<h2 className="text-2xl font-medium tracking-[-0.04em] text-white sm:text-3xl">{active.title}</h2><p className="mt-2 text-sm leading-6 text-white/50">{active.summary}</p></div><Icon className="mt-1 hidden shrink-0 text-[#B8A9FF] sm:block" size={22} /></div>
               <ol className="mt-7 space-y-4">{active.detail.map((detail, index) => <li key={detail} className="flex gap-3 text-sm leading-6 text-white/70"><span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 text-[10px] text-[#B8A9FF]">{index + 1}</span><span>{detail}</span></li>)}</ol>
               <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5"><button type="button" onClick={() => setActiveIndex((index) => Math.max(0, index - 1))} disabled={activeIndex === 0} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs text-white/65 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"><ArrowLeft size={14} /> Previous</button>
-                {activeIndex === 0 ? <button type="button" onClick={() => onNavigate("download")} className="inline-flex items-center gap-2 rounded-xl border border-[#B8A9FF]/25 px-4 py-2.5 text-xs text-[#D8CCFF] hover:bg-[#B8A9FF]/10">Download Atmos <ArrowRight size={14} /></button> : <button type="button" onClick={markComplete} className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110">{completed.includes(active.id) ? "Continue" : "Mark chapter complete"} <ArrowRight size={14} /></button>}
+                {activeIndex === 0 ? <button type="button" onClick={() => onNavigate("download")} className="inline-flex items-center gap-2 rounded-xl border border-[#B8A9FF]/25 px-4 py-2.5 text-xs text-[#D8CCFF] hover:bg-[#B8A9FF]/10">Download Atmos <ArrowRight size={14} /></button> : <button type="button" onClick={markComplete} className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110">{completed.includes(active.id) ? (activeIndex === STEPS.length - 1 ? "Guide complete" : "Continue") : (activeIndex === STEPS.length - 1 ? "Finish guide" : "Mark chapter complete")} <ArrowRight size={14} /></button>}
               </div>
             </div>
           </div>
