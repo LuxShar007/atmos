@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Check, CircleHelp, Download, Headphones, Monitor, Music2, Palette, Settings2, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleHelp, Download, Headphones, Monitor, Music2, Palette, Settings2, Sparkles, WandSparkles, type LucideIcon } from "lucide-react";
 import type { WebsiteRoute } from "@/pages/HomePage";
 
 interface GuideStep {
   id: string; eyebrow: string; title: string; summary: string; detail: string[];
-  image?: string; icon: typeof Sparkles; optional?: boolean;
+  image?: string; icon: LucideIcon; optional?: boolean;
 }
 const STEPS: GuideStep[] = [
   { id: "install", eyebrow: "01 / GET STARTED", title: "Bring Atmos to Windows.", summary: "Download the current Windows installer and complete setup.", detail: ["Open the Download page and choose the published stable installer.", "Run Atmos-Setup.exe and follow the Windows installation prompts.", "When setup finishes, launch Atmos from the Start menu or desktop shortcut if you created one."], image: "/screenshots/home.png", icon: Download },
