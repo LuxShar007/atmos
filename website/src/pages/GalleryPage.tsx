@@ -1,17 +1,65 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownRight, ArrowLeft, ArrowRight, Clapperboard, Image as ImageIcon, Play, X, ZoomIn } from "lucide-react";
 import { GENUINE_SCREENSHOTS, type ScreenshotItem } from "@/config/release";
 
 type GalleryCategory = "All" | "Environments" | "Music" | "Lyrics" | "Widgets" | "Personalization";
 type GalleryItem = ScreenshotItem & { category: Exclude<GalleryCategory, "All">; index: string };
-interface VideoDemo { id: string; title: string; description: string; category: Exclude<GalleryCategory, "All">; src: string; poster?: string; }
+interface VideoDemo {
+  id: string; title: string; description: string; category: Exclude<GalleryCategory, "All">;
+  src: string; poster?: string; zoomScale?: number; panX?: number; panY?: number;
+  startAt?: number; endAt?: number;
+}
 const VIDEO_DEMOS: VideoDemo[] = [];
 const CATEGORY_BY_ID: Record<string, GalleryItem["category"]> = {
   home: "Personalization", atmosphere: "Environments", pulse: "Music", lyrics: "Lyrics",
   widgets: "Widgets", companion: "Personalization", studio: "Personalization", settings: "Personalization",
 };
 const CATEGORIES: GalleryCategory[] = ["All", "Environments", "Music", "Lyrics", "Widgets", "Personalization"];
+function CinematicVideo({ video }: { video: VideoDemo }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const startAt = video.startAt ?? 0;
+
+  const handleLoadedMetadata = () => {
+    if (videoRef.current && startAt > 0) videoRef.current.currentTime = startAt;
+  };
+  const handleTimeUpdate = () => {
+    const element = videoRef.current;
+    if (element && video.endAt !== undefined && element.currentTime >= video.endAt) {
+      element.pause();
+      element.currentTime = startAt;
+      setPlaying(false);
+    }
+  };
+
+  return (
+    <div className="aspect-video overflow-hidden bg-black">
+      <motion.video
+        ref={videoRef}
+        controls
+        playsInline
+        preload="none"
+        poster={video.poster}
+        onLoadedMetadata={handleLoadedMetadata}
+        onTimeUpdate={handleTimeUpdate}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        animate={{
+          scale: playing ? (video.zoomScale ?? 1.075) : 1,
+          x: playing ? (video.panX ?? 0) : 0,
+          y: playing ? (video.panY ?? 0) : 0,
+        }}
+        transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+        className="h-full w-full object-cover"
+      >
+        <source src={video.src} />
+        Your browser does not support video playback.
+      </motion.video>
+    </div>
+  );
+}
+
 const galleryItems: GalleryItem[] = GENUINE_SCREENSHOTS.map((shot, index) => ({
   ...shot, category: CATEGORY_BY_ID[shot.id] ?? "Personalization", index: String(index + 1).padStart(2, "0"),
 }));
@@ -89,7 +137,7 @@ export function GalleryPage() {
         </div>
         {VIDEO_DEMOS.length > 0 ? (
           <div className="relative mt-9 grid gap-5 md:grid-cols-2">
-            {VIDEO_DEMOS.map((video) => <article key={video.id} className="overflow-hidden rounded-2xl border border-white/10 bg-black/30"><div className="aspect-video bg-black"><video controls playsInline preload="none" poster={video.poster} className="h-full w-full object-cover"><source src={video.src} />Your browser does not support video playback.</video></div><div className="p-5"><p className="text-[9px] font-semibold tracking-[0.18em] text-[#B8A9FF]">{video.category.toUpperCase()}</p><h3 className="mt-2 text-lg text-white">{video.title}</h3><p className="mt-2 text-xs leading-6 text-white/55">{video.description}</p></div></article>)}
+            {VIDEO_DEMOS.map((video) => <article key={video.id} className="overflow-hidden rounded-2xl border border-white/10 bg-black/30"><CinematicVideo video={video} /><div className="p-5"><p className="text-[9px] font-semibold tracking-[0.18em] text-[#B8A9FF]">{video.category.toUpperCase()}</p><h3 className="mt-2 text-lg text-white">{video.title}</h3><p className="mt-2 text-xs leading-6 text-white/55">{video.description}</p></div></article>)}
           </div>
         ) : (
           <div className="relative mt-9 flex flex-col items-start gap-4 rounded-2xl border border-dashed border-white/15 bg-black/20 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
