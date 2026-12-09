@@ -6,7 +6,7 @@ import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
 
 export type WebsiteRoute =
   | "home" | "features" | "gallery" | "peach" | "manage" | "welcome"
-  | "download" | "changelog" | "docs" | "privacy" | "terms" | "refunds" | "contact";
+  | "download" | "changelog" | "docs" | "privacy" | "terms" | "refunds" | "contact" | "getting-started";
 
 interface HomePageProps {
   release: PublishedReleaseInfo;
