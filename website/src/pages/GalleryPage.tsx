@@ -68,6 +68,8 @@ export function GalleryPage() {
   const [category, setCategory] = useState<GalleryCategory>("All");
   const [selected, setSelected] = useState<GalleryItem | null>(null);
   const [zoomed, setZoomed] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const filtered = useMemo(() => category === "All" ? galleryItems : galleryItems.filter((item) => item.category === category), [category]);
   const close = () => { setSelected(null); setZoomed(false); };
   const moveSelection = (direction: -1 | 1) => {
@@ -78,13 +80,44 @@ export function GalleryPage() {
   };
   useEffect(() => {
     if (!selected) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const dialog = dialogRef.current;
+    const focusable = () => dialog?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    focusable()?.[0]?.focus();
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-      if (event.key === "ArrowRight") moveSelection(1);
-      if (event.key === "ArrowLeft") moveSelection(-1);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        moveSelection(1);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        moveSelection(-1);
+      } else if (event.key === "Tab") {
+        const items = focusable();
+        if (!items?.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      triggerRef.current?.focus();
+    };
   }, [selected, filtered]);
 
   return (
@@ -112,7 +145,7 @@ export function GalleryPage() {
         <motion.div layout className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <AnimatePresence mode="popLayout">
             {filtered.map((shot, index) => (
-              <motion.button key={shot.id} layout type="button" onClick={() => setSelected(shot)} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.35, delay: index * 0.025 }} className={`group relative overflow-hidden rounded-2xl border border-white/10 bg-[#101014] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B8A9FF] ${index === 0 && filtered.length > 2 ? "md:col-span-2" : ""}`}>
+              <motion.button key={shot.id} layout type="button" onClick={(event) => { triggerRef.current = event.currentTarget; setSelected(shot); }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.35, delay: index * 0.025 }} className={`group relative overflow-hidden rounded-2xl border border-white/10 bg-[#101014] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B8A9FF] ${index === 0 && filtered.length > 2 ? "md:col-span-2" : ""}`}>
                 <div className={`relative overflow-hidden bg-[#09090D] ${index === 0 && filtered.length > 2 ? "aspect-[16/8]" : "aspect-[16/10]"}`}>
                   <img src={shot.src} alt={shot.title} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.035]" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/5 opacity-80" />
@@ -152,7 +185,7 @@ export function GalleryPage() {
       <AnimatePresence>
         {selected && (
           <motion.div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-3 backdrop-blur-xl sm:p-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} role="dialog" aria-modal="true" aria-label={selected.title}>
-            <motion.div initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98, y: 10 }} transition={{ duration: 0.28 }} className="relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0B0B10] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <motion.div ref={dialogRef} tabIndex={-1} initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98, y: 10 }} transition={{ duration: 0.28 }} className="relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0B0B10] shadow-2xl outline-none" onClick={(event) => event.stopPropagation()}>
               <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5"><div><p className="text-sm font-medium text-white">{selected.title}</p><p className="mt-0.5 text-[10px] text-white/45">{selected.category} · {selected.caption}</p></div><div className="flex items-center gap-1">
                 <button type="button" onClick={() => setZoomed((value) => !value)} aria-label={zoomed ? "Zoom out" : "Zoom in"} className="rounded-lg p-2 text-white/65 hover:bg-white/10 hover:text-white"><ZoomIn size={17} /></button>
                 <button type="button" onClick={() => moveSelection(-1)} aria-label="Previous image" className="rounded-lg p-2 text-white/65 hover:bg-white/10 hover:text-white"><ArrowLeft size={17} /></button>
