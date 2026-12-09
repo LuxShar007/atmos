@@ -1,84 +1,117 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownRight, X } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowRight, Clapperboard, Image as ImageIcon, Play, X, ZoomIn } from "lucide-react";
 import { GENUINE_SCREENSHOTS, type ScreenshotItem } from "@/config/release";
 
-const FEATURED_IDS = ["home", "atmosphere", "lyrics", "companion"];
+type GalleryCategory = "All" | "Environments" | "Music" | "Lyrics" | "Widgets" | "Personalization";
+type GalleryItem = ScreenshotItem & { category: Exclude<GalleryCategory, "All">; index: string };
+interface VideoDemo { id: string; title: string; description: string; category: Exclude<GalleryCategory, "All">; src: string; poster?: string; }
+const VIDEO_DEMOS: VideoDemo[] = [];
+const CATEGORY_BY_ID: Record<string, GalleryItem["category"]> = {
+  home: "Personalization", atmosphere: "Environments", pulse: "Music", lyrics: "Lyrics",
+  widgets: "Widgets", companion: "Personalization", studio: "Personalization", settings: "Personalization",
+};
+const CATEGORIES: GalleryCategory[] = ["All", "Environments", "Music", "Lyrics", "Widgets", "Personalization"];
+const galleryItems: GalleryItem[] = GENUINE_SCREENSHOTS.map((shot, index) => ({
+  ...shot, category: CATEGORY_BY_ID[shot.id] ?? "Personalization", index: String(index + 1).padStart(2, "0"),
+}));
 
 export function GalleryPage() {
-  const [selected, setSelected] = useState<ScreenshotItem | null>(null);
-  const curated = FEATURED_IDS
-    .map((id) => GENUINE_SCREENSHOTS.find((shot) => shot.id === id))
-    .filter((shot): shot is ScreenshotItem => Boolean(shot));
+  const [category, setCategory] = useState<GalleryCategory>("All");
+  const [selected, setSelected] = useState<GalleryItem | null>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const filtered = useMemo(() => category === "All" ? galleryItems : galleryItems.filter((item) => item.category === category), [category]);
+  const close = () => { setSelected(null); setZoomed(false); };
+  const moveSelection = (direction: -1 | 1) => {
+    if (!selected || !filtered.length) return;
+    const currentIndex = filtered.findIndex((item) => item.id === selected.id);
+    const next = filtered[(currentIndex + direction + filtered.length) % filtered.length];
+    if (next) { setSelected(next); setZoomed(false); }
+  };
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+      if (event.key === "ArrowRight") moveSelection(1);
+      if (event.key === "ArrowLeft") moveSelection(-1);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selected, filtered]);
 
   return (
-    <div className="gallery-v3">
-      <motion.header
-        className="gallery-v3-hero"
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <div className="gallery-v3-topline"><span>ATMOS / VISUAL ARCHIVE</span><span>SELECTED FRAMES · 2026</span></div>
-        <p className="gallery-v3-kicker">A CLOSER LOOK AT THE EXPERIENCE</p>
-        <h1>See the room<br /><em>come alive.</em></h1>
-        <div className="gallery-v3-intro">
-          <p>Atmos is a collection of little moments: a scene in motion, a track becoming colour, a detail finding its place. Take a look around.</p>
-          <span><b>04</b> SELECTED VIEWS</span>
+    <div className="space-y-20 pb-12">
+      <section className="relative overflow-hidden border-b border-white/10 pb-12 pt-8 sm:pb-16 sm:pt-14">
+        <div className="pointer-events-none absolute -right-24 top-0 h-80 w-80 rounded-full bg-[#7654C8]/15 blur-3xl" />
+        <div className="relative">
+          <div className="mb-8 flex items-center justify-between gap-4 text-[10px] font-semibold tracking-[0.22em] text-white/40"><span>ATMOS / VISUAL ARCHIVE</span><span>01 — THE EXPERIENCE</span></div>
+          <p className="mb-4 text-xs font-semibold tracking-[0.24em] text-[#B8A9FF]">A CLOSER LOOK AT THE EXPERIENCE</p>
+          <h1 className="max-w-4xl text-5xl font-medium leading-[0.98] tracking-[-0.065em] text-white sm:text-7xl lg:text-8xl">See the room<br /><em className="font-normal text-[#B8A9FF]">come alive.</em></h1>
+          <div className="mt-9 flex flex-col justify-between gap-6 border-t border-white/10 pt-5 sm:flex-row sm:items-end">
+            <p className="max-w-xl text-sm leading-7 text-white/60 sm:text-base">A scene in motion. A track becoming colour. A detail finding its place. Explore the real interfaces and experiences inside Atmos.</p>
+            <span className="text-[10px] font-semibold tracking-[0.18em] text-white/40">{String(filtered.length).padStart(2, "0")} SELECTED FRAMES</span>
+          </div>
         </div>
-      </motion.header>
+      </section>
 
-      <div className="gallery-v3-grid">
-        {curated.map((shot, index) => (
-          <motion.button
-            key={shot.id}
-            type="button"
-            onClick={() => setSelected(shot)}
-            className={`gallery-v3-card gallery-v3-card-${index + 1}`}
-            initial={{ opacity: 0, y: 26 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.12 }}
-            transition={{ duration: 0.65, delay: (index % 2) * 0.08, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className="gallery-v3-image">
-              <img src={shot.src} alt={shot.title} loading="lazy" />
-              <span className="gallery-v3-view"><ArrowDownRight size={17} /></span>
-              <span className="gallery-v3-count">0{index + 1} / 04</span>
-            </div>
-            <div className="gallery-v3-caption">
-              <div><h2>{shot.title}</h2><p>{shot.caption}</p></div>
-              <span>OPEN FRAME ↗</span>
-            </div>
-          </motion.button>
-        ))}
-      </div>
+      <section aria-label="Screenshot gallery" className="space-y-7">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div><p className="text-[10px] font-semibold tracking-[0.2em] text-[#B8A9FF]">THE STILL COLLECTION</p><h2 className="mt-2 text-3xl font-medium tracking-[-0.045em] text-white sm:text-4xl">Every detail, in focus.</h2></div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter gallery by category">
+            {CATEGORIES.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} aria-pressed={category === item} className={`rounded-full border px-3 py-2 text-[11px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] ${category === item ? "border-[#B8A9FF]/50 bg-[#B8A9FF]/15 text-white" : "border-white/10 bg-white/[0.025] text-white/55 hover:border-white/25 hover:text-white"}`}>{item}</button>)}
+          </div>
+        </div>
+        <motion.div layout className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <AnimatePresence mode="popLayout">
+            {filtered.map((shot, index) => (
+              <motion.button key={shot.id} layout type="button" onClick={() => setSelected(shot)} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.35, delay: index * 0.025 }} className={`group relative overflow-hidden rounded-2xl border border-white/10 bg-[#101014] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B8A9FF] ${index === 0 && filtered.length > 2 ? "md:col-span-2" : ""}`}>
+                <div className={`relative overflow-hidden bg-[#09090D] ${index === 0 && filtered.length > 2 ? "aspect-[16/8]" : "aspect-[16/10]"}`}>
+                  <img src={shot.src} alt={shot.title} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.035]" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/5 opacity-80" />
+                  <span className="absolute left-4 top-4 rounded-full border border-white/15 bg-black/35 px-3 py-1.5 text-[9px] font-semibold tracking-[0.16em] text-white/75 backdrop-blur-md">{shot.category.toUpperCase()}</span>
+                  <span className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/30 text-white backdrop-blur-md transition group-hover:scale-110 group-hover:bg-white group-hover:text-black"><ZoomIn size={17} /></span>
+                </div>
+                <div className="flex items-start justify-between gap-4 p-5 sm:p-6">
+                  <div><p className="text-[9px] font-semibold tracking-[0.2em] text-white/35">{shot.index} / ATMOS FRAME</p><h3 className="mt-2 text-lg font-medium tracking-tight text-white">{shot.title}</h3><p className="mt-2 max-w-xl text-xs leading-6 text-white/50">{shot.caption}</p></div>
+                  <ArrowDownRight className="mt-1 shrink-0 text-white/45 transition group-hover:translate-x-1 group-hover:translate-y-1 group-hover:text-[#B8A9FF]" size={19} />
+                </div>
+              </motion.button>
+            ))}
+          </AnimatePresence>
+        </motion.div>
+      </section>
 
-      <div className="gallery-v3-foot"><span>THE EXPERIENCE IS BETTER IN MOTION.</span><span>ATMOS / A5MOS STUDIO</span></div>
+      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#101015] p-6 sm:p-10 lg:p-12">
+        <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full bg-[#7756C8]/15 blur-3xl" />
+        <div className="relative flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl"><div className="mb-4 flex items-center gap-2 text-[10px] font-semibold tracking-[0.2em] text-[#B8A9FF]"><Clapperboard size={14} /> ATMOS / IN MOTION</div><h2 className="text-3xl font-medium tracking-[-0.05em] text-white sm:text-5xl">The details move.<br /><em className="font-normal text-[#B8A9FF]">So should the story.</em></h2><p className="mt-5 max-w-xl text-sm leading-7 text-white/55">Short, close-up demonstrations will live here: the control, the interaction, and the atmosphere it creates. These previews will use original Atmos recordings.</p></div>
+          <div className="flex shrink-0 items-center gap-3 text-xs text-white/45"><ImageIcon size={16} /> STILL FRAMES <span className="text-white/20">/</span><Clapperboard size={16} /> MOTION STUDIES</div>
+        </div>
+        {VIDEO_DEMOS.length > 0 ? (
+          <div className="relative mt-9 grid gap-5 md:grid-cols-2">
+            {VIDEO_DEMOS.map((video) => <article key={video.id} className="overflow-hidden rounded-2xl border border-white/10 bg-black/30"><div className="aspect-video bg-black"><video controls playsInline preload="none" poster={video.poster} className="h-full w-full object-cover"><source src={video.src} />Your browser does not support video playback.</video></div><div className="p-5"><p className="text-[9px] font-semibold tracking-[0.18em] text-[#B8A9FF]">{video.category.toUpperCase()}</p><h3 className="mt-2 text-lg text-white">{video.title}</h3><p className="mt-2 text-xs leading-6 text-white/55">{video.description}</p></div></article>)}
+          </div>
+        ) : (
+          <div className="relative mt-9 flex flex-col items-start gap-4 rounded-2xl border border-dashed border-white/15 bg-black/20 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+            <div><p className="text-sm font-medium text-white">Motion studies are being prepared.</p><p className="mt-1 text-xs leading-6 text-white/45">The video gallery is ready for your original screen recordings. No stock or fabricated product footage.</p></div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-[10px] font-semibold tracking-[0.12em] text-white/55"><Play size={12} /> FOOTAGE PENDING</span>
+          </div>
+        )}
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-[9px] font-semibold tracking-[0.2em] text-white/35"><span>THE EXPERIENCE IS BETTER IN MOTION.</span><span>ATMOS / A5MOS STUDIO</span></div>
 
       <AnimatePresence>
         {selected && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="gallery-v3-lightbox"
-            onClick={() => setSelected(null)}
-            role="dialog"
-            aria-modal="true"
-            aria-label={selected.title}
-          >
-            <motion.div
-              initial={{ opacity: 0, y: 18, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.985 }}
-              transition={{ duration: 0.3 }}
-              className="gallery-v3-lightbox-panel"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <button type="button" onClick={() => setSelected(null)} aria-label="Close preview" className="gallery-v3-close"><X size={18} /></button>
-              <img src={selected.src} alt={selected.title} />
-              <div className="gallery-v3-lightbox-caption"><strong>{selected.title}</strong><span>{selected.caption}</span></div>
+          <motion.div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-3 backdrop-blur-xl sm:p-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} role="dialog" aria-modal="true" aria-label={selected.title}>
+            <motion.div initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98, y: 10 }} transition={{ duration: 0.28 }} className="relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0B0B10] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+              <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5"><div><p className="text-sm font-medium text-white">{selected.title}</p><p className="mt-0.5 text-[10px] text-white/45">{selected.category} · {selected.caption}</p></div><div className="flex items-center gap-1">
+                <button type="button" onClick={() => setZoomed((value) => !value)} aria-label={zoomed ? "Zoom out" : "Zoom in"} className="rounded-lg p-2 text-white/65 hover:bg-white/10 hover:text-white"><ZoomIn size={17} /></button>
+                <button type="button" onClick={() => moveSelection(-1)} aria-label="Previous image" className="rounded-lg p-2 text-white/65 hover:bg-white/10 hover:text-white"><ArrowLeft size={17} /></button>
+                <button type="button" onClick={() => moveSelection(1)} aria-label="Next image" className="rounded-lg p-2 text-white/65 hover:bg-white/10 hover:text-white"><ArrowRight size={17} /></button>
+                <button type="button" onClick={close} aria-label="Close gallery" className="rounded-lg p-2 text-white/65 hover:bg-white/10 hover:text-white"><X size={18} /></button>
+              </div></div>
+              <div className="min-h-0 flex-1 overflow-auto bg-black/40 p-2 sm:p-5"><img src={selected.src} alt={selected.title} className={`mx-auto max-h-[72vh] w-full object-contain transition-transform duration-500 ${zoomed ? "scale-[1.45] cursor-zoom-out" : "scale-100 cursor-zoom-in"}`} onClick={() => setZoomed((value) => !value)} /></div>
             </motion.div>
           </motion.div>
         )}
