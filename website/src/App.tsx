@@ -12,6 +12,7 @@ import {
   type PublishedReleaseInfo,
 } from "@/config/release";
 import { DownloadPage } from "@/pages/DownloadPage";
+import { GettingStartedPage } from "@/pages/GettingStartedPage";
 import { FeaturesPage } from "@/pages/FeaturesPage";
 import { GalleryPage } from "@/pages/GalleryPage";
 import { HomePage, type WebsiteRoute } from "@/pages/HomePage";
@@ -37,6 +38,7 @@ const NAV_ITEMS: Array<{ id: WebsiteRoute; label: string; path: string }> = [
   { id: "gallery", label: "Gallery", path: "/gallery" },
   { id: "changelog", label: "Changelog", path: "/changelog" },
   { id: "docs", label: "Documentation", path: "/docs" },
+  { id: "getting-started", label: "Getting Started", path: "/getting-started" },
 ];
 
 const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
@@ -53,6 +55,7 @@ const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
   { id: "terms", path: "/terms" },
   { id: "refunds", path: "/refunds" },
   { id: "contact", path: "/contact" },
+  { id: "getting-started", path: "/getting-started" },
 ];
 
 function routeFromPathname(pathname: string): WebsiteRoute {
@@ -192,6 +195,7 @@ export function App() {
                     { id: "privacy" as const, label: "Privacy" },
                     { id: "refunds" as const, label: "Refunds" },
                     { id: "contact" as const, label: "Contact" },
+                    { id: "getting-started" as const, label: "Getting Started" },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -240,6 +244,7 @@ export function App() {
                 <ChangelogPage stableEntries={stableChangelog} betaEntries={betaChangelog} />
               )}
               {route === "docs" && <DocumentationPage />}
+              {route === "getting-started" && <GettingStartedPage onNavigate={navigate} />}
               {route === "privacy" && <PrivacyPage />}
               {route === "terms" && <TermsPage />}
               {route === "refunds" && <RefundsPage />}
