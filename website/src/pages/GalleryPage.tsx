@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownRight, ArrowLeft, ArrowRight, Clapperboard, Image as ImageIcon, Play, X, ZoomIn } from "lucide-react";
 import { GENUINE_SCREENSHOTS, type ScreenshotItem } from "@/config/release";
@@ -71,13 +71,13 @@ export function GalleryPage() {
   const dialogRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const filtered = useMemo(() => category === "All" ? galleryItems : galleryItems.filter((item) => item.category === category), [category]);
-  const close = () => { setSelected(null); setZoomed(false); };
-  const moveSelection = (direction: -1 | 1) => {
+  const close = useCallback(() => { setSelected(null); setZoomed(false); }, []);
+  const moveSelection = useCallback((direction: -1 | 1) => {
     if (!selected || !filtered.length) return;
     const currentIndex = filtered.findIndex((item) => item.id === selected.id);
     const next = filtered[(currentIndex + direction + filtered.length) % filtered.length];
     if (next) { setSelected(next); setZoomed(false); }
-  };
+  }, [filtered, selected]);
   useEffect(() => {
     if (!selected) return;
     const previousOverflow = document.body.style.overflow;
@@ -118,7 +118,7 @@ export function GalleryPage() {
       document.body.style.overflow = previousOverflow;
       triggerRef.current?.focus();
     };
-  }, [selected, filtered]);
+  }, [selected, filtered, close, moveSelection]);
 
   return (
     <div className="space-y-20 pb-12">
