@@ -155,6 +155,8 @@ export function App() {
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#000000] text-[#F5F5F7]">
       {!introDone && !isUninstall && <InstallerIntro onComplete={() => setIntroDone(true)} />}
 
+      <div aria-hidden="true" className="setup-watermark"><AtmosMark className="h-full w-full" variant="white" /></div>
+
       {/* Ambient glow */}
       <div
         aria-hidden="true"
