@@ -37,7 +37,9 @@ export function GettingStartedPage({ onNavigate }: { onNavigate: (route: Website
   const Icon = active.icon;
   const progress = Math.round((completed.length / STEPS.length) * 100);
   useEffect(() => { try { window.localStorage.setItem(STORAGE_KEY, String(activeIndex)); } catch { /* storage may be unavailable */ } }, [activeIndex]);
+  useEffect(() => { try { window.localStorage.setItem(COMPLETED_KEY, JSON.stringify(completed)); } catch { /* storage may be unavailable */ } }, [completed]);
   const markComplete = () => { setCompleted((items) => items.includes(active.id) ? items : [...items, active.id]); if (activeIndex < STEPS.length - 1) setActiveIndex((index) => index + 1); };
+  const restartGuide = () => { setActiveIndex(0); setCompleted([]); };
 
   return (
     <div className="space-y-12 pb-16">
