@@ -6,7 +6,7 @@ import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
 
 export type WebsiteRoute =
   | "home" | "features" | "gallery" | "peach" | "manage" | "welcome"
-  | "download" | "changelog" | "docs" | "privacy" | "terms" | "refunds" | "contact";
+  | "download" | "changelog" | "docs" | "privacy" | "terms" | "refunds" | "contact" | "getting-started";
 
 interface HomePageProps {
   release: PublishedReleaseInfo;
@@ -178,6 +178,18 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             <span className="home-experience-title">Let every track<br /><em>leave a trace.</em></span>
             <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
           </button>
+        </div>
+      </section>
+
+      <section className="home-guide-callout relative overflow-hidden rounded-3xl border border-white/10 bg-[#101015] p-7 sm:p-10">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-[#7C5CFF]/15 blur-3xl" />
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-xl">
+            <p className="text-[10px] font-semibold tracking-[0.2em] text-[#B8A9FF]">NEW TO ATMOS? / START HERE</p>
+            <h2 className="mt-3 text-3xl font-medium tracking-[-0.05em] text-white sm:text-4xl">Your setup.<br /><em className="font-normal text-[#B8A9FF]">Your way in.</em></h2>
+            <p className="mt-4 text-sm leading-7 text-white/55">Follow the field guide to install Atmos, explore its scenes, and make the experience your own.</p>
+          </div>
+          <button type="button" onClick={() => onNavigate("getting-started")} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#B8A9FF]/30 bg-[#B8A9FF]/10 px-5 py-3 text-xs font-semibold text-[#E2D8FF] transition hover:bg-[#B8A9FF]/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B8A9FF]">Explore the field guide <ArrowRight size={15} /></button>
         </div>
       </section>
 

@@ -29,3 +29,52 @@ body,
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 28px 72px -18px rgba(0, 0, 0, 0.92);
 }
+
+
+/* Atmos installer visual polish — presentation only, no setup-flow changes. */
+#root { position: relative; isolation: isolate; overflow: hidden; }
+.setup-watermark {
+  position: absolute;
+  z-index: 0;
+  right: -86px;
+  bottom: -112px;
+  width: 330px;
+  height: 330px;
+  opacity: .035;
+  pointer-events: none;
+  transform: rotate(-13deg);
+  filter: drop-shadow(0 0 34px rgba(184,169,255,.3));
+}
+.setup-glass {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 92% 4%, rgba(124,92,255,.12), transparent 42%),
+    linear-gradient(155deg, rgba(24,21,34,.88), rgba(8,8,12,.94));
+  border-color: rgba(204,190,238,.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.12),
+    0 24px 68px -28px rgba(0,0,0,.9);
+}
+.setup-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, rgba(255,255,255,.035), transparent 36%, transparent 72%, rgba(184,169,255,.035));
+}
+.setup-shell button:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid rgba(184,169,255,.9);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
