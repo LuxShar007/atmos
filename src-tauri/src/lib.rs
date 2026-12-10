@@ -361,6 +361,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let still_item = MenuItem::with_id(app, "scene_still", "Still", true, None::<&str>)?;
     let pulse_scene_item = MenuItem::with_id(app, "scene_pulse", "Pulse", true, None::<&str>)?;
     let focus_item = MenuItem::with_id(app, "scene_focus", "Focus", true, None::<&str>)?;
+    let notorious_item = MenuItem::with_id(app, "scene_notorious", "Notorious", true, None::<&str>)?;
 
     let scene_submenu = Submenu::with_items(
         app,
@@ -372,6 +373,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &still_item,
             &pulse_scene_item,
             &focus_item,
+            &notorious_item,
         ],
     )?;
 
@@ -440,6 +442,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 "scene_still" => apply_tray_scene(app, &state, SceneId::Still),
                 "scene_pulse" => apply_tray_scene(app, &state, SceneId::Pulse),
                 "scene_focus" => apply_tray_scene(app, &state, SceneId::Focus),
+                "scene_notorious" => apply_tray_scene(app, &state, SceneId::Notorious),
                 "tray_exit" => {
                     state.request_exit();
                     app.exit(0);
