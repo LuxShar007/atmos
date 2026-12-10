@@ -110,10 +110,13 @@ export function MainApp() {
   useEffect(() => updaterService.startLifecycle(), []);
 
   useEffect(() => {
+    if (!isDesktopRuntime()) return;
     let unlisten: (() => void) | undefined;
     let disposed = false;
     void listen("atmos://open-ai", () => setActiveTab("ai")).then((stop) => {
       if (disposed) stop(); else unlisten = stop;
+    }).catch(() => {
+      // The native event bridge can be unavailable during desktop startup or preview.
     });
     return () => { disposed = true; unlisten?.(); };
   }, []);
