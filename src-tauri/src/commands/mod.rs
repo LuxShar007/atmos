@@ -15,6 +15,29 @@ use std::sync::{Mutex, OnceLock};
 use sysinfo::System;
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !crate::is_allowed_external_https_url(trimmed) {
+        return Err("Only valid HTTPS external URLs without embedded credentials are permitted.".into());
+    }
+
+    #[cfg(windows)]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", trimmed])
+            .spawn()
+            .map_err(|e| format!("Failed to open browser: {e}"))?;
+        return Ok(());
+    }
+
+    #[cfg(not(windows))]
+    {
+        Err("External URL opening is only supported on Windows.".into())
+    }
+}
+
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemMetrics {
