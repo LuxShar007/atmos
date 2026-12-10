@@ -259,7 +259,13 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
     }
 
     output.flush().map_err(|error| error.to_string())?;
-    let actual = format!("{:x}", context.finish());
+    let actual = context
+        .finish()
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<Vec<_>>()
+        .join("");
 
     if !actual.eq_ignore_ascii_case(expected) {
         let _ = fs::remove_file(&archive_path);
