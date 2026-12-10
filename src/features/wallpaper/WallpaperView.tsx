@@ -27,11 +27,18 @@ import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
 import { formatFriendlyAppName } from "@/lib/formatters";
 import { getSleepTimerState, subscribeSleepTimer, type SleepTimerState } from "@/lib/sleepTimerStore";
+import {
+  isAppleOriginalMotionArtworkEnabled,
+  subscribeAppleOriginalMotionArtworkSetting,
+} from "@/services/appleMotionArtworkPreference";
 
 export function WallpaperView() {
   const { snapshot, setScene, controlMedia, saveWidget, updateSettings, toggleLockscreen } =
     useAtmosApp();
   const [systemMuted, setSystemMuted] = useState(false);
+  const [appleMotionArtworkEnabled, setAppleMotionArtworkEnabled] = useState(
+    () => isAppleOriginalMotionArtworkEnabled(),
+  );
   const windowSuspended = useWindowSuspended();
   const media = snapshot?.media;
   const session = media?.activeSession;
@@ -64,6 +71,13 @@ export function WallpaperView() {
   const isDesktopMode = snapshot?.settings.desktopExperienceMode === "desktop";
 
   useEffect(() => subscribeSleepTimer(setSleepState), []);
+
+  useEffect(
+    () => subscribeAppleOriginalMotionArtworkSetting(() => {
+      setAppleMotionArtworkEnabled(isAppleOriginalMotionArtworkEnabled());
+    }),
+    [],
+  );
 
   const currentTrackSig = session ? `${session.title}::${session.artist}` : "";
   useEffect(() => {
@@ -242,7 +256,24 @@ export function WallpaperView() {
           </div>
 
           {/* Full-bleed cover-art & integrated Motion Video background modes */}
-          {settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
+          {appleMotionArtworkEnabled && session?.playbackStatus === "playing" ? (
+            <CoverArtWallpaperEffect
+              artworkDataUrl={snapshot.media.artworkDataUrl}
+              styleMode="animated-cover"
+              reducedMotion={settings.reducedMotion}
+              suspended={suspended}
+              motionBlurEnabled={settings.motionBlurEnabled}
+              motionBlurIntensity={settings.motionBlurIntensity}
+              qualityProfile={settings.qualityProfile}
+              depthEnabled={settings.wallpaperDepthEnabled}
+              motionDirection={settings.wallpaperMotionDirection}
+              accentColor={settings.wallpaperAccentColor}
+              aliveSourceMode="auto"
+              aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
+              aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
+              nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
+            />
+          ) : {settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
             <MotionVideoBackground
               media={snapshot.media}
               customVideoUrl={settings.aliveCustomVideoUrl}
