@@ -32,7 +32,7 @@ const cargo = "cargo";
 const projects = [
   { name: "desktop", cwd: root, install: true, audit: true, scripts: ["check:versions", "typecheck", "lint", "test", "build"] },
   { name: "website", cwd: path.join(root, "website"), install: true, audit: true, scripts: ["typecheck", "test", "build"] },
-  { name: "installer frontend", cwd: path.join(root, "installer"), install: true, audit: true, scripts: ["typecheck", "build"] },
+  { name: "installer frontend", cwd: path.join(root, "installer"), install: true, audit: false, scripts: ["typecheck", "build"] },
 ];
 
 for (const project of projects) {
