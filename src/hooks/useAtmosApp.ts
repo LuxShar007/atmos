@@ -11,10 +11,16 @@ import { applyThemeCssVariables } from "@/lib/themeValidator";
 import { publishWindowVisibility } from "@/lib/windowActivity";
 import * as bridge from "@/services/tauriBridge";
 import { updaterService } from "@/services/updaterService";
+import { resolveAppleOriginalMotionArtwork } from "@/services/appleMotionArtwork";
+import {
+  isAppleOriginalMotionArtworkEnabled,
+  subscribeAppleOriginalMotionArtworkSetting,
+} from "@/services/appleMotionArtworkPreference";
 import type {
   AppSettings,
   AppSnapshot,
   MediaCommandAction,
+  MediaState,
   PersonalModeId,
   PulseConfig,
   SceneId,
@@ -55,6 +61,41 @@ export function useAtmosApp(): UseAtmosAppResult {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const motionArtworkRequestRef = useRef(0);
+  const motionArtworkTrackRef = useRef<string | null>(null);
+
+  const resolveAppleMotionForMedia = useCallback((media: MediaState) => {
+    const session = media.activeSession;
+    if (!isAppleOriginalMotionArtworkEnabled() || !session || session.playbackStatus !== "playing") {
+      motionArtworkRequestRef.current += 1;
+      motionArtworkTrackRef.current = null;
+      setSnapshot((prev) => prev ? { ...prev, media: { ...prev.media, motionArtworkUrl: null } } : prev);
+      return;
+    }
+
+    const trackKey = [session.title, session.artist, session.album].join("::");
+    if (motionArtworkTrackRef.current === trackKey) return;
+    motionArtworkTrackRef.current = trackKey;
+    const requestId = ++motionArtworkRequestRef.current;
+    setSnapshot((prev) => prev ? { ...prev, media: { ...prev.media, motionArtworkUrl: null } } : prev);
+
+    void resolveAppleOriginalMotionArtwork({
+      title: session.title,
+      artist: session.artist,
+      album: session.album,
+      storefront: "in",
+    }).then((asset) => {
+      if (requestId !== motionArtworkRequestRef.current) return;
+      setSnapshot((prev) => prev ? {
+        ...prev,
+        media: { ...prev.media, motionArtworkUrl: asset?.mp4Url ?? null },
+      } : prev);
+    }).catch((lookupError: unknown) => {
+      if (requestId !== motionArtworkRequestRef.current) return;
+      setSnapshot((prev) => prev ? { ...prev, media: { ...prev.media, motionArtworkUrl: null } } : prev);
+      console.warn("[Atmos] Apple original motion artwork unavailable:", lookupError);
+    });
+  }, []);
 
   const activeThemeId = snapshot?.settings.activeThemeId ?? null;
   const appFontFamily = snapshot?.settings.appFontFamily;
@@ -120,16 +161,41 @@ export function useAtmosApp(): UseAtmosAppResult {
         if (!mounted) return;
         updaterService.setDistributionChannel(initial.runtime.distributionChannel ?? "direct");
         setSnapshot(initial);
+        resolveAppleMotionForMedia(initial.media);
         setLoading(false);
 
         unlisten = await bridge.subscribeAtmosEvents({
           onSnapshot: (next) => {
             if (!mounted) return;
             updaterService.setDistributionChannel(next.runtime.distributionChannel ?? "direct");
-            setSnapshot(next);
+            setSnapshot((prev) => {
+              if (!prev) return next;
+              const previousSession = prev.media.activeSession;
+              const nextSession = next.media.activeSession;
+              const previousTrackKey = previousSession
+                ? `${previousSession.appId}::${previousSession.title}::${previousSession.artist}::${previousSession.album}`
+                : null;
+              const nextTrackKey = nextSession
+                ? `${nextSession.appId}::${nextSession.title}::${nextSession.artist}::${nextSession.album}`
+                : null;
+              const sameTrack = previousTrackKey === nextTrackKey;
+              return {
+                ...next,
+                media: {
+                  ...next.media,
+                  artworkDataUrl:
+                    next.media.artworkDataUrl ?? (sameTrack ? prev.media.artworkDataUrl : null),
+                  // Apple motion art is resolved by the frontend and is not part
+                  // of native snapshots. Preserve it across unrelated snapshots.
+                  motionArtworkUrl:
+                    next.media.motionArtworkUrl ?? (sameTrack ? prev.media.motionArtworkUrl : null),
+                },
+              };
+            });
           },
           onMedia: (media) => {
             if (!mounted) return;
+            resolveAppleMotionForMedia(media);
             setSnapshot((prev) => {
               if (!prev) return prev;
               const previousSession = prev.media.activeSession;
@@ -140,13 +206,17 @@ export function useAtmosApp(): UseAtmosAppResult {
               const nextTrackKey = nextSession
                 ? `${nextSession.appId}::${nextSession.title}::${nextSession.artist}::${nextSession.album}`
                 : null;
-              const trackChanged = previousTrackKey !== nextTrackKey;
+              const sameTrack = previousTrackKey === nextTrackKey;
               return {
                 ...prev,
                 media: {
                   ...media,
                   artworkDataUrl:
-                    media.artworkDataUrl ?? (trackChanged ? null : prev.media.artworkDataUrl),
+                    media.artworkDataUrl ?? (sameTrack ? prev.media.artworkDataUrl : null),
+                  // Do not erase the asynchronous Apple catalogue result when
+                  // Windows publishes another media-session update.
+                  motionArtworkUrl:
+                    media.motionArtworkUrl ?? (sameTrack ? prev.media.motionArtworkUrl : null),
                 },
               };
             });
@@ -184,7 +254,13 @@ export function useAtmosApp(): UseAtmosAppResult {
       mounted = false;
       unlisten?.();
     };
-  }, []);
+  }, [resolveAppleMotionForMedia]);
+
+  useEffect(() => {
+    return subscribeAppleOriginalMotionArtworkSetting(() => {
+      if (snapshot?.media) resolveAppleMotionForMedia(snapshot.media);
+    });
+  }, [snapshot?.media, resolveAppleMotionForMedia]);
 
   const wrap = useCallback(async (action: () => Promise<void>) => {
     try {

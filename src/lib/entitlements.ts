@@ -9,7 +9,7 @@ export const ENTITLEMENTS: Record<
   "peach.premium_scenes": {
     id: "peach.premium_scenes",
     label: "Premium Scenes & Effects",
-    description: "Aurora and Pulse shader scenes plus Beat Orbit edge lighting.",
+    description: "Aurora, Pulse and Notorious shader scenes plus Beat Orbit edge lighting.",
   },
   "peach.advanced_visualizer": {
     id: "peach.advanced_visualizer",
@@ -39,7 +39,7 @@ export const ENTITLEMENTS: Record<
 };
 
 export const FREE_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["drift", "still", "focus"]);
-export const PEACH_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["aurora", "pulse"]);
+export const PEACH_SCENES: ReadonlySet<SceneId> = new Set<SceneId>(["aurora", "pulse", "notorious"]);
 
 export const FREE_WIDGETS: ReadonlySet<WidgetKind> = new Set<WidgetKind>([
   "now-playing",

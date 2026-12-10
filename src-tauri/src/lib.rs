@@ -302,6 +302,7 @@ pub fn run() {
             commands::set_system_volume,
             commands::set_wallpaper_interactive_rects,
             commands::report_companion_bounds,
+            commands::open_external_url,
         ]);
 
     let app = builder
@@ -360,6 +361,8 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let still_item = MenuItem::with_id(app, "scene_still", "Still", true, None::<&str>)?;
     let pulse_scene_item = MenuItem::with_id(app, "scene_pulse", "Pulse", true, None::<&str>)?;
     let focus_item = MenuItem::with_id(app, "scene_focus", "Focus", true, None::<&str>)?;
+    let notorious_item =
+        MenuItem::with_id(app, "scene_notorious", "Notorious", true, None::<&str>)?;
 
     let scene_submenu = Submenu::with_items(
         app,
@@ -371,6 +374,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             &still_item,
             &pulse_scene_item,
             &focus_item,
+            &notorious_item,
         ],
     )?;
 
@@ -439,6 +443,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 "scene_still" => apply_tray_scene(app, &state, SceneId::Still),
                 "scene_pulse" => apply_tray_scene(app, &state, SceneId::Pulse),
                 "scene_focus" => apply_tray_scene(app, &state, SceneId::Focus),
+                "scene_notorious" => apply_tray_scene(app, &state, SceneId::Notorious),
                 "tray_exit" => {
                     state.request_exit();
                     app.exit(0);
@@ -522,8 +527,14 @@ pub fn is_allowed_external_https_url(raw: &str) -> bool {
     let Ok(parsed) = tauri::Url::parse(trimmed) else {
         return false;
     };
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    let host = host.to_ascii_lowercase();
+    let approved_host = matches!(host.as_str(), "a5mos.vercel.app" | "a5mosstdio.vercel.app");
+
     parsed.scheme() == "https"
-        && parsed.host_str().is_some_and(|h| !h.is_empty())
+        && approved_host
         && parsed.username().is_empty()
         && parsed.password().is_none()
 }
@@ -548,7 +559,13 @@ mod security_tests {
     #[test]
     fn validates_external_https_urls_strictly() {
         assert!(is_allowed_external_https_url(
-            "https://github.com/LuxShar007/atmos-releases"
+            "https://a5mos.vercel.app/peach"
+        ));
+        assert!(is_allowed_external_https_url(
+            "https://a5mosstdio.vercel.app/login"
+        ));
+        assert!(!is_allowed_external_https_url(
+            "https://github.com/LuxShar007/atmos"
         ));
         assert!(!is_allowed_external_https_url(
             "http://github.com/LuxShar007/atmos"

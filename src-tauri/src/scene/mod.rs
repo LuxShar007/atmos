@@ -8,6 +8,7 @@ pub enum SceneId {
     Still,
     Pulse,
     Focus,
+    Notorious,
 }
 
 impl SceneId {
@@ -18,6 +19,7 @@ impl SceneId {
             SceneId::Still => "still",
             SceneId::Pulse => "pulse",
             SceneId::Focus => "focus",
+            SceneId::Notorious => "notorious",
         }
     }
 
@@ -28,17 +30,19 @@ impl SceneId {
             "still" => Some(SceneId::Still),
             "pulse" => Some(SceneId::Pulse),
             "focus" => Some(SceneId::Focus),
+            "notorious" => Some(SceneId::Notorious),
             _ => None,
         }
     }
 
-    pub fn all() -> [SceneId; 5] {
+    pub fn all() -> [SceneId; 6] {
         [
             SceneId::Drift,
             SceneId::Aurora,
             SceneId::Still,
             SceneId::Pulse,
             SceneId::Focus,
+            SceneId::Notorious,
         ]
     }
 }

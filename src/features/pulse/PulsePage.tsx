@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { RefreshCw, Volume2 } from "lucide-react";
+import { LockKeyhole, RefreshCw, Volume2 } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
 import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
@@ -7,6 +7,7 @@ import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { useHardwareCapabilities, useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { getLatestAudioFeatures, subscribeAudioFeatures } from "@/lib/audioFeatureBus";
 import { resolveQualitySettings } from "@/lib/hardwareCapabilities";
+import { hasEntitlement } from "@/lib/entitlements";
 import type { AppSnapshot, AudioFeatures, PulseConfig } from "@/types/contracts";
 
 interface PulsePageProps {
@@ -14,6 +15,7 @@ interface PulsePageProps {
   onTogglePulse: (enabled: boolean) => Promise<void>;
   onUpdatePulse: (patch: Partial<PulseConfig>) => Promise<void>;
   onRefreshDevices: () => Promise<void>;
+  onRequestPeachUpgrade: () => void;
 }
 
 export function PulsePage({
@@ -21,6 +23,7 @@ export function PulsePage({
   onTogglePulse,
   onUpdatePulse,
   onRefreshDevices,
+  onRequestPeachUpgrade,
 }: PulsePageProps) {
   const { pulse, settings } = snapshot;
   const active = pulse.status === "active";
@@ -28,6 +31,7 @@ export function PulsePage({
   const capabilities = useHardwareCapabilities();
   const suspended = useWindowSuspended();
   const quality = resolveQualitySettings(settings.qualityProfile, capabilities);
+  const hasAdvancedVisualizer = hasEntitlement(snapshot, "peach.advanced_visualizer");
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -287,7 +291,7 @@ export function PulsePage({
               </div>
               <select
                 value={pulse.config.selectedDeviceId ?? ""}
-                disabled={!snapshot.runtime.isTauri}
+                disabled={!snapshot.runtime.isTauri || !hasAdvancedVisualizer}
                 onChange={(e) =>
                   void onUpdatePulse({
                     selectedDeviceId: e.target.value || null,
@@ -332,6 +336,7 @@ export function PulsePage({
               step={0.05}
               valueLabel={`${(pulse.config.bassGain ?? 1.0).toFixed(2)}x`}
               onChange={(bassGain) => void onUpdatePulse({ bassGain })}
+              disabled={!hasAdvancedVisualizer}
             />
 
             <SliderControl
@@ -342,6 +347,7 @@ export function PulsePage({
               step={0.05}
               valueLabel={`${(pulse.config.midGain ?? 1.0).toFixed(2)}x`}
               onChange={(midGain) => void onUpdatePulse({ midGain })}
+              disabled={!hasAdvancedVisualizer}
             />
 
             <SliderControl
@@ -352,7 +358,27 @@ export function PulsePage({
               step={0.05}
               valueLabel={`${(pulse.config.highGain ?? 1.0).toFixed(2)}x`}
               onChange={(highGain) => void onUpdatePulse({ highGain })}
+              disabled={!hasAdvancedVisualizer}
             />
+
+            {!hasAdvancedVisualizer && (
+              <div className="rounded-2xl border border-[#B8A9FF]/20 bg-[#7C5CFF]/[0.07] p-3.5">
+                <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
+                  <LockKeyhole className="h-3.5 w-3.5 text-[#B8A9FF]" />
+                  Advanced audio controls are part of Atmos Peach
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-white/55">
+                  Unlock output-device selection and per-band Bass, Mid, and High EQ.
+                </p>
+                <button
+                  type="button"
+                  onClick={onRequestPeachUpgrade}
+                  className="mt-3 inline-flex cursor-pointer items-center rounded-lg bg-[#8065FF] px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-[#927CFF]"
+                >
+                  Unlock advanced EQ with Peach
+                </button>
+              </div>
+            )}
           </div>
         </GlassSurface>
       </div>

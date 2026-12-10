@@ -34,6 +34,7 @@ const SCENE_MODE_INDEX: Record<SceneId, number> = {
   still: 2,
   pulse: 3,
   focus: 4,
+  notorious: 5,
 };
 
 function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {

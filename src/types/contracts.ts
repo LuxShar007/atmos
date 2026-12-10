@@ -1,4 +1,4 @@
-export type SceneId = "drift" | "aurora" | "still" | "pulse" | "focus";
+export type SceneId = "drift" | "aurora" | "still" | "pulse" | "focus" | "notorious";
 
 export interface SceneDescriptor {
   id: SceneId;
@@ -448,6 +448,7 @@ export type MediaCommandAction = "play" | "pause" | "next" | "previous";
 
 export type AppNavTab =
   | "home"
+  | "ai"
   | "atmosphere"
   | "pulse"
   | "insights"

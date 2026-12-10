@@ -998,3 +998,34 @@ export async function reportCompanionBounds(bounds: CompanionScreenBounds): Prom
   if (!isDesktopRuntime()) return;
   await invoke("report_companion_bounds", { bounds }).catch(() => {});
 }
+
+export async function openExternalUrl(rawUrl: string): Promise<void> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return;
+  }
+
+  const approvedHost = ["a5mos.vercel.app", "a5mosstdio.vercel.app"].includes(
+    parsed.hostname.toLowerCase(),
+  );
+  if (
+    parsed.protocol !== "https:" ||
+    !approvedHost ||
+    parsed.username.length > 0 ||
+    parsed.password.length > 0
+  ) {
+    return;
+  }
+
+  const safeUrl = parsed.toString();
+  if (isTauri()) {
+    await invoke("open_external_url", { url: safeUrl });
+    return;
+  }
+
+  if (typeof window !== "undefined") {
+    window.open(safeUrl, "_blank", "noopener,noreferrer");
+  }
+}

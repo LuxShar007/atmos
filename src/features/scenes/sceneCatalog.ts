@@ -42,6 +42,16 @@ export const SCENE_CATALOG: ReadonlyArray<SceneDescriptor> = [
     defaultIntensity: 0.92,
   },
   {
+    id: "notorious",
+    name: "Notorious",
+    subtitle: "Liquid chrome distortion",
+    description:
+      "A near-black liquid-metal field with slowly morphing optical contours, iridescent silver-violet highlights and restrained crimson refraction.",
+    palette: ["#050407", "#B8A9FF", "#A34B68"],
+    supportsAudioReactivity: true,
+    defaultIntensity: 0.82,
+  },
+  {
     id: "focus",
     name: "Focus",
     subtitle: "Distraction-free studio calm",
