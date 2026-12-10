@@ -47,6 +47,16 @@ interface AppleCatalogAlbum {
   };
 }
 
+interface AppleCatalogSearchResponse {
+  results?: {
+    songs?: { data?: AppleCatalogSong[] };
+  };
+}
+
+interface AppleCatalogResourceResponse<T> {
+  data?: T[];
+}
+
 const TOKEN_CACHE_MS = 20 * 60 * 1000;
 const RESULT_CACHE_MS = 24 * 60 * 60 * 1000;
 const tokenCache: { value: string | null; expiresAt: number } = {
@@ -197,7 +207,7 @@ export async function resolveAppleOriginalMotionArtwork(
   const headers = { Authorization: `Bearer ${token}` };
   const searchUrl = `https://amp-api.music.apple.com/v1/catalog/${storefront}/search?types=songs&limit=10&term=${term}&extend=editorialVideo`;
 
-  const requestJson = async (url: string): Promise<any> => {
+  const requestJson = async <T,>(url: string): Promise<T> => {
     let response = await fetch(url, { headers, credentials: "omit", cache: "no-store" });
     if (response.status === 401 || response.status === 403) {
       token = await getAppleWebToken(true);
@@ -208,11 +218,12 @@ export async function resolveAppleOriginalMotionArtwork(
       });
     }
     if (!response.ok) throw new Error(`Apple Music catalogue lookup failed (${response.status}).`);
-    return response.json();
+    const payload: unknown = await response.json();
+    return payload as T;
   };
 
-  const search = await requestJson(searchUrl);
-  const songs = (search?.results?.songs?.data ?? []) as AppleCatalogSong[];
+  const search = await requestJson<AppleCatalogSearchResponse>(searchUrl);
+  const songs = search.results?.songs?.data ?? [];
   const ranked = songs
     .map((song) => ({ song, score: scoreMatch(track, song) }))
     .filter((item) => item.score >= 0)
@@ -221,19 +232,19 @@ export async function resolveAppleOriginalMotionArtwork(
   for (const { song } of ranked.slice(0, 3)) {
     // Search responses may omit the album relationship. Resolve the song
     // resource explicitly with include=albums before requesting its album.
-    const songDetailResponse = await requestJson(
+    const songDetailResponse = await requestJson<AppleCatalogResourceResponse<AppleCatalogSong>>(
       `https://amp-api.music.apple.com/v1/catalog/${storefront}/songs/${song.id}?include=albums&extend=editorialVideo`,
     );
-    const detailedSong = (songDetailResponse?.data?.[0] ?? song) as AppleCatalogSong;
+    const detailedSong = songDetailResponse.data?.[0] ?? song;
     const directEditorial = detailedSong.attributes?.editorialVideo;
     const albumId = detailedSong.relationships?.albums?.data?.[0]?.id ?? song.relationships?.albums?.data?.[0]?.id;
     let album: AppleCatalogAlbum | null = null;
 
     if (albumId) {
-      const albumResponse = await requestJson(
+      const albumResponse = await requestJson<AppleCatalogResourceResponse<AppleCatalogAlbum>>(
         `https://amp-api.music.apple.com/v1/catalog/${storefront}/albums/${albumId}?extend=editorialVideo`,
       );
-      album = (albumResponse?.data?.[0] ?? null) as AppleCatalogAlbum | null;
+      album = albumResponse.data?.[0] ?? null;
     }
 
     const source = album ?? {
