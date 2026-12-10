@@ -1007,9 +1007,12 @@ export async function openExternalUrl(rawUrl: string): Promise<void> {
     return;
   }
 
+  const approvedHost = ["a5mos.vercel.app", "a5mosstdio.vercel.app"].includes(
+    parsed.hostname.toLowerCase(),
+  );
   if (
     parsed.protocol !== "https:" ||
-    !parsed.hostname ||
+    !approvedHost ||
     parsed.username.length > 0 ||
     parsed.password.length > 0
   ) {
