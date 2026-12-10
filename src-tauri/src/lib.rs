@@ -523,8 +523,17 @@ pub fn is_allowed_external_https_url(raw: &str) -> bool {
     let Ok(parsed) = tauri::Url::parse(trimmed) else {
         return false;
     };
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    let host = host.to_ascii_lowercase();
+    let approved_host = matches!(
+        host.as_str(),
+        "a5mos.vercel.app" | "a5mosstdio.vercel.app"
+    );
+
     parsed.scheme() == "https"
-        && parsed.host_str().is_some_and(|h| !h.is_empty())
+        && approved_host
         && parsed.username().is_empty()
         && parsed.password().is_none()
 }
@@ -548,9 +557,9 @@ mod security_tests {
 
     #[test]
     fn validates_external_https_urls_strictly() {
-        assert!(is_allowed_external_https_url(
-            "https://github.com/LuxShar007/atmos-releases"
-        ));
+        assert!(is_allowed_external_https_url("https://a5mos.vercel.app/peach"));
+        assert!(is_allowed_external_https_url("https://a5mosstdio.vercel.app/login"));
+        assert!(!is_allowed_external_https_url("https://github.com/LuxShar007/atmos"));
         assert!(!is_allowed_external_https_url(
             "http://github.com/LuxShar007/atmos"
         ));
