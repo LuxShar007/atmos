@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowUp, Check, LoaderCircle, Mic, Monitor, Music2, Palette, Sparkles, WandSparkles, Wifi, WifiOff, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowUp, Check, LoaderCircle, Mic, Monitor, Sparkles, WandSparkles, Wifi, WifiOff } from "lucide-react";
 import { motion } from "motion/react";
 import type { AppSnapshot, MediaCommandAction, PersonalModeId, SceneId } from "@/types/contracts";
 
@@ -37,12 +37,51 @@ const ACTIONS_HELP = [
   "update_settings(patch: supported wallpaper and quality settings only)",
 ].join("\n");
 
-function parsePlan(raw: string): AIResult {
+function parsePlan(raw: string, snapshot: AppSnapshot): AIResult {
   const parsed = JSON.parse(raw) as Partial<AIResult>;
   if (typeof parsed.message !== "string" || !Array.isArray(parsed.actions)) throw new Error("The model returned an invalid action plan. Try asking again.");
-  const allowed = new Set(["set_scene", "set_scene_options", "set_wallpaper", "set_theme", "set_mode", "media", "update_settings"]);
-  const actions = parsed.actions.filter((a): a is Action => !!a && typeof a === "object" && allowed.has((a as {type?: string}).type ?? ""));
-  return { message: parsed.message.slice(0, 1800), actions: actions.slice(0, 5) };
+  const valid: Action[] = [];
+  for (const item of parsed.actions.slice(0, 5)) {
+    if (!item || typeof item !== "object" || typeof (item as {type?: unknown}).type !== "string") continue;
+    const a = item as Record<string, unknown>;
+    switch (a.type) {
+      case "set_scene":
+        if (["drift","aurora","still","pulse","focus","notorious"].includes(String(a.sceneId))) valid.push({type:"set_scene",sceneId:a.sceneId as SceneId});
+        break;
+      case "set_scene_options": {
+        const intensity = typeof a.intensity === "number" && Number.isFinite(a.intensity) ? Math.max(0,Math.min(1,a.intensity)) : undefined;
+        const speed = typeof a.speed === "number" && Number.isFinite(a.speed) ? Math.max(0.25,Math.min(2,a.speed)) : undefined;
+        if (intensity !== undefined || speed !== undefined) valid.push({type:"set_scene_options",intensity,speed});
+        break;
+      }
+      case "set_wallpaper":
+        if (typeof a.enabled === "boolean") valid.push({type:"set_wallpaper",enabled:a.enabled});
+        break;
+      case "set_theme":
+        if (typeof a.themeId === "string" && snapshot.themes.some(t=>t.theme.id===a.themeId)) valid.push({type:"set_theme",themeId:a.themeId});
+        break;
+      case "set_mode":
+        if (["listening","studying","gaming","working","personal"].includes(String(a.modeId)) && snapshot.modes.some(m=>m.id===a.modeId)) valid.push({type:"set_mode",modeId:a.modeId as PersonalModeId});
+        break;
+      case "media":
+        if (["play","pause","next","previous"].includes(String(a.action))) valid.push({type:"media",action:a.action as MediaCommandAction});
+        break;
+      case "update_settings": {
+        if (!a.patch || typeof a.patch !== "object" || Array.isArray(a.patch)) break;
+        const source = a.patch as Record<string, unknown>;
+        const patch: Extract<Action,{type:"update_settings"}>["patch"] = {};
+        if (typeof source.reducedMotion === "boolean") patch.reducedMotion=source.reducedMotion;
+        if (["auto","power-saver","balanced","high-performance"].includes(String(source.qualityProfile))) patch.qualityProfile=source.qualityProfile as "auto"|"power-saver"|"balanced"|"high-performance";
+        for (const key of ["wallpaperDepthEnabled","wallpaperAuraEnabled","wallpaperCinematicEnabled","wallpaperParticlesEnabled"] as const) if (typeof source[key] === "boolean") patch[key]=source[key] as boolean;
+        if (typeof source.wallpaperParallaxIntensity === "number" && Number.isFinite(source.wallpaperParallaxIntensity)) patch.wallpaperParallaxIntensity=Math.max(0,Math.min(1,source.wallpaperParallaxIntensity));
+        if (["off","steady","beat-orbit"].includes(String(source.screenEdgeLight))) patch.screenEdgeLight=source.screenEdgeLight as "off"|"steady"|"beat-orbit";
+        if (["none","default-cover","moving-cover","flow-cover","animated-cover","retro","oil-paint","motion-video","crumpled-paper"].includes(String(source.wallpaperCoverStyle))) patch.wallpaperCoverStyle=source.wallpaperCoverStyle as NonNullable<AppSnapshot["settings"]["wallpaperCoverStyle"]>;
+        if (Object.keys(patch).length) valid.push({type:"update_settings",patch});
+        break;
+      }
+    }
+  }
+  return { message: parsed.message.slice(0, 1800), actions: valid };
 }
 
 export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSceneOptions, onToggleWallpaper, onSelectTheme, onSelectMode, onControlMedia, onUpdateSettings }: Props) {
@@ -54,7 +93,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
-  const [listening, setListening] = useState(false);
+
 
   const sceneNames = useMemo(() => snapshot.scene.activeSceneId, [snapshot.scene.activeSceneId]);
   const checkOllama = async () => {
@@ -97,7 +136,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
       if (!res.ok) throw new Error(`Ollama returned HTTP ${res.status}. Check that the selected model is installed.`);
       const data = await res.json() as { message?: { content?: string }; error?: string };
       if (data.error) throw new Error(data.error);
-      const result = parsePlan(data.message?.content ?? "");
+      const result = parsePlan(data.message?.content ?? "", snapshot);
       setResponse(result.message); setPlan(result.actions); setPrompt(""); setStatus("ready");
     } catch (e) {
       setStatus("offline");
@@ -153,7 +192,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
       {error&&<div role="alert" className="mb-4 w-full max-w-xl rounded-xl border border-amber-400/20 bg-amber-400/[.06] p-3 text-left text-xs text-amber-100/80">{error}</div>}
       <form className="flex w-full max-w-xl items-center gap-2 rounded-full border border-white/10 bg-[#111116]/85 p-2 pl-5 shadow-[0_12px_50px_rgba(0,0,0,.35)] backdrop-blur-2xl" onSubmit={e=>{e.preventDefault();void ask();}}>
         <input value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Make my desktop feel like a midnight aurora..." aria-label="Ask Atmos AI" className="min-w-0 flex-1 bg-transparent py-2 text-sm text-white outline-none placeholder:text-white/35"/>
-        <button type="button" aria-label="Voice input not implemented" title="Voice input is coming next" onClick={()=>setListening(!listening)} className={`flex h-9 w-9 items-center justify-center rounded-full transition ${listening?"bg-violet-400/20 text-violet-200":"text-white/45 hover:bg-white/10 hover:text-white"}`}><Mic className="h-4 w-4"/></button>
+        <button type="button" aria-label="Voice input coming soon" title="Voice input is coming in a later update" disabled className="flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-full text-white/25"><Mic className="h-4 w-4"/></button>
         <button type="submit" aria-label="Send prompt" disabled={!prompt.trim()||busy} className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition disabled:cursor-not-allowed disabled:opacity-30">{busy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<ArrowUp className="h-4 w-4"/>}</button>
       </form>
       <p className="mt-3 text-[10px] text-white/30">Your prompts go to the Ollama service running on this PC. Actions are shown for approval before Atmos changes.</p>
