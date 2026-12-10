@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, KeyRound, Layers, Palette, Sparkles, X } from "lucide-react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { PEACH_EXPLORE_URL } from "@/lib/entitlements";
-import { activatePeachLicense } from "@/services/tauriBridge";
+import { activatePeachLicense, openExternalUrl } from "@/services/tauriBridge";
 
 interface PeachUpgradeModalProps {
   open: boolean;
@@ -175,15 +175,14 @@ export function PeachUpgradeModal({
           <span className="text-[11px] text-[#9A9AA6]">
             Instant email delivery · Up to 5 Windows devices
           </span>
-          <a
-            href={PEACH_EXPLORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#8E6BFF] to-[#A56BFF] px-4 py-2 text-[12px] font-semibold text-white shadow-[0_8px_24px_rgba(124,92,255,0.38)] transition-opacity hover:opacity-95"
+          <button
+            type="button"
+            onClick={() => void openExternalUrl(PEACH_EXPLORE_URL)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#8E6BFF] to-[#A56BFF] px-4 py-2 text-[12px] font-semibold text-white shadow-[0_8px_24px_rgba(124,92,255,0.38)] transition-opacity hover:opacity-95"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Get Atmos Peach
-          </a>
+          </button>
         </div>
       </div>
     </div>
