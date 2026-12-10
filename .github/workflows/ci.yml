@@ -2,7 +2,7 @@ name: Atmos Windows CI
 
 on:
   push:
-    branches: [main, master, feat/atmos-dreamscapes]
+    branches: [main, master, feat/atmos-dreamscapes, feat/atmos-ai-engine]
   pull_request:
     branches: [main, master, feat/atmos-visual-engine-2]
   workflow_dispatch:
