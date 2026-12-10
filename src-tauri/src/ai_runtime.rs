@@ -153,43 +153,51 @@ pub async fn ai_runtime_status(runtime: State<'_, AiRuntime>) -> Result<AiRuntim
     })
 }
 
-#[tauri::command]
-pub async fn ai_runtime_install(runtime: State<'_, AiRuntime>) -> Result<(), String> {
-    if runtime.is_installed() {
-        runtime.start_process()?;
-        return Ok(());
-    }
-
-    let client = reqwest::Client::builder()
+fn install_runtime_archive(root: &Path) -> Result<(), String> {
+    let client = reqwest::blocking::Client::builder()
         .user_agent("Atmos-Desktop-AI-Runtime")
         .timeout(Duration::from_secs(900))
         .build().map_err(|e| e.to_string())?;
-    let release: GithubRelease = client.get(RELEASE_API).send().await
+    let release: GithubRelease = client.get(RELEASE_API).send()
         .map_err(|e| format!("Could not reach the official Ollama release service: {e}"))?
         .error_for_status().map_err(|e| e.to_string())?
-        .json().await.map_err(|e| format!("Invalid release metadata: {e}"))?;
+        .json().map_err(|e| format!("Invalid release metadata: {e}"))?;
     let asset = release.assets.into_iter().find(|a| a.name == ASSET_NAME)
         .ok_or_else(|| "The official Ollama Windows runtime archive was not found in the latest release.".to_string())?;
     let digest = asset.digest.ok_or_else(|| "The release did not publish a SHA-256 digest; installation was stopped for safety.".to_string())?;
     let expected = digest.strip_prefix("sha256:").ok_or_else(|| "The release digest uses an unsupported format.".to_string())?;
 
-    let bytes = client.get(&asset.browser_download_url).send().await
+    fs::create_dir_all(root).map_err(|e| format!("Cannot create AI runtime folder: {e}"))?;
+    let archive_path = root.join("ollama-runtime-download.zip");
+    let mut response = client.get(&asset.browser_download_url).send()
         .map_err(|e| format!("Runtime download failed: {e}"))?
-        .error_for_status().map_err(|e| e.to_string())?
-        .bytes().await.map_err(|e| format!("Runtime download was interrupted: {e}"))?;
-    let actual = format!("{:x}", ring::digest::digest(&ring::digest::SHA256, &bytes));
-    if !actual.eq_ignore_ascii_case(expected) {
-        return Err("The downloaded runtime failed SHA-256 verification. No files were installed.".into());
+        .error_for_status().map_err(|e| e.to_string())?;
+    let mut output = File::create(&archive_path).map_err(|e| e.to_string())?;
+    let mut context = ring::digest::Context::new(&ring::digest::SHA256);
+    let mut buffer = [0u8; 128 * 1024];
+    loop {
+        let count = response.read(&mut buffer).map_err(|e| format!("Runtime download was interrupted: {e}"))?;
+        if count == 0 { break; }
+        output.write_all(&buffer[..count]).map_err(|e| e.to_string())?;
+        context.update(&buffer[..count]);
     }
+    output.flush().map_err(|e| e.to_string())?;
+    let actual = format!("{:x}", context.finish());
+    if !actual.eq_ignore_ascii_case(expected) {
+        let _ = fs::remove_file(&archive_path);
+        return Err("The downloaded runtime failed SHA-256 verification. No runtime files were installed.".into());
+    }
+    drop(output);
 
-    let runtime_dir = runtime.root.join("runtime");
+    let runtime_dir = root.join("runtime");
     fs::create_dir_all(&runtime_dir).map_err(|e| format!("Cannot create runtime directory: {e}"))?;
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
+    let archive_file = File::open(&archive_path).map_err(|e| e.to_string())?;
+    let mut archive = zip::ZipArchive::new(archive_file)
         .map_err(|e| format!("The runtime archive is invalid: {e}"))?;
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-        let Some(relative) = entry.enclosed_name().map(|path| path.to_path_buf()) else { continue };
-        if relative.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+        let Some(relative) = entry.enclosed_name() else { continue };
+        if relative.components().any(|component| !matches!(component, std::path::Component::Normal(_))) {
             continue;
         }
         let destination = runtime_dir.join(relative);
@@ -199,17 +207,26 @@ pub async fn ai_runtime_install(runtime: State<'_, AiRuntime>) -> Result<(), Str
             if let Some(parent) = destination.parent() {
                 fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
-            let mut output = File::create(&destination).map_err(|e| e.to_string())?;
-            std::io::copy(&mut entry, &mut output).map_err(|e| e.to_string())?;
-            output.flush().map_err(|e| e.to_string())?;
+            let mut file = File::create(&destination).map_err(|e| e.to_string())?;
+            std::io::copy(&mut entry, &mut file).map_err(|e| e.to_string())?;
+            file.flush().map_err(|e| e.to_string())?;
         }
     }
-
-    if !runtime.is_installed() {
+    let _ = fs::remove_file(&archive_path);
+    if !runtime_dir.join("ollama.exe").is_file() {
         return Err("The archive was extracted, but ollama.exe was not found. The runtime package may have changed.".into());
     }
-    runtime.start_process()?;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn ai_runtime_install(runtime: State<'_, AiRuntime>) -> Result<(), String> {
+    if !runtime.is_installed() {
+        let root = runtime.root.clone();
+        tauri::async_runtime::spawn_blocking(move || install_runtime_archive(&root))
+            .await.map_err(|e| format!("Runtime installer task failed: {e}"))??;
+    }
+    runtime.start_process()
 }
 
 #[tauri::command]
