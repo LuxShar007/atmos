@@ -24,6 +24,7 @@ const ALLOWED_SCENES: ReadonlySet<SceneId> = new Set([
   "still",
   "pulse",
   "focus",
+  "notorious",
 ]);
 
 const COLOR_KEYS: ReadonlyArray<keyof AtmosThemeColors> = [
@@ -233,7 +234,7 @@ export function validateAtmosThemeObject(input: unknown): ThemeValidationResult 
     typeof input.defaultSceneId !== "string" ||
     !ALLOWED_SCENES.has(input.defaultSceneId as SceneId)
   ) {
-    errors.push("defaultSceneId must be one of drift, aurora, still, pulse, focus.");
+    errors.push("defaultSceneId must be one of drift, aurora, still, pulse, focus, notorious.");
   } else {
     defaultSceneId = input.defaultSceneId as SceneId;
   }
