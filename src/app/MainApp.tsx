@@ -533,7 +533,19 @@ export function MainApp() {
                 onSelectScene={(id) => void setScene(id)}
               />
             )}
-            {activeTab === "ai" && <AtmosAIPage reducedMotion={reducedMotion} />}
+            {activeTab === "ai" && (
+              <AtmosAIPage
+                reducedMotion={reducedMotion}
+                snapshot={snapshot}
+                onSelectScene={(id) => void setScene(id)}
+                onUpdateSceneOptions={updateSceneOptions}
+                onToggleWallpaper={toggleWallpaper}
+                onSelectTheme={chooseTheme}
+                onSelectMode={selectMode}
+                onControlMedia={controlMedia}
+                onUpdateSettings={updateSettings}
+              />
+            )}
             {activeTab === "settings" && (
               <SettingsPage
                 snapshot={snapshot}
