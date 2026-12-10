@@ -584,15 +584,7 @@ fn perform_uninstall(app: Option<&AppHandle>, remove_user_data: bool) -> Result<
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| n.eq_ignore_ascii_case("Uninstall.exe"))
             {
-                let cmd = format!(
-                    "ping 127.0.0.1 -n 3 > NUL & del /F /Q \"{}\" & rmdir \"{}\"",
-                    self_exe.display(),
-                    install_dir.display()
-                );
-                let _ = std::process::Command::new("cmd")
-                    .args(["/C", &cmd])
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .spawn();
+                schedule_self_cleanup(&self_exe, &install_dir);
             }
         }
     }
@@ -614,6 +606,72 @@ pub fn run_uninstall() -> Result<(), String> {
 #[tauri::command]
 async fn run_uninstall_ui(app: AppHandle, remove_user_data: bool) -> Result<(), String> {
     perform_uninstall(Some(&app), remove_user_data)
+}
+
+
+#[cfg(windows)]
+fn schedule_self_cleanup(self_exe: &Path, install_dir: &Path) {
+    use std::io::Write;
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const SCRIPT: &str = r#"
+param([string]$ExecutablePath, [string]$InstallDirectory)
+Start-Sleep -Milliseconds 900
+for ($attempt = 0; $attempt -lt 20; $attempt++) {
+    try {
+        if (Test-Path -LiteralPath $ExecutablePath) {
+            Remove-Item -LiteralPath $ExecutablePath -Force -ErrorAction Stop
+        }
+        if (-not (Test-Path -LiteralPath $ExecutablePath)) {
+            try {
+                Remove-Item -LiteralPath $InstallDirectory -Force -ErrorAction Stop
+            } catch {}
+            break
+        }
+    } catch {}
+    Start-Sleep -Milliseconds 500
+}
+Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+"#;
+
+    let script_path = std::env::temp_dir().join(format!(
+        "atmos-uninstall-cleanup-{}.ps1",
+        std::process::id()
+    ));
+    let Ok(mut script_file) = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&script_path)
+    else {
+        return;
+    };
+
+    if script_file.write_all(SCRIPT.as_bytes()).is_err() {
+        let _ = std::fs::remove_file(&script_path);
+        return;
+    }
+    drop(script_file);
+
+    let result = std::process::Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+        ])
+        .arg(&script_path)
+        .arg(self_exe)
+        .arg(install_dir)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
+
+    if result.is_err() {
+        let _ = std::fs::remove_file(&script_path);
+    }
 }
 
 pub fn run_with_mode(uninstall: bool) {
