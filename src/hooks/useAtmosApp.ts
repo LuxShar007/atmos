@@ -67,6 +67,7 @@ export function useAtmosApp(): UseAtmosAppResult {
   const resolveAppleMotionForMedia = useCallback((media: MediaState) => {
     const session = media.activeSession;
     if (!isAppleOriginalMotionArtworkEnabled() || !session || session.playbackStatus !== "playing") {
+      motionArtworkRequestRef.current += 1;
       motionArtworkTrackRef.current = null;
       setSnapshot((prev) => prev ? { ...prev, media: { ...prev.media, motionArtworkUrl: null } } : prev);
       return;
