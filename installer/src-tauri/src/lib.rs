@@ -635,8 +635,12 @@ for ($attempt = 0; $attempt -lt 20; $attempt++) {
 Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
 "#;
 
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
     let script_path = std::env::temp_dir().join(format!(
-        "atmos-uninstall-cleanup-{}.ps1",
+        "atmos-uninstall-cleanup-{}-{nonce}.ps1",
         std::process::id()
     ));
     let Ok(mut script_file) = std::fs::OpenOptions::new()
