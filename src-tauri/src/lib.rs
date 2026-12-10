@@ -361,7 +361,8 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let still_item = MenuItem::with_id(app, "scene_still", "Still", true, None::<&str>)?;
     let pulse_scene_item = MenuItem::with_id(app, "scene_pulse", "Pulse", true, None::<&str>)?;
     let focus_item = MenuItem::with_id(app, "scene_focus", "Focus", true, None::<&str>)?;
-    let notorious_item = MenuItem::with_id(app, "scene_notorious", "Notorious", true, None::<&str>)?;
+    let notorious_item =
+        MenuItem::with_id(app, "scene_notorious", "Notorious", true, None::<&str>)?;
 
     let scene_submenu = Submenu::with_items(
         app,
