@@ -327,6 +327,10 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn ai_runtime_install(runtime: State<'_, AiRuntime>) -> Result<(), String> {
+    if !cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+        return Err("The managed Atmos AI runtime currently supports Windows x64 only.".into());
+    }
+
     if !runtime.is_installed() {
         let root = runtime.root.clone();
         tauri::async_runtime::spawn_blocking(move || install_runtime_archive(&root))
