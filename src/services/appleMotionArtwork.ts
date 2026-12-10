@@ -194,11 +194,7 @@ export async function resolveAppleOriginalMotionArtwork(
 
   const term = encodeURIComponent([title, artist, track.album ?? ""].filter(Boolean).join(" "));
   let token = await getAppleWebToken();
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Origin: "https://music.apple.com",
-    "Music-User-Token": "",
-  };
+  const headers = { Authorization: `Bearer ${token}` };
   const searchUrl = `https://amp-api.music.apple.com/v1/catalog/${storefront}/search?types=songs&limit=10&term=${term}&extend=editorialVideo`;
 
   const requestJson = async (url: string): Promise<any> => {
