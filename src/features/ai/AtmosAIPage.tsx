@@ -117,10 +117,11 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
 
   const initializeAI = async () => {
     if (busy) return;
-    setBusy(true); setError(null); setSetupProgress(0);
+    setBusy(true); setError(null); setSetupProgress(8);
     try {
       setStatus("installing"); setSetupLabel("Installing the verified local AI runtime");
       await invoke("ai_runtime_install");
+      setSetupProgress(25);
       setStatus("downloading"); setSetupLabel(`Downloading ${model}`);
       const response = await fetch(`${OLLAMA_URL}/api/pull`, {
         method: "POST",
@@ -142,14 +143,14 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
           if (!line.trim()) continue;
           const item = JSON.parse(line) as {status?:string;completed?:number;total?:number;error?:string};
           if (item.error) throw new Error(item.error);
-          if (item.total && item.completed !== undefined) setSetupProgress(Math.min(100, Math.round(item.completed / item.total * 100)));
+          if (item.total && item.completed !== undefined) setSetupProgress(25 + Math.round(item.completed / item.total * 75));
           if (item.status) setSetupLabel(item.status);
         }
       }
       if (buffer.trim()) {
         const finalItem = JSON.parse(buffer) as {status?:string;completed?:number;total?:number;error?:string};
         if (finalItem.error) throw new Error(finalItem.error);
-        if (finalItem.total && finalItem.completed !== undefined) setSetupProgress(Math.min(100, Math.round(finalItem.completed / finalItem.total * 100)));
+        if (finalItem.total && finalItem.completed !== undefined) setSetupProgress(25 + Math.round(finalItem.completed / finalItem.total * 75));
       }
       const runtime = await invoke<{modelInstalled:boolean}>("ai_runtime_status");
       setModelInstalled(runtime.modelInstalled);
