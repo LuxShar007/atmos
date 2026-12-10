@@ -527,10 +527,7 @@ pub fn is_allowed_external_https_url(raw: &str) -> bool {
         return false;
     };
     let host = host.to_ascii_lowercase();
-    let approved_host = matches!(
-        host.as_str(),
-        "a5mos.vercel.app" | "a5mosstdio.vercel.app"
-    );
+    let approved_host = matches!(host.as_str(), "a5mos.vercel.app" | "a5mosstdio.vercel.app");
 
     parsed.scheme() == "https"
         && approved_host
@@ -557,9 +554,15 @@ mod security_tests {
 
     #[test]
     fn validates_external_https_urls_strictly() {
-        assert!(is_allowed_external_https_url("https://a5mos.vercel.app/peach"));
-        assert!(is_allowed_external_https_url("https://a5mosstdio.vercel.app/login"));
-        assert!(!is_allowed_external_https_url("https://github.com/LuxShar007/atmos"));
+        assert!(is_allowed_external_https_url(
+            "https://a5mos.vercel.app/peach"
+        ));
+        assert!(is_allowed_external_https_url(
+            "https://a5mosstdio.vercel.app/login"
+        ));
+        assert!(!is_allowed_external_https_url(
+            "https://github.com/LuxShar007/atmos"
+        ));
         assert!(!is_allowed_external_https_url(
             "http://github.com/LuxShar007/atmos"
         ));

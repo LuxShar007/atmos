@@ -19,7 +19,9 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 pub fn open_external_url(url: String) -> Result<(), String> {
     let trimmed = url.trim();
     if !crate::is_allowed_external_https_url(trimmed) {
-        return Err("Only valid HTTPS external URLs without embedded credentials are permitted.".into());
+        return Err(
+            "Only valid HTTPS external URLs without embedded credentials are permitted.".into(),
+        );
     }
 
     #[cfg(windows)]
@@ -36,7 +38,6 @@ pub fn open_external_url(url: String) -> Result<(), String> {
         Err("External URL opening is only supported on Windows.".into())
     }
 }
-
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
