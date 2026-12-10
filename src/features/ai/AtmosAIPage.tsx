@@ -113,6 +113,27 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
     }
   };
 
+  useEffect(() => {
+    let active = true;
+    setStatus("checking");
+    fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(3500) })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Ollama unavailable");
+        const data = await res.json() as { models?: Array<{ name: string }> };
+        if (!active) return;
+        setStatus("ready");
+        if (!(data.models ?? []).some((item) => item.name === model || item.name.startsWith(model + ":"))) {
+          setError(`Ollama is running, but ${model} is not installed. Run: ollama pull ${model}`);
+        } else setError(null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setStatus("offline");
+        setError("Ollama is not reachable at 127.0.0.1:11434. Start Ollama, then check the connection again.");
+      });
+    return () => { active = false; };
+  }, [model]);
+
   const ask = async () => {
     const question = prompt.trim();
     if (!question || busy) return;
