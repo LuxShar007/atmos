@@ -112,7 +112,10 @@ pub fn run() {
                 .unwrap_or((false, false));
 
             app.manage(state);
-            let ai_root = app.path().app_local_data_dir().unwrap_or_else(|_| data_dir.join("ai-runtime"));
+            let ai_root = app
+                .path()
+                .app_local_data_dir()
+                .unwrap_or_else(|_| data_dir.join("ai-runtime"));
             app.manage(ai_runtime::AiRuntime::new(ai_root));
             setup_tray(app.handle())?;
 
