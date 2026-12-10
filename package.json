@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:pre-push": "node scripts/verify-pre-push.mjs",
+    "setup:hooks": "node scripts/install-git-hooks.mjs",
     "tauri": "tauri"
   },
   "dependencies": {
