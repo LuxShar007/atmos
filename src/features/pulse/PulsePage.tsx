@@ -336,8 +336,8 @@ export function PulsePage({
               step={0.05}
               valueLabel={`${(pulse.config.bassGain ?? 1.0).toFixed(2)}x`}
               onChange={(bassGain) => void onUpdatePulse({ bassGain })}
-            disabled={!hasAdvancedVisualizer}
-              />
+              disabled={!hasAdvancedVisualizer}
+            />
 
             <SliderControl
               label="Mid Gain"
@@ -347,8 +347,8 @@ export function PulsePage({
               step={0.05}
               valueLabel={`${(pulse.config.midGain ?? 1.0).toFixed(2)}x`}
               onChange={(midGain) => void onUpdatePulse({ midGain })}
-            disabled={!hasAdvancedVisualizer}
-              />
+              disabled={!hasAdvancedVisualizer}
+            />
 
             <SliderControl
               label="High Gain"
@@ -358,8 +358,8 @@ export function PulsePage({
               step={0.05}
               valueLabel={`${(pulse.config.highGain ?? 1.0).toFixed(2)}x`}
               onChange={(highGain) => void onUpdatePulse({ highGain })}
-            disabled={!hasAdvancedVisualizer}
-              />
+              disabled={!hasAdvancedVisualizer}
+            />
 
             {!hasAdvancedVisualizer && (
               <div className="rounded-2xl border border-[#B8A9FF]/20 bg-[#7C5CFF]/[0.07] p-3.5">
