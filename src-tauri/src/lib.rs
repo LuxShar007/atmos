@@ -302,6 +302,7 @@ pub fn run() {
             commands::set_system_volume,
             commands::set_wallpaper_interactive_rects,
             commands::report_companion_bounds,
+            commands::open_external_url,
         ]);
 
     let app = builder
