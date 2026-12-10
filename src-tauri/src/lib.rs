@@ -321,6 +321,8 @@ pub fn run() {
             let state = app_handle.state::<AppState>();
             state.request_exit();
             let _ = state.audio_engine.set_enabled(false);
+            let ai_runtime = app_handle.state::<ai_runtime::AiRuntime>();
+            let _ = ai_runtime.stop_process();
         }
     });
 }
