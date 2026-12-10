@@ -304,6 +304,7 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
         }
     }
 
+    drop(archive);
     let _ = fs::remove_file(&archive_path);
     if !staging_dir.join("ollama.exe").is_file() {
         let _ = fs::remove_dir_all(&staging_dir);
