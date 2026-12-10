@@ -12,7 +12,7 @@ use std::{
     sync::Mutex,
     time::Duration,
 };
-use tauri::{AppHandle, Manager, State};
+use tauri::State;
 
 const RELEASE_API: &str = "https://api.github.com/repos/ollama/ollama/releases/latest";
 const ASSET_NAME: &str = "ollama-windows-amd64.zip";
@@ -154,7 +154,7 @@ pub async fn ai_runtime_status(runtime: State<'_, AiRuntime>) -> Result<AiRuntim
 }
 
 #[tauri::command]
-pub async fn ai_runtime_install(app: AppHandle, runtime: State<'_, AiRuntime>) -> Result<(), String> {
+pub async fn ai_runtime_install(runtime: State<'_, AiRuntime>) -> Result<(), String> {
     if runtime.is_installed() {
         runtime.start_process()?;
         return Ok(());
@@ -188,7 +188,7 @@ pub async fn ai_runtime_install(app: AppHandle, runtime: State<'_, AiRuntime>) -
         .map_err(|e| format!("The runtime archive is invalid: {e}"))?;
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).map_err(|e| e.to_string())?;
-        let Some(relative) = entry.enclosed_name().map(Path::to_path_buf) else { continue };
+        let Some(relative) = entry.enclosed_name().map(|path| path.to_path_buf()) else { continue };
         if relative.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
             continue;
         }
@@ -209,7 +209,6 @@ pub async fn ai_runtime_install(app: AppHandle, runtime: State<'_, AiRuntime>) -
         return Err("The archive was extracted, but ollama.exe was not found. The runtime package may have changed.".into());
     }
     runtime.start_process()?;
-    let _ = app.emit("atmos://ai-runtime-ready", ());
     Ok(())
 }
 
