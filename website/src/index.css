@@ -1006,3 +1006,78 @@ body:has(.launch-screen){overflow-x:hidden}
   .launch-instrument.is-moving .launch-ring-outer{animation:none!important}
   .launch-motion-toggle{transition:none!important}
 }
+
+
+/* Motion performance pass — keep the visual language, remove expensive work. */
+body:before,
+body:after {
+  inset: -8%;
+  backface-visibility: hidden;
+}
+body:before { animation-duration: 56s; }
+body:after { animation-duration: 68s; }
+
+.nav-glass-glint {
+  animation-duration: 14s !important;
+}
+.site-nav-shell .nav-glass-glint {
+  animation-duration: 14s !important;
+}
+
+/* Route transitions are handled by Motion; avoid a CSS filter/blur animation
+   competing with transforms and forcing large repaints during navigation. */
+.site-page {
+  animation: none !important;
+  transform: translateZ(0);
+}
+.site-page .atmos-stage {
+  transition: border-color .28s ease, box-shadow .28s ease !important;
+}
+.home-float-card {
+  will-change: auto !important;
+  backface-visibility: hidden;
+}
+.peach-orbit,
+.peach-orb-core {
+  backface-visibility: hidden;
+}
+.peach-orbit { animation-duration: 36s; }
+.peach-orbit-two { animation-duration: 44s; }
+.peach-orbit-three { animation-duration: 52s; }
+
+/* Defer rendering work for long editorial sections until they approach view. */
+.home-manifesto,
+.home-experiences,
+.home-peach,
+.home-final-cta,
+.editorial-intro,
+.editorial-showcase,
+.studio-statement {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 760px;
+}
+
+@media (max-width: 700px) {
+  body:before { animation-duration: 80s; }
+  body:after { animation-duration: 92s; }
+  .site-nav-shell {
+    -webkit-backdrop-filter: blur(10px) saturate(135%) !important;
+    backdrop-filter: blur(10px) saturate(135%) !important;
+  }
+  .home-float-card {
+    box-shadow: 0 12px 36px -24px rgba(0,0,0,.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:before,
+  body:after,
+  .nav-glass-glint,
+  .peach-orbit,
+  .peach-orb-core {
+    animation: none !important;
+  }
+  .site-page {
+    transform: none !important;
+  }
+}
