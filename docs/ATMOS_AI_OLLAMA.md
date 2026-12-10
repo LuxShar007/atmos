@@ -1,21 +1,25 @@
-# Atmos AI — local Ollama setup
+# Atmos AI — managed local runtime
 
-Atmos AI uses the Ollama service running on the same Windows PC. Prompts are sent to `http://127.0.0.1:11434`; no hosted AI key is required.
+Atmos AI manages its own local Ollama runtime on Windows. Users do not need to install the Ollama desktop application or run PowerShell commands.
 
-## Install and prepare
+## First launch
 
-1. Install Ollama for Windows from https://ollama.com/download/windows.
-2. Open PowerShell and run:
+1. Open Atmos → Atmos AI.
+2. Select **Initialize Atmos AI**.
+3. Atmos downloads the official standalone Windows runtime from the Ollama GitHub release, verifies the published SHA-256 asset digest, and extracts it into the Atmos application-local data directory.
+4. Atmos starts the runtime bound to `127.0.0.1:11434).
+5. Atmos downloads the default `qwen2.5:3b` model and shows download progress.
+6. Once the model is verified as installed, chat is enabled.
 
-```powershell
-ollama pull qwen2.5:3b
-ollama list
-```
+The runtime archive and model weights are downloaded separately from the Atmos installer. This keeps the application installer smaller and lets Atmos update its runtime independently. Model data is stored under Atmos application-local data in a dedicated `models` folder.
 
-3. Keep the Ollama app/service running while using Atmos.
-4. Open Atmos → Atmos AI. The status indicator checks the local service and the selected model.
+## Runtime lifecycle
 
-The default model is `qwen2.5:3b`. You can enter another installed Ollama model tag in the Model field.
+- Atmos starts the managed runtime when the user initializes AI.
+- The server is bound to loopback only; it is not exposed to the LAN.
+- Atmos stops the child process when the application exits.
+- Model downloads can be resumed by Ollama after an interrupted pull.
+- No administrator rights or shell execution are required.
 
 ## What Atmos AI can control
 
@@ -23,11 +27,11 @@ The assistant can propose changes to the existing Atmos experience: switch among
 
 The model does not receive arbitrary shell, filesystem, registry, or process-execution access. Actions are restricted to the app's explicit command allowlist.
 
-## Privacy and local service
+## Privacy and requirements
 
-The chat request is sent to the local Ollama HTTP API. Ollama binds to localhost by default. Do not expose port 11434 to your LAN or the public internet for this integration.
+Chat requests and inference are sent to the local Ollama HTTP API on the same PC. Model files remain on the user's device. An internet connection is required for the initial runtime and model download; after setup, inference works locally.
 
-If the app reports a connection/CORS error, confirm Ollama is running and that its allowed origins include the Tauri app origin. Ollama documents `OLLAMA_ORIGINS` for adding allowed origins; its defaults include `tauri://*`.
+The initial managed-runtime implementation targets Windows x64. The official Ollama release must publish a SHA-256 digest for the standalone archive; otherwise Atmos stops installation rather than downloading an unverifiable runtime.
 
 ## Current scope
 
