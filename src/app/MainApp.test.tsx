@@ -30,6 +30,8 @@ describe("MainApp vertical slice", () => {
       { timeout: 3500 },
     );
     expect(screen.getByText(/Requires Windows desktop app/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Unlock advanced EQ with Peach/i }));
+    expect(screen.getByRole("dialog", { name: "Upgrade to Atmos Peach" })).toBeInTheDocument();
 
     // Navigate to Lyrics and verify all motion presets render cleanly
     fireEvent.click(nav.getByRole("button", { name: "Lyrics" }));
