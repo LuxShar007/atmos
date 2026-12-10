@@ -5,7 +5,7 @@ description = "Atmos desktop experience engine by A5mos Studio."
 authors = ["A5mos Studio"]
 license = "MPL-2.0"
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.89.0"
 
 [lib]
 name = "atmos_desktop_lib"
