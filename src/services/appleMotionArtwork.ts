@@ -157,8 +157,11 @@ function extractMotionAsset(
   if (!editorial) return null;
 
   const urls = [...new Set(collectVideoUrls(editorial))];
-  const mp4Url = urls.find((url) => /\.mp4(?:\?|$)/i.test(url)) ?? null;
+  const directMp4Url = urls.find((url) => /\.mp4(?:\?|$)/i.test(url)) ?? null;
   const hlsUrl = urls.find((url) => /\.m3u8(?:\?|$)/i.test(url)) ?? null;
+  // Apple's motion CDN exposes progressive MP4 siblings for its HLS manifests.
+  // Keep the HLS URL too, but prefer the MP4 sibling for Chromium/Tauri playback.
+  const mp4Url = directMp4Url ?? hlsUrl?.replace(/\.m3u8(?=$|\?)/i, "-.mp4") ?? null;
   const previewUrl = album.attributes?.artwork?.url?.replace("{w}", "1200").replace("{h}", "1200") ?? null;
 
   if (!mp4Url && !hlsUrl) return null;
@@ -220,8 +223,14 @@ export async function resolveAppleOriginalMotionArtwork(
     .sort((a, b) => b.score - a.score);
 
   for (const { song } of ranked.slice(0, 3)) {
-    const directEditorial = song.attributes?.editorialVideo;
-    const albumId = song.relationships?.albums?.data?.[0]?.id;
+    // Search responses may omit the album relationship. Resolve the song
+    // resource explicitly with include=albums before requesting its album.
+    const songDetailResponse = await requestJson(
+      `https://amp-api.music.apple.com/v1/catalog/${storefront}/songs/${song.id}?include=albums&extend=editorialVideo`,
+    );
+    const detailedSong = (songDetailResponse?.data?.[0] ?? song) as AppleCatalogSong;
+    const directEditorial = detailedSong.attributes?.editorialVideo;
+    const albumId = detailedSong.relationships?.albums?.data?.[0]?.id ?? song.relationships?.albums?.data?.[0]?.id;
     let album: AppleCatalogAlbum | null = null;
 
     if (albumId) {
@@ -235,7 +244,7 @@ export async function resolveAppleOriginalMotionArtwork(
       id: albumId ?? song.id,
       attributes: { name: song.attributes?.albumName, artistName: song.attributes?.artistName, editorialVideo: directEditorial },
     };
-    const asset = extractMotionAsset(source, song);
+    const asset = extractMotionAsset(source, detailedSong);
     if (asset) {
       resultCache.set(cacheKey, { value: asset, expiresAt: Date.now() + RESULT_CACHE_MS });
       return asset;
