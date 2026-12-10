@@ -161,6 +161,7 @@ export function useAtmosApp(): UseAtmosAppResult {
         if (!mounted) return;
         updaterService.setDistributionChannel(initial.runtime.distributionChannel ?? "direct");
         setSnapshot(initial);
+        resolveAppleMotionForMedia(initial.media);
         setLoading(false);
 
         unlisten = await bridge.subscribeAtmosEvents({
