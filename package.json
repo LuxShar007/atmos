@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "verify:pre-push": "node scripts/verify-pre-push.mjs",
     "tauri": "tauri"
   },
   "dependencies": {
