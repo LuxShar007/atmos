@@ -6,7 +6,7 @@
 use serde::Serialize;
 use std::{
     fs::{self, File},
-    io::{Cursor, Read, Write},
+    io::{Read, Write},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::Mutex,
@@ -108,7 +108,7 @@ impl AiRuntime {
         Err("The local AI server did not become ready. Check the runtime files and try again.".into())
     }
 
-    fn stop_process(&self) -> Result<(), String> {
+    pub fn stop_process(&self) -> Result<(), String> {
         let mut guard = self.child.lock().map_err(|_| "AI runtime process lock is unavailable".to_string())?;
         if let Some(mut child) = guard.take() {
             let _ = child.kill();
@@ -189,8 +189,11 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
     }
     drop(output);
 
-    let runtime_dir = root.join("runtime");
-    fs::create_dir_all(&runtime_dir).map_err(|e| format!("Cannot create runtime directory: {e}"))?;
+    let staging_dir = root.join("runtime-staging");
+    if staging_dir.exists() {
+        fs::remove_dir_all(&staging_dir).map_err(|e| format!("Cannot clear runtime staging folder: {e}"))?;
+    }
+    fs::create_dir_all(&staging_dir).map_err(|e| format!("Cannot create runtime staging folder: {e}"))?;
     let archive_file = File::open(&archive_path).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(archive_file)
         .map_err(|e| format!("The runtime archive is invalid: {e}"))?;
@@ -200,7 +203,7 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
         if relative.components().any(|component| !matches!(component, std::path::Component::Normal(_))) {
             continue;
         }
-        let destination = runtime_dir.join(relative);
+        let destination = staging_dir.join(relative);
         if entry.is_dir() {
             fs::create_dir_all(&destination).map_err(|e| e.to_string())?;
         } else {
@@ -213,9 +216,15 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
         }
     }
     let _ = fs::remove_file(&archive_path);
-    if !runtime_dir.join("ollama.exe").is_file() {
+    if !staging_dir.join("ollama.exe").is_file() {
+        let _ = fs::remove_dir_all(&staging_dir);
         return Err("The archive was extracted, but ollama.exe was not found. The runtime package may have changed.".into());
     }
+    let runtime_dir = root.join("runtime");
+    if runtime_dir.exists() {
+        fs::remove_dir_all(&runtime_dir).map_err(|e| format!("Cannot replace the previous runtime: {e}"))?;
+    }
+    fs::rename(&staging_dir, &runtime_dir).map_err(|e| format!("Cannot activate the downloaded runtime: {e}"))?;
     Ok(())
 }
 
