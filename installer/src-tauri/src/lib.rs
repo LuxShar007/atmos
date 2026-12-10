@@ -608,7 +608,6 @@ async fn run_uninstall_ui(app: AppHandle, remove_user_data: bool) -> Result<(), 
     perform_uninstall(Some(&app), remove_user_data)
 }
 
-
 #[cfg(windows)]
 fn schedule_self_cleanup(self_exe: &Path, install_dir: &Path) {
     use std::io::Write;

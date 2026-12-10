@@ -30,7 +30,7 @@ pub fn open_external_url(url: String) -> Result<(), String> {
             .args(["url.dll,FileProtocolHandler", trimmed])
             .spawn()
             .map_err(|e| format!("Failed to open browser: {e}"))?;
-        return Ok(());
+        Ok(())
     }
 
     #[cfg(not(windows))]
