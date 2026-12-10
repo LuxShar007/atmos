@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { ArrowUp, Check, LoaderCircle, Mic, Monitor, Sparkles, WandSparkles, Wifi, WifiOff } from "lucide-react";
 import { motion } from "motion/react";
 import type { AppSnapshot, MediaCommandAction, PersonalModeId, SceneId } from "@/types/contracts";
@@ -87,7 +88,10 @@ function parsePlan(raw: string, snapshot: AppSnapshot): AIResult {
 export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSceneOptions, onToggleWallpaper, onSelectTheme, onSelectMode, onControlMedia, onUpdateSettings }: Props) {
   const [prompt, setPrompt] = useState("");
   const [model, setModel] = useState(DEFAULT_MODEL);
-  const [status, setStatus] = useState<"checking" | "offline" | "ready" | "thinking">("checking");
+  const [status, setStatus] = useState<"checking" | "offline" | "ready" | "thinking" | "installing" | "downloading">("checking");
+  const [modelInstalled, setModelInstalled] = useState(false);
+  const [setupProgress, setSetupProgress] = useState(0);
+  const [setupLabel, setSetupLabel] = useState("Preparing local AI");
   const [response, setResponse] = useState("I can shape your Atmos scenes, wallpaper, visual settings, themes and music controls. Tell me the mood or the change you want.");
   const [plan, setPlan] = useState<Action[]>([]);
   const [busy, setBusy] = useState(false);
@@ -99,46 +103,68 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
   const checkOllama = async () => {
     setStatus("checking"); setError(null);
     try {
-      const res = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(3500) });
-      if (!res.ok) throw new Error("Ollama did not respond.");
-      const data = await res.json() as { models?: Array<{ name: string }> };
-      const models = data.models ?? [];
-      setStatus("ready");
-      if (!models.some((item) => item.name === model || item.name.startsWith(model + ":"))) {
-        setError(`Ollama is running, but ${model} is not installed. Run: ollama pull ${model}`);
-      }
-    } catch {
+      const runtime = await invoke<{installed:boolean;running:boolean;modelInstalled:boolean;modelTag:string}>("ai_runtime_status");
+      setModelInstalled(runtime.modelInstalled);
+      setStatus(runtime.running ? "ready" : "offline");
+      if (!runtime.running) setError(runtime.installed ? "Atmos AI is installed but not running. Initialize it to start the local engine." : "Atmos AI needs a one-time setup. Atmos will download and manage its local runtime.");
+      else if (!runtime.modelInstalled) setError(`The local engine is ready, but ${runtime.modelTag} still needs to be downloaded.`);
+      else setError(null);
+    } catch (e) {
       setStatus("offline");
-      setError("Ollama is not reachable at 127.0.0.1:11434. Start Ollama, then check the connection again.");
+      setError(e instanceof Error ? e.message : "Atmos could not inspect its local AI runtime.");
     }
   };
 
-  useEffect(() => {
-    let active = true;
-    setStatus("checking");
-    fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(3500) })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Ollama unavailable");
-        const data = await res.json() as { models?: Array<{ name: string }> };
-        if (!active) return;
-        setStatus("ready");
-        if (!(data.models ?? []).some((item) => item.name === model || item.name.startsWith(model + ":"))) {
-          setError(`Ollama is running, but ${model} is not installed. Run: ollama pull ${model}`);
-        } else setError(null);
-      })
-      .catch(() => {
-        if (!active) return;
-        setStatus("offline");
-        setError("Ollama is not reachable at 127.0.0.1:11434. Start Ollama, then check the connection again.");
+  const initializeAI = async () => {
+    if (busy) return;
+    setBusy(true); setError(null); setSetupProgress(0);
+    try {
+      setStatus("installing"); setSetupLabel("Installing the verified local AI runtime");
+      await invoke("ai_runtime_install");
+      setStatus("downloading"); setSetupLabel(`Downloading ${model}`);
+      const response = await fetch(`${OLLAMA_URL}/api/pull`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, stream: true }),
+        signal: AbortSignal.timeout(30 * 60 * 1000)
       });
-    return () => { active = false; };
-  }, [model]);
+      if (!response.ok || !response.body) throw new Error(`Model download failed (HTTP ${response.status}).`);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, {stream:true});
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const item = JSON.parse(line) as {status?:string;completed?:number;total?:number;error?:string};
+          if (item.error) throw new Error(item.error);
+          if (item.total && item.completed !== undefined) setSetupProgress(Math.min(100, Math.round(item.completed / item.total * 100)));
+          if (item.status) setSetupLabel(item.status);
+        }
+      }
+      const runtime = await invoke<{modelInstalled:boolean}>("ai_runtime_status");
+      setModelInstalled(runtime.modelInstalled);
+      if (!runtime.modelInstalled) throw new Error("The model download finished, but Atmos could not verify the installed model.");
+      setSetupProgress(100); setStatus("ready"); setError(null);
+    } catch (e) {
+      setStatus("offline");
+      setError(e instanceof Error ? e.message : "Atmos AI setup could not be completed.");
+    } finally { setBusy(false); }
+  };
+
+  useEffect(() => { void checkOllama(); }, []);
+
 
   const ask = async () => {
     const question = prompt.trim();
     if (!question || busy) return;
     setBusy(true); setStatus("thinking"); setError(null); setPlan([]); setApplied(false);
     try {
+      if (!modelInstalled) throw new Error("Initialize Atmos AI and download its model before chatting.");
       const res = await fetch(`${OLLAMA_URL}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -206,8 +232,9 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
         <div className="atmos-ai-orb__core absolute inset-[8%] rounded-full"/><div className="atmos-ai-orb__ring absolute inset-0 rounded-full"/><div className="atmos-ai-orb__halo absolute -inset-[4%] rounded-full"/>
       </motion.div>
       <div className="mb-5 space-y-2"><div className="flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[.28em] text-violet-200/75"><Sparkles className="h-3.5 w-3.5"/>Atmos Intelligence <span className={`ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] tracking-normal ${status==="ready"?"border-emerald-400/20 text-emerald-300":"border-white/10 text-white/45"}`}>{status==="ready"?<Wifi className="h-3 w-3"/>:<WifiOff className="h-3 w-3"/>}{status==="ready"?"LOCAL MODEL":"LOCAL AI"}</span></div><h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Shape your atmosphere.</h1><p className="text-sm text-white/45">A local creative assistant for your desktop experience.</p></div>
-      <div className="mb-4 flex w-full max-w-xl items-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 py-2 text-left text-xs text-white/55"><Monitor className="h-4 w-4 shrink-0 text-violet-300"/><span className="min-w-0 flex-1 truncate">Now: {sceneNames} · Wallpaper {snapshot.settings.desktopWallpaperEnabled?"on":"off"}</span><button type="button" onClick={checkOllama} className="shrink-0 text-violet-200 hover:text-white">Check Ollama</button></div>
-      <div className="mb-4 flex w-full max-w-xl items-center gap-2"><label className="text-xs text-white/45" htmlFor="atmos-ai-model">Model</label><input id="atmos-ai-model" value={model} onChange={e=>setModel(e.target.value.trim())} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-xs text-white outline-none focus:border-violet-400/50"/><span className="text-[10px] text-white/30">Ollama · local</span></div>
+      <div className="mb-4 flex w-full max-w-xl items-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 py-2 text-left text-xs text-white/55"><Monitor className="h-4 w-4 shrink-0 text-violet-300"/><span className="min-w-0 flex-1 truncate">Now: {sceneNames} · Wallpaper {snapshot.settings.desktopWallpaperEnabled?"on":"off"}</span><button type="button" onClick={()=>void checkOllama()} className="shrink-0 text-violet-200 hover:text-white">Refresh status</button></div>
+      <div className="mb-4 flex w-full max-w-xl items-center gap-2"><label className="text-xs text-white/45" htmlFor="atmos-ai-model">Model</label><input id="atmos-ai-model" value={model} onChange={e=>setModel(e.target.value.trim())} disabled={status==="downloading"||status==="installing"} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-xs text-white outline-none focus:border-violet-400/50"/><span className="text-[10px] text-white/30">Managed locally</span></div>
+      {(!modelInstalled || status==="installing" || status==="downloading") && <div className="mb-5 w-full max-w-xl rounded-2xl border border-violet-300/20 bg-violet-400/[.06] p-4 text-left"><div className="mb-2 flex items-center justify-between text-xs text-white/75"><span>{setupLabel}</span><span>{setupProgress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-300 transition-all" style={{width:`${setupProgress}%`}}/></div><button type="button" disabled={busy} onClick={()=>void initializeAI()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-violet-100 disabled:opacity-40">{busy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>}{status==="installing"?"Installing runtime…":status==="downloading"?"Downloading model…":modelInstalled?"Repair / start local AI":"Initialize Atmos AI"}</button><p className="mt-2 text-[10px] text-white/40">One-time download. Model files are stored locally and can take several gigabytes.</p></div>}
       <div className="mb-5 w-full max-w-xl rounded-2xl border border-white/10 bg-white/[.045] p-4 text-left text-sm leading-relaxed text-white/75 backdrop-blur-xl whitespace-pre-wrap">{response}</div>
       {plan.length>0 && <div className="mb-5 w-full max-w-xl rounded-2xl border border-violet-300/20 bg-violet-400/[.06] p-4 text-left"><div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-violet-200"><WandSparkles className="h-4 w-4"/>Proposed Atmos changes</div><ul className="space-y-2">{plan.map((action,i)=><li key={i} className="flex items-center gap-2 text-sm text-white/75"><Check className="h-4 w-4 text-violet-300"/>{actionLabel(action)}</li>)}</ul><button type="button" disabled={busy||applied} onClick={()=>void applyPlan()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-violet-100 disabled:opacity-40">{busy?<LoaderCircle className="h-4 w-4 animate-spin"/>:applied?<Check className="h-4 w-4"/>:<WandSparkles className="h-4 w-4"/>}{applied?"Changes applied": "Apply changes to Atmos"}</button></div>}
       {error&&<div role="alert" className="mb-4 w-full max-w-xl rounded-xl border border-amber-400/20 bg-amber-400/[.06] p-3 text-left text-xs text-amber-100/80">{error}</div>}
@@ -216,7 +243,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
         <button type="button" aria-label="Voice input coming soon" title="Voice input is coming in a later update" disabled className="flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-full text-white/25"><Mic className="h-4 w-4"/></button>
         <button type="submit" aria-label="Send prompt" disabled={!prompt.trim()||busy} className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition disabled:cursor-not-allowed disabled:opacity-30">{busy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<ArrowUp className="h-4 w-4"/>}</button>
       </form>
-      <p className="mt-3 text-[10px] text-white/30">Your prompts go to the Ollama service running on this PC. Actions are shown for approval before Atmos changes.</p>
+      <p className="mt-3 text-[10px] text-white/30">Your prompts stay on this PC and are processed by the Atmos-managed local model. Actions require your approval.</p>
     </div>
   </section>;
 }
