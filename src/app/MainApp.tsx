@@ -20,6 +20,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
 import { AtmosMark } from "@/components/AtmosMark";
 import { UpdateModal } from "@/components/UpdateModal";
+import { PeachUpgradeModal } from "@/components/PeachUpgradeModal";
 import { VolumeHud } from "@/components/VolumeHud";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { HomePage } from "@/features/home/HomePage";
@@ -86,6 +87,7 @@ const NAV_ITEMS: ReadonlyArray<{
 export function MainApp() {
   const [activeTab, setActiveTab] = useState<AppNavTab>("home");
   const [commandOpen, setCommandOpen] = useState(false);
+  const [peachUpgradeOpen, setPeachUpgradeOpen] = useState(false);
   const windowSuspended = useWindowSuspended();
 
   useEffect(() => {
@@ -162,6 +164,11 @@ export function MainApp() {
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atmos-bg)] text-[var(--atmos-text-primary)]">
       <AtmosIntroOverlay reducedMotion={reducedMotion} />
       <UpdateModal />
+      <PeachUpgradeModal
+        open={peachUpgradeOpen}
+        feature="Advanced Audio Visualizer"
+        onClose={() => setPeachUpgradeOpen(false)}
+      />
       <VolumeHud
         enabled={(snapshot.settings.volumeHudEnabled ?? true) && !snapshot.settings.desktopWallpaperEnabled}
         reducedMotion={reducedMotion}
@@ -466,6 +473,7 @@ export function MainApp() {
                 onTogglePulse={togglePulse}
                 onUpdatePulse={updatePulse}
                 onRefreshDevices={refreshDevices}
+                onRequestPeachUpgrade={() => setPeachUpgradeOpen(true)}
               />
             )}
             {activeTab === "lyrics" && (
