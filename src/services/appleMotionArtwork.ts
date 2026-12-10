@@ -104,8 +104,8 @@ async function getAppleWebToken(forceRefresh = false): Promise<string> {
   const html = await fetchText("https://music.apple.com/");
   const scriptUrls = Array.from(
     html.matchAll(/<script[^>]+src=["']([^"']+\.js(?:\?[^"']*)?)["']/gi),
-    (match) => new URL(match[1], "https://music.apple.com").toString(),
-  );
+    (match) => match[1] ? new URL(match[1], "https://music.apple.com").toString() : null,
+  ).filter((url): url is string => url !== null);
 
   // The token is embedded in Apple's public web-player JavaScript. Limit the
   // number of bundles inspected to keep this opt-in lookup lightweight.
