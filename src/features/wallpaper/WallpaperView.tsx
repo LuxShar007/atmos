@@ -273,7 +273,7 @@ export function WallpaperView() {
               aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
               nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
             />
-          ) : {settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
+          ) : settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
             <MotionVideoBackground
               media={snapshot.media}
               customVideoUrl={settings.aliveCustomVideoUrl}
