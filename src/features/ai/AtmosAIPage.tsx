@@ -73,7 +73,7 @@ function parsePlan(raw: string, snapshot: AppSnapshot): AIResult {
         const patch: Extract<Action,{type:"update_settings"}>["patch"] = {};
         if (typeof source.reducedMotion === "boolean") patch.reducedMotion=source.reducedMotion;
         if (["auto","power-saver","balanced","high-performance"].includes(String(source.qualityProfile))) patch.qualityProfile=source.qualityProfile as "auto"|"power-saver"|"balanced"|"high-performance";
-        for (const key of ["wallpaperDepthEnabled","wallpaperAuraEnabled","wallpaperCinematicEnabled","wallpaperParticlesEnabled"] as const) if (typeof source[key] === "boolean") patch[key]=source[key] as boolean;
+        for (const key of ["wallpaperDepthEnabled","wallpaperAuraEnabled","wallpaperCinematicEnabled","wallpaperParticlesEnabled"] as const) if (typeof source[key] === "boolean") patch[key]=source[key];
         if (typeof source.wallpaperParallaxIntensity === "number" && Number.isFinite(source.wallpaperParallaxIntensity)) patch.wallpaperParallaxIntensity=Math.max(0,Math.min(1,source.wallpaperParallaxIntensity));
         if (["off","steady","beat-orbit"].includes(String(source.screenEdgeLight))) patch.screenEdgeLight=source.screenEdgeLight as "off"|"steady"|"beat-orbit";
         if (["none","default-cover","moving-cover","flow-cover","animated-cover","retro","oil-paint","motion-video","crumpled-paper"].includes(String(source.wallpaperCoverStyle))) patch.wallpaperCoverStyle=source.wallpaperCoverStyle as NonNullable<AppSnapshot["settings"]["wallpaperCoverStyle"]>;
@@ -162,7 +162,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
     } finally { setBusy(false); }
   };
 
-  useEffect(() => { void checkOllama(); }, [checkOllama]);
+  useEffect(() => { void Promise.resolve().then(checkOllama); }, [checkOllama]);
 
 
   const ask = async () => {
