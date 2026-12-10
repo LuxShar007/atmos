@@ -168,7 +168,30 @@ export function useAtmosApp(): UseAtmosAppResult {
           onSnapshot: (next) => {
             if (!mounted) return;
             updaterService.setDistributionChannel(next.runtime.distributionChannel ?? "direct");
-            setSnapshot(next);
+            setSnapshot((prev) => {
+              if (!prev) return next;
+              const previousSession = prev.media.activeSession;
+              const nextSession = next.media.activeSession;
+              const previousTrackKey = previousSession
+                ? `${previousSession.appId}::${previousSession.title}::${previousSession.artist}::${previousSession.album}`
+                : null;
+              const nextTrackKey = nextSession
+                ? `${nextSession.appId}::${nextSession.title}::${nextSession.artist}::${nextSession.album}`
+                : null;
+              const sameTrack = previousTrackKey === nextTrackKey;
+              return {
+                ...next,
+                media: {
+                  ...next.media,
+                  artworkDataUrl:
+                    next.media.artworkDataUrl ?? (sameTrack ? prev.media.artworkDataUrl : null),
+                  // Apple motion art is resolved by the frontend and is not part
+                  // of native snapshots. Preserve it across unrelated snapshots.
+                  motionArtworkUrl:
+                    next.media.motionArtworkUrl ?? (sameTrack ? prev.media.motionArtworkUrl : null),
+                },
+              };
+            });
           },
           onMedia: (media) => {
             if (!mounted) return;
@@ -183,13 +206,17 @@ export function useAtmosApp(): UseAtmosAppResult {
               const nextTrackKey = nextSession
                 ? `${nextSession.appId}::${nextSession.title}::${nextSession.artist}::${nextSession.album}`
                 : null;
-              const trackChanged = previousTrackKey !== nextTrackKey;
+              const sameTrack = previousTrackKey === nextTrackKey;
               return {
                 ...prev,
                 media: {
                   ...media,
                   artworkDataUrl:
-                    media.artworkDataUrl ?? (trackChanged ? null : prev.media.artworkDataUrl),
+                    media.artworkDataUrl ?? (sameTrack ? prev.media.artworkDataUrl : null),
+                  // Do not erase the asynchronous Apple catalogue result when
+                  // Windows publishes another media-session update.
+                  motionArtworkUrl:
+                    media.motionArtworkUrl ?? (sameTrack ? prev.media.motionArtworkUrl : null),
                 },
               };
             });
