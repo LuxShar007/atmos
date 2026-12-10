@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowUp, Check, LoaderCircle, Mic, Monitor, Sparkles, WandSparkles, Wifi, WifiOff } from "lucide-react";
 import { motion } from "motion/react";
@@ -87,7 +87,7 @@ function parsePlan(raw: string, snapshot: AppSnapshot): AIResult {
 
 export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSceneOptions, onToggleWallpaper, onSelectTheme, onSelectMode, onControlMedia, onUpdateSettings }: Props) {
   const [prompt, setPrompt] = useState("");
-  const [model, setModel] = useState(DEFAULT_MODEL);
+  const [model] = useState(DEFAULT_MODEL);
   const [status, setStatus] = useState<"checking" | "offline" | "ready" | "thinking" | "installing" | "downloading">("checking");
   const [modelInstalled, setModelInstalled] = useState(false);
   const [setupProgress, setSetupProgress] = useState(0);
@@ -100,7 +100,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
 
 
   const sceneNames = useMemo(() => snapshot.scene.activeSceneId, [snapshot.scene.activeSceneId]);
-  const checkOllama = async () => {
+  const checkOllama = useCallback(async () => {
     setStatus("checking"); setError(null);
     try {
       const runtime = await invoke<{installed:boolean;running:boolean;modelInstalled:boolean;modelTag:string}>("ai_runtime_status");
@@ -113,7 +113,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
       setStatus("offline");
       setError(e instanceof Error ? e.message : "Atmos could not inspect its local AI runtime.");
     }
-  };
+  }, []);
 
   const initializeAI = async () => {
     if (busy) return;
@@ -156,7 +156,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
     } finally { setBusy(false); }
   };
 
-  useEffect(() => { void checkOllama(); }, []);
+  useEffect(() => { void checkOllama(); }, [checkOllama]);
 
 
   const ask = async () => {
