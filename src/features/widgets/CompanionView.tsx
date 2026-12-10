@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { emit } from "@tauri-apps/api/event";
 import {
   AppWindow,
   Disc3,
@@ -242,8 +243,9 @@ export function CompanionView() {
 
   const handleOrbDoubleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
-    if (clickThrough) return;
-    void controlMedia(isPlaying ? "pause" : "play");
+    e.stopPropagation();
+    if (clickThrough || didDragRef.current) return;
+    void emit("atmos://open-ai").then(() => showMainWindow()).catch(() => showMainWindow());
   };
 
   const handleCoverPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -312,7 +314,7 @@ export function CompanionView() {
       <motion.button
         type="button"
         aria-label="Toggle Atmos orb controls"
-        title="Hover to preview · Click for controls · Double-click to Play/Pause · Drag to move"
+        title="Hover to preview · Click for controls · Double-click for Atmos AI · Drag to move"
         onMouseEnter={() => setOrbHovered(true)}
         onMouseDown={handleOrbMouseDown}
         onMouseUp={handleOrbMouseUp}
