@@ -88,7 +88,11 @@ impl AiRuntime {
             .map_err(|_| "AI runtime process lock is unavailable".to_string())?;
 
         if let Some(child) = guard.as_mut() {
-            if child.try_wait().map_err(|error| error.to_string())?.is_none() {
+            if child
+                .try_wait()
+                .map_err(|error| error.to_string())?
+                .is_none()
+            {
                 return Ok(());
             }
             *guard = None;
@@ -121,7 +125,10 @@ impl AiRuntime {
             std::thread::sleep(Duration::from_millis(150));
         }
 
-        Err("The local AI server did not become ready. Check the runtime files and try again.".into())
+        Err(
+            "The local AI server did not become ready. Check the runtime files and try again."
+                .into(),
+        )
     }
 
     pub fn stop_process(&self) -> Result<(), String> {
@@ -169,15 +176,13 @@ pub async fn ai_runtime_status(runtime: State<'_, AiRuntime>) -> Result<AiRuntim
         if !response.status().is_success() {
             false
         } else {
-            let data: serde_json::Value = response
-                .json()
-                .await
-                .map_err(|error| error.to_string())?;
-            data["models"]
-                .as_array()
-                .is_some_and(|models| models.iter().any(|model| {
-                    model["name"].as_str() == Some(MODEL_TAG)
-                }))
+            let data: serde_json::Value =
+                response.json().await.map_err(|error| error.to_string())?;
+            data["models"].as_array().is_some_and(|models| {
+                models
+                    .iter()
+                    .any(|model| model["name"].as_str() == Some(MODEL_TAG))
+            })
         }
     } else {
         false
@@ -221,9 +226,9 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
         "The release did not publish a SHA-256 digest; installation was stopped for safety."
             .to_string()
     })?;
-    let expected = digest.strip_prefix("sha256:").ok_or_else(|| {
-        "The release digest uses an unsupported format.".to_string()
-    })?;
+    let expected = digest
+        .strip_prefix("sha256:")
+        .ok_or_else(|| "The release digest uses an unsupported format.".to_string())?;
 
     fs::create_dir_all(root)
         .map_err(|error| format!("Cannot create AI runtime folder: {error}"))?;
