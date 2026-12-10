@@ -162,6 +162,38 @@ vec3 renderPulse(vec2 uv, vec2 aspectUv) {
   return col;
 }
 
+vec3 renderNotorious(vec2 uv, vec2 aspectUv) {
+  float t = u_time * (0.12 + u_idleFactor * 0.08);
+  float energy = 1.0 + u_audioBass * 0.16 + u_audioRms * 0.10;
+  vec2 p = aspectUv * vec2(1.12, 1.0) + u_parallax * 0.045;
+  float warpA = fbm(p * 2.1 + vec2(t * 0.34, -t * 0.22), 4);
+  float warpB = fbm(p * 3.4 + vec2(-t * 0.18, t * 0.27) + warpA * 0.65, 4);
+  vec2 warped = p + vec2(warpA - 0.48, warpB - 0.5) * (0.34 + u_audioMid * 0.035);
+
+  float contourField = fbm(warped * 3.1 + vec2(t * 0.10, -t * 0.08), 4);
+  float contour = abs(fract(contourField * 8.0 + warpA * 0.8) - 0.5);
+  float thinLine = 1.0 - smoothstep(0.018, 0.075, contour);
+  float broadFlow = 1.0 - smoothstep(0.02, 0.22, abs(contourField - 0.48));
+  float glint = pow(max(0.0, 1.0 - abs(contour - 0.035) * 22.0), 5.0);
+  float edge = smoothstep(1.15, 0.28, length(aspectUv));
+
+  vec3 chrome = mix(vec3(0.16, 0.15, 0.19), vec3(0.82, 0.79, 0.88), clamp(0.24 + thinLine * 0.72 + glint * 0.5, 0.0, 1.0));
+  chrome = mix(chrome, vec3(0.50, 0.34, 0.48), clamp(warpA * 0.34, 0.0, 0.34));
+  vec3 violet = vec3(0.43, 0.32, 0.78);
+  vec3 crimson = vec3(0.24, 0.045, 0.085);
+
+  float centerLens = exp(-dot(aspectUv * vec2(0.78, 1.05), aspectUv * vec2(0.78, 1.05)) * 1.15);
+  float lensRim = exp(-abs(length(aspectUv * vec2(0.78, 1.05)) - (0.54 + (warpA - 0.5) * 0.12)) * 24.0);
+  vec3 col = vec3(0.006, 0.005, 0.009);
+  col += chrome * thinLine * (0.11 + broadFlow * 0.22) * u_intensity * energy;
+  col += mix(violet, vec3(0.82, 0.78, 0.96), glint) * glint * 0.22 * u_intensity;
+  col += crimson * broadFlow * (0.10 + u_audioBass * 0.07) * u_intensity;
+  col += mix(u_secondary, vec3(0.82, 0.79, 0.90), 0.55) * lensRim * 0.20 * u_intensity;
+  col += vec3(0.20, 0.13, 0.28) * centerLens * 0.025;
+  col *= mix(0.58, 1.0, edge);
+  return col;
+}
+
 vec3 renderFocus(vec2 uv, vec2 aspectUv) {
   vec2 keyPos = vec2(0.46, 0.34) + u_parallax * 0.04;
   float keyLight = exp(-dot(aspectUv - keyPos, aspectUv - keyPos) * 1.45);
@@ -181,7 +213,8 @@ vec3 evaluateScene(int mode, vec2 uv, vec2 aspectUv) {
   if (mode == 1) return renderAurora(uv, aspectUv);
   if (mode == 2) return renderStill(uv, aspectUv);
   if (mode == 3) return renderPulse(uv, aspectUv);
-  return renderFocus(uv, aspectUv);
+  if (mode == 4) return renderFocus(uv, aspectUv);
+  return renderNotorious(uv, aspectUv);
 }
 
 void main() {
