@@ -87,8 +87,8 @@ name = "atmos-desktop"
 version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
- "ring",
  "reqwest",
+ "ring",
  "rusqlite",
  "rustfft",
  "serde",
@@ -100,8 +100,8 @@ dependencies = [
  "tauri-plugin-updater",
  "thiserror 2.0.21",
  "wasapi",
- "zip",
  "windows 0.62.2",
+ "zip",
 ]
 
 [[package]]
