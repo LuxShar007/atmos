@@ -74,7 +74,7 @@ describe("LicenseSection", () => {
     });
 
     fireEvent.change(input, { target: { value: "PEACH-VALID-0001" } });
-    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Activate Peach" }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "You’re all set." })).toBeInTheDocument();
@@ -94,10 +94,10 @@ describe("LicenseSection", () => {
     render(<LicenseSection license={PEACH_LICENSE} />);
     expect(screen.getByRole("heading", { name: "You’re all set." })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate this device" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Free forever.")).toBeInTheDocument();
+      expect(screen.getByText(/Atmos Free remains available forever/i)).toBeInTheDocument();
     });
 
     deactivateSpy.mockRestore();
