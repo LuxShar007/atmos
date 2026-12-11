@@ -315,7 +315,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
               <button
                 type="button"
                 onClick={() => setSelectedTier(t.tier)}
-                className={`mt-6 w-full rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
+                className={`relative z-10 mt-6 w-full rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
                   isSelected
                     ? "bg-[#7C5CFF] text-white"
                     : "border border-white/15 bg-white/5 text-white hover:bg-white/10"
