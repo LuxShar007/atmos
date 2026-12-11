@@ -43,7 +43,7 @@ export function PeachActivationCelebration({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: reducedMotion ? 0 : 0.34 }}
-          className="fixed inset-0 z-[150] flex items-center justify-center overflow-hidden bg-[#09060B]/95 px-5 py-8 backdrop-blur-2xl"
+          className="fixed inset-0 z-[150] flex items-center justify-center overflow-hidden bg-[#09060B]/96 px-5 py-8"
           role="dialog"
           aria-modal="true"
           aria-label="Atmos Peach activated"
@@ -77,8 +77,8 @@ export function PeachActivationCelebration({
           </button>
 
           <motion.div
-            initial={reducedMotion ? false : { opacity: 0, y: 22, scale: 0.96, filter: "blur(10px)" }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+            initial={reducedMotion ? false : { opacity: 0, y: 18, scale: 0.975 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: reducedMotion ? 0 : 0.68, delay: reducedMotion ? 0 : 0.12, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-[1] flex w-full max-w-[540px] flex-col items-center text-center"
           >
