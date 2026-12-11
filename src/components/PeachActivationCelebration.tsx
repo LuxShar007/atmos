@@ -53,15 +53,15 @@ export function PeachActivationCelebration({
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                "radial-gradient(ellipse at 50% 48%, rgba(244,137,195,.20), transparent 36%), radial-gradient(ellipse at 18% 10%, rgba(179,121,255,.15), transparent 40%), radial-gradient(ellipse at 90% 90%, rgba(242,161,205,.11), transparent 38%)",
+                "radial-gradient(ellipse at 50% 48%, rgba(245,151,185,.24), transparent 36%), radial-gradient(ellipse at 18% 10%, rgba(244,177,198,.12), transparent 40%), radial-gradient(ellipse at 90% 90%, rgba(235,129,166,.14), transparent 38%)",
             }}
           />
           {!reducedMotion && PARTICLES.map((particle, index) => (
             <motion.span
               key={index}
               aria-hidden="true"
-              className="pointer-events-none absolute rounded-full bg-[#F4A5CF]"
-              style={{ left: particle.x, top: particle.y, width: particle.size, height: particle.size, boxShadow: "0 0 18px rgba(244,165,207,.8)" }}
+              className="pointer-events-none absolute rounded-full bg-[#F3A0C2]"
+              style={{ left: particle.x, top: particle.y, width: particle.size, height: particle.size, boxShadow: "0 0 18px rgba(243,160,194,.82)" }}
               initial={{ opacity: 0, scale: 0.3, y: 14 }}
               animate={{ opacity: [0, 0.85, 0.35], scale: [0.5, 1.15, 0.8], y: [-8, -28, -54] }}
               transition={{ delay: particle.delay, duration: 3.8, repeat: Infinity, repeatType: "mirror", ease: "easeInOut" }}
@@ -94,7 +94,7 @@ export function PeachActivationCelebration({
                   />
                   <motion.span
                     aria-hidden="true"
-                    className="absolute inset-2 rounded-full border border-[#D6A1FF]/35"
+                    className="absolute inset-2 rounded-full border border-[#F7C3D5]/35"
                     animate={{ rotate: 360 }}
                     transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
                   />
@@ -104,7 +104,7 @@ export function PeachActivationCelebration({
                 initial={reducedMotion ? false : { scale: 0.45, rotate: -18 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ type: "spring", stiffness: 190, damping: 16, delay: reducedMotion ? 0 : 0.18 }}
-                className="relative flex h-[76px] w-[76px] items-center justify-center rounded-[27px] border border-[#FFD0E8]/40 bg-gradient-to-br from-[#FFD0E8] via-[#F29AC9] to-[#B884F5] text-[#281321] shadow-[0_0_55px_rgba(242,145,198,.35),inset_0_1px_0_rgba(255,255,255,.75)]"
+                className="relative flex h-[76px] w-[76px] items-center justify-center rounded-[27px] border border-[#FFD0E8]/40 bg-gradient-to-br from-[#FFE0EA] via-[#F3A6C2] to-[#D8789F] text-[#351522] shadow-[0_0_58px_rgba(243,144,181,.38),inset_0_1px_0_rgba(255,255,255,.78)]"
               >
                 <Check className="h-9 w-9 stroke-[2.4]" />
               </motion.div>
@@ -133,7 +133,7 @@ export function PeachActivationCelebration({
             <button
               type="button"
               onClick={onComplete}
-              className="mt-9 inline-flex h-11 items-center justify-center rounded-xl bg-gradient-to-r from-[#F2A1CD] to-[#C18BFF] px-7 text-[11px] font-bold text-[#25121F] shadow-[0_8px_28px_rgba(230,117,181,.24)] transition hover:brightness-110"
+              className="mt-9 inline-flex h-11 items-center justify-center rounded-xl bg-gradient-to-r from-[#F6BDD1] via-[#ED9CB9] to-[#DD7D9F] px-7 text-[11px] font-bold text-[#351522] shadow-[0_8px_30px_rgba(229,119,158,.28)] transition hover:brightness-110"
             >
               Enter Atmos Peach
             </button>
