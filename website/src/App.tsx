@@ -137,7 +137,7 @@ export function App() {
     if (window.location.pathname !== target) {
       window.history.pushState({}, "", target);
     }
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    resetWindowScroll();
   };
 
   useEffect(() => {
