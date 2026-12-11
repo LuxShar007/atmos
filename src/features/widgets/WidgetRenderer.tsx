@@ -70,7 +70,7 @@ export const WidgetRenderer = memo(function WidgetRenderer({
   visualOverride,
 }: WidgetRendererProps) {
   const accentBorder = widget.useThemeAccent
-    ? "border-[rgba(157,123,255,0.45)]"
+    ? "border-[rgba(var(--atmos-accent-rgb),0.45)]"
     : "border-white/[0.18]";
   const tintAlpha = Math.max(0.14, Math.min(0.42, widget.opacity * 0.4));
   const customAccent = visualOverride?.accentColor ?? null;
