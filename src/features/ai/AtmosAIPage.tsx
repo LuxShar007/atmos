@@ -213,6 +213,7 @@ export function AtmosAIPage({
   const streamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const voiceTimerRef = useRef<number | null>(null);
+  const discardRecordingRef = useRef(false);
   const messagesRef = useRef<HTMLDivElement | null>(null);
 
 
@@ -416,6 +417,7 @@ export function AtmosAIPage({
       });
       streamRef.current = stream;
       audioChunksRef.current = [];
+      discardRecordingRef.current = false;
       const mimeType = ["audio/webm;codecs=opus", "audio/webm"].find((type) => MediaRecorder.isTypeSupported(type));
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       recorderRef.current = recorder;
@@ -435,8 +437,10 @@ export function AtmosAIPage({
         streamRef.current = null;
         recorderRef.current = null;
         setRecording(false);
-        if (audio.size > 0) void transcribeVoice(audio);
-        else setVoiceNotice("No audio was captured. Try again.");
+        const discard = discardRecordingRef.current;
+        discardRecordingRef.current = false;
+        if (!discard && audio.size > 0) void transcribeVoice(audio);
+        else if (!discard) setVoiceNotice("No audio was captured. Try again.");
       };
       recorder.start(250);
       setRecording(true);
@@ -469,9 +473,26 @@ export function AtmosAIPage({
     window.speechSynthesis.speak(utterance);
   };
 
+  useEffect(() => {
+    if (active) return;
+    if (voiceTimerRef.current !== null) {
+      window.clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    if (recorderRef.current?.state === "recording") {
+      discardRecordingRef.current = true;
+      recorderRef.current.stop();
+    }
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, [active]);
+
   useEffect(() => () => {
     if (voiceTimerRef.current !== null) window.clearTimeout(voiceTimerRef.current);
-    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    if (recorderRef.current?.state === "recording") {
+      discardRecordingRef.current = true;
+      recorderRef.current.stop();
+    }
     streamRef.current?.getTracks().forEach((track) => track.stop());
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
