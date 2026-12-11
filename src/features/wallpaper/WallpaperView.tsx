@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Disc3 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -183,6 +183,14 @@ export function WallpaperView() {
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
   const activeScenePalette = getSceneDescriptor(scene.activeSceneId).palette;
+  const liveWallpaperPalette =
+    scene.albumArtTint && scene.extractedPalette?.length
+      ? scene.extractedPalette
+      : activeScenePalette;
+  const wallpaperMotionStyle = {
+    "--atmos-wallpaper-primary": liveWallpaperPalette[1] ?? activeScenePalette[1],
+    "--atmos-wallpaper-secondary": liveWallpaperPalette[2] ?? activeScenePalette[2],
+  } as CSSProperties;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
   const effectiveShowcase =
     settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
@@ -240,15 +248,24 @@ export function WallpaperView() {
               suspended={suspended}
             />
           ) : (
-            <img
-              src={settings.desktopWallpaperImageUrl}
-              alt="Atmos 4K Desktop Wallpaper"
-              decoding="async"
-              fetchPriority="high"
-              onLoad={() => setFailedDesktopWallpaperUrl(null)}
-              onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
-            />
+            <>
+              <div className="pointer-events-none absolute inset-[-2.5%] overflow-hidden">
+                <img
+                  src={settings.desktopWallpaperImageUrl}
+                  alt="Atmos 4K Desktop Wallpaper"
+                  decoding="async"
+                  fetchPriority="high"
+                  onLoad={() => setFailedDesktopWallpaperUrl(null)}
+                  onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${!settings.reducedMotion && !suspended ? "atmos-4k-wallpaper-motion" : ""}`}
+                />
+              </div>
+              <div
+                aria-hidden="true"
+                className={`atmos-4k-wallpaper-colorwash pointer-events-none absolute inset-0 ${!settings.reducedMotion && !suspended ? "atmos-4k-wallpaper-colorwash--live" : ""}`}
+                style={wallpaperMotionStyle}
+              />
+            </>
           )}
           {desktopWallpaperLoadError && (
             <div
