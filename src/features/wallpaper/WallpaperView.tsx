@@ -59,6 +59,12 @@ export function WallpaperView() {
   const [orbBounds, setOrbBounds] = useState<CompanionScreenBounds | null>(null);
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
   const prevTrackRef = useRef<string>("");
+  const desktopWallpaperUrl = snapshot?.settings.desktopWallpaperImageUrl ?? "";
+  const [desktopWallpaperLoadError, setDesktopWallpaperLoadError] = useState(false);
+
+  useEffect(() => {
+    setDesktopWallpaperLoadError(false);
+  }, [desktopWallpaperUrl]);
 
   const isDesktopMode = snapshot?.settings.desktopExperienceMode === "desktop";
 
@@ -213,11 +219,31 @@ export function WallpaperView() {
       <MotionBlurFilters intensity={settings.motionBlurIntensity} />
       {/* 4K Desktop Wallpaper Layer (Outside of Wall Mode / Custom 4K Gallery) */}
       {isDesktopMode && settings.desktopWallpaperImageUrl && (
-        <img
-          src={settings.desktopWallpaperImageUrl}
-          alt="Atmos 4K Desktop Wallpaper"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
-        />
+        <>
+          {desktopWallpaperLoadError && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_15%,rgba(110,90,170,.18),transparent_48%),linear-gradient(145deg,#11121a,#08090d_68%)]"
+            />
+          )}
+          <img
+            src={settings.desktopWallpaperImageUrl}
+            alt="Atmos 4K Desktop Wallpaper"
+            decoding="async"
+            fetchPriority="high"
+            onLoad={() => setDesktopWallpaperLoadError(false)}
+            onError={() => setDesktopWallpaperLoadError(true)}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
+          />
+          {desktopWallpaperLoadError && (
+            <div
+              role="status"
+              className="pointer-events-none absolute bottom-8 left-8 max-w-sm rounded-xl border border-white/10 bg-black/65 px-4 py-3 text-[11px] leading-relaxed text-white/75 shadow-xl"
+            >
+              This wallpaper could not be loaded. Check your internet connection or choose another image from Widgets.
+            </div>
+          )}
+        </>
       )}
       {!isDesktopMode && (
         <>
