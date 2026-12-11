@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, feat/atmos-dreamscapes, feat/atmos-ai-engine, feat/website-cinematic-motion]
   pull_request:
-    branches: [main, master, feat/atmos-visual-engine-2, feat/atmos-ai-engine]
+    branches: [main, master, feat/atmos-visual-engine-2, feat/atmos-ai-engine, feat/website-cinematic-motion]
   workflow_dispatch:
 
 concurrency:
