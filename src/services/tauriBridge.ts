@@ -101,6 +101,7 @@ export async function setActiveScene(sceneId: SceneId): Promise<SceneConfig> {
 
 export async function updateSceneConfig(patch: {
   intensity?: number;
+  speed?: number;
   albumArtTint?: boolean;
   extractedPalette?: string[] | null;
 }): Promise<SceneConfig> {
@@ -917,9 +918,11 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
         ? stored.scene.albumArtTint
         : true,
       extractedPalette:
-        stored.scene?.albumArtTintUserSet && stored.scene.albumArtTint === false
+        stored.scene?.albumArtTint === false && !stored.scene?.albumArtTintUserSet
           ? null
-          : (stored.scene?.extractedPalette ?? null),
+          : stored.scene?.albumArtTintUserSet && stored.scene.albumArtTint === false
+            ? null
+            : (stored.scene?.extractedPalette ?? null),
     },
     pulse: {
       status: "unavailable",
