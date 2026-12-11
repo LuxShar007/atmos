@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type CSSProperties } from "react";
 import {
   Activity,
   BarChart3,
@@ -75,6 +75,13 @@ import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { cn } from "@/lib/utils";
 import { isDesktopRuntime } from "@/services/tauriBridge";
 import type { AppNavTab, LicenseState } from "@/types/contracts";
+
+function hexToRgbChannels(hex: string): string {
+  const normalized = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return "124, 92, 255";
+  const value = Number.parseInt(normalized, 16);
+  return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
+}
 
 const NAV_ITEMS: ReadonlyArray<{
   id: AppNavTab;
@@ -183,6 +190,24 @@ export function MainApp() {
 
   const reducedMotion = snapshot.settings.reducedMotion;
   const activeScenePalette = getSceneDescriptor(snapshot.scene.activeSceneId).palette;
+  const activeTheme =
+    snapshot.themes.find((entry) => entry.theme.id === snapshot.settings.activeThemeId)?.theme ??
+    snapshot.themes[0]?.theme;
+  const albumPaletteActive = Boolean(
+    snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.length,
+  );
+  const appAccent = albumPaletteActive
+    ? snapshot.scene.extractedPalette?.[0] ?? activeTheme?.colors.accent ?? activeScenePalette[1]
+    : activeTheme?.colors.accent ?? activeScenePalette[1];
+  const appHighlight = albumPaletteActive
+    ? snapshot.scene.extractedPalette?.[1] ?? activeTheme?.colors.highlight ?? activeScenePalette[2]
+    : activeTheme?.colors.highlight ?? activeScenePalette[2];
+  const appAccentStyle = {
+    "--atmos-accent": appAccent,
+    "--atmos-highlight": appHighlight,
+    "--atmos-accent-rgb": hexToRgbChannels(appAccent),
+    "--atmos-highlight-rgb": hexToRgbChannels(appHighlight),
+  } as CSSProperties;
 
   const handleTitleBarDrag = (e: React.MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button")) return;
@@ -196,7 +221,10 @@ export function MainApp() {
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
     >
     <MotionBlurFilters intensity={snapshot.settings.motionBlurIntensity} />
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atmos-bg)] text-[var(--atmos-text-primary)]">
+    <div
+      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atmos-bg)] text-[var(--atmos-text-primary)]"
+      style={appAccentStyle}
+    >
       <AtmosIntroOverlay reducedMotion={reducedMotion} />
       <UpdateModal />
       <PeachUpgradeModal
@@ -214,6 +242,8 @@ export function MainApp() {
         enabled={(snapshot.settings.volumeHudEnabled ?? true) && !snapshot.settings.desktopWallpaperEnabled}
         reducedMotion={reducedMotion}
         suspended={windowSuspended}
+        accentHex={appAccent}
+        highlightHex={appHighlight}
       />
       <Suspense fallback={null}>
         <CommandPalette
