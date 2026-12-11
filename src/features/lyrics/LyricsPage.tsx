@@ -80,7 +80,6 @@ export function LyricsPage({
   const session = media.activeSession;
   const isPlaying = session?.playbackStatus === "playing";
   const windowSuspended = useWindowSuspended();
-  const activeTheme = snapshot.themes.find((t) => t.theme.id === settings.activeThemeId)?.theme;
 
   const {
     record,
