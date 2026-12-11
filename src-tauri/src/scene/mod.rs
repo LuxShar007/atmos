@@ -113,7 +113,7 @@ mod tests {
             .map(|value| format!(", \"albumArtTintUserSet\": {value}"))
             .unwrap_or_default();
         format!(
-            r#"{{"activeSceneId":"still","recentSceneIds":["still"],"intensity":0.5,"speed":1.0,"albumArtTint":{album_art_tint},"extractedPalette":["#AA66CC"]{marker}}}"#
+            r##"{{"activeSceneId":"still","recentSceneIds":["still"],"intensity":0.5,"speed":1.0,"albumArtTint":{album_art_tint},"extractedPalette":["#AA66CC"]{marker}}}"##
         )
     }
 
