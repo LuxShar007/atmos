@@ -470,6 +470,14 @@ export function AtmosAIPage({
   }, []);
 
   useEffect(() => {
+    const syncConversation = (event: StorageEvent) => {
+      if (event.key === CHAT_STORAGE_KEY) setChatHistory(readChatHistory());
+    };
+    window.addEventListener("storage", syncConversation);
+    return () => window.removeEventListener("storage", syncConversation);
+  }, []);
+
+  useEffect(() => {
     try {
       if (chatHistory.length) {
         window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatHistory.slice(-MAX_STORED_MESSAGES)));
@@ -625,7 +633,7 @@ export function AtmosAIPage({
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <button type="button" aria-label="Refresh local AI status" title="Refresh status" onClick={() => void checkOllama()} disabled={busy || status === "checking"} className="atmos-ai-icon-button">
-              <Wifi className="h-3.5 w-3.5" />
+              {status === "offline" || !modelInstalled ? <WifiOff className="h-3.5 w-3.5" /> : <Wifi className="h-3.5 w-3.5" />}
             </button>
             <button type="button" aria-label="Clear conversation" title="Clear conversation" onClick={clearMemory} disabled={chatHistory.length === 0} className="atmos-ai-icon-button disabled:opacity-25">
               <Trash2 className="h-3.5 w-3.5" />
