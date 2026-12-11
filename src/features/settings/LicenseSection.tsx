@@ -3,12 +3,12 @@ import {
   ArrowUpRight,
   Check,
   CheckCircle2,
-  Crown,
   KeyRound,
   Laptop2,
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  X,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { GlassSurface } from "@/components/GlassSurface";
@@ -23,13 +23,13 @@ import type { LicenseState, PeachTier } from "@/types/contracts";
 function formatTierLabel(tier: PeachTier | null | undefined, maxDevices?: number): string {
   switch (tier) {
     case "PEACH_1_DEVICE":
-      return "1 Device";
+      return "1 device";
     case "PEACH_3_DEVICES":
-      return "3 Devices";
+      return "3 devices";
     case "PEACH_5_DEVICES":
-      return "5 Devices";
+      return "5 devices";
     default:
-      return maxDevices === 1 ? "1 Device" : maxDevices ? `${maxDevices} Devices` : "Atmos Peach";
+      return maxDevices === 1 ? "1 device" : maxDevices ? `${maxDevices} devices` : "Atmos Peach";
   }
 }
 
@@ -136,112 +136,83 @@ export function LicenseSection({
 
   const otherSlots = (license?.devices ?? []).filter((device) => !device.isCurrent);
   const maxDevices = Math.max(1, license?.maxDevices ?? 1);
-  const activeDevices = Math.min(maxDevices, license?.activatedDevicesCount ?? 1);
+  const activeDevices = Math.min(maxDevices, license?.activatedDevicesCount ?? (isPeach ? 1 : 0));
   const activationPercent = (activeDevices / maxDevices) * 100;
+  const isOfflineGrace = license?.status === "offline-grace";
 
   return (
     <GlassSurface className="relative overflow-hidden p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4 sm:px-6">
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/35">
-            Your account
-          </p>
+          <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/35">Account</p>
           <h2 className="mt-1 text-[15px] font-semibold tracking-[-0.03em] text-[var(--atmos-text-primary)]">
-            License & edition
+            Edition & license
           </h2>
         </div>
-        <span className="rounded-full border border-white/[0.09] bg-white/[0.035] px-2.5 py-1 text-[9px] font-medium text-white/45">
-          Atmos v{appVersion}
+        <span className="rounded-full border border-white/[0.09] bg-white/[0.035] px-2.5 py-1 text-[9px] font-medium tabular-nums text-white/40">
+          Version {appVersion}
         </span>
       </div>
 
       {!isPeach ? (
-        <div className="p-4 sm:p-5">
-          <div className="grid gap-3 lg:grid-cols-[0.8fr_1.2fr]">
-            <div className="flex flex-col justify-between rounded-2xl border border-white/[0.075] bg-white/[0.025] p-4">
-              <div>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="text-[13px] font-semibold text-white/85">Atmos Free</div>
-                  <span className="text-[9px] font-medium text-white/35">Included</span>
-                </div>
-                <p className="mt-1 text-[10.5px] text-white/42">A complete place to begin.</p>
-                <ul className="mt-4 space-y-2.5 text-[10.5px] leading-relaxed text-white/56">
-                  <li className="flex gap-2"><Check className="mt-0.5 h-3 w-3 shrink-0 text-white/35" /> Drift, Still and Focus scenes</li>
-                  <li className="flex gap-2"><Check className="mt-0.5 h-3 w-3 shrink-0 text-white/35" /> Core desktop widgets and focus timer</li>
-                  <li className="flex gap-2"><Check className="mt-0.5 h-3 w-3 shrink-0 text-white/35" /> Synced lyrics, fonts and placement</li>
-                </ul>
-              </div>
-              <p className="mt-5 text-[9px] text-white/28">Free forever. No subscription.</p>
+        <div className="p-4 sm:p-6">
+          <div className="relative overflow-hidden rounded-[22px] border border-[#F0A0C0]/20 bg-[#120D12] p-5 sm:p-6">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-[#E88CAF]/[0.13] blur-[80px]" />
+              <div className="absolute -bottom-28 left-[28%] h-56 w-56 rounded-full bg-[#A85F88]/[0.10] blur-[82px]" />
+              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F6B4D0]/55 to-transparent" />
             </div>
-
-            <div className="relative isolate overflow-hidden rounded-2xl border border-[#F3A0CD]/25 bg-[#17101A] p-4 shadow-[0_12px_40px_rgba(0,0,0,.2)]">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -z-10 opacity-90"
-                style={{
-                  background:
-                    "radial-gradient(ellipse at 92% 0%, rgba(244,139,196,.20), transparent 55%), radial-gradient(ellipse at 15% 100%, rgba(167,113,255,.13), transparent 58%)",
-                }}
-              />
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#F3A0CD]/25 bg-[#F3A0CD]/10 text-[#F4A3CE]">
-                    <Crown className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <div className="text-[13px] font-semibold tracking-[-0.02em] text-white">Atmos Peach</div>
-                    <div className="text-[9px] text-[#E6A3C8]/65">The complete desktop experience</div>
-                  </div>
+            <div className="relative grid gap-5 md:grid-cols-[1fr_auto] md:items-end">
+              <div className="max-w-[470px]">
+                <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.22em] text-[#F1A6C5]">
+                  <Sparkles className="h-3.5 w-3.5" /> Atmos Peach
                 </div>
-                <span className="rounded-full border border-[#F3A0CD]/25 bg-[#F3A0CD]/10 px-2 py-1 text-[9px] font-semibold text-[#F4B6D6]">
-                  LIFETIME
-                </span>
+                <h3 className="mt-3 text-[24px] font-semibold leading-[1.02] tracking-[-0.055em] text-white sm:text-[32px]">
+                  Your desktop, fully in bloom.
+                </h3>
+                <p className="mt-2 max-w-[410px] text-[11px] leading-[1.7] text-white/48">
+                  A lifetime edition for richer scenes, spatial tools and a more personal Atmos experience.
+                </p>
               </div>
-
-              <div className="mt-4 grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
-                {[
-                  "Aurora and Pulse GPU scenes",
-                  "Volumetric Beat-Orbit lighting",
-                  "Multi-monitor and EQ controls",
-                  "Pro widgets and Theme Studio",
-                  "Custom atmosphere presets",
-                  "Offline grace and key validation",
-                ].map((item) => (
-                  <div key={item} className="flex items-start gap-2 text-[10px] leading-relaxed text-white/65">
-                    <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-[#F1A2CB]" />
-                    {item}
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-3">
-                <p className="text-[9px] text-white/42">Choose a 1, 3 or 5 Windows-device license.</p>
-                <a
-                  href={PEACH_EXPLORE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#F4A5CF] transition hover:text-white"
-                >
-                  Explore Peach <ArrowUpRight className="h-3 w-3" />
-                </a>
-              </div>
+              <a
+                href={PEACH_EXPLORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl bg-gradient-to-r from-[#F4B5CF] to-[#E68BAF] px-4 text-[10px] font-bold text-[#311622] shadow-[0_8px_28px_rgba(225,126,164,.18)] transition hover:brightness-110 md:self-auto"
+              >
+                Explore Peach <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+            <div className="relative mt-5 grid gap-x-5 gap-y-2 border-t border-white/[0.08] pt-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                "Aurora and Pulse GPU scenes",
+                "Beat-reactive edge lighting",
+                "Multi-monitor desktop scenes",
+                "Spatial widgets and Theme Studio",
+                "Custom atmosphere presets",
+                "Offline grace and license validation",
+              ].map((item) => (
+                <div key={item} className="flex items-start gap-2 text-[10px] leading-[1.55] text-white/65">
+                  <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-[#F0A2C2]" />
+                  {item}
+                </div>
+              ))}
             </div>
           </div>
 
-          <form
-            onSubmit={(event) => void handleActivate(event)}
-            className="mt-3.5 rounded-2xl border border-white/[0.08] bg-black/20 p-3.5 sm:p-4"
-          >
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-[11px] font-semibold text-white/82">Already purchased Peach?</p>
-                <p className="mt-0.5 text-[9px] text-white/38">Enter the license key from your confirmation email.</p>
-              </div>
-              <span className="flex items-center gap-1 text-[9px] text-white/35">
-                <ShieldCheck className="h-3 w-3" /> Secure activation
-              </span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 px-1">
+            <div>
+              <p className="text-[11px] font-semibold text-white/80">Already have a Peach key?</p>
+              <p className="mt-0.5 text-[9px] text-white/38">Use the key from your purchase email to activate this device.</p>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <span className="inline-flex items-center gap-1.5 text-[9px] text-white/35">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#EFA1C2]/70" /> Secure device activation
+            </span>
+          </div>
+
+          <form onSubmit={(event) => void handleActivate(event)} className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <div className="relative min-w-0 flex-1">
+              <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/30" />
               <input
                 type="text"
                 aria-label="Atmos Peach license key"
@@ -251,134 +222,137 @@ export function LicenseSection({
                 value={licenseKey}
                 onChange={(event) => setLicenseKey(event.target.value)}
                 disabled={busy}
-                className="h-10 min-w-0 flex-1 rounded-xl border border-white/[0.11] bg-[#09080C] px-3.5 font-mono text-[10.5px] tracking-[0.04em] text-white outline-none transition placeholder:text-white/26 focus:border-[#F3A0CD]/55 focus:ring-2 focus:ring-[#F3A0CD]/10 disabled:opacity-50"
+                className="h-11 w-full rounded-xl border border-white/[0.10] bg-[#08070A] pl-10 pr-3.5 font-mono text-[10px] tracking-[0.055em] text-white outline-none transition placeholder:text-white/24 focus:border-[#F0A0C0]/55 focus:ring-2 focus:ring-[#F0A0C0]/10 disabled:opacity-50"
               />
-              <button
-                type="submit"
-                disabled={busy}
-                className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F2A1CD] to-[#C18BFF] px-5 text-[10.5px] font-bold text-[#25121F] shadow-[0_6px_20px_rgba(230,117,181,.18)] transition hover:brightness-110 disabled:cursor-wait disabled:opacity-50"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                {busy ? "Verifying…" : "Activate Peach"}
-              </button>
             </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#F1A3C4]/25 bg-[#EFA0BF]/[0.12] px-5 text-[10px] font-semibold text-[#F7C3D8] transition hover:border-[#F1A3C4]/45 hover:bg-[#EFA0BF]/[0.19] disabled:cursor-wait disabled:opacity-50"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {busy ? "Verifying…" : "Activate Peach"}
+            </button>
           </form>
+          <p className="mt-3 px-1 text-[9px] text-white/30">Atmos Free remains available forever. Peach is a one-time purchase, not a subscription.</p>
         </div>
       ) : (
-        <div className="space-y-3.5 p-4 sm:p-5">
-          <div className="relative overflow-hidden rounded-2xl border border-[#F3A0CD]/25 bg-[#17101A] p-4">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-90"
-              style={{ background: "radial-gradient(ellipse at 90% 0%, rgba(244,139,196,.18), transparent 58%)" }}
-            />
-            <div className="relative flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F3A0CD]/12 text-[#F4A5CF]">
-                  <Check className="h-4 w-4" />
-                </span>
+        <div className="p-4 sm:p-6">
+          <div className="relative overflow-hidden rounded-[22px] border border-[#F0A0C0]/22 bg-[#140D13] p-5 sm:p-6">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              <div className="absolute -right-20 -top-28 h-72 w-72 rounded-full bg-[#E88CAF]/[0.14] blur-[84px]" />
+              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F6B4D0]/55 to-transparent" />
+            </div>
+            <div className="relative flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <motion.div
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 220, damping: 18 }}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[15px] border border-[#F5B6D1]/30 bg-gradient-to-br from-[#F6C5D9] to-[#DF8EAE] text-[#341824] shadow-[0_8px_26px_rgba(226,135,171,.18)]"
+                >
+                  <Check className="h-5 w-5" />
+                </motion.div>
                 <div>
-                  <div className="text-[13px] font-semibold text-white">Atmos Peach is active</div>
-                  <div className="mt-0.5 text-[10px] text-white/48">
-                    {license?.status === "offline-grace" && license.offlineGraceRemainingDays != null
+                  <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#F0A3C2]">Peach edition</p>
+                  <h3 className="mt-1 text-[21px] font-semibold tracking-[-0.05em] text-white">You’re all set.</h3>
+                  <p className="mt-1 text-[10px] text-white/48">
+                    {isOfflineGrace && license?.offlineGraceRemainingDays != null
                       ? `Offline grace · ${license.offlineGraceRemainingDays} days remaining`
-                      : "Your desktop experience is fully unlocked."}
-                  </div>
+                      : "Atmos Peach is active on this device."}
+                  </p>
                 </div>
               </div>
-              <span className="rounded-full border border-[#F3A0CD]/25 bg-[#F3A0CD]/10 px-2.5 py-1 text-[9px] font-semibold text-[#F4B6D6]">
-                {formatTierLabel(license?.tier, license?.maxDevices)}
+              <span className="rounded-full border border-[#F0A0C0]/25 bg-[#F0A0C0]/[0.09] px-3 py-1.5 text-[9px] font-semibold text-[#F5BDD2]">
+                {formatTierLabel(license?.tier, license?.maxDevices)} · Lifetime
               </span>
             </div>
-            <div className="relative mt-4">
-              <div className="mb-1.5 flex items-center justify-between text-[9px] text-white/48">
+
+            <div className="relative mt-6">
+              <div className="mb-2 flex items-center justify-between text-[9px] text-white/45">
                 <span>Device activations</span>
-                <span className="tabular-nums text-white/76">{activeDevices} of {maxDevices}</span>
+                <span className="font-mono tabular-nums text-white/75">{activeDevices} / {maxDevices}</span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.09]">
+              <div className="h-[5px] overflow-hidden rounded-full bg-white/[0.09]">
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${activationPercent}%` }}
-                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-                  className="h-full rounded-full bg-gradient-to-r from-[#F2A1CD] to-[#C18BFF]"
+                  transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                  className="h-full rounded-full bg-gradient-to-r from-[#F5B6D0] via-[#E997B8] to-[#CB85A5]"
                 />
               </div>
             </div>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-2xl border border-white/[0.075] bg-white/[0.025] p-4">
-              <div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.15em] text-white/38">
-                <Laptop2 className="h-3.5 w-3.5" /> This device
-              </div>
-              <div className="mt-2 text-[12px] font-semibold text-white/88">
-                {license?.currentDevice?.name ?? "Windows PC"}
-              </div>
-              <div className="mt-1 font-mono text-[9px] text-white/35">
-                ID {license?.currentDevice?.fingerprintShort ?? "local"}
+          <div className="mt-4 overflow-hidden rounded-[18px] border border-white/[0.075] bg-white/[0.018]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <Laptop2 className="h-4 w-4 text-[#F0A2C2]" />
+                <div>
+                  <p className="text-[10px] font-semibold text-white/85">This device</p>
+                  <p className="mt-0.5 text-[9px] text-white/38">{license?.currentDevice?.name ?? "Windows PC"} · {license?.currentDevice?.platform ?? "Windows"}</p>
+                </div>
               </div>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handleDeactivate()}
-                className="mt-4 rounded-lg border border-white/[0.1] bg-white/[0.035] px-3 py-1.5 text-[9.5px] font-medium text-white/60 transition hover:border-rose-300/25 hover:bg-rose-400/[0.07] hover:text-rose-200 disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] px-3 py-1.5 text-[9px] font-medium text-white/55 transition hover:border-rose-300/25 hover:bg-rose-400/[0.06] hover:text-rose-200 disabled:opacity-40"
               >
-                Deactivate this device
+                <X className="h-3 w-3" /> Deactivate
               </button>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.075] bg-white/[0.025] p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-[9px] font-semibold uppercase tracking-[0.15em] text-white/38">License key</div>
-                <span className="flex items-center gap-1 text-[9px] text-white/35">
-                  <KeyRound className="h-3 w-3" /> Masked
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5">
+              <div>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.13em] text-white/35">License key</p>
+                <p className="mt-1 font-mono text-[10px] tracking-[0.06em] text-white/80">{license?.licenseKeyMasked ?? "PEACH-****"}</p>
               </div>
-              <div className="mt-2 font-mono text-[11px] tracking-[0.04em] text-white/80">
-                {license?.licenseKeyMasked ?? "PEACH-****"}
-              </div>
-              {otherSlots.length > 0 ? (
-                <div className="mt-3 space-y-2 border-t border-white/[0.07] pt-2.5">
-                  {otherSlots.map((slot) => (
-                    <div key={slot.id} className="flex items-center justify-between gap-2 text-[9.5px]">
-                      <span className="truncate text-white/48">{slot.name} · {slot.fingerprintShort}</span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void handleDeactivate(slot.id)}
-                        className="shrink-0 text-[#F2A2CD] transition hover:text-white disabled:opacity-40"
-                      >
-                        Deactivate
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-2.5 text-[9px] leading-relaxed text-white/38">
-                  {maxDevices <= 1
-                    ? "Deactivate this device before transferring the license."
-                    : `${Math.max(0, maxDevices - activeDevices)} activation slot(s) available.`}
-                </p>
-              )}
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handleRevalidate()}
-                className="mt-3 inline-flex items-center gap-1.5 text-[9.5px] font-medium text-white/55 transition hover:text-[#F4A5CF] disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[9px] font-medium text-white/45 transition hover:bg-white/[0.05] hover:text-[#F4B2CD] disabled:opacity-40"
               >
-                <RefreshCw className="h-3 w-3" /> Revalidate license
+                <RefreshCw className="h-3 w-3" /> Revalidate
               </button>
             </div>
           </div>
+
+          {otherSlots.length > 0 && (
+            <div className="mt-3 rounded-[18px] border border-white/[0.075] bg-white/[0.018] p-4">
+              <div className="mb-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-white/38">Other activated devices</div>
+              <div className="space-y-2.5">
+                {otherSlots.map((slot) => (
+                  <div key={slot.id} className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[10px] font-medium text-white/75">{slot.name}</p>
+                      <p className="mt-0.5 font-mono text-[8px] text-white/32">{slot.fingerprintShort}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleDeactivate(slot.id)}
+                      className="shrink-0 rounded-lg border border-white/[0.09] px-2.5 py-1.5 text-[8px] text-white/45 transition hover:border-rose-300/25 hover:text-rose-200 disabled:opacity-40"
+                    >
+                      Deactivate
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {feedback && (
         <div
           role={feedback.ok ? "status" : "alert"}
-          className={`mx-4 mb-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[10px] leading-relaxed sm:mx-5 ${feedback.ok
-            ? "border-[#F3A0CD]/20 bg-[#F3A0CD]/[0.06] text-[#F6B9D9]"
-            : "border-rose-400/20 bg-rose-400/[0.06] text-rose-200"}`}
+          className={`mx-4 mb-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[10px] leading-relaxed sm:mx-6 ${
+            feedback.ok
+              ? "border-[#F0A0C0]/20 bg-[#F0A0C0]/[0.06] text-[#F6BED3]"
+              : "border-rose-400/20 bg-rose-400/[0.06] text-rose-200"
+          }`}
         >
           {feedback.ok ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
           {feedback.message}
