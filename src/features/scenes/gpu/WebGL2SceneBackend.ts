@@ -353,7 +353,8 @@ export class WebGL2SceneBackend {
     const maxTex = Math.min(2560, Number.isFinite(maxDim) ? maxDim : 2560);
     const safeWidth = Math.max(1, cssWidth);
     const safeHeight = Math.max(1, cssHeight);
-    const pixelBudgetScale = Math.sqrt(3_686_400 / (safeWidth * safeHeight));
+    const maxBackingPixels = dprCap <= 1.25 ? 2_073_600 : 3_686_400;
+    const pixelBudgetScale = Math.sqrt(maxBackingPixels / (safeWidth * safeHeight));
     const surfaceScale = Math.min(
       effectiveDpr,
       maxTex / safeWidth,
