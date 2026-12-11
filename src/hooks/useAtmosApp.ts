@@ -300,6 +300,10 @@ export function useAtmosApp(): UseAtmosAppResult {
               scene: {
                 ...prev.scene,
                 ...patch,
+                albumArtTintUserSet:
+                  patch.albumArtTint !== undefined
+                    ? true
+                    : (prev.scene.albumArtTintUserSet ?? false),
                 extractedPalette:
                   patch.albumArtTint === false ? null : prev.scene.extractedPalette,
               },
