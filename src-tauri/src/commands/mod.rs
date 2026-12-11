@@ -722,12 +722,8 @@ pub async fn toggle_ai_window(
         let window = if let Some(existing) = app.get_webview_window("ai") {
             existing
         } else {
-            WebviewWindowBuilder::new(
-                &app,
-                "ai",
-                WebviewUrl::App("index.html?window=ai".into()),
-            )
-            .on_navigation(crate::is_trusted_webview_url)
+            WebviewWindowBuilder::new(&app, "ai", WebviewUrl::App("index.html?window=ai".into()))
+                .on_navigation(crate::is_trusted_webview_url)
             .on_permission_request(|_, kind| match kind {
                 PermissionKind::Microphone => PermissionResponse::Default,
                 _ => PermissionResponse::Deny,
