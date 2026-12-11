@@ -148,15 +148,4 @@ export function getAliveRenderLimits(
         targetFps: Math.min(requested, 90),
       };
   }
-} {
-  switch (qualityProfile) {
-    case "power-saver":
-      return { maxWidth: 1280, maxHeight: 720, targetFps: 24 };
-    case "high-performance":
-      return { maxWidth: 3840, maxHeight: 2160, targetFps: 60 };
-    case "balanced":
-    case "auto":
-    default:
-      return { maxWidth: 3840, maxHeight: 2160, targetFps: 45 };
-  }
 }
