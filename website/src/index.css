@@ -1050,6 +1050,14 @@ html.atmos-home-scroll .home-v3{overflow:visible;isolation:isolate}
 .home-v3 .home-hero-copy{padding-left:clamp(0px,1.8vw,28px)}
 .home-v3 .home-visual-stage{padding-top:16px;padding-bottom:20px}
 .home-v3 .home-hero-bottomline{margin-top:auto;padding:13px 0 16px}
+.home-v3 .home-hero-bottomline span:nth-child(2) b{
+  display:inline-block;
+  animation:atmos-scroll-cue 1.9s cubic-bezier(.22,1,.36,1) infinite;
+}
+@keyframes atmos-scroll-cue{
+  0%,100%{transform:translateY(0);opacity:.58}
+  50%{transform:translateY(4px);opacity:1}
+}
 .home-v3 .home-manifesto{
   width:100%;
   max-width:none;
@@ -1255,6 +1263,7 @@ html.atmos-home-scroll .home-v3{overflow:visible;isolation:isolate}
     opacity:1!important;transform:none!important;filter:none!important;transition:none!important;
   }
   .home-v3 .home-marquee-track,.home-v3 .home-peach-glass{animation:none!important}
+  .home-v3 .home-hero-bottomline span:nth-child(2) b{animation:none!important}
   .home-v3 .home-chapter:after{display:none}
   .site-page,.site-footer{animation:none!important}
 }
