@@ -260,8 +260,7 @@ export function WallpaperView() {
             />
           ) : settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
             <CoverArtWallpaperEffect
-              artworkDataUrl={snapshot.media.artworkDataUrl}
-              styleMode={settings.wallpaperCoverStyle}
+                    styleMode={settings.wallpaperCoverStyle}
               reducedMotion={settings.reducedMotion}
               suspended={suspended}
               motionBlurEnabled={settings.motionBlurEnabled}
@@ -547,17 +546,9 @@ export function WallpaperView() {
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className={`atmos-glass pointer-events-none fixed top-7 right-8 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3 ${settings.motionBlurEnabled && !settings.reducedMotion ? "atmos-motion-blur-ui-entry" : ""}`}
           >
-            {snapshot.media.artworkDataUrl ? (
-              <img
-                src={snapshot.media.artworkDataUrl}
-                alt={session.title}
-                className="h-11 w-11 shrink-0 rounded-xl border border-white/15 object-cover"
-              />
-            ) : (
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[var(--atmos-highlight)]">
-                <Disc3 className="h-5 w-5" />
-              </div>
-            )}
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[var(--atmos-highlight)]">
+              <Disc3 className="h-5 w-5" />
+            </div>
             <div className="min-w-0">
               <div className="truncate text-[13px] font-semibold text-white">{session.title}</div>
               <div className="truncate text-[11px] text-[var(--atmos-text-secondary)]">
