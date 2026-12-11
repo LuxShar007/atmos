@@ -8,7 +8,7 @@
   color: #12120f;
   background:
     radial-gradient(circle at 79% 42%, rgba(180, 151, 244, .27), transparent 26%),
-    linear-gradient(135deg, #f0efe9 0%, #e9e8e1 48%, #dedfd3 100%);
+    linear-gradient(135deg, #f3f0f8 0%, #ece7f3 48%, #e2dced 100%);
 }
 .home-signal::before {
   content: "";
@@ -69,7 +69,7 @@
   position: relative; min-height: 560px; aspect-ratio: .94; overflow: hidden;
   border: 1px solid rgba(255,255,255,.52); border-radius: 30px;
   background: linear-gradient(145deg, #1B1722 0%, #282035 48%, #17131f 100%);
-  box-shadow: 0 32px 90px rgba(38,49,27,.2), inset 0 1px 0 rgba(255,255,255,.16);
+  box-shadow: 0 32px 90px rgba(47,31,75,.2), inset 0 1px 0 rgba(255,255,255,.16);
   isolation: isolate;
 }
 .home-signal-art-grid {
@@ -86,8 +86,8 @@
   border-radius: 48% 52% 63% 37% / 42% 42% 58% 58%;
   background:
     radial-gradient(circle at 28% 25%, rgba(255,255,255,.9), transparent 17%),
-    radial-gradient(circle at 35% 31%, #c8e8a0 0%, #A891E8 27%, #7457AE 55%, #3A2C54 78%);
-  box-shadow: inset -23px -30px 48px rgba(7,12,7,.46), inset 12px 10px 26px rgba(255,255,255,.34), 0 34px 90px rgba(0,0,0,.42);
+    radial-gradient(circle at 35% 31%, #DCCEFF 0%, #A891E8 27%, #7457AE 55%, #3A2C54 78%);
+  box-shadow: inset -23px -30px 48px rgba(13,9,22,.46), inset 12px 10px 26px rgba(255,255,255,.34), 0 34px 90px rgba(0,0,0,.42);
   filter: saturate(.9);
 }
 .home-signal-art-copy { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: clamp(23px,3.1vw,42px); color: #f1f0e8; }
@@ -104,7 +104,7 @@
 .home-signal-card {
   position: absolute; z-index: 4; right: 22px; bottom: 22px; display: grid; gap: 10px;
   min-width: 205px; padding: 15px 17px; border: 1px solid rgba(255,255,255,.25);
-  border-radius: 15px; color: white; background: rgba(19,22,17,.76);
+  border-radius: 15px; color: white; background: rgba(21,16,31,.78);
   backdrop-filter: blur(16px) saturate(135%); box-shadow: 0 16px 44px rgba(0,0,0,.28);
 }
 .home-signal-card > span { color: rgba(255,255,255,.48); font-size: 8px; font-weight: 750; letter-spacing: .16em; }
