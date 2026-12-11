@@ -65,6 +65,14 @@ const pageVariants = {
   }),
 };
 
+function resetWindowScroll() {
+  const root = document.documentElement;
+  const previousBehavior = root.style.scrollBehavior;
+  root.style.scrollBehavior = "auto";
+  window.scrollTo(0, 0);
+  root.style.scrollBehavior = previousBehavior;
+}
+
 function routeFromPathname(pathname: string): WebsiteRoute {
   const clean = pathname.replace(/\/+$/, "") || "/";
   return ALL_ROUTES.find((item) => item.path === clean)?.id ?? "home";
@@ -108,7 +116,7 @@ export function App() {
       routeRef.current = next;
       setRoute(next);
       setMobileMenuOpen(false);
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      resetWindowScroll();
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -265,34 +273,43 @@ export function App() {
               </div>
             </div>
 
-            {mobileMenuOpen && (
-              <div className="mt-2 rounded-2xl border border-white/10 bg-[#0C0C11]/95 p-3 backdrop-blur-xl md:hidden">
-                <div className="grid grid-cols-2 gap-1.5">
-                  {[
-                    { id: "home" as const, label: "Home" },
-                    ...NAV_ITEMS,
-                    { id: "download" as const, label: "Download" },
-                    { id: "manage" as const, label: "Manage Devices" },
-                    { id: "terms" as const, label: "Terms" },
-                    { id: "privacy" as const, label: "Privacy" },
-                    { id: "refunds" as const, label: "Refunds" },
-                    { id: "contact" as const, label: "Contact" },
-                  ].map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => navigate(item.id)}
-                      aria-current={route === item.id ? "page" : undefined}
-                      className={`rounded-xl px-3 py-2 text-left text-xs font-medium ${
-                        route === item.id ? "bg-white/10 text-white" : "text-white/70"
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <AnimatePresence initial={false}>
+              {mobileMenuOpen && (
+                <motion.div
+                  key="mobile-navigation"
+                  initial={{ opacity: 0, y: -8, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.99 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-2 rounded-2xl border border-white/10 bg-[#0C0C11]/95 p-3 backdrop-blur-xl md:hidden"
+                >
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { id: "home" as const, label: "Home" },
+                      ...NAV_ITEMS,
+                      { id: "download" as const, label: "Download" },
+                      { id: "manage" as const, label: "Manage Devices" },
+                      { id: "terms" as const, label: "Terms" },
+                      { id: "privacy" as const, label: "Privacy" },
+                      { id: "refunds" as const, label: "Refunds" },
+                      { id: "contact" as const, label: "Contact" },
+                    ].map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigate(item.id)}
+                        aria-current={route === item.id ? "page" : undefined}
+                        className={`rounded-xl px-3 py-2 text-left text-xs font-medium ${
+                          route === item.id ? "bg-white/10 text-white" : "text-white/70"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </header>
 
