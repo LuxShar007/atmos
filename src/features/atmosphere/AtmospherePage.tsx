@@ -160,11 +160,13 @@ export function AtmospherePage({
           {DREAMSCAPES.map((preset) => {
             const unlocked = isSceneUnlocked(snapshot, preset.sceneId);
             const scenePalette = getSceneDescriptor(preset.sceneId).palette;
+            // The GPU renderer uses the scene's near-black base plus the first
+            // two extracted album colours (primary and secondary).
             const palette = snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.length
               ? [
-                  snapshot.scene.extractedPalette[0] ?? scenePalette[0],
-                  snapshot.scene.extractedPalette[1] ?? scenePalette[1],
-                  snapshot.scene.extractedPalette[2] ?? snapshot.scene.extractedPalette[1] ?? scenePalette[2],
+                  scenePalette[0],
+                  snapshot.scene.extractedPalette[0] ?? scenePalette[1],
+                  snapshot.scene.extractedPalette[1] ?? scenePalette[2],
                 ]
               : scenePalette;
             const selected =
