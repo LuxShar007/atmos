@@ -197,7 +197,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
         window.localStorage.removeItem(CHAT_STORAGE_KEY);
       }
     } catch {
-      setError("Conversation memory is unavailable because local storage could not be accessed.");
+      // Keep the conversation available for this session when local storage is unavailable.
     }
   }, [chatHistory]);
 
