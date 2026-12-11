@@ -90,10 +90,10 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
       {open && (
         <motion.div
           key="peach-upgrade-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22 }}
+          initial={{ opacity: 0, filter: "blur(8px)" }}
+          animate={{ opacity: 1, filter: "blur(0px)" }}
+          exit={{ opacity: 0, filter: "blur(6px)" }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeDialog();
@@ -104,10 +104,11 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
             role="dialog"
             aria-modal="true"
             aria-labelledby="peach-upgrade-title"
-            initial={{ opacity: 0, y: 18, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.99 }}
-            transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0, y: 24, scale: 0.965, rotateX: 3, filter: "blur(12px)" }}
+            animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: 10, scale: 0.985, rotateX: -1, filter: "blur(8px)" }}
+            transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformPerspective: 900, transformOrigin: "50% 35%" }}
             className="relative max-h-[calc(100vh-24px)] w-full max-w-[660px] overflow-y-auto rounded-[28px] border border-[#F2A1C6]/20 bg-[#100B10] text-[#FBF5F8] shadow-[0_40px_120px_rgba(0,0,0,.72),0_0_90px_rgba(218,103,151,.10)] sm:max-h-[calc(100vh-40px)]"
           >
             <div
@@ -162,9 +163,9 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
                     return (
                       <motion.div
                         key={item.title}
-                        initial={{ opacity: 0, x: -10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.08 + index * 0.07, duration: 0.32 }}
+                        initial={{ opacity: 0, x: -14, filter: "blur(6px)" }}
+                        animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+                        transition={{ delay: 0.12 + index * 0.075, duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
                         whileHover={{ x: 3 }}
                         className="flex gap-3 border-b border-white/[0.065] py-3.5 first:pt-1 last:border-0"
                       >
