@@ -14,7 +14,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
@@ -32,6 +32,7 @@ import { getEdition } from "@/lib/entitlements";
 import { updaterService } from "@/services/updaterService";
 import { useListeningTracker } from "@/lib/listeningIntelligence";
 import { useSmartSessionsScheduler } from "@/lib/smartSessions";
+import "@/styles/peach-motion.css";
 
 const CommandPalette = lazy(async () => {
   const m = await import("@/components/CommandPalette");
@@ -188,6 +189,8 @@ export function MainApp() {
   }
 
   const reducedMotion = snapshot.settings.reducedMotion;
+  const isPeachEdition = getEdition(snapshot) === "peach";
+  const peachMotionBlur = isPeachEdition && snapshot.settings.motionBlurEnabled && !reducedMotion;
   const activeScenePalette = getSceneDescriptor(snapshot.scene.activeSceneId).palette;
   const activeTheme =
     snapshot.themes.find((entry) => entry.theme.id === snapshot.settings.activeThemeId)?.theme ??
@@ -217,11 +220,12 @@ export function MainApp() {
   return (
     <MotionConfig
       reducedMotion={reducedMotion ? "always" : "user"}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: isPeachEdition ? 0.34 : 0.28, ease: [0.22, 1, 0.36, 1] }}
     >
     <MotionBlurFilters intensity={snapshot.settings.motionBlurIntensity} />
     <div
-      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atmos-bg)] text-[var(--atmos-text-primary)]"
+      className="atmos-app-shell relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atmos-bg)] text-[var(--atmos-text-primary)]"
+      data-edition={isPeachEdition ? "peach" : "free"}
       style={appAccentStyle}
     >
       <AtmosIntroOverlay reducedMotion={reducedMotion} />
@@ -285,6 +289,14 @@ export function MainApp() {
           }}
         />
       </div>
+
+      {isPeachEdition && (
+        <div className="atmos-peach-motion-field" aria-hidden="true">
+          <div className="atmos-peach-motion-halo" />
+          <div className="atmos-peach-motion-ring" />
+          <div className="atmos-peach-motion-orb" />
+        </div>
+      )}
 
       {/* Unified Glass Window Titlebar */}
       <header
@@ -493,16 +505,32 @@ export function MainApp() {
         )}
 
         <Suspense fallback={null}>
-        <motion.div
-          key={activeTab}
-          initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.995 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={
-            reducedMotion
-              ? { duration: 0 }
-              : { type: "spring", stiffness: 390, damping: 32, mass: 0.82 }
-          }
-        >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            initial={
+              reducedMotion
+                ? false
+                : isPeachEdition
+                  ? { opacity: 0, y: 18, scale: 0.985, filter: peachMotionBlur ? "blur(10px)" : "blur(0px)" }
+                  : { opacity: 0, y: 8, scale: 0.995 }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+            exit={
+              reducedMotion
+                ? undefined
+                : isPeachEdition
+                  ? { opacity: 0, y: -10, scale: 0.99, filter: peachMotionBlur ? "blur(8px)" : "blur(0px)" }
+                  : { opacity: 0, y: -5, scale: 0.995 }
+            }
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : isPeachEdition
+                  ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                  : { type: "spring", stiffness: 390, damping: 32, mass: 0.82 }
+            }
+          >
             {activeTab === "home" && (
               <HomePage
                 snapshot={snapshot}
@@ -588,6 +616,7 @@ export function MainApp() {
               />
             )}
           </motion.div>
+        </AnimatePresence>
           {aiPageVisited && (
             <div hidden={activeTab !== "ai"} aria-hidden={activeTab !== "ai"} className="min-h-full">
               <AtmosAIPage
