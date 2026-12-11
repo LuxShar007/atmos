@@ -25,6 +25,7 @@ interface CoverArtWallpaperEffectProps {
   motionBlurEnabled?: boolean;
   motionBlurIntensity?: number;
   qualityProfile?: QualityProfile;
+  targetFps?: number;
   depthEnabled?: boolean;
   motionDirection?: WallpaperMotionDirection;
   accentColor?: string;
@@ -407,6 +408,7 @@ export function CoverArtWallpaperEffect({
   motionBlurEnabled = true,
   motionBlurIntensity = 0.65,
   qualityProfile = "auto",
+  targetFps = 60,
   depthEnabled = false,
   motionDirection = "auto",
   accentColor = "#8B5CF6",
@@ -428,7 +430,11 @@ export function CoverArtWallpaperEffect({
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [fallbackMode, setFallbackMode] = useState(false);
+  const [failedRenderer, setFailedRenderer] = useState<{
+    styleMode: WallpaperCoverStyle;
+    artworkDataUrl: string | null;
+    useVideoLayer: boolean;
+  } | null>(null);
   const [failedVideoKey, setFailedVideoKey] = useState<string | null>(null);
 
   const isAliveMode = styleMode === "animated-cover";
@@ -463,6 +469,11 @@ export function CoverArtWallpaperEffect({
     isAliveMode &&
     (aliveResolution.backend === "native-video" || aliveResolution.backend === "custom-video") &&
     Boolean(aliveResolution.videoUrl);
+  const fallbackMode =
+    failedRenderer !== null &&
+    failedRenderer.styleMode === styleMode &&
+    failedRenderer.artworkDataUrl === artworkDataUrl &&
+    failedRenderer.useVideoLayer === useVideoLayer;
 
   // Keep video playback synchronized with suspended / visibility / reduced-motion state
   useEffect(() => {
@@ -508,6 +519,7 @@ export function CoverArtWallpaperEffect({
     motionBlurEnabled,
     motionBlurIntensity,
     qualityProfile,
+    targetFps,
     directionVector,
     motionDirection,
     tintRgb,
@@ -534,6 +546,7 @@ export function CoverArtWallpaperEffect({
       motionBlurEnabled,
       motionBlurIntensity,
       qualityProfile,
+      targetFps,
       directionVector,
       motionDirection,
       tintRgb,
@@ -558,6 +571,7 @@ export function CoverArtWallpaperEffect({
     motionBlurEnabled,
     motionBlurIntensity,
     qualityProfile,
+    targetFps,
     directionVector,
     motionDirection,
     tintRgb,
@@ -584,7 +598,7 @@ export function CoverArtWallpaperEffect({
   } | null>(null);
 
   useEffect(() => {
-    if (styleMode === "none" || !artworkDataUrl || useVideoLayer) return;
+    if (styleMode === "none" || !artworkDataUrl || useVideoLayer || fallbackMode) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const gl = canvas.getContext("webgl2", {
@@ -593,12 +607,12 @@ export function CoverArtWallpaperEffect({
       powerPreference: "high-performance",
     });
     if (!gl || typeof gl.createShader !== "function") {
-      const id = window.setTimeout(() => setFallbackMode(true), 0);
+      const id = window.setTimeout(() => setFailedRenderer({ styleMode, artworkDataUrl, useVideoLayer }), 0);
       return () => window.clearTimeout(id);
     }
 
     const deferFallback = () => {
-      const id = window.setTimeout(() => setFallbackMode(true), 0);
+      const id = window.setTimeout(() => setFailedRenderer({ styleMode, artworkDataUrl, useVideoLayer }), 0);
       return () => window.clearTimeout(id);
     };
 
@@ -738,7 +752,7 @@ export function CoverArtWallpaperEffect({
       };
       img.onerror = () => {
         if (!disposed && loadId === activeLoadId) {
-          setFallbackMode(true);
+          setFailedRenderer({ styleMode, artworkDataUrl, useVideoLayer });
         }
       };
       img.src = url;
@@ -749,7 +763,10 @@ export function CoverArtWallpaperEffect({
       const w = parent?.clientWidth || window.innerWidth || 1280;
       const h = parent?.clientHeight || window.innerHeight || 720;
       const deviceDpr = window.devicePixelRatio || 1;
-      const limits = getAliveRenderLimits(configRef.current.qualityProfile);
+      const limits = getAliveRenderLimits(
+        configRef.current.qualityProfile,
+        configRef.current.targetFps,
+      );
       const renderSize = getRenderSurfaceSize(
         w,
         h,
@@ -810,24 +827,24 @@ export function CoverArtWallpaperEffect({
       rafId = 0;
       if (disposed) return;
       const cfg = configRef.current;
-      const limits = getAliveRenderLimits(cfg.qualityProfile);
+      const limits = getAliveRenderLimits(cfg.qualityProfile, cfg.targetFps);
       const minFrameMs = 1000 / limits.targetFps;
 
-      if (crossfade < 1.0 && !cfg.reducedMotion) {
+      if (crossfade < 1.0 && !cfg.reducedMotion && !cfg.suspended) {
         crossfade = Math.min(1.0, (now - crossfadeStartMs) / 650);
       }
 
+      // A not-yet-loaded or failed image must not keep a detached canvas
+      // alive in a permanent requestAnimationFrame loop.
+      const canAnimate = imageReady && !cfg.reducedMotion && !cfg.suspended && !cfg.staticOverride;
       const needsContinuous =
-        !imageReady ||
-        crossfade < 1.0 ||
-        (!cfg.reducedMotion &&
-          !cfg.suspended &&
-          !cfg.staticOverride &&
-          (cfg.styleMode === "moving-cover" ||
-            cfg.styleMode === "animated-cover" ||
-            (cfg.styleMode === "retro" &&
-              cfg.retroMotionIntensity > 0.01 &&
-              cfg.retroLiquidSpeed > 0.01)));
+        canAnimate &&
+        (crossfade < 1.0 ||
+          cfg.styleMode === "moving-cover" ||
+          cfg.styleMode === "animated-cover" ||
+          (cfg.styleMode === "retro" &&
+            cfg.retroMotionIntensity > 0.01 &&
+            cfg.retroLiquidSpeed > 0.01));
 
       if (imageReady && lastDrawMs !== 0 && needsContinuous && now - lastDrawMs < minFrameMs) {
         rafId = requestAnimationFrame(render);
@@ -874,10 +891,10 @@ export function CoverArtWallpaperEffect({
             : 0;
         const blurSamples =
           cfg.qualityProfile === "power-saver"
-            ? 3
+            ? 2
             : cfg.qualityProfile === "high-performance"
-              ? 9
-              : 7;
+              ? 5
+              : 3;
         gl.uniform1f(uMotionBlur, blurStrength);
         gl.uniform1i(uBlurSamples, blurSamples);
         gl.uniform2f(uDirection, cfg.directionVector[0], cfg.directionVector[1]);
@@ -918,9 +935,9 @@ export function CoverArtWallpaperEffect({
       }
     };
 
+    // The following effects perform the initial resize and artwork upload once.
+    // Keeping initialization separate avoids decoding/uploading the same cover twice.
     glStateRef.current = { loadArtwork, resize, requestRedraw };
-    resize();
-    loadArtwork(artworkDataUrl);
 
     window.addEventListener("resize", resize);
     const resizeObserver =
@@ -932,7 +949,7 @@ export function CoverArtWallpaperEffect({
     const onContextLost = (event: Event) => {
       event.preventDefault();
       if (!disposed) {
-        setFallbackMode(true);
+        setFailedRenderer({ styleMode, artworkDataUrl, useVideoLayer });
       }
     };
     canvas.addEventListener("webglcontextlost", onContextLost);
@@ -960,28 +977,30 @@ export function CoverArtWallpaperEffect({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [styleMode === "none", useVideoLayer]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [styleMode, artworkDataUrl, useVideoLayer, fallbackMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Hot-swap artwork & surface size without tearing down the WebGL2 context
   useEffect(() => {
-    if (artworkDataUrl && !useVideoLayer) {
+    if (artworkDataUrl && !useVideoLayer && !fallbackMode) {
       glStateRef.current?.loadArtwork(artworkDataUrl);
     }
-  }, [artworkDataUrl, useVideoLayer]);
+  }, [artworkDataUrl, useVideoLayer, fallbackMode]);
 
   useEffect(() => {
     if (!useVideoLayer) {
       glStateRef.current?.resize();
     }
-  }, [qualityProfile, useVideoLayer]);
+  }, [qualityProfile, targetFps, useVideoLayer]);
 
   useEffect(() => {
-    if (!useVideoLayer && styleMode !== "none") {
+    if (!useVideoLayer && !fallbackMode && styleMode !== "none") {
       glStateRef.current?.requestRedraw();
     }
   }, [
     styleMode,
     useVideoLayer,
+    fallbackMode,
+    targetFps,
     reducedMotion,
     suspended,
     motionBlurEnabled,

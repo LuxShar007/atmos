@@ -323,13 +323,19 @@ export function resolveQualitySettings(
               ? 120
               : 60;
       const discreteGpu = isDiscreteGpuRenderer(capabilities.webglRenderer);
+      const highRefresh = capabilities.displayRefreshHz >= 105;
       return {
         requestedProfile,
         resolvedProfile,
         targetFps,
-        particleCount: 180,
-        dprCap: discreteGpu ? 2.0 : 1.5,
-        shaderOctaves: 4,
+        // A high-refresh display benefits more from stable frame pacing than
+        // from rendering a 2× DPR canvas. Keep the full-screen scene within a
+        // predictable pixel budget on laptop GPUs.
+        particleCount: highRefresh ? 120 : 160,
+        dprCap: highRefresh
+          ? discreteGpu ? 1.25 : 1.0
+          : discreteGpu ? 1.5 : 1.25,
+        shaderOctaves: highRefresh ? 3 : 4,
         intensityScale: 1.12,
         enableParallax: true,
         enableAmbientGlow: true,

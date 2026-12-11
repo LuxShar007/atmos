@@ -586,7 +586,12 @@ export function CompanionView() {
                     key={c.id}
                     type="button"
                     onClick={() => {
-                      void updateSettings({ wallpaperCoverStyle: c.id });
+                      void updateSettings({
+                        wallpaperCoverStyle: c.id,
+                        ...(c.id !== "none" && snapshot.settings.desktopExperienceMode === "desktop"
+                          ? { desktopExperienceMode: "cinema" }
+                          : {}),
+                      });
                       if (c.id !== "none" && !snapshot.settings.desktopWallpaperEnabled) {
                         void toggleWallpaper(true);
                       }

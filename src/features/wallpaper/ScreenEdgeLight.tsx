@@ -5,6 +5,7 @@ import type { ScreenEdgeLightMode } from "@/types/contracts";
 
 interface ScreenEdgeLightProps {
   mode: ScreenEdgeLightMode;
+  targetFps?: number;
   direction?: "clockwise" | "anticlockwise";
   customRgbColor?: string;
   orbBypass?: CompanionScreenBounds | null;
@@ -79,6 +80,7 @@ function mixRgb(
 
 export function ScreenEdgeLight({
   mode,
+  targetFps = 60,
   direction = "clockwise",
   customRgbColor,
   orbBypass,
@@ -104,6 +106,7 @@ export function ScreenEdgeLight({
     let disposed = false;
     let width = 0;
     let height = 0;
+    let frameIntervalMs = 1000 / Math.max(30, Math.min(120, targetFps));
 
     const isSpectrum = customRgbColor === "spectrum";
     const baseAccent = parseHex(
@@ -118,11 +121,13 @@ export function ScreenEdgeLight({
     const coolRgb = mixRgb(baseAccent, highlightRgb, 0.28);
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.0);
       width = Math.max(1, window.innerWidth);
       height = Math.max(1, window.innerHeight);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
+      const maxFpsForSurface = width * height >= 4_000_000 ? 60 : 120;
+      frameIntervalMs = 1000 / Math.max(30, Math.min(maxFpsForSurface, targetFps));
       if (typeof ctx.setTransform === "function") {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
@@ -136,6 +141,7 @@ export function ScreenEdgeLight({
     let smoothMid = 0;
     let smoothHigh = 0;
     let lastTs = performance.now();
+    let lastDrawTs = 0;
 
     const basePerimeterPoint = (norm: number): [number, number, number, number] => {
       const p = ((norm % 1) + 1) % 1;
@@ -306,6 +312,11 @@ export function ScreenEdgeLight({
 
     const renderFrame = (ts: number) => {
       if (disposed) return;
+      if (!reducedMotion && !suspended && lastDrawTs > 0 && ts - lastDrawTs < frameIntervalMs) {
+        rafId = requestAnimationFrame(renderFrame);
+        return;
+      }
+      lastDrawTs = ts;
       const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
 
@@ -476,7 +487,7 @@ export function ScreenEdgeLight({
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
     };
-  }, [mode, direction, customRgbColor, accentHex, highlightHex, reducedMotion, suspended]);
+  }, [mode, targetFps, direction, customRgbColor, accentHex, highlightHex, reducedMotion, suspended]);
 
   if (mode === "off") {
     return null;

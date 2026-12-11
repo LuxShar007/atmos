@@ -98,21 +98,26 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeDialog();
           }}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#070509]/82 p-3 backdrop-blur-2xl sm:p-5"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#070509]/92 p-3 sm:p-5"
         >
           <motion.section
             role="dialog"
             aria-modal="true"
             aria-labelledby="peach-upgrade-title"
-            initial={{ opacity: 0, y: 24, scale: 0.975, filter: "blur(9px)" }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: 12, scale: 0.985, filter: "blur(5px)" }}
+            initial={{ opacity: 0, y: 18, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.99 }}
             transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
             className="relative max-h-[calc(100vh-24px)] w-full max-w-[660px] overflow-y-auto rounded-[28px] border border-[#F2A1C6]/20 bg-[#100B10] text-[#FBF5F8] shadow-[0_40px_120px_rgba(0,0,0,.72),0_0_90px_rgba(218,103,151,.10)] sm:max-h-[calc(100vh-40px)]"
           >
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div className="absolute -right-24 -top-32 h-[330px] w-[330px] rounded-full bg-[#E978A9]/[0.12] blur-[90px]" />
-              <div className="absolute -left-32 bottom-0 h-[290px] w-[290px] rounded-full bg-[#B95E83]/[0.10] blur-[90px]" />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(ellipse at 82% 12%, rgba(233,120,169,.13), transparent 38%), radial-gradient(ellipse at 12% 88%, rgba(185,94,131,.11), transparent 42%)",
+              }}
+            >
               <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F5B3D0]/65 to-transparent" />
             </div>
 
@@ -160,6 +165,7 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.08 + index * 0.07, duration: 0.32 }}
+                        whileHover={{ x: 3 }}
                         className="flex gap-3 border-b border-white/[0.065] py-3.5 first:pt-1 last:border-0"
                       >
                         <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#F2A1C6]/15 bg-[#F2A1C6]/[0.07] text-[#F3A5C7]">
@@ -180,11 +186,14 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
               </div>
 
               <div className="relative flex min-h-[220px] flex-col justify-between overflow-hidden rounded-[22px] border border-[#F2A1C6]/20 bg-[#1B1018] p-4 sm:p-5">
-                <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-                  <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#F08AB7]/20 blur-[48px]" />
-                  <div className="absolute -bottom-20 -left-10 h-44 w-44 rounded-full bg-[#B7557F]/20 blur-[52px]" />
-                  <div className="absolute inset-0 bg-gradient-to-br from-white/[0.045] via-transparent to-black/20" />
-                </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.045] via-transparent to-black/20"
+                  style={{
+                    background:
+                      "radial-gradient(ellipse at 82% 10%, rgba(240,138,183,.16), transparent 48%), radial-gradient(ellipse at 14% 92%, rgba(183,85,127,.14), transparent 52%), linear-gradient(135deg, rgba(255,255,255,.045), transparent 65%)",
+                  }}
+                />
                 <div className="relative flex items-center justify-between">
                   <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#F4A9C9]">PEACH / 01</span>
                   <Sparkles className="h-4 w-4 text-[#F4A9C9]/75" />
