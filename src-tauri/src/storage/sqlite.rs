@@ -196,6 +196,8 @@ pub struct AppSettings {
     pub auto_mode_on_playback: bool,
     #[serde(default = "default_lyrics_online_lookup")]
     pub lyrics_online_lookup: bool,
+    #[serde(default)]
+    pub lyrics_online_lookup_user_set: bool,
     #[serde(default = "default_lyrics_motion")]
     pub lyrics_motion_preset: String,
     #[serde(default = "default_star_node_spacing")]
@@ -419,6 +421,7 @@ impl Default for AppSettings {
             active_theme_id: "atmos-obsidian".into(),
             auto_mode_on_playback: false,
             lyrics_online_lookup: default_lyrics_online_lookup(),
+            lyrics_online_lookup_user_set: false,
             lyrics_motion_preset: default_lyrics_motion(),
             lyrics_star_node_spacing: default_star_node_spacing(),
             lyrics_scale: default_lyrics_scale(),
@@ -1103,6 +1106,11 @@ fn normalize_settings(settings: &mut AppSettings) {
 
 pub fn merge_settings_json(raw: &str) -> AppSettings {
     if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(raw) {
+        // Older builds persisted the previous opt-in default as a plain false.
+        // Migrate that legacy default to enabled until the user explicitly changes it.
+        if !parsed.lyrics_online_lookup_user_set {
+            parsed.lyrics_online_lookup = default_lyrics_online_lookup();
+        }
         normalize_settings(&mut parsed);
         return parsed;
     }
@@ -1130,6 +1138,9 @@ pub fn merge_settings_json(raw: &str) -> AppSettings {
 
     let mut result = serde_json::from_value::<AppSettings>(serde_json::Value::Object(merged))
         .unwrap_or_default();
+    if !result.lyrics_online_lookup_user_set {
+        result.lyrics_online_lookup = default_lyrics_online_lookup();
+    }
     normalize_settings(&mut result);
     result
 }
@@ -1197,7 +1208,24 @@ mod tests {
         assert_eq!(parsed.quality_profile, QualityProfile::Auto);
         assert_eq!(parsed.target_fps, 60);
         assert!(parsed.lyrics_online_lookup);
+        assert!(!parsed.lyrics_online_lookup_user_set);
         assert_eq!(parsed.lyrics_motion_preset, "fluid-focus");
+    }
+
+    #[test]
+    fn migrates_legacy_online_lyrics_opt_out_default_to_enabled() {
+        let legacy_json = r#"{"lyricsOnlineLookup":false}"#;
+        let parsed = merge_settings_json(legacy_json);
+        assert!(parsed.lyrics_online_lookup);
+        assert!(!parsed.lyrics_online_lookup_user_set);
+    }
+
+    #[test]
+    fn preserves_a_manually_disabled_online_lyrics_preference() {
+        let saved_json = r#"{"lyricsOnlineLookup":false,"lyricsOnlineLookupUserSet":true}"#;
+        let parsed = merge_settings_json(saved_json);
+        assert!(!parsed.lyrics_online_lookup);
+        assert!(parsed.lyrics_online_lookup_user_set);
     }
 
     #[test]
