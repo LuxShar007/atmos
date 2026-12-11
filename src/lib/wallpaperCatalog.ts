@@ -33,7 +33,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Liquid Obsidian",
     category: "abstract",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#A855F7",
   },
   {
@@ -41,7 +41,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Prism Silk",
     category: "abstract",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#06B6D4",
   },
   {
@@ -49,7 +49,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Nordic Mist Fjord",
     category: "nature",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#38BDF8",
   },
   {
@@ -57,7 +57,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Alpine Dusk",
     category: "nature",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#818CF8",
   },
   {
@@ -65,7 +65,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Monolith Concrete",
     category: "minimal",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1513694203232-719a280e022f?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#CBD5E1",
   },
   {
@@ -73,7 +73,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Quiet Dunes",
     category: "minimal",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#F59E0B",
   },
   {
@@ -81,7 +81,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Orion Veil",
     category: "space",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#C084FC",
   },
   {
@@ -89,7 +89,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Deep Cosmos",
     category: "space",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#60A5FA",
   },
   {
@@ -97,7 +97,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Tokyo Rain Neon",
     category: "cyber",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1545569341-9eb8b30979d9?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1545569341-9eb8b30979d9?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#EC4899",
   },
   {
@@ -105,7 +105,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Violet Pulse Grid",
     category: "cyber",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1550745165-9bc0b252726f?fm=jpg&fit=crop&w=3840&h=2160&q=88",
+    url: "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=3840&h=2160&q=84",
     accentHex: "#8B5CF6",
   },
 ];
@@ -115,10 +115,10 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
 export function getWallpaperThumbnailUrl(wallpaper: Curated4KWallpaper): string {
   try {
     const preview = new URL(wallpaper.url);
-    preview.searchParams.set("fm", "jpg");
-    preview.searchParams.set("w", "900");
-    preview.searchParams.set("h", "506");
-    preview.searchParams.set("q", "72");
+    preview.searchParams.set("auto", "format");
+    preview.searchParams.set("w", "960");
+    preview.searchParams.set("h", "540");
+    preview.searchParams.set("q", "78");
     preview.searchParams.set("fit", "crop");
     return preview.toString();
   } catch {
