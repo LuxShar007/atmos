@@ -3,6 +3,7 @@ import { Disc3, LockOpen, Pause, Play, SkipBack, SkipForward } from "lucide-reac
 import { motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
@@ -97,8 +98,8 @@ export function LockScreenView() {
           speed={scene.speed ?? 1.0}
           qualityProfile={settings.qualityProfile}
           reducedMotion={settings.reducedMotion}
-          accentHex={activeTheme?.colors.accent}
-          highlightHex={activeTheme?.colors.highlight}
+          accentHex={getSceneDescriptor(scene.activeSceneId).palette[1]}
+          highlightHex={getSceneDescriptor(scene.activeSceneId).palette[2]}
           paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
           pulseActive={pulse.status === "active"}
           suspended={windowSuspended}
