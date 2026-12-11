@@ -245,7 +245,6 @@ export function WallpaperView() {
               alt="Atmos 4K Desktop Wallpaper"
               decoding="async"
               fetchPriority="high"
-              referrerPolicy="no-referrer"
               onLoad={() => setFailedDesktopWallpaperUrl(null)}
               onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
               className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
