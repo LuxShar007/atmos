@@ -12,7 +12,7 @@ type Action =
   | { type: "set_theme"; themeId: string }
   | { type: "set_mode"; modeId: PersonalModeId }
   | { type: "media"; action: MediaCommandAction }
-  | { type: "update_settings"; patch: { reducedMotion?: boolean; qualityProfile?: "auto" | "power-saver" | "balanced" | "high-performance"; wallpaperDepthEnabled?: boolean; wallpaperAuraEnabled?: boolean; wallpaperCinematicEnabled?: boolean; wallpaperParticlesEnabled?: boolean; wallpaperParallaxIntensity?: number; screenEdgeLight?: "off" | "steady" | "beat-orbit"; wallpaperCoverStyle?: "none" | "default-cover" | "moving-cover" | "flow-cover" | "animated-cover" | "retro" | "oil-paint" | "motion-video" | "crumpled-paper" } };
+  | { type: "update_settings"; patch: { reducedMotion?: boolean; qualityProfile?: "auto" | "power-saver" | "balanced" | "high-performance"; wallpaperDepthEnabled?: boolean; wallpaperAuraEnabled?: boolean; wallpaperCinematicEnabled?: boolean; wallpaperParticlesEnabled?: boolean; wallpaperParallaxIntensity?: number; screenEdgeLight?: "off" | "steady" | "beat-orbit" } };
 
 interface AIResult { message: string; actions: Action[] }
 interface ChatMessage { role: "user" | "assistant"; content: string }
@@ -103,7 +103,6 @@ function parsePlan(raw: string, snapshot: AppSnapshot): AIResult {
         for (const key of ["wallpaperDepthEnabled","wallpaperAuraEnabled","wallpaperCinematicEnabled","wallpaperParticlesEnabled"] as const) if (typeof source[key] === "boolean") patch[key]=source[key];
         if (typeof source.wallpaperParallaxIntensity === "number" && Number.isFinite(source.wallpaperParallaxIntensity)) patch.wallpaperParallaxIntensity=Math.max(0,Math.min(1,source.wallpaperParallaxIntensity));
         if (["off","steady","beat-orbit"].includes(String(source.screenEdgeLight))) patch.screenEdgeLight=source.screenEdgeLight as "off"|"steady"|"beat-orbit";
-        if (["none","default-cover","moving-cover","flow-cover","animated-cover","retro","oil-paint","motion-video","crumpled-paper"].includes(String(source.wallpaperCoverStyle))) patch.wallpaperCoverStyle=source.wallpaperCoverStyle as NonNullable<AppSnapshot["settings"]["wallpaperCoverStyle"]>;
         if (Object.keys(patch).length) valid.push({type:"update_settings",patch});
         break;
       }
