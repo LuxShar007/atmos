@@ -92,8 +92,10 @@ pub fn migrate_scene_config(mut scene: SceneConfig) -> SceneConfig {
     // Legacy Dreamscapes wrote albumArtTint=false as part of their preset.
     // Treat unmarked values as defaults; only an explicit user toggle is retained.
     if !scene.album_art_tint_user_set {
+        if !scene.album_art_tint {
+            scene.extracted_palette = None;
+        }
         scene.album_art_tint = true;
-        scene.extracted_palette = None;
     }
     scene
 }
