@@ -911,7 +911,11 @@ export function LyricsPage({
         <div className="relative">
           {parsed ? (
             <LyricsStage
-              accentHex={settings.lyricsAccentColor}
+              accentHex={
+                snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.[0]
+                  ? snapshot.scene.extractedPalette[0]
+                  : settings.lyricsAccentColor
+              }
               parsed={parsed}
               motionPreset={motionPreset}
               clockAnchor={clockAnchor}
@@ -1118,7 +1122,11 @@ export function LyricsPage({
                 ))}
             {parsed ? (
               <LyricsStage
-              accentHex={settings.lyricsAccentColor}
+              accentHex={
+                snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.[0]
+                  ? snapshot.scene.extractedPalette[0]
+                  : settings.lyricsAccentColor
+              }
                 parsed={parsed}
                 motionPreset={motionPreset}
                 clockAnchor={clockAnchor}
