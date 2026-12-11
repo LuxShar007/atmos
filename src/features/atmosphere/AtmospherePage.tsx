@@ -186,6 +186,7 @@ export function AtmospherePage({
                 disabled={!unlocked}
                 onClick={() => applyDreamscape(preset)}
                 aria-pressed={selected}
+                data-reduced-motion={snapshot.settings.reducedMotion ? "true" : "false"}
                 className={`atmos-dreamscape-card group relative min-h-[142px] overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-55 ${
                   selected
                     ? "border-white/40 shadow-[0_12px_34px_rgba(0,0,0,.34)] ring-1 ring-white/15"
