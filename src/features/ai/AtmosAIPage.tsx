@@ -217,16 +217,43 @@ export function AtmosAIPage({
 
   const sceneNames = useMemo(() => snapshot.scene.activeSceneId, [snapshot.scene.activeSceneId]);
   const checkOllama = useCallback(async () => {
-    setStatus("checking"); setError(null);
+    setStatus("checking");
+    setError(null);
     try {
-      const runtime = await invoke<{installed:boolean;running:boolean;modelInstalled:boolean;modelTag:string}>("ai_runtime_status");
+      const runtime = await invoke<{ installed: boolean; running: boolean; modelInstalled: boolean; modelTag: string }>("ai_runtime_status");
       setModelInstalled(runtime.modelInstalled);
       setStatus(runtime.running ? "ready" : "offline");
-      if (!runtime.running) setError(runtime.installed ? "Atmos AI is installed but not running. Initialize it to start the local engine." : "Atmos AI needs a one-time setup. Atmos will download and manage its local runtime.");
-      else if (!runtime.modelInstalled) setError(`The local engine is ready, but ${runtime.modelTag} still needs to be downloaded.`);
-      else setError(null);
+
+      if (runtime.running) {
+        try {
+          const response = await fetch(`${OLLAMA_URL}/api/tags`, {
+            signal: AbortSignal.timeout(5000),
+          });
+          if (response.ok) {
+            const tags = await response.json() as { models?: Array<{ name?: string }> };
+            setVoiceModelInstalled(Boolean(tags.models?.some((entry) =>
+              entry.name === VOICE_MODEL || entry.name === "frozenlab/qwen3-asr:latest",
+            )));
+          } else {
+            setVoiceModelInstalled(false);
+          }
+        } catch {
+          setVoiceModelInstalled(false);
+        }
+      } else {
+        setVoiceModelInstalled(false);
+      }
+
+      if (!runtime.running) {
+        setError(runtime.installed
+          ? "The local engine is installed but stopped. Start it to continue."
+          : "The local Atmos engine needs a one-time setup.");
+      } else if (!runtime.modelInstalled) {
+        setError(`${runtime.modelTag} still needs to be downloaded before chat is available.`);
+      }
     } catch (e) {
       setStatus("offline");
+      setVoiceModelInstalled(false);
       setError(e instanceof Error ? e.message : "Atmos could not inspect its local AI runtime.");
     }
   }, []);
@@ -279,6 +306,168 @@ export function AtmosAIPage({
       setError(e instanceof Error ? e.message : "Atmos AI setup could not be completed.");
     } finally { setBusy(false); }
   };
+
+  const installVoiceModel = async () => {
+    if (voiceDownloading || !modelInstalled) return;
+    setVoiceDownloading(true);
+    setVoiceProgress(0);
+    setVoiceNotice(null);
+    try {
+      const response = await fetch(`${OLLAMA_URL}/api/pull`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: VOICE_MODEL, stream: true }),
+        signal: AbortSignal.timeout(30 * 60 * 1000),
+      });
+      if (!response.ok || !response.body) {
+        throw new Error(`Voice model download failed (HTTP ${response.status}).`);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const item = JSON.parse(line) as { status?: string; completed?: number; total?: number; error?: string };
+          if (item.error) throw new Error(item.error);
+          if (item.total && item.completed !== undefined) {
+            setVoiceProgress(Math.max(0, Math.min(100, Math.round(item.completed / item.total * 100))));
+          }
+        }
+      }
+      const tagsResponse = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(5000) });
+      if (!tagsResponse.ok) throw new Error("The speech model download finished, but its installation could not be verified.");
+      const tags = await tagsResponse.json() as { models?: Array<{ name?: string }> };
+      const installed = Boolean(tags.models?.some((entry) =>
+        entry.name === VOICE_MODEL || entry.name === "frozenlab/qwen3-asr:latest",
+      ));
+      if (!installed) throw new Error("The speech model is not listed by the local engine yet. Please retry the download.");
+      setVoiceModelInstalled(true);
+      setVoiceProgress(100);
+      setVoiceNotice("Offline voice input is ready.");
+      setVoiceSetupVisible(false);
+    } catch (e) {
+      setVoiceNotice(e instanceof Error ? e.message : "The optional speech model could not be installed.");
+    } finally {
+      setVoiceDownloading(false);
+    }
+  };
+
+  const transcribeVoice = async (blob: Blob) => {
+    setTranscribing(true);
+    setVoiceNotice("Transcribing on this PC…");
+    try {
+      const wavBase64 = await audioBlobToWavBase64(blob);
+      const response = await fetch(`${OLLAMA_URL}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(120000),
+        body: JSON.stringify({
+          model: VOICE_MODEL,
+          stream: false,
+          messages: [{ role: "user", content: "", images: [wavBase64] }],
+          options: { temperature: 0 },
+        }),
+      });
+      if (!response.ok) throw new Error(`Local transcription failed (HTTP ${response.status}).`);
+      const result = await response.json() as { message?: { content?: string }; error?: string };
+      if (result.error) throw new Error(result.error);
+      const transcription = (result.message?.content ?? "").split("<asr_text>").slice(1).join("<asr_text>").trim()
+        || (result.message?.content ?? "").trim();
+      if (!transcription) throw new Error("No speech was detected. Try speaking a little closer to the microphone.");
+      setPrompt((current) => current.trim() ? `${current.trim()} ${transcription}` : transcription);
+      setVoiceNotice("Transcription ready — review the text before sending.");
+    } catch (e) {
+      setVoiceNotice(e instanceof Error ? e.message : "Atmos could not transcribe that recording.");
+    } finally {
+      setTranscribing(false);
+    }
+  };
+
+  const toggleVoiceInput = async () => {
+    if (recording) {
+      recorderRef.current?.stop();
+      return;
+    }
+    if (!voiceModelInstalled) {
+      setVoiceSetupVisible(true);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setVoiceNotice("Microphone recording is unavailable in this Windows WebView.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      streamRef.current = stream;
+      audioChunksRef.current = [];
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      recorderRef.current = recorder;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        setVoiceNotice("The microphone recording stopped unexpectedly.");
+      };
+      recorder.onstop = () => {
+        if (voiceTimerRef.current !== null) {
+          window.clearTimeout(voiceTimerRef.current);
+          voiceTimerRef.current = null;
+        }
+        const audio = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        setRecording(false);
+        if (audio.size > 0) void transcribeVoice(audio);
+        else setVoiceNotice("No audio was captured. Try again.");
+      };
+      recorder.start(250);
+      setRecording(true);
+      setVoiceNotice("Listening · up to 45 seconds");
+      voiceTimerRef.current = window.setTimeout(() => {
+        if (recorder.state === "recording") recorder.stop();
+      }, 45_000);
+    } catch (e) {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      setVoiceNotice(e instanceof Error ? e.message : "Microphone access was not granted.");
+    }
+  };
+
+  const speakReply = (text: string) => {
+    if (!("speechSynthesis" in window)) {
+      setVoiceNotice("System speech output is unavailable on this device.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1;
+    utterance.pitch = 1;
+    window.speechSynthesis.speak(utterance);
+  };
+
+  useEffect(() => () => {
+    if (voiceTimerRef.current !== null) window.clearTimeout(voiceTimerRef.current);
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, []);
 
   useEffect(() => {
     try {
