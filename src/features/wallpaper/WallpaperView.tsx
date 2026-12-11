@@ -76,6 +76,10 @@ export function WallpaperView() {
 
   useEffect(() => subscribeSleepTimer(setSleepState), []);
 
+  useEffect(() => {
+    setFailedDesktopWallpaperUrl(null);
+  }, [desktopWallpaperUrl]);
+
   const currentTrackSig = session ? `${session.title}::${session.artist}` : "";
   useEffect(() => {
     if (!currentTrackSig) return;
@@ -257,6 +261,21 @@ export function WallpaperView() {
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_15%,rgba(110,90,170,.18),transparent_48%),linear-gradient(145deg,#11121a,#08090d_68%)]"
             />
+          )}
+          {desktopWallpaperLoadError && (
+            <div
+              role="status"
+              className="pointer-events-auto absolute bottom-6 left-6 z-40 flex items-center gap-3 rounded-xl border border-white/10 bg-[#0B0B10]/85 px-3.5 py-2.5 text-[10px] text-white/70 shadow-xl backdrop-blur-xl"
+            >
+              <span>Couldn’t load this 4K image.</span>
+              <button
+                type="button"
+                onClick={() => setFailedDesktopWallpaperUrl(null)}
+                className="rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.4)] bg-[rgba(var(--atmos-accent-rgb),0.14)] px-2.5 py-1.5 font-semibold text-[var(--atmos-highlight)] transition hover:bg-[rgba(var(--atmos-accent-rgb),0.24)]"
+              >
+                Retry
+              </button>
+            </div>
           )}
           {desktopWallpaperLoadError ? (
             <SceneCanvas
