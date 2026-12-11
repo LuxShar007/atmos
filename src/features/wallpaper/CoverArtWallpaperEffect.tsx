@@ -923,9 +923,9 @@ export function CoverArtWallpaperEffect({
       }
     };
 
+    // The following effects perform the initial resize and artwork upload once.
+    // Keeping initialization separate avoids decoding/uploading the same cover twice.
     glStateRef.current = { loadArtwork, resize, requestRedraw };
-    resize();
-    loadArtwork(artworkDataUrl);
 
     window.addEventListener("resize", resize);
     const resizeObserver =
