@@ -667,7 +667,7 @@ export function AtmosAIPage({
           </div>
         </div>
 
-        {(!modelInstalled || status === "installing" || status === "downloading") && (
+        {(!modelInstalled || status === "offline" || status === "installing" || status === "downloading") && (
           <div className="atmos-ai-inline-setup mx-4 mb-3 shrink-0 rounded-2xl px-4 py-3 sm:mx-5">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -776,10 +776,10 @@ export function AtmosAIPage({
               aria-label="Ask Atmos AI"
               className="max-h-24 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-[12px] leading-relaxed text-white outline-none placeholder:text-white/32"
             />
-            <button type="button" aria-label={recording ? "Stop voice recording" : "Use offline voice input"} title={recording ? "Stop recording" : voiceModelInstalled ? "Offline voice input" : "Set up offline voice input"} disabled={busy || transcribing || !modelInstalled} onClick={() => void toggleVoiceInput()} className={`atmos-ai-composer-button ${recording ? "atmos-ai-composer-button--recording" : ""}`}>
+            <button type="button" aria-label={recording ? "Stop voice recording" : "Use offline voice input"} title={recording ? "Stop recording" : voiceModelInstalled ? "Offline voice input" : "Set up offline voice input"} disabled={busy || transcribing || !modelInstalled || status === "offline"} onClick={() => void toggleVoiceInput()} className={`atmos-ai-composer-button ${recording ? "atmos-ai-composer-button--recording" : ""}`}>
               {transcribing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : recording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </button>
-            <button type="submit" aria-label="Send prompt" disabled={!prompt.trim() || busy || !modelInstalled} className="atmos-ai-send-button flex h-10 w-10 shrink-0 items-center justify-center rounded-[15px] disabled:cursor-not-allowed disabled:opacity-25">
+            <button type="submit" aria-label="Send prompt" disabled={!prompt.trim() || busy || !modelInstalled || status === "offline"} className="atmos-ai-send-button flex h-10 w-10 shrink-0 items-center justify-center rounded-[15px] disabled:cursor-not-allowed disabled:opacity-25">
               {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
             </button>
           </form>
