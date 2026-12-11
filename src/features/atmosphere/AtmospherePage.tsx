@@ -160,15 +160,15 @@ export function AtmospherePage({
           {DREAMSCAPES.map((preset) => {
             const unlocked = isSceneUnlocked(snapshot, preset.sceneId);
             const scenePalette = getSceneDescriptor(preset.sceneId).palette;
-            // The GPU renderer uses the scene's near-black base plus the first
-            // two extracted album colours (primary and secondary).
+            // Match the exact primary / secondary / tertiary colors sent to
+            // the WebGL renderer. Its canvas base remains near-black.
             const palette = snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.length
               ? [
-                  scenePalette[0],
                   snapshot.scene.extractedPalette[0] ?? scenePalette[1],
                   snapshot.scene.extractedPalette[1] ?? scenePalette[2],
+                  snapshot.scene.extractedPalette[2] ?? snapshot.scene.extractedPalette[1] ?? scenePalette[2],
                 ]
-              : scenePalette;
+              : [scenePalette[1], scenePalette[2], scenePalette[2]];
             const selected =
               snapshot.scene.activeSceneId === preset.sceneId &&
               Math.abs(snapshot.scene.intensity - preset.intensity) < 0.03 &&
@@ -186,7 +186,7 @@ export function AtmospherePage({
                     : "border-white/10 hover:-translate-y-0.5 hover:border-white/25"
                 }`}
                 style={{
-                  backgroundImage: `radial-gradient(ellipse at 82% 0%, ${palette[2]}66, transparent 54%), linear-gradient(138deg, ${palette[0]}, ${palette[1]}99 60%, #08080B)`,
+                  backgroundImage: `radial-gradient(ellipse at 82% 0%, ${palette[2]}66, transparent 54%), linear-gradient(138deg, #09090B, ${palette[0]}99 46%, ${palette[1]}66 78%, #08080B)`,
                 }}
               >
                 <div
