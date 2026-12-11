@@ -12,7 +12,6 @@ import {
   Search,
   Settings,
   Sparkles,
-  Square,
   X,
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
@@ -321,14 +320,6 @@ export function MainApp() {
           </button>
           <button
             type="button"
-            aria-label="Maximize window"
-            onClick={() => isDesktopRuntime() && void getCurrentWindow().toggleMaximize()}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 transition-colors hover:bg-white/[0.08] hover:text-white"
-          >
-            <Square className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
             aria-label="Close window"
             onClick={() => isDesktopRuntime() && void getCurrentWindow().close()}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-white/65 transition-colors hover:bg-red-500/25 hover:text-white"
@@ -504,8 +495,8 @@ export function MainApp() {
         <Suspense fallback={null}>
         <motion.div
           key={activeTab}
-          initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.985, filter: "blur(5px)" }}
-          animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+          initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.995 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={
             reducedMotion
               ? { duration: 0 }
