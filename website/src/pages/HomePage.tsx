@@ -17,16 +17,28 @@ const ease = [0.22, 1, 0.36, 1] as const;
 
 export function HomePage({ release, onNavigate }: HomePageProps) {
   const pageRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const peachRef = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: pageRef, offset: ["start start", "end end"] });
+  const { scrollYProgress: heroProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const { scrollYProgress: peachProgress } = useScroll({
+    target: peachRef,
+    offset: ["start end", "end start"],
+  });
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 });
-  const heroVisualY = useTransform(scrollYProgress, [0, 0.22], [0, -54]);
-  const peachVisualY = useTransform(scrollYProgress, [0.42, 0.88], [42, -42]);
+  const heroMotion = useSpring(heroProgress, { stiffness: 90, damping: 26, restDelta: 0.001 });
+  const peachMotion = useSpring(peachProgress, { stiffness: 80, damping: 24, restDelta: 0.001 });
+  const heroVisualY = useTransform(heroMotion, [0, 1], [0, -72]);
+  const peachVisualY = useTransform(peachMotion, [0, 1], [38, -38]);
 
   return (
     <div ref={pageRef} className="atmos-editorial home-v3">
       <motion.div className="home-scroll-progress" style={{ scaleX: reduceMotion ? 0 : smoothProgress }} aria-hidden="true" />
-      <section className="home-hero">
+      <section ref={heroRef} className="home-hero home-chapter" data-home-chapter="01">
         <div className="home-hero-grid" aria-hidden="true" />
         <div className="home-hero-orb home-hero-orb-a" aria-hidden="true" />
         <div className="home-hero-orb home-hero-orb-b" aria-hidden="true" />
@@ -128,14 +140,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </div>
       </section>
 
-      <section className="home-marquee" aria-label="Atmos capabilities">
-        <div className="home-marquee-track">
-          <span>LIVE WALLPAPERS</span><i>✳</i><span>VISUAL AUDIO</span><i>✳</i><span>LYRICS</span><i>✳</i><span>DESKTOP WIDGETS</span><i>✳</i><span>PERSONAL THEMES</span><i>✳</i>
-          <span>LIVE WALLPAPERS</span><i>✳</i><span>VISUAL AUDIO</span><i>✳</i><span>LYRICS</span><i>✳</i><span>DESKTOP WIDGETS</span><i>✳</i><span>PERSONAL THEMES</span><i>✳</i>
-        </div>
-      </section>
-
-      <section className="home-manifesto">
+      <section className="home-manifesto home-chapter" data-home-chapter="02">
         <div className="home-section-label"><span>01 / THE IDEA</span><span>AN OPERATING SYSTEM FOR YOUR AESTHETIC</span></div>
         <div className="home-manifesto-grid">
           <motion.h2 initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.72, ease }}>
@@ -147,9 +152,15 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           </motion.div>
         </div>
         <div className="home-manifesto-rule"><span>ATMOS / 2026</span><span>DESIGN YOUR EVERYDAY</span></div>
+        <div className="home-marquee home-marquee-inline" aria-label="Atmos capabilities">
+          <div className="home-marquee-track">
+            <span>LIVE WALLPAPERS</span><i>✳</i><span>VISUAL AUDIO</span><i>✳</i><span>LYRICS</span><i>✳</i><span>DESKTOP WIDGETS</span><i>✳</i><span>PERSONAL THEMES</span><i>✳</i>
+            <span>LIVE WALLPAPERS</span><i>✳</i><span>VISUAL AUDIO</span><i>✳</i><span>LYRICS</span><i>✳</i><span>DESKTOP WIDGETS</span><i>✳</i><span>PERSONAL THEMES</span><i>✳</i>
+          </div>
+        </div>
       </section>
 
-      <section className="home-experiences">
+      <section className="home-experiences home-chapter" data-home-chapter="03">
         <div className="home-section-label"><span>02 / THE EXPERIENCE</span><span>FOUR WAYS TO MAKE IT YOURS</span></div>
         <div className="home-experience-grid">
           <button className="home-experience-card home-experience-large" onClick={() => onNavigate("gallery")}>
@@ -183,7 +194,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </div>
       </section>
 
-      <section className="home-peach">
+      <section ref={peachRef} className="home-peach home-chapter" data-home-chapter="04">
         <div className="home-peach-orbit home-peach-orbit-one" />
         <div className="home-peach-orbit home-peach-orbit-two" />
         <motion.div className="home-peach-copy" initial={{ opacity: 0, x: -24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.75, ease }}>
@@ -200,7 +211,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </section>
 
-      <motion.section className="home-final-cta" initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.22 }} transition={{ duration: 0.8, ease }}>
+      <motion.section className="home-final-cta home-chapter" data-home-chapter="05" initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.22 }} transition={{ duration: 0.8, ease }}>
         <div className="home-final-mark"><AtmosMark /></div>
         <p>YOUR WINDOWS. YOUR WORLD.</p>
         <h2>Find your<br /><em>atmosphere.</em></h2>
