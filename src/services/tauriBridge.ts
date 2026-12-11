@@ -578,6 +578,10 @@ function updateBrowserScene(patch: Partial<SceneConfig>): SceneConfig {
     ...patch,
     activeSceneId,
     recentSceneIds: recent,
+    albumArtTintUserSet:
+      patch.albumArtTint !== undefined
+        ? true
+        : (current.albumArtTintUserSet ?? false),
   };
   saveBrowserState({ scene: next });
   return next;
@@ -899,13 +903,23 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
         ? stored.settings.lyricsOnlineLookup
         : true,
     },
-    scene: stored.scene ?? {
+    scene: {
       activeSceneId: "drift",
       recentSceneIds: ["drift", "aurora", "still"],
       intensity: 0.82,
       speed: 1.0,
       albumArtTint: true,
+      albumArtTintUserSet: false,
       extractedPalette: null,
+      ...stored.scene,
+      albumArtTintUserSet: stored.scene?.albumArtTintUserSet ?? false,
+      albumArtTint: stored.scene?.albumArtTintUserSet
+        ? stored.scene.albumArtTint
+        : true,
+      extractedPalette:
+        stored.scene?.albumArtTintUserSet && stored.scene.albumArtTint === false
+          ? null
+          : (stored.scene?.extractedPalette ?? null),
     },
     pulse: {
       status: "unavailable",
