@@ -102,12 +102,6 @@ export function MainApp() {
   };
   const [peachUpgradeOpen, setPeachUpgradeOpen] = useState(false);
   const [peachActivationLicense, setPeachActivationLicense] = useState<LicenseState | null>(null);
-  const handlePeachActivated = useCallback((license: LicenseState) => {
-    setPeachActivationLicense(license);
-    setPeachUpgradeOpen(false);
-    void refreshLicense();
-  }, [refreshLicense]);
-  const dismissPeachCelebration = useCallback(() => setPeachActivationLicense(null), []);
   const windowSuspended = useWindowSuspended();
 
   useEffect(() => {
@@ -163,6 +157,13 @@ export function MainApp() {
     toggleLockscreen,
     clearError,
   } = useAtmosApp();
+
+  const handlePeachActivated = useCallback((license: LicenseState) => {
+    setPeachActivationLicense(license);
+    setPeachUpgradeOpen(false);
+    void refreshLicense();
+  }, [refreshLicense]);
+  const dismissPeachCelebration = useCallback(() => setPeachActivationLicense(null), []);
 
   useListeningTracker(snapshot?.media);
   useSmartSessionsScheduler(snapshot, setScene, updateSceneOptions);
