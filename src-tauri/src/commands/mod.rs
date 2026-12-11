@@ -724,29 +724,29 @@ pub async fn toggle_ai_window(
         } else {
             WebviewWindowBuilder::new(&app, "ai", WebviewUrl::App("index.html?window=ai".into()))
                 .on_navigation(crate::is_trusted_webview_url)
-            .on_permission_request(|_, kind| match kind {
-                PermissionKind::Microphone => PermissionResponse::Default,
-                _ => PermissionResponse::Deny,
-            })
-            .effects(
-                EffectsBuilder::new()
-                    .effect(Effect::Acrylic)
-                    .state(EffectState::Active)
-                    .build(),
-            )
-            .title("Atmos Intelligence")
-            .position(x, y)
-            .inner_size(WIDTH, HEIGHT)
-            .transparent(true)
-            .decorations(false)
-            .shadow(false)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .resizable(false)
-            .focused(true)
-            .visible(false)
-            .build()
-            .map_err(|error| format!("Failed to create Atmos AI surface: {error}"))?
+                .on_permission_request(|_, kind| match kind {
+                    PermissionKind::Microphone => PermissionResponse::Default,
+                    _ => PermissionResponse::Deny,
+                })
+                .effects(
+                    EffectsBuilder::new()
+                        .effect(Effect::Acrylic)
+                        .state(EffectState::Active)
+                        .build(),
+                )
+                .title("Atmos Intelligence")
+                .position(x, y)
+                .inner_size(WIDTH, HEIGHT)
+                .transparent(true)
+                .decorations(false)
+                .shadow(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .focused(true)
+                .visible(false)
+                .build()
+                .map_err(|error| format!("Failed to create Atmos AI surface: {error}"))?
         };
 
         let _ = window.set_always_on_top(true);
