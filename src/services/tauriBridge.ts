@@ -849,7 +849,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     activeModeId: "listening",
     activeThemeId: "atmos-obsidian",
     autoModeOnPlayback: false,
-    lyricsOnlineLookup: false,
+    lyricsOnlineLookup: true,
     lyricsMotionPreset: "fluid-focus",
     lyricsStarNodeSpacing: 1.0,
     lyricsScale: 1.0,
