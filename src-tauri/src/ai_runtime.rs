@@ -273,6 +273,7 @@ fn install_runtime_archive(root: &Path, app: &AppHandle) -> Result<(), String> {
     let mut buffer = [0_u8; 128 * 1024];
     let mut downloaded = 0_u64;
     let mut last_reported = 4_u8;
+    let mut next_unknown_report = 32 * 1024 * 1024_u64;
 
     loop {
         let count = response
@@ -298,13 +299,14 @@ fn install_runtime_archive(root: &Path, app: &AppHandle) -> Result<(), String> {
                     "Downloading the verified local AI runtime",
                 );
             }
-        } else if downloaded >= 32 * 1024 * 1024 && downloaded / (32 * 1024 * 1024) % 4 == 0 {
+        } else if downloaded >= next_unknown_report {
             emit_progress(
                 app,
                 "runtime-download",
                 None,
                 "Downloading the verified local AI runtime",
             );
+            next_unknown_report = next_unknown_report.saturating_add(128 * 1024 * 1024);
         }
     }
 
