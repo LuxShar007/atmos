@@ -12,7 +12,6 @@ interface SessionRecipe {
   sceneId: SceneId;
   intensity: number;
   speed: number;
-  albumArtTint: boolean;
 }
 
 export function getSessionRecipe(snapshot: AppSnapshot, date = new Date()): SessionRecipe {
@@ -24,7 +23,6 @@ export function getSessionRecipe(snapshot: AppSnapshot, date = new Date()): Sess
       sceneId: "pulse",
       intensity: 0.9,
       speed: 0.88,
-      albumArtTint: true,
     };
   }
 
@@ -37,7 +35,6 @@ export function getSessionRecipe(snapshot: AppSnapshot, date = new Date()): Sess
       sceneId: "focus",
       intensity: 0.48,
       speed: 0.52,
-      albumArtTint: false,
     };
   }
   if (hour >= 18 && hour < 22) {
@@ -48,7 +45,6 @@ export function getSessionRecipe(snapshot: AppSnapshot, date = new Date()): Sess
       sceneId: "drift",
       intensity: 0.76,
       speed: 0.62,
-      albumArtTint: true,
     };
   }
   return {
@@ -85,7 +81,6 @@ export function useSmartSessionsScheduler(
   onUpdateSceneOptions: (patch: {
     intensity?: number;
     speed?: number;
-    albumArtTint?: boolean;
   }) => void | Promise<void>,
 ): void {
   const [enabled, setEnabled] = useState(isSmartSessionsEnabled);
@@ -124,14 +119,12 @@ export function useSmartSessionsScheduler(
       const sceneChanged = current.scene.activeSceneId !== next.sceneId;
       const optionsChanged =
         Math.abs(current.scene.intensity - next.intensity) > 0.03 ||
-        Math.abs((current.scene.speed ?? 1) - next.speed) > 0.03 ||
-        current.scene.albumArtTint !== next.albumArtTint;
+        Math.abs((current.scene.speed ?? 1) - next.speed) > 0.03;
       if (sceneChanged) void onSelectSceneRef.current(next.sceneId);
       if (sceneChanged || optionsChanged) {
         void onUpdateOptionsRef.current({
           intensity: next.intensity,
           speed: next.speed,
-          albumArtTint: next.albumArtTint,
         });
       }
     };
