@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
+import { motion } from "motion/react";
 import { Check, KeyRound } from "lucide-react";
 import type { WebsiteRoute } from "@/pages/HomePage";
 
@@ -274,18 +275,26 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           return (
             <div
               key={t.tier}
-              className={`relative flex flex-col justify-between rounded-3xl border p-6 transition ${
+              className={`peach-tier-card relative flex flex-col justify-between rounded-3xl border p-6 transition ${
                 isSelected
                   ? "border-[#7C5CFF]/60 bg-gradient-to-b from-[#7C5CFF]/14 to-[#0E0E13] shadow-[0_24px_60px_-24px_rgba(124,92,255,0.45)]"
                   : "border-white/10 bg-[#0E0E13]/85 hover:-translate-y-0.5 hover:border-white/20"
               }`}
             >
+              {isSelected && (
+                <motion.span
+                  layoutId="peach-selected-tier"
+                  className="peach-tier-active-glow"
+                  transition={{ type: "spring", stiffness: 260, damping: 28 }}
+                  aria-hidden="true"
+                />
+              )}
               {isRecommended && (
                 <span className="absolute -top-2.5 right-5 rounded-full border border-[#B8A9FF]/40 bg-[#7C5CFF] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
                   Most Popular
                 </span>
               )}
-              <div>
+              <div className="relative z-10">
                 <div className="text-base font-semibold text-white">{t.name}</div>
                 <div className="mt-1 text-xs text-[#B8A9FF]">
                   {t.formattedTotal
