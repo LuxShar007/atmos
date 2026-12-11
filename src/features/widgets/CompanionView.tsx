@@ -63,6 +63,7 @@ export function CompanionView() {
   } | null>(null);
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
+  const orbClickTimerRef = useRef<number | null>(null);
   const prevWindowWidthRef = useRef<number | null>(null);
   const resizeSeqRef = useRef(0);
 
@@ -70,6 +71,12 @@ export function CompanionView() {
     document.body.classList.remove("atmos-main-body");
     document.body.classList.add("atmos-companion-body");
     return subscribeSleepTimer(setSleepState);
+  }, []);
+
+  useEffect(() => () => {
+    if (orbClickTimerRef.current !== null) {
+      window.clearTimeout(orbClickTimerRef.current);
+    }
   }, []);
 
   // Serialize native window resize/reposition to prevent WebView2 DWM line glitches
@@ -255,16 +262,30 @@ export function CompanionView() {
 
   const handleOrbClick = () => {
     dragStartPos.current = null;
+    if (orbClickTimerRef.current !== null) {
+      window.clearTimeout(orbClickTimerRef.current);
+      orbClickTimerRef.current = null;
+    }
     if (clickThrough || didDragRef.current) {
       didDragRef.current = false;
       return;
     }
-    setExpanded((prev) => !prev);
+
+    // Wait briefly so a double-click launches Atmos AI without also toggling
+    // the companion controls twice during the browser's click sequence.
+    orbClickTimerRef.current = window.setTimeout(() => {
+      orbClickTimerRef.current = null;
+      setExpanded((prev) => !prev);
+    }, 260);
   };
 
   const handleOrbDoubleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    if (orbClickTimerRef.current !== null) {
+      window.clearTimeout(orbClickTimerRef.current);
+      orbClickTimerRef.current = null;
+    }
     if (clickThrough || didDragRef.current) return;
     void invoke("toggle_ai_window", { visible: true }).catch(() => {
       // Preserve access to the legacy AI page if the floating surface cannot open.
