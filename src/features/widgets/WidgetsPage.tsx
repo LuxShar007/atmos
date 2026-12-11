@@ -36,6 +36,7 @@ import {
 } from "@/lib/widgetLayouts";
 import {
   CURATED_4K_WALLPAPERS,
+  getWallpaperThumbnailUrl,
   WALLPAPER_CATEGORIES,
   type WallpaperCategory,
 } from "@/lib/wallpaperCatalog";
@@ -312,9 +313,16 @@ export function WidgetsPage({
       return;
     }
 
-    const hasVisibleFreeWidget = widgets.some((widget) => widget.visible && FREE_WIDGETS.has(widget.kind));
+    const artworkWidgets = widgets.filter((widget) => widget.kind === "album-artwork" && widget.visible);
+    if (artworkWidgets.length) {
+      await Promise.all(artworkWidgets.map((widget) => onSaveWidget({ ...widget, visible: false })));
+    }
+
+    const hasVisibleFreeWidget = widgets.some(
+      (widget) => widget.visible && FREE_WIDGETS.has(widget.kind) && widget.kind !== "album-artwork",
+    );
     if (!hasVisibleFreeWidget) {
-      const starterKinds = new Set<WidgetKind>(["now-playing", "album-artwork", "ambient-clock"]);
+      const starterKinds = new Set<WidgetKind>(["now-playing", "ambient-clock"]);
       await Promise.all(
         widgets
           .filter((widget) => starterKinds.has(widget.kind) && FREE_WIDGETS.has(widget.kind))
@@ -1235,13 +1243,13 @@ export function WidgetsPage({
                     <button
                       key={wp.id}
                       type="button"
-                      onClick={() => {
-                        void onUpdateSettings({
+                      onClick={async () => {
+                        await onUpdateSettings({
                           desktopWallpaperImageUrl: wp.url,
                           desktopExperienceMode: "desktop",
                         });
                         if (!settings.desktopWallpaperEnabled) {
-                          void onToggleWallpaper(true);
+                          await onToggleWallpaper(true);
                         }
                       }}
                       className={`group relative h-14 cursor-pointer overflow-hidden rounded-lg border text-left transition-all ${
@@ -1251,7 +1259,7 @@ export function WidgetsPage({
                       }`}
                     >
                       <img
-                        src={wp.url}
+                        src={getWallpaperThumbnailUrl(wp)}
                         alt={wp.title}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
