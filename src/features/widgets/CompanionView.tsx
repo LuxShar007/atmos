@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { emit } from "@tauri-apps/api/event";
 import {
   AppWindow,
@@ -32,6 +32,13 @@ import { useUpdaterState } from "@/services/updaterService";
 import { formatDurationSeconds } from "@/lib/formatters";
 import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
 import type { ScreenEdgeLightMode, WallpaperCoverStyle, WallpaperShowcaseMode } from "@/types/contracts";
+
+function hexToRgbChannels(hex: string): string {
+  const normalized = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return "124, 92, 255";
+  const value = Number.parseInt(normalized, 16);
+  return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
+}
 
 export function CompanionView() {
   const {
@@ -208,6 +215,20 @@ export function CompanionView() {
     snapshot.themes.find((t) => t.theme.id === snapshot.settings.activeThemeId)?.theme ??
     snapshot.themes[0]?.theme;
   const glassAlpha = Math.max(0.38, Math.min(0.88, snapshot.settings.companionTransparency));
+  const companionAccent =
+    snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.[0]
+      ? snapshot.scene.extractedPalette[0]
+      : activeTheme?.colors.accent ?? "#7C5CFF";
+  const companionHighlight =
+    snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.[1]
+      ? snapshot.scene.extractedPalette[1]
+      : activeTheme?.colors.highlight ?? "#B8A9FF";
+  const companionAccentStyle = {
+    "--atmos-accent": companionAccent,
+    "--atmos-highlight": companionHighlight,
+    "--atmos-accent-rgb": hexToRgbChannels(companionAccent),
+    "--atmos-highlight-rgb": hexToRgbChannels(companionHighlight),
+  } as CSSProperties;
 
   const handleOrbMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
@@ -309,7 +330,7 @@ export function CompanionView() {
   const ringCircumference = 2 * Math.PI * 34;
 
   return (
-    <div className="flex h-screen w-screen flex-col items-center bg-transparent pt-3 select-none">
+    <div style={companionAccentStyle} className="flex h-screen w-screen flex-col items-center bg-transparent pt-3 select-none">
       {/* Crystal-Clear GPU-Animated Atmos Droplet / Orb (Minimized idle -> Medium on hover -> Full panel on click) */}
       <motion.button
         type="button"
