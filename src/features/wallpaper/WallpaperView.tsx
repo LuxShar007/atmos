@@ -183,13 +183,15 @@ export function WallpaperView() {
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
   const activeScenePalette = getSceneDescriptor(scene.activeSceneId).palette;
-  const liveWallpaperPalette =
-    scene.albumArtTint && scene.extractedPalette?.length
-      ? scene.extractedPalette
-      : activeScenePalette;
+  const hasExtractedWallpaperPalette =
+    Boolean(scene.albumArtTint && scene.extractedPalette?.length);
   const wallpaperMotionStyle = {
-    "--atmos-wallpaper-primary": liveWallpaperPalette[1] ?? activeScenePalette[1],
-    "--atmos-wallpaper-secondary": liveWallpaperPalette[2] ?? activeScenePalette[2],
+    "--atmos-wallpaper-primary": hasExtractedWallpaperPalette
+      ? scene.extractedPalette?.[0] ?? activeScenePalette[1]
+      : activeScenePalette[1],
+    "--atmos-wallpaper-secondary": hasExtractedWallpaperPalette
+      ? scene.extractedPalette?.[1] ?? activeScenePalette[2]
+      : activeScenePalette[2],
   } as CSSProperties;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
   const effectiveShowcase =
