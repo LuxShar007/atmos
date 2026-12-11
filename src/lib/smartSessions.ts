@@ -54,7 +54,6 @@ export function getSessionRecipe(snapshot: AppSnapshot, date = new Date()): Sess
     sceneId: "still",
     intensity: 0.38,
     speed: 0.3,
-    albumArtTint: false,
   };
 }
 
