@@ -603,6 +603,7 @@ export function WallpaperView() {
       {/* Perimeter Fluid / Beat-Orbit Screen Edge Light with Orb Semicircle Bypass */}
       <ScreenEdgeLight
         mode={settings.screenEdgeLight ?? "off"}
+        targetFps={settings.targetFps}
         direction={settings.edgeLightDirection ?? "clockwise"}
         customRgbColor={settings.edgeLightRgbColor}
         orbBypass={orbBounds}
