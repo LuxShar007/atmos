@@ -467,3 +467,288 @@ button:active:not(:disabled),
     will-change: auto;
   }
 }
+
+
+/* Atmos Intelligence — transparent desktop glass surface */
+body.atmos-ai-body {
+  margin: 0 !important;
+  overflow: hidden !important;
+  background: transparent !important;
+  overscroll-behavior: none;
+}
+body.atmos-ai-body #root {
+  min-height: 100%;
+  background: transparent;
+}
+.atmos-ai-window,
+.atmos-ai-page {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(117, 91, 205, .15), transparent 42%),
+    radial-gradient(ellipse at 88% 78%, rgba(62, 127, 179, .09), transparent 40%);
+}
+.atmos-ai-contours {
+  opacity: .34;
+  background-image:
+    radial-gradient(ellipse at 24% 28%, transparent 0 28%, rgba(196, 177, 255, .08) 28.2% 28.5%, transparent 28.8% 36%, rgba(196, 177, 255, .05) 36.2% 36.5%, transparent 36.8%),
+    radial-gradient(ellipse at 84% 68%, transparent 0 24%, rgba(116, 195, 220, .07) 24.2% 24.45%, transparent 24.7% 33%, rgba(116, 195, 220, .04) 33.2% 33.45%, transparent 33.7%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.82), transparent 92%);
+}
+.atmos-ai-surface {
+  min-height: 0;
+  background:
+    linear-gradient(145deg, rgba(23, 21, 35, .78), rgba(9, 11, 18, .72) 48%, rgba(10, 14, 22, .76));
+  border: 1px solid rgba(230, 220, 255, .14);
+  box-shadow:
+    0 28px 90px rgba(0,0,0,.48),
+    0 0 55px rgba(119,91,204,.08),
+    inset 0 1px 0 rgba(255,255,255,.11);
+  -webkit-backdrop-filter: blur(28px) saturate(155%) contrast(1.06);
+  backdrop-filter: blur(28px) saturate(155%) contrast(1.06);
+}
+.atmos-ai-header {
+  border-bottom: 1px solid rgba(255,255,255,.055);
+}
+.atmos-ai-brand-ring {
+  background: conic-gradient(from 35deg, #a68cff, #6b8dff, #83d8eb, #9b79ed, #a68cff);
+  box-shadow: 0 0 20px rgba(139,115,255,.2);
+}
+.atmos-ai-brand-ring::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: #11111c;
+}
+.atmos-ai-brand-ring svg {
+  position: relative;
+  z-index: 1;
+}
+.atmos-ai-ring-stage {
+  min-height: 206px;
+}
+.atmos-ai-ring {
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  padding: 3px;
+  isolation: isolate;
+  background: conic-gradient(
+    from 212deg,
+    rgba(119, 82, 217, .18) 0deg,
+    #8d69f6 46deg,
+    #665cf4 105deg,
+    #477bf7 168deg,
+    #80d7ed 224deg,
+    #c4edfa 245deg,
+    #8f7af3 300deg,
+    #7150cd 340deg,
+    rgba(119, 82, 217, .18) 360deg
+  );
+  box-shadow:
+    0 0 28px rgba(116, 91, 235, .27),
+    0 0 64px rgba(95, 100, 240, .12),
+    inset 0 0 4px rgba(255,255,255,.55);
+  animation: atmos-ai-ring-turn 28s linear infinite;
+  will-change: transform;
+}
+.atmos-ai-ring::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -15px;
+  border-radius: inherit;
+  background: conic-gradient(from 212deg, #8d69f6, #665cf4, #477bf7, #80d7ed, #c4edfa, #8f7af3, #7150cd, #8d69f6);
+  filter: blur(19px);
+  opacity: .34;
+}
+.atmos-ai-ring::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(from 210deg, transparent 0 62%, rgba(255,255,255,.65) 66%, transparent 71% 100%);
+  opacity: .44;
+  mix-blend-mode: screen;
+}
+.atmos-ai-ring-core {
+  z-index: 1;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 46% 16%, rgba(54, 45, 110, .7), transparent 51%),
+    radial-gradient(ellipse at 50% 96%, rgba(17, 27, 50, .75), transparent 56%),
+    linear-gradient(155deg, #17132c 0%, #0c0d1a 56%, #050811 100%);
+  box-shadow:
+    inset 0 0 34px rgba(91, 88, 171, .17),
+    inset 0 1px 0 rgba(255,255,255,.11),
+    0 0 5px rgba(0,0,0,.8);
+}
+.atmos-ai-core-glint {
+  background:
+    radial-gradient(ellipse at 24% 10%, rgba(255,255,255,.11), transparent 38%),
+    linear-gradient(145deg, transparent 38%, rgba(147,128,232,.045), transparent 72%);
+}
+.atmos-ai-ring--active::before {
+  opacity: .55;
+  filter: blur(23px);
+}
+.atmos-ai-ring--listening::before {
+  opacity: .72;
+  filter: blur(27px);
+}
+.atmos-ai-ring--listening {
+  box-shadow: 0 0 34px rgba(159,118,255,.38), 0 0 78px rgba(104,184,233,.2);
+}
+@keyframes atmos-ai-ring-turn {
+  from { filter: hue-rotate(0deg); }
+  to { filter: hue-rotate(18deg); }
+}
+.atmos-ai-context,
+.atmos-ai-inline-setup,
+.atmos-ai-voice-setup,
+.atmos-ai-plan {
+  background: linear-gradient(135deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
+  border: 1px solid rgba(255,255,255,.085);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+.atmos-ai-messages {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(174,155,237,.22) transparent;
+}
+.atmos-ai-message {
+  border: 1px solid rgba(255,255,255,.065);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
+}
+.atmos-ai-message--assistant {
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(137,111,220,.11), transparent 62%),
+    rgba(255,255,255,.035);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+.atmos-ai-message--user {
+  background: linear-gradient(135deg, rgba(118,101,176,.22), rgba(87,108,163,.11));
+  border-color: rgba(192,177,255,.13);
+}
+.atmos-ai-icon-button {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: rgba(255,255,255,.48);
+  background: rgba(255,255,255,.025);
+  border: 1px solid transparent;
+  transition: color .22s ease, background .22s ease, border-color .22s ease, transform .22s ease, backdrop-filter .22s ease;
+}
+.atmos-ai-icon-button:hover {
+  color: rgba(255,255,255,.92);
+  background: rgba(255,255,255,.08);
+  border-color: rgba(205,190,255,.16);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  transform: translateY(-1px);
+}
+.atmos-ai-composer {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(225,215,255,.15);
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.085), rgba(255,255,255,.025) 52%, rgba(112,144,210,.055));
+  box-shadow:
+    0 12px 34px rgba(0,0,0,.24),
+    inset 0 1px 0 rgba(255,255,255,.10);
+  -webkit-backdrop-filter: blur(22px) saturate(155%) contrast(1.08);
+  backdrop-filter: blur(22px) saturate(155%) contrast(1.08);
+  transition: transform .24s ease, border-color .24s ease, background .24s ease, box-shadow .24s ease, -webkit-backdrop-filter .24s ease, backdrop-filter .24s ease;
+}
+.atmos-ai-composer::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: .55;
+  background: linear-gradient(115deg, transparent 15%, rgba(255,255,255,.08) 46%, transparent 70%);
+  transition: opacity .24s ease;
+}
+.atmos-ai-composer:focus-within,
+.atmos-ai-composer:hover {
+  transform: translateY(-1px);
+  border-color: rgba(190,173,255,.34);
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.11), rgba(255,255,255,.035) 52%, rgba(112,144,210,.075));
+  box-shadow: 0 15px 42px rgba(0,0,0,.32), 0 0 28px rgba(135,111,219,.11), inset 0 1px 0 rgba(255,255,255,.14);
+  -webkit-backdrop-filter: blur(30px) saturate(185%) contrast(1.13);
+  backdrop-filter: blur(30px) saturate(185%) contrast(1.13);
+}
+.atmos-ai-composer:focus-within::before,
+.atmos-ai-composer:hover::before {
+  opacity: .95;
+}
+.atmos-ai-composer-button,
+.atmos-ai-send-button {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  height: 40px;
+  width: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  color: rgba(255,255,255,.72);
+  background: rgba(255,255,255,.055);
+  border: 1px solid rgba(255,255,255,.08);
+  transition: transform .2s ease, color .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.atmos-ai-composer-button:hover {
+  transform: translateY(-1px);
+  color: white;
+  background: rgba(170,145,255,.15);
+  border-color: rgba(190,173,255,.27);
+}
+.atmos-ai-composer-button--recording {
+  color: #ffd9ef;
+  background: rgba(213,103,167,.2);
+  border-color: rgba(255,155,210,.4);
+  box-shadow: 0 0 18px rgba(228,103,173,.19);
+  animation: atmos-ai-record-pulse 1.4s ease-in-out infinite;
+}
+.atmos-ai-send-button {
+  color: #12101a;
+  background: linear-gradient(145deg, #f5f2ff, #b9c8ff 58%, #9ddce9);
+  border-color: rgba(255,255,255,.5);
+  box-shadow: 0 5px 18px rgba(109,121,224,.18), inset 0 1px 0 rgba(255,255,255,.65);
+}
+.atmos-ai-send-button:not(:disabled):hover {
+  transform: translateY(-1px) scale(1.025);
+  box-shadow: 0 7px 24px rgba(109,121,224,.29), inset 0 1px 0 rgba(255,255,255,.75);
+}
+@keyframes atmos-ai-record-pulse {
+  0%,100% { box-shadow: 0 0 12px rgba(228,103,173,.17); }
+  50% { box-shadow: 0 0 24px rgba(228,103,173,.38); }
+}
+@media (max-height: 700px) {
+  .atmos-ai-ring-stage { min-height: 176px; }
+  .atmos-ai-ring { width: 142px; height: 142px; }
+  .atmos-ai-header { padding-top: 11px; }
+  .atmos-ai-footer { padding-bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atmos-ai-ring,
+  .atmos-ai-composer-button--recording {
+    animation: none !important;
+  }
+  .atmos-ai-icon-button,
+  .atmos-ai-composer,
+  .atmos-ai-composer-button,
+  .atmos-ai-send-button {
+    transition: none !important;
+    transform: none !important;
+  }
+}
