@@ -120,7 +120,7 @@ export function ScreenEdgeLight({
     const coolRgb = mixRgb(baseAccent, highlightRgb, 0.28);
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.0);
       width = Math.max(1, window.innerWidth);
       height = Math.max(1, window.innerHeight);
       canvas.width = Math.max(1, Math.floor(width * dpr));
@@ -139,7 +139,9 @@ export function ScreenEdgeLight({
     let smoothHigh = 0;
     let lastTs = performance.now();
     let lastDrawTs = 0;
-    const frameIntervalMs = 1000 / Math.max(30, Math.min(120, targetFps));
+    const screenPixels = width * height;
+    const maxFpsForSurface = screenPixels >= 4_000_000 ? 60 : 120;
+    const frameIntervalMs = 1000 / Math.max(30, Math.min(maxFpsForSurface, targetFps));
 
     const basePerimeterPoint = (norm: number): [number, number, number, number] => {
       const p = ((norm % 1) + 1) % 1;
