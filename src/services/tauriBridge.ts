@@ -318,6 +318,9 @@ export async function updateAppSettings(patch: Partial<AppSettings>): Promise<Ap
       ...patch,
       qualityProfile: nextQuality,
       targetFps: patch.targetFps ?? (patch.qualityProfile ? targetFpsForProfile(nextQuality) : snap.settings.targetFps),
+      lyricsOnlineLookupUserSet: patch.lyricsOnlineLookup !== undefined
+        ? true
+        : (snap.settings.lyricsOnlineLookupUserSet ?? false),
     };
     saveBrowserState({ settings: next });
     return next;
@@ -850,6 +853,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     activeThemeId: "atmos-obsidian",
     autoModeOnPlayback: false,
     lyricsOnlineLookup: true,
+    lyricsOnlineLookupUserSet: false,
     lyricsMotionPreset: "fluid-focus",
     lyricsStarNodeSpacing: 1.0,
     lyricsScale: 1.0,
@@ -887,7 +891,14 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
   };
 
   return {
-    settings: { ...defaultSettings, ...stored.settings },
+    settings: {
+      ...defaultSettings,
+      ...stored.settings,
+      lyricsOnlineLookupUserSet: stored.settings?.lyricsOnlineLookupUserSet ?? false,
+      lyricsOnlineLookup: stored.settings?.lyricsOnlineLookupUserSet
+        ? stored.settings.lyricsOnlineLookup
+        : true,
+    },
     scene: stored.scene ?? {
       activeSceneId: "drift",
       recentSceneIds: ["drift", "aurora", "still"],
