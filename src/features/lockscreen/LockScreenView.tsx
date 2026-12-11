@@ -111,7 +111,11 @@ export function LockScreenView() {
         {parsed ? (
           <div className="h-full w-full max-w-4xl">
             <LyricsStage
-              accentHex={settings.lyricsAccentColor}
+              accentHex={
+                scene.albumArtTint && scene.extractedPalette?.[0]
+                  ? scene.extractedPalette[0]
+                  : settings.lyricsAccentColor
+              }
               parsed={parsed}
               motionPreset={settings.lyricsMotionPreset ?? "fluid-focus"}
               clockAnchor={clockAnchor}
