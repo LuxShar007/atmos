@@ -163,7 +163,7 @@ export function StudioPage({
   const handleApplyVisualPack = async (pack: AtmosVisualPack) => {
     try {
       await onUpdateSettings(pack.settings);
-      await onUpdateSceneOptions({ intensity: pack.intensity, speed: pack.speed, albumArtTint: true });
+      await onUpdateSceneOptions({ intensity: pack.intensity, speed: pack.speed });
       onSelectScene(pack.sceneId);
       if (snapshot.themes.some((entry) => entry.theme.id === pack.themeId)) {
         await onSelectTheme(pack.themeId);
