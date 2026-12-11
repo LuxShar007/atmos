@@ -60,11 +60,9 @@ export function WallpaperView() {
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
   const prevTrackRef = useRef<string>("");
   const desktopWallpaperUrl = snapshot?.settings.desktopWallpaperImageUrl ?? "";
-  const [desktopWallpaperLoadError, setDesktopWallpaperLoadError] = useState(false);
-
-  useEffect(() => {
-    setDesktopWallpaperLoadError(false);
-  }, [desktopWallpaperUrl]);
+  const [failedDesktopWallpaperUrl, setFailedDesktopWallpaperUrl] = useState<string | null>(null);
+  const desktopWallpaperLoadError =
+    Boolean(desktopWallpaperUrl) && failedDesktopWallpaperUrl === desktopWallpaperUrl;
 
   const isDesktopMode = snapshot?.settings.desktopExperienceMode === "desktop";
 
@@ -231,8 +229,8 @@ export function WallpaperView() {
             alt="Atmos 4K Desktop Wallpaper"
             decoding="async"
             fetchPriority="high"
-            onLoad={() => setDesktopWallpaperLoadError(false)}
-            onError={() => setDesktopWallpaperLoadError(true)}
+            onLoad={() => setFailedDesktopWallpaperUrl(null)}
+            onError={() => setFailedDesktopWallpaperUrl(settings.desktopWallpaperImageUrl)}
             className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
           />
           {desktopWallpaperLoadError && (
