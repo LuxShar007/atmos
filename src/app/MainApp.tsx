@@ -502,7 +502,6 @@ export function MainApp() {
               ? { duration: 0 }
               : { type: "spring", stiffness: 390, damping: 32, mass: 0.82 }
           }
-          className={snapshot.settings.motionBlurEnabled && !reducedMotion ? "atmos-motion-blur-ui-entry" : undefined}
         >
             {activeTab === "home" && (
               <HomePage
