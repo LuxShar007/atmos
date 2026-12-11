@@ -13,7 +13,7 @@ use crate::widgets::WidgetConfig;
 use serde::Serialize;
 use std::sync::{Mutex, OnceLock};
 use sysinfo::System;
-use tauri::{webview::{PermissionKind, PermissionResponse}, AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{webview::{PermissionKind, PermissionResponse}, window::{Effect, EffectState, EffectsBuilder}, AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), String> {
@@ -732,6 +732,12 @@ pub async fn toggle_ai_window(
                 PermissionKind::Microphone => PermissionResponse::Default,
                 _ => PermissionResponse::Deny,
             })
+            .effects(
+                EffectsBuilder::new()
+                    .effect(Effect::Acrylic)
+                    .state(EffectState::Active)
+                    .build(),
+            )
             .title("Atmos Intelligence")
             .position(x, y)
             .inner_size(WIDTH, HEIGHT)
