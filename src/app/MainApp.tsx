@@ -190,7 +190,7 @@ export function MainApp() {
 
   const reducedMotion = snapshot.settings.reducedMotion;
   const isPeachEdition = getEdition(snapshot) === "peach";
-  const peachMotionBlur = isPeachEdition && snapshot.settings.motionBlurEnabled && !reducedMotion;
+  const peachMotionBlur = isPeachEdition && snapshot.settings.motionBlurEnabled && !reducedMotion && snapshot.settings.qualityProfile !== "power-saver";
   const activeScenePalette = getSceneDescriptor(snapshot.scene.activeSceneId).palette;
   const activeTheme =
     snapshot.themes.find((entry) => entry.theme.id === snapshot.settings.activeThemeId)?.theme ??
