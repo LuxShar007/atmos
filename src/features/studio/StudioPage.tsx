@@ -352,7 +352,19 @@ export function StudioPage({
               </select>
             </label>
             <label className="space-y-1 text-[10px] text-[var(--atmos-text-secondary)]">Wallpaper
-              <select value={snapshot.settings.wallpaperCoverStyle} onChange={(event) => void onUpdateSettings({ wallpaperCoverStyle: event.target.value as AppSettings["wallpaperCoverStyle"] })} className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white">
+              <select
+                value={snapshot.settings.wallpaperCoverStyle}
+                onChange={(event) => {
+                  const wallpaperCoverStyle = event.target.value as AppSettings["wallpaperCoverStyle"];
+                  void onUpdateSettings({
+                    wallpaperCoverStyle,
+                    ...(wallpaperCoverStyle !== "none" && snapshot.settings.desktopExperienceMode === "desktop"
+                      ? { desktopExperienceMode: "cinema" }
+                      : {}),
+                  });
+                }}
+                className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white"
+              >
                 <option value="none">Off</option><option value="oil-paint">Oil Paint</option><option value="retro">Retro</option>
               </select>
             </label>
