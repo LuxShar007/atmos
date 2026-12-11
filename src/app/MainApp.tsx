@@ -365,7 +365,7 @@ export function MainApp() {
               className={cn(
                 "hidden lg:inline-flex cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide border transition-colors",
                 getEdition(snapshot) === "peach"
-                  ? "border-amber-300/40 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25"
+                  ? "border-[#F2A1C6]/35 bg-[#F2A1C6]/[0.12] text-[#F4B7D0] hover:bg-[#F2A1C6]/[0.20]"
                   : "border-white/12 bg-white/[0.05] text-[var(--atmos-text-secondary)] hover:text-white",
               )}
             >
