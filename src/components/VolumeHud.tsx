@@ -53,9 +53,9 @@ export function VolumeHud({
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
               <div
-                style={{ width: `${pct}%` }}
                 className="h-full rounded-full transition-[width] duration-150"
                 style={{
+                  width: `${pct}%`,
                   background: volume.muted
                     ? "rgba(255,255,255,.3)"
                     : `linear-gradient(90deg, ${accentHex}, ${highlightHex})`,
