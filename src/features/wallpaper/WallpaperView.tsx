@@ -28,6 +28,13 @@ import { useLyricsEngine } from "@/hooks/useLyricsEngine";
 import { formatFriendlyAppName } from "@/lib/formatters";
 import { getSleepTimerState, subscribeSleepTimer, type SleepTimerState } from "@/lib/sleepTimerStore";
 
+function hexToRgbChannels(hex: string): string {
+  const normalized = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return "124, 92, 255";
+  const value = Number.parseInt(normalized, 16);
+  return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
+}
+
 export function WallpaperView() {
   const { snapshot, setScene, controlMedia, saveWidget, updateSettings, toggleLockscreen } =
     useAtmosApp();
@@ -183,6 +190,20 @@ export function WallpaperView() {
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
   const activeScenePalette = getSceneDescriptor(scene.activeSceneId).palette;
+  const desktopAccent =
+    scene.albumArtTint && scene.extractedPalette?.[0]
+      ? scene.extractedPalette[0]
+      : activeTheme?.colors.accent ?? activeScenePalette[1];
+  const desktopHighlight =
+    scene.albumArtTint && scene.extractedPalette?.[1]
+      ? scene.extractedPalette[1]
+      : activeTheme?.colors.highlight ?? activeScenePalette[2];
+  const desktopAccentStyle = {
+    "--atmos-accent": desktopAccent,
+    "--atmos-highlight": desktopHighlight,
+    "--atmos-accent-rgb": hexToRgbChannels(desktopAccent),
+    "--atmos-highlight-rgb": hexToRgbChannels(desktopHighlight),
+  } as CSSProperties;
   const hasExtractedWallpaperPalette =
     Boolean(scene.albumArtTint && scene.extractedPalette?.length);
   const wallpaperMotionStyle = {
@@ -210,6 +231,7 @@ export function WallpaperView() {
 
   return (
     <div
+      style={desktopAccentStyle}
       className={`relative h-screen w-screen overflow-hidden select-none ${
         isDesktopMode ? "bg-transparent" : "bg-[#09090B]"
       }`}
