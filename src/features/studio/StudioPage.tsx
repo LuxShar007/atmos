@@ -15,6 +15,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { hasEntitlement } from "@/lib/entitlements";
 import { applyThemeCssVariables, validateAtmosThemeJson } from "@/lib/themeValidator";
 import type {
@@ -154,6 +155,7 @@ export function StudioPage({
   const activeTheme =
     snapshot.themes.find((t) => t.theme.id === snapshot.settings.activeThemeId)?.theme ??
     snapshot.themes[0]?.theme;
+  const activeScenePalette = getSceneDescriptor(snapshot.scene.activeSceneId).palette;
   const activeRecord = snapshot.themes.find(
     (t) => t.theme.id === snapshot.settings.activeThemeId,
   );
@@ -475,8 +477,8 @@ export function StudioPage({
                 speed={snapshot.scene.speed ?? 1.0}
                 qualityProfile={snapshot.settings.qualityProfile}
                 reducedMotion={snapshot.settings.reducedMotion}
-                accentHex={activeTheme?.colors.accent}
-                highlightHex={activeTheme?.colors.highlight}
+                accentHex={activeScenePalette[1]}
+                highlightHex={activeScenePalette[2]}
                 paletteOverride={
                   snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
                 }
