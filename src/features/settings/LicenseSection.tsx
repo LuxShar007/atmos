@@ -156,10 +156,19 @@ export function LicenseSection({
 
       {!isPeach ? (
         <div className="p-4 sm:p-6">
-          <div className="relative overflow-hidden rounded-[22px] border border-[#F0A0C0]/20 bg-[#120D12] p-5 sm:p-6">
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-[#E88CAF]/[0.13] blur-[80px]" />
-              <div className="absolute -bottom-28 left-[28%] h-56 w-56 rounded-full bg-[#A85F88]/[0.10] blur-[82px]" />
+          <motion.div
+            whileHover={{ y: -2 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="relative overflow-hidden rounded-[22px] border border-[#F0A0C0]/20 bg-[#120D12] p-5 sm:p-6"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(ellipse at 84% 10%, rgba(232,140,175,.13), transparent 42%), radial-gradient(ellipse at 28% 96%, rgba(168,95,136,.11), transparent 44%)",
+              }}
+            >
               <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F6B4D0]/55 to-transparent" />
             </div>
             <div className="relative grid gap-5 md:grid-cols-[1fr_auto] md:items-end">
@@ -178,7 +187,7 @@ export function LicenseSection({
                 href={PEACH_EXPLORE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl bg-gradient-to-r from-[#F4B5CF] to-[#E68BAF] px-4 text-[10px] font-bold text-[#311622] shadow-[0_8px_28px_rgba(225,126,164,.18)] transition hover:brightness-110 md:self-auto"
+                className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl bg-gradient-to-r from-[#F4B5CF] to-[#E68BAF] px-4 text-[10px] font-bold text-[#311622] shadow-[0_8px_28px_rgba(225,126,164,.18)] transition duration-200 hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0 active:scale-[.98] md:self-auto"
               >
                 Explore Peach <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
@@ -198,7 +207,7 @@ export function LicenseSection({
                 </div>
               ))}
             </div>
-          </div>
+          </motion.div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 px-1">
             <div>
