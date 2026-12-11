@@ -219,6 +219,7 @@ pub async fn ai_runtime_status(runtime: State<'_, AiRuntime>) -> Result<AiRuntim
 fn install_runtime_archive(root: &Path, app: &AppHandle) -> Result<(), String> {
     let client = reqwest::blocking::Client::builder()
         .user_agent("Atmos-Desktop-AI-Runtime")
+        .connect_timeout(Duration::from_secs(25))
         .timeout(Duration::from_secs(900))
         .build()
         .map_err(|error| error.to_string())?;
