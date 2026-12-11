@@ -264,7 +264,7 @@ fn install_runtime_archive(root: &Path, app: &AppHandle) -> Result<(), String> {
     emit_progress(
         app,
         "runtime-download",
-        Some(4),
+        content_length.map(|_| 4),
         "Downloading the verified local AI runtime",
     );
 
