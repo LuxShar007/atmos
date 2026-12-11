@@ -45,6 +45,7 @@ import {
   type LyricsSizeScale,
 } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
@@ -1080,8 +1081,8 @@ export function LyricsPage({
               speed={snapshot.scene.speed ?? 1.0}
               qualityProfile={settings.qualityProfile}
               reducedMotion={settings.reducedMotion}
-              accentHex={activeTheme?.colors.accent}
-              highlightHex={activeTheme?.colors.highlight}
+              accentHex={getSceneDescriptor(snapshot.scene.activeSceneId).palette[1]}
+              highlightHex={getSceneDescriptor(snapshot.scene.activeSceneId).palette[2]}
               paletteOverride={
                 snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
               }
