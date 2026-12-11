@@ -684,6 +684,97 @@ pub fn toggle_companion_internal(
     Ok(target_visible)
 }
 
+/// Show or hide the transparent, always-on-top Atmos AI surface.
+#[tauri::command]
+pub async fn toggle_ai_window(
+    app: AppHandle,
+    visible: Option<bool>,
+) -> Result<bool, String> {
+    let currently_visible = app
+        .get_webview_window("ai")
+        .and_then(|window| window.is_visible().ok())
+        .unwrap_or(false);
+    let target_visible = visible.unwrap_or(!currently_visible);
+
+    if target_visible {
+        const WIDTH: f64 = 560.0;
+        const HEIGHT: f64 = 740.0;
+        let monitor = app.primary_monitor().ok().flatten().or_else(|| {
+            app.get_webview_window("main")
+                .and_then(|window| window.current_monitor().ok().flatten())
+        });
+        let (x, y) = if let Some(monitor) = monitor {
+            let scale = monitor.scale_factor().max(1.0);
+            let position = monitor.position();
+            let size = monitor.size();
+            let left = position.x as f64 / scale;
+            let top = position.y as f64 / scale;
+            let width = size.width as f64 / scale;
+            let height = size.height as f64 / scale;
+            (
+                left + ((width - WIDTH) / 2.0).max(12.0),
+                top + ((height - HEIGHT) / 2.0).max(12.0),
+            )
+        } else {
+            (80.0, 80.0)
+        };
+
+        let window = if let Some(existing) = app.get_webview_window("ai") {
+            existing
+        } else {
+            WebviewWindowBuilder::new(
+                &app,
+                "ai",
+                WebviewUrl::App("index.html?window=ai".into()),
+            )
+            .on_navigation(crate::is_trusted_webview_url)
+            .title("Atmos Intelligence")
+            .position(x, y)
+            .inner_size(WIDTH, HEIGHT)
+            .transparent(true)
+            .decorations(false)
+            .shadow(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .focused(true)
+            .visible(false)
+            .build()
+            .map_err(|error| format!("Failed to create Atmos AI surface: {error}"))?
+        };
+
+        let _ = window.set_always_on_top(true);
+        let _ = window.set_skip_taskbar(true);
+        let _ = window.set_position(tauri::LogicalPosition::new(x, y));
+        let _ = window.set_size(tauri::LogicalSize::new(WIDTH, HEIGHT));
+        let _ = window.show();
+        let _ = window.set_focus();
+
+        events::emit_window_visibility(
+            &app,
+            &events::WindowVisibilityEvent {
+                window: "ai".into(),
+                visible: true,
+                minimized: false,
+                focused: true,
+            },
+        );
+    } else if let Some(window) = app.get_webview_window("ai") {
+        let _ = window.hide();
+        events::emit_window_visibility(
+            &app,
+            &events::WindowVisibilityEvent {
+                window: "ai".into(),
+                visible: false,
+                minimized: false,
+                focused: false,
+            },
+        );
+    }
+
+    Ok(target_visible)
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MonitorInfo {
