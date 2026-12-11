@@ -60,9 +60,10 @@ describe("hardwareCapabilities", () => {
     expect(high.targetFps).toBe(120);
 
     expect(low.particleCount).toBeLessThan(mid.particleCount);
-    expect(mid.particleCount).toBeLessThan(high.particleCount);
+    expect(high.particleCount).toBeGreaterThan(mid.particleCount);
     expect(low.dprCap).toBeLessThan(mid.dprCap);
-    expect(mid.dprCap).toBeLessThan(high.dprCap);
+    expect(high.dprCap).toBeLessThanOrEqual(mid.dprCap);
+    expect(high.shaderOctaves).toBe(3);
     expect(low.enableParallax).toBe(false);
     expect(high.enableParallax).toBe(true);
   });
