@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import {
   computeAdaptiveVideoLayout,
   resolveMotionVideoAsset,
@@ -119,18 +118,10 @@ export function MotionVideoBackground({
     [videoDims, viewportDims, layoutMode, foregroundScale],
   );
 
-  // Graceful fallback to Atmos Motion Engine when no direct/YouTube video URL is set or load failed
+  // Keep the existing Atmos scene visible when a live-video source is missing or fails.
+  // Never substitute the current track's album artwork as a wallpaper.
   if (!activeSrc || resolved.kind === "unavailable") {
-    return (
-      <CoverArtWallpaperEffect
-        artworkDataUrl={media.artworkDataUrl}
-        styleMode="animated-cover"
-        reducedMotion={reducedMotion}
-        suspended={suspended}
-        qualityProfile={qualityProfile}
-        accentColor={accentColor}
-      />
-    );
+    return null;
   }
 
   if (resolved.kind === "youtube-muted-embed") {
