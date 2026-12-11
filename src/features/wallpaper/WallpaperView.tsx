@@ -329,8 +329,16 @@ export function WallpaperView() {
             playing={snapshot.media.activeSession?.playbackStatus === "playing"}
             adaptive={settings.adaptiveDesktopEnabled}
             experienceMode={settings.desktopExperienceMode}
-            accentHex={activeTheme?.colors.accent ?? "#8b78ff"}
-            highlightHex={activeTheme?.colors.highlight ?? "#c9b8ff"}
+            accentHex={
+              scene.albumArtTint && scene.extractedPalette?.[0]
+                ? scene.extractedPalette[0]
+                : activeTheme?.colors.accent ?? "#8b78ff"
+            }
+            highlightHex={
+              scene.albumArtTint && scene.extractedPalette?.[1]
+                ? scene.extractedPalette[1]
+                : activeTheme?.colors.highlight ?? "#c9b8ff"
+            }
           />
         </>
       )}
@@ -471,7 +479,11 @@ export function WallpaperView() {
           }}
         >
           <LyricsStage
-              accentHex={settings.lyricsAccentColor}
+              accentHex={
+                scene.albumArtTint && scene.extractedPalette?.[0]
+                  ? scene.extractedPalette[0]
+                  : settings.lyricsAccentColor
+              }
             parsed={parsed}
             motionPreset={settings.lyricsMotionPreset}
             clockAnchor={clockAnchor}
