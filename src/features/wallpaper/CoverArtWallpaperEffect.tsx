@@ -470,7 +470,8 @@ export function CoverArtWallpaperEffect({
     (aliveResolution.backend === "native-video" || aliveResolution.backend === "custom-video") &&
     Boolean(aliveResolution.videoUrl);
   const fallbackMode =
-    failedRenderer?.styleMode === styleMode &&
+    failedRenderer !== null &&
+    failedRenderer.styleMode === styleMode &&
     failedRenderer.artworkDataUrl === artworkDataUrl &&
     failedRenderer.useVideoLayer === useVideoLayer;
 
