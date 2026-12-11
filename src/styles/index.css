@@ -423,6 +423,13 @@ button:active:not(:disabled),
   to { transform: rotate(-3deg) translate3d(3%, -5%, 0); opacity: .38; }
 }
 
+.atmos-dreamscape-card[data-reduced-motion="true"] .atmos-dreamscape-orb,
+.atmos-dreamscape-card[data-reduced-motion="true"] .atmos-dreamscape-filament {
+  animation: none !important;
+  transform: none !important;
+  will-change: auto;
+}
+
 /* 4K stills become slow, tactile desktop motion scenes with the active Dreamscape palette. */
 @keyframes atmos-4k-wallpaper-pan {
   0% { transform: scale(1.055) translate3d(-.7%, -.45%, 0); }
