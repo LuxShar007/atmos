@@ -166,7 +166,6 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.08 + index * 0.07, duration: 0.32 }}
                         whileHover={{ x: 3 }}
-                        transition={{ duration: 0.16 }}
                         className="flex gap-3 border-b border-white/[0.065] py-3.5 first:pt-1 last:border-0"
                       >
                         <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#F2A1C6]/15 bg-[#F2A1C6]/[0.07] text-[#F3A5C7]">
