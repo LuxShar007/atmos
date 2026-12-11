@@ -18,22 +18,50 @@ const ease = [0.22, 1, 0.36, 1] as const;
 export function HomePage({ release, onNavigate }: HomePageProps) {
   const pageRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
+  const manifestoRef = useRef<HTMLElement>(null);
+  const experienceRef = useRef<HTMLElement>(null);
   const peachRef = useRef<HTMLElement>(null);
+  const finalRef = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: pageRef, offset: ["start start", "end end"] });
   const { scrollYProgress: heroProgress } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
   });
+  const { scrollYProgress: manifestoProgress } = useScroll({
+    target: manifestoRef,
+    offset: ["start start", "end start"],
+  });
+  const { scrollYProgress: experienceProgress } = useScroll({
+    target: experienceRef,
+    offset: ["start start", "end start"],
+  });
   const { scrollYProgress: peachProgress } = useScroll({
     target: peachRef,
-    offset: ["start end", "end start"],
+    offset: ["start start", "end start"],
+  });
+  const { scrollYProgress: finalProgress } = useScroll({
+    target: finalRef,
+    offset: ["start start", "end start"],
   });
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 });
   const heroMotion = useSpring(heroProgress, { stiffness: 90, damping: 26, restDelta: 0.001 });
   const peachMotion = useSpring(peachProgress, { stiffness: 80, damping: 24, restDelta: 0.001 });
+  const manifestoMotion = useSpring(manifestoProgress, { stiffness: 85, damping: 25, restDelta: 0.001 });
+  const experienceMotion = useSpring(experienceProgress, { stiffness: 85, damping: 25, restDelta: 0.001 });
+  const finalMotion = useSpring(finalProgress, { stiffness: 85, damping: 25, restDelta: 0.001 });
   const heroVisualY = useTransform(heroMotion, [0, 1], [0, -72]);
+  const heroOpacity = useTransform(heroMotion, [0, 0.82, 1], [1, 1, 0.78]);
+  const heroScale = useTransform(heroMotion, [0, 1], [1, 0.975]);
+  const manifestoOpacity = useTransform(manifestoMotion, [0, 0.84, 1], [1, 1, 0.78]);
+  const manifestoScale = useTransform(manifestoMotion, [0, 1], [1, 0.978]);
+  const experienceOpacity = useTransform(experienceMotion, [0, 0.84, 1], [1, 1, 0.78]);
+  const experienceScale = useTransform(experienceMotion, [0, 1], [1, 0.978]);
   const peachVisualY = useTransform(peachMotion, [0, 1], [38, -38]);
+  const peachOpacity = useTransform(peachMotion, [0, 0.84, 1], [1, 1, 0.8]);
+  const peachScale = useTransform(peachMotion, [0, 1], [1, 0.98]);
+  const finalOpacity = useTransform(finalMotion, [0, 0.84, 1], [1, 1, 0.86]);
+  const finalScale = useTransform(finalMotion, [0, 1], [1, 0.985]);
 
   useEffect(() => {
     const chapters = pageRef.current?.querySelectorAll<HTMLElement>(".home-chapter");
@@ -55,7 +83,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
   return (
     <div ref={pageRef} className="atmos-editorial home-v3">
       <motion.div className="home-scroll-progress" style={{ scaleX: reduceMotion ? 0 : smoothProgress }} aria-hidden="true" />
-      <section ref={heroRef} className="home-hero home-chapter" data-home-chapter="01">
+      <motion.section ref={heroRef} style={reduceMotion ? undefined : { opacity: heroOpacity, scale: heroScale }} className="home-hero home-chapter" data-home-chapter="01">
         <div className="home-hero-grid" aria-hidden="true" />
         <div className="home-hero-orb home-hero-orb-a" aria-hidden="true" />
         <div className="home-hero-orb home-hero-orb-b" aria-hidden="true" />
@@ -155,9 +183,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           <span>SCROLL TO ENTER <b>↓</b></span>
           <span>BUILT BY {STUDIO_NAME.toUpperCase()}</span>
         </div>
-      </section>
+      </motion.section>
 
-      <section className="home-manifesto home-chapter" data-home-chapter="02">
+      <motion.section ref={manifestoRef} style={reduceMotion ? undefined : { opacity: manifestoOpacity, scale: manifestoScale }} className="home-manifesto home-chapter" data-home-chapter="02">
         <div className="home-section-label"><span>01 / THE IDEA</span><span>AN OPERATING SYSTEM FOR YOUR AESTHETIC</span></div>
         <div className="home-manifesto-grid">
           <motion.h2 initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.72, ease }}>
@@ -175,9 +203,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             <span>LIVE WALLPAPERS</span><i>✳</i><span>VISUAL AUDIO</span><i>✳</i><span>LYRICS</span><i>✳</i><span>DESKTOP WIDGETS</span><i>✳</i><span>PERSONAL THEMES</span><i>✳</i>
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      <section className="home-experiences home-chapter" data-home-chapter="03">
+      <motion.section ref={experienceRef} style={reduceMotion ? undefined : { opacity: experienceOpacity, scale: experienceScale }} className="home-experiences home-chapter" data-home-chapter="03">
         <div className="home-section-label"><span>02 / THE EXPERIENCE</span><span>FOUR WAYS TO MAKE IT YOURS</span></div>
         <div className="home-experience-grid">
           <button className="home-experience-card home-experience-large" onClick={() => onNavigate("gallery")}>
@@ -209,9 +237,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
           </button>
         </div>
-      </section>
+      </motion.section>
 
-      <section ref={peachRef} className="home-peach home-chapter" data-home-chapter="04">
+      <motion.section ref={peachRef} style={reduceMotion ? undefined : { opacity: peachOpacity, scale: peachScale }} className="home-peach home-chapter" data-home-chapter="04">
         <div className="home-peach-orbit home-peach-orbit-one" />
         <div className="home-peach-orbit home-peach-orbit-two" />
         <motion.div className="home-peach-copy" initial={{ opacity: 0, x: -24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.75, ease }}>
@@ -226,9 +254,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           <span>PEACH<br />EDITION</span>
         </motion.div>
         <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
-      </section>
+      </motion.section>
 
-      <motion.section className="home-final-cta home-chapter" data-home-chapter="05" initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.22 }} transition={{ duration: 0.8, ease }}>
+      <motion.section ref={finalRef} style={reduceMotion ? undefined : { opacity: finalOpacity, scale: finalScale }} className="home-final-cta home-chapter" data-home-chapter="05" initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.22 }} transition={{ duration: 0.8, ease }}>
         <div className="home-final-mark"><AtmosMark /></div>
         <p>YOUR WINDOWS. YOUR WORLD.</p>
         <h2>Find your<br /><em>atmosphere.</em></h2>
