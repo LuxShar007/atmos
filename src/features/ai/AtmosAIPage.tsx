@@ -41,6 +41,7 @@ function readChatHistory(): ChatMessage[] {
   }
 }
 interface Props {
+  active: boolean;
   reducedMotion: boolean;
   snapshot: AppSnapshot;
   onSelectScene: (id: SceneId) => void;
@@ -111,7 +112,7 @@ function parsePlan(raw: string, snapshot: AppSnapshot): AIResult {
   return { message: parsed.message.slice(0, 1800), actions: valid };
 }
 
-export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSceneOptions, onToggleWallpaper, onSelectTheme, onSelectMode, onControlMedia, onUpdateSettings }: Props) {
+export function AtmosAIPage({ active, reducedMotion, snapshot, onSelectScene, onUpdateSceneOptions, onToggleWallpaper, onSelectTheme, onSelectMode, onControlMedia, onUpdateSettings }: Props) {
   const [prompt, setPrompt] = useState("");
   const [model] = useState(DEFAULT_MODEL);
   const [status, setStatus] = useState<"checking" | "offline" | "ready" | "thinking" | "installing" | "downloading">("checking");
@@ -206,7 +207,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
     let unlisten: (() => void) | undefined;
     void listen<RuntimeProgressEvent>("atmos://ai-runtime-progress", (event) => {
       if (disposed) return;
-      setStatus("installing");
+      setStatus(event.payload.phase === "runtime-download" ? "downloading" : "installing");
       setSetupProgress(event.payload.progress);
       setSetupLabel(event.payload.message);
     }).then((stop) => {
@@ -221,7 +222,9 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
     };
   }, []);
 
-  useEffect(() => { void Promise.resolve().then(checkOllama); }, [checkOllama]);
+  useEffect(() => {
+    if (active && !busy) void Promise.resolve().then(checkOllama);
+  }, [active, busy, checkOllama]);
 
 
   const ask = async () => {
@@ -321,7 +324,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
       <div className="mb-5 space-y-2"><div className="flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[.28em] text-violet-200/75"><Sparkles className="h-3.5 w-3.5"/>Atmos Intelligence <span className={`ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] tracking-normal ${status==="ready"?"border-emerald-400/20 text-emerald-300":"border-white/10 text-white/45"}`}>{status==="ready"?<Wifi className="h-3 w-3"/>:<WifiOff className="h-3 w-3"/>}{modelInstalled?"LOCAL MODEL":"SETUP REQUIRED"}</span></div><h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Shape your atmosphere.</h1><p className="text-sm text-white/45">A local creative assistant for your desktop experience.</p></div>
       <div className="mb-4 flex w-full max-w-xl items-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 py-2 text-left text-xs text-white/55"><Monitor className="h-4 w-4 shrink-0 text-violet-300"/><span className="min-w-0 flex-1 truncate">Now: {sceneNames} · Wallpaper {snapshot.settings.desktopWallpaperEnabled?"on":"off"}</span><button type="button" onClick={()=>void checkOllama()} className="shrink-0 text-violet-200 hover:text-white">Refresh status</button></div>
       <div className="mb-4 flex w-full max-w-xl items-center gap-2"><label className="text-xs text-white/45" htmlFor="atmos-ai-model">Model</label><input id="atmos-ai-model" value={model} readOnly disabled className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-xs text-white outline-none focus:border-violet-400/50"/><span className="text-[10px] text-white/30">Managed locally</span></div>
-      {(!modelInstalled || status==="installing" || status==="downloading") && <div className="mb-5 w-full max-w-xl rounded-2xl border border-violet-300/20 bg-violet-400/[.06] p-4 text-left"><div className="mb-2 flex items-center justify-between text-xs text-white/75"><span>{setupLabel}</span><span>{setupProgress === null ? "Working…" : `${setupProgress}%`}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full bg-violet-300 transition-all ${setupProgress === null ? "w-1/3 animate-pulse" : ""}`} style={setupProgress === null ? undefined : {width:`${setupProgress}%`}}/></div><button type="button" disabled={busy} onClick={()=>void initializeAI()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-violet-100 disabled:opacity-40">{busy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>}{status==="installing"?"Installing runtime…":status==="downloading"?"Downloading model…":modelInstalled?"Repair / start local AI":"Initialize Atmos AI"}</button><p className="mt-2 text-[10px] text-white/40">One-time download. Model files are stored locally and can take several gigabytes.</p></div>}
+      {(!modelInstalled || status==="installing" || status==="downloading") && <div className="mb-5 w-full max-w-xl rounded-2xl border border-violet-300/20 bg-violet-400/[.06] p-4 text-left"><div className="mb-2 flex items-center justify-between text-xs text-white/75"><span>{setupLabel}</span><span>{setupProgress === null ? (status === "installing" || status === "downloading" ? "Working…" : "Not started") : `${setupProgress}%`}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full bg-violet-300 transition-all ${setupProgress === null ? "w-1/3 animate-pulse" : ""}`} style={setupProgress === null ? undefined : {width:`${setupProgress}%`}}/></div><button type="button" disabled={busy} onClick={()=>void initializeAI()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-violet-100 disabled:opacity-40">{busy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>}{status==="installing"?"Installing runtime…":status==="downloading"?"Downloading model…":modelInstalled?"Repair / start local AI":"Initialize Atmos AI"}</button><p className="mt-2 text-[10px] text-white/40">One-time download. Model files are stored locally and can take several gigabytes.</p></div>}
       <div className="mb-3 flex w-full max-w-xl items-center justify-between text-left"><span className="text-[10px] font-semibold uppercase tracking-[.18em] text-white/35">Conversation · stored on this device</span><button type="button" onClick={clearMemory} disabled={chatHistory.length === 0} className="inline-flex items-center gap-1.5 text-[10px] text-white/40 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-20"><Trash2 className="h-3 w-3"/>Clear memory</button></div>
       <div className="mb-5 flex w-full max-w-xl flex-col gap-3 rounded-2xl border border-white/10 bg-white/[.035] p-4 text-left backdrop-blur-xl">
         {chatHistory.length === 0 ? (
