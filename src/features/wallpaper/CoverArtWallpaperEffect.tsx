@@ -430,7 +430,11 @@ export function CoverArtWallpaperEffect({
 }: CoverArtWallpaperEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [failedRendererKey, setFailedRendererKey] = useState<string | null>(null);
+  const [failedRenderer, setFailedRenderer] = useState<{
+    styleMode: WallpaperCoverStyle;
+    artworkDataUrl: string | null;
+    useVideoLayer: boolean;
+  } | null>(null);
   const [failedVideoKey, setFailedVideoKey] = useState<string | null>(null);
 
   const isAliveMode = styleMode === "animated-cover";
@@ -465,8 +469,10 @@ export function CoverArtWallpaperEffect({
     isAliveMode &&
     (aliveResolution.backend === "native-video" || aliveResolution.backend === "custom-video") &&
     Boolean(aliveResolution.videoUrl);
-  const rendererKey = `${styleMode}::${artworkDataUrl ?? ""}::${useVideoLayer ? "video" : "shader"}`;
-  const fallbackMode = failedRendererKey === rendererKey;
+  const fallbackMode =
+    failedRenderer?.styleMode === styleMode &&
+    failedRenderer.artworkDataUrl === artworkDataUrl &&
+    failedRenderer.useVideoLayer === useVideoLayer;
 
   // Keep video playback synchronized with suspended / visibility / reduced-motion state
   useEffect(() => {
@@ -600,12 +606,12 @@ export function CoverArtWallpaperEffect({
       powerPreference: "high-performance",
     });
     if (!gl || typeof gl.createShader !== "function") {
-      const id = window.setTimeout(() => setFailedRendererKey(rendererKey), 0);
+      const id = window.setTimeout(() => setFailedRenderer({ styleMode, artworkDataUrl, useVideoLayer }), 0);
       return () => window.clearTimeout(id);
     }
 
     const deferFallback = () => {
-      const id = window.setTimeout(() => setFailedRendererKey(rendererKey), 0);
+      const id = window.setTimeout(() => setFailedRenderer({ styleMode, artworkDataUrl, useVideoLayer }), 0);
       return () => window.clearTimeout(id);
     };
 
@@ -745,7 +751,7 @@ export function CoverArtWallpaperEffect({
       };
       img.onerror = () => {
         if (!disposed && loadId === activeLoadId) {
-          setFailedRendererKey(rendererKey);
+          setFailedRenderer({ styleMode, artworkDataUrl, useVideoLayer });
         }
       };
       img.src = url;
@@ -942,7 +948,7 @@ export function CoverArtWallpaperEffect({
     const onContextLost = (event: Event) => {
       event.preventDefault();
       if (!disposed) {
-        setFailedRendererKey(rendererKey);
+        setFailedRenderer({ styleMode, artworkDataUrl, useVideoLayer });
       }
     };
     canvas.addEventListener("webglcontextlost", onContextLost);
@@ -970,14 +976,14 @@ export function CoverArtWallpaperEffect({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [rendererKey, styleMode === "none", useVideoLayer, fallbackMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [styleMode, artworkDataUrl, useVideoLayer, fallbackMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Hot-swap artwork & surface size without tearing down the WebGL2 context
   useEffect(() => {
     if (artworkDataUrl && !useVideoLayer && !fallbackMode) {
       glStateRef.current?.loadArtwork(artworkDataUrl);
     }
-  }, [artworkDataUrl, useVideoLayer, fallbackMode, rendererKey]);
+  }, [artworkDataUrl, useVideoLayer, fallbackMode]);
 
   useEffect(() => {
     if (!useVideoLayer) {
