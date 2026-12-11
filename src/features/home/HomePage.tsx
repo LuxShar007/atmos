@@ -48,9 +48,6 @@ export function HomePage({
   onToggleWallpaper,
 }: HomePageProps) {
   const activeScene = getSceneDescriptor(snapshot.scene.activeSceneId);
-  const activeTheme = snapshot.themes.find(
-    (t) => t.theme.id === snapshot.settings.activeThemeId,
-  )?.theme;
   const session = snapshot.media.activeSession;
   const isPlaying = session?.playbackStatus === "playing";
   const visibleWidgetCount = snapshot.widgets.filter((w) => w.visible).length;
