@@ -13,7 +13,7 @@ use crate::widgets::WidgetConfig;
 use serde::Serialize;
 use std::sync::{Mutex, OnceLock};
 use sysinfo::System;
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{webview::{PermissionKind, PermissionResponse}, AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), String> {
@@ -728,6 +728,10 @@ pub async fn toggle_ai_window(
                 WebviewUrl::App("index.html?window=ai".into()),
             )
             .on_navigation(crate::is_trusted_webview_url)
+            .on_permission_request(|_, kind| match kind {
+                PermissionKind::Microphone => PermissionResponse::Default,
+                _ => PermissionResponse::Deny,
+            })
             .title("Atmos Intelligence")
             .position(x, y)
             .inner_size(WIDTH, HEIGHT)
