@@ -45,7 +45,6 @@ import {
   type LyricsSizeScale,
 } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
-import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { WidgetRenderer } from "@/features/widgets/WidgetRenderer";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
@@ -842,27 +841,12 @@ export function LyricsPage({
 
       {/* Main Frosted Lyrics Stage */}
       <GlassSurface className="relative overflow-hidden p-0">
-        {media.artworkDataUrl && (
-          <img
-            src={media.artworkDataUrl}
-            alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-20 blur-3xl"
-          />
-        )}
 
         <div className="relative flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-black/25 px-5 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            {media.artworkDataUrl ? (
-              <img
-                src={media.artworkDataUrl}
-                alt={session?.album || session?.title || "Artwork"}
-                className="h-9 w-9 rounded-lg border border-white/15 object-cover"
-              />
-            ) : (
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-[var(--atmos-highlight)]">
-                <Disc3 className="h-4 w-4" />
-              </div>
-            )}
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-[var(--atmos-highlight)]">
+              <Disc3 className="h-4 w-4" />
+            </div>
             <div className="min-w-0">
               <div className="truncate text-[13px] font-semibold text-white">
                 {session?.title || "No active track"}
@@ -1100,15 +1084,6 @@ export function LyricsPage({
               pulseActive={snapshot.pulse.status === "active"}
             />
           </div>
-
-          <CoverArtWallpaperEffect
-            artworkDataUrl={media.artworkDataUrl}
-            styleMode={settings.wallpaperCoverStyle ?? "none"}
-            reducedMotion={settings.reducedMotion}
-            suspended={windowSuspended}
-            motionDirection={settings.wallpaperMotionDirection}
-            accentColor={settings.wallpaperAccentColor}
-          />
 
           <div className="relative z-10 flex h-full w-full flex-col bg-black/20">
             {settings.wallpaperShowWidgets &&

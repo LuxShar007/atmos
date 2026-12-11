@@ -4,7 +4,6 @@ import { Disc3 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
-import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
@@ -27,18 +26,11 @@ import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
 import { formatFriendlyAppName } from "@/lib/formatters";
 import { getSleepTimerState, subscribeSleepTimer, type SleepTimerState } from "@/lib/sleepTimerStore";
-import {
-  isAppleOriginalMotionArtworkEnabled,
-  subscribeAppleOriginalMotionArtworkSetting,
-} from "@/services/appleMotionArtworkPreference";
 
 export function WallpaperView() {
   const { snapshot, setScene, controlMedia, saveWidget, updateSettings, toggleLockscreen } =
     useAtmosApp();
   const [systemMuted, setSystemMuted] = useState(false);
-  const [appleMotionArtworkEnabled, setAppleMotionArtworkEnabled] = useState(
-    () => isAppleOriginalMotionArtworkEnabled(),
-  );
   const windowSuspended = useWindowSuspended();
   const media = snapshot?.media;
   const session = media?.activeSession;
@@ -67,17 +59,14 @@ export function WallpaperView() {
   const [orbBounds, setOrbBounds] = useState<CompanionScreenBounds | null>(null);
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
   const prevTrackRef = useRef<string>("");
+  const desktopWallpaperUrl = snapshot?.settings.desktopWallpaperImageUrl ?? "";
+  const [failedDesktopWallpaperUrl, setFailedDesktopWallpaperUrl] = useState<string | null>(null);
+  const desktopWallpaperLoadError =
+    Boolean(desktopWallpaperUrl) && failedDesktopWallpaperUrl === desktopWallpaperUrl;
 
   const isDesktopMode = snapshot?.settings.desktopExperienceMode === "desktop";
 
   useEffect(() => subscribeSleepTimer(setSleepState), []);
-
-  useEffect(
-    () => subscribeAppleOriginalMotionArtworkSetting(() => {
-      setAppleMotionArtworkEnabled(isAppleOriginalMotionArtworkEnabled());
-    }),
-    [],
-  );
 
   const currentTrackSig = session ? `${session.title}::${session.artist}` : "";
   useEffect(() => {
@@ -193,9 +182,6 @@ export function WallpaperView() {
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
-  const coverArtActive =
-    Boolean(settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none") &&
-    Boolean(snapshot.media.artworkDataUrl);
   const effectiveShowcase =
     settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
       ? settings.wallpaperShowcaseMode
@@ -231,11 +217,31 @@ export function WallpaperView() {
       <MotionBlurFilters intensity={settings.motionBlurIntensity} />
       {/* 4K Desktop Wallpaper Layer (Outside of Wall Mode / Custom 4K Gallery) */}
       {isDesktopMode && settings.desktopWallpaperImageUrl && (
-        <img
-          src={settings.desktopWallpaperImageUrl}
-          alt="Atmos 4K Desktop Wallpaper"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
-        />
+        <>
+          {desktopWallpaperLoadError && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_15%,rgba(110,90,170,.18),transparent_48%),linear-gradient(145deg,#11121a,#08090d_68%)]"
+            />
+          )}
+          <img
+            src={settings.desktopWallpaperImageUrl}
+            alt="Atmos 4K Desktop Wallpaper"
+            decoding="async"
+            fetchPriority="high"
+            onLoad={() => setFailedDesktopWallpaperUrl(null)}
+            onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
+          />
+          {desktopWallpaperLoadError && (
+            <div
+              role="status"
+              className="pointer-events-none absolute bottom-8 left-8 max-w-sm rounded-xl border border-white/10 bg-black/65 px-4 py-3 text-[11px] leading-relaxed text-white/75 shadow-xl"
+            >
+              This wallpaper could not be loaded. Check your internet connection or choose another image from Widgets.
+            </div>
+          )}
+        </>
       )}
       {!isDesktopMode && (
         <>
@@ -251,29 +257,12 @@ export function WallpaperView() {
               highlightHex={activeTheme?.colors.highlight}
               paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
               pulseActive={pulse.status === "active"}
-              suspended={suspended || coverArtActive}
+              suspended={suspended}
             />
           </div>
 
           {/* Full-bleed cover-art & integrated Motion Video background modes */}
-          {appleMotionArtworkEnabled && session?.playbackStatus === "playing" ? (
-            <CoverArtWallpaperEffect
-              artworkDataUrl={snapshot.media.artworkDataUrl}
-              styleMode="animated-cover"
-              reducedMotion={settings.reducedMotion}
-              suspended={suspended}
-              motionBlurEnabled={settings.motionBlurEnabled}
-              motionBlurIntensity={settings.motionBlurIntensity}
-              qualityProfile={settings.qualityProfile}
-              depthEnabled={settings.wallpaperDepthEnabled}
-              motionDirection={settings.wallpaperMotionDirection}
-              accentColor={settings.wallpaperAccentColor}
-              aliveSourceMode="auto"
-              aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
-              aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
-              nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
-            />
-          ) : settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
+          {settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
             <MotionVideoBackground
               media={snapshot.media}
               customVideoUrl={settings.aliveCustomVideoUrl}
@@ -288,45 +277,9 @@ export function WallpaperView() {
               qualityProfile={settings.qualityProfile}
               reducedMotion={settings.reducedMotion}
               suspended={suspended}
+              showStatus={settings.wallpaperEditMode}
             />
-          ) : settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
-            <CoverArtWallpaperEffect
-              artworkDataUrl={snapshot.media.artworkDataUrl}
-              styleMode={settings.wallpaperCoverStyle}
-              reducedMotion={settings.reducedMotion}
-              suspended={suspended}
-              motionBlurEnabled={settings.motionBlurEnabled}
-              motionBlurIntensity={settings.motionBlurIntensity}
-              qualityProfile={settings.qualityProfile}
-              depthEnabled={settings.wallpaperDepthEnabled}
-              motionDirection={settings.wallpaperMotionDirection}
-              accentColor={settings.wallpaperAccentColor}
-              aliveSourceMode={settings.aliveMotionSource ?? "auto"}
-              aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
-              aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
-              aliveCustomVideoUrl={settings.aliveCustomVideoUrl ?? ""}
-              nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
-              oilPaintIntensity={settings.oilPaintIntensity ?? 0.78}
-              oilPaintScale={settings.oilPaintScale ?? 1.0}
-              retroDistortionIntensity={settings.retroDistortionIntensity}
-              retroContourDensity={settings.retroContourDensity}
-              retroLiquidSpeed={settings.retroLiquidSpeed}
-              retroHighlightIntensity={settings.retroHighlightIntensity}
-              retroColorIntensity={settings.retroColorIntensity}
-              retroBackgroundDarkness={settings.retroBackgroundDarkness}
-              retroGrainIntensity={settings.retroGrainIntensity}
-              retroMotionIntensity={settings.retroMotionIntensity}
-            />
-          ) : (
-            snapshot.media.artworkDataUrl &&
-            scene.albumArtTint && (
-              <img
-                src={snapshot.media.artworkDataUrl}
-                alt=""
-                className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-15 blur-3xl transition-opacity duration-1000"
-              />
-            )
-          )}
+          ) : null}
 
           <AtmosWallpaperEffects
             enabled={settings.wallpaperAuraEnabled || settings.wallpaperCinematicEnabled || settings.wallpaperParticlesEnabled}
@@ -539,7 +492,6 @@ export function WallpaperView() {
 
       <ArtistSpotlight
         session={session ?? null}
-        artworkDataUrl={snapshot.media.artworkDataUrl}
         extractedPalette={scene.extractedPalette}
         fallbackAccent={activeTheme?.colors.highlight ?? settings.wallpaperAccentColor}
         enabled={settings.artistSpotlightEnabled ?? true}
@@ -587,17 +539,9 @@ export function WallpaperView() {
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className={`atmos-glass pointer-events-none fixed top-7 right-8 flex max-w-sm items-center gap-3 rounded-2xl px-4 py-3 ${settings.motionBlurEnabled && !settings.reducedMotion ? "atmos-motion-blur-ui-entry" : ""}`}
           >
-            {snapshot.media.artworkDataUrl ? (
-              <img
-                src={snapshot.media.artworkDataUrl}
-                alt={session.title}
-                className="h-11 w-11 shrink-0 rounded-xl border border-white/15 object-cover"
-              />
-            ) : (
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[var(--atmos-highlight)]">
-                <Disc3 className="h-5 w-5" />
-              </div>
-            )}
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[var(--atmos-highlight)]">
+              <Disc3 className="h-5 w-5" />
+            </div>
             <div className="min-w-0">
               <div className="truncate text-[13px] font-semibold text-white">{session.title}</div>
               <div className="truncate text-[11px] text-[var(--atmos-text-secondary)]">

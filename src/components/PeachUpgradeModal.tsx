@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, KeyRound, Layers, Palette, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Check, KeyRound, Layers, Palette, Sparkles, X } from "lucide-react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { PEACH_EXPLORE_URL } from "@/lib/entitlements";
 import { activatePeachLicense, openExternalUrl } from "@/services/tauriBridge";
@@ -91,100 +91,127 @@ export function PeachUpgradeModal({
       role="dialog"
       aria-modal="true"
       aria-label="Upgrade to Atmos Peach"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/72 p-4 backdrop-blur-sm"
     >
-      <div className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/[0.14] bg-[linear-gradient(155deg,rgba(18,19,28,0.94),rgba(8,9,13,0.97))] p-6 text-[#F5F5F7] shadow-[0_32px_90px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.16)]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 h-48 w-96 -translate-x-1/2 rounded-full bg-[#9D7BFF]/20 blur-[80px]"
-        />
-
-        <button
-          type="button"
-          aria-label="Close upgrade dialog"
-          onClick={onClose}
-          className="absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/65 transition-colors hover:bg-white/[0.1] hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        <div className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#B8A9FF]/30 bg-[#9D7BFF]/15">
-            <AtmosMark className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.2em] text-amber-200/90 uppercase">
-              <span>Atmos Peach</span>
-              {feature && <span className="text-white/45">· {feature}</span>}
+      <section className="relative w-full max-w-lg overflow-hidden rounded-[22px] border border-white/[0.11] bg-[#111114] text-[#F3F2F0] shadow-[0_24px_72px_rgba(0,0,0,0.58)]">
+        <header className="flex items-start justify-between gap-5 border-b border-white/[0.08] px-6 pb-5 pt-6 sm:px-7">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D6B2A0]/25 bg-[#D6B2A0]/[0.08]">
+              <AtmosMark className="h-[18px] w-[18px]" />
             </div>
-            <h2 className="text-[20px] font-semibold tracking-tight text-white">
-              Unlock the complete desktop experience
-            </h2>
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D6B2A0]">
+                Atmos / Peach Edition
+              </p>
+              <h2 className="mt-1.5 text-[21px] font-semibold tracking-[-0.035em] text-white">
+                More room to make it yours.
+              </h2>
+              {feature && (
+                <p className="mt-1 text-[11px] text-white/45">
+                  Unlocking: {feature}
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Close upgrade dialog"
+            onClick={onClose}
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/10 text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="px-6 pt-5 sm:px-7">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/35">
+              Included with Peach
+            </p>
+            <span className="text-[9px] font-medium tracking-[0.12em] text-white/30">
+              01 — 04
+            </span>
+          </div>
+          <div className="divide-y divide-white/[0.075]">
+            {PEACH_BENEFITS.map((item, index) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.title} className="flex gap-3.5 py-3.5">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.045] text-[#D6B2A0]">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-mono text-[9px] tabular-nums text-white/25">
+                        0{index + 1}
+                      </span>
+                      <h3 className="text-[12px] font-semibold text-white/90">
+                        {item.title}
+                      </h3>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-[1.6] text-white/48">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        <div className="relative mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {PEACH_BENEFITS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.title}
-                className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5"
-              >
-                <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
-                  <Icon className="h-3.5 w-3.5 text-[#B8A9FF]" />
-                  <span>{item.title}</span>
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-[#9A9AA6]">
-                  {item.description}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-
-        <form onSubmit={(e) => void handleActivate(e)} className="relative mt-5 space-y-2.5">
-          <label className="block text-[11px] font-medium text-white/75">
-            Already have a Peach license key?
+        <form
+          onSubmit={(event) => void handleActivate(event)}
+          className="mx-6 mb-6 mt-3 rounded-xl border border-white/[0.09] bg-black/20 p-4 sm:mx-7"
+        >
+          <label className="mb-2 block text-[11px] font-medium text-white/75">
+            Already have a Peach license?
           </label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               value={licenseKey}
-              onChange={(e) => setLicenseKey(e.target.value)}
+              onChange={(event) => setLicenseKey(event.target.value)}
               placeholder="ATMOS-XXXX-XXXX-XXXX"
-              className="min-w-0 flex-1 rounded-xl border border-white/12 bg-black/45 px-3 py-2 font-mono text-[12px] text-white placeholder:text-white/30 outline-none focus:border-[#9D7BFF]"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-white/[0.11] bg-[#0C0C0F] px-3 font-mono text-[11px] text-white outline-none transition-colors placeholder:text-white/25 focus:border-[#D6B2A0]/55"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#B8A9FF]/45 bg-[#7C5CFF]/30 px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#7C5CFF]/45 disabled:opacity-50"
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#D6B2A0] px-4 text-[11px] font-semibold text-[#171311] transition-colors hover:bg-[#E4C3B2] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Check className="h-3.5 w-3.5" />
-              {submitting ? "Activating..." : "Activate Key"}
+              {submitting ? "Activating…" : "Activate"}
             </button>
           </div>
-          {statusMsg && <div className="text-[11px] text-emerald-300">{statusMsg}</div>}
-          {errorMsg && <div className="text-[11px] text-rose-300">{errorMsg}</div>}
+          {statusMsg && (
+            <p role="status" className="mt-2.5 text-[11px] text-emerald-300">
+              {statusMsg}
+            </p>
+          )}
+          {errorMsg && (
+            <p role="alert" className="mt-2.5 text-[11px] text-rose-300">
+              {errorMsg}
+            </p>
+          )}
         </form>
 
-        <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
-          <span className="text-[11px] text-[#9A9AA6]">
-            Instant email delivery · Up to 5 Windows devices
-          </span>
+        <footer className="flex flex-col gap-3 border-t border-white/[0.08] px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <p className="text-[10px] leading-relaxed text-white/38">
+            One-time license · 1, 3 or 5 Windows devices
+          </p>
           <button
             type="button"
             onClick={() => void openExternalUrl(PEACH_EXPLORE_URL)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#8E6BFF] to-[#A56BFF] px-4 py-2 text-[12px] font-semibold text-white shadow-[0_8px_24px_rgba(124,92,255,0.38)] transition-opacity hover:opacity-95"
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 self-start text-[11px] font-semibold text-[#D6B2A0] transition-colors hover:text-[#F0D2C2] sm:self-auto"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            Get Atmos Peach
+            Explore Atmos Peach
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
-        </div>
-      </div>
+        </footer>
+      </section>
     </div>
   );
 }

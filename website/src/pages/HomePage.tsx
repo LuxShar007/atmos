@@ -98,8 +98,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
 
             <motion.div
               className="home-float-card home-float-a"
-              animate={{ y: [0, -9, 0], rotate: [-2, -1, -2] }}
-              transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+              initial={{ y: 0, rotate: -2 }}
+              whileHover={reduceMotion ? undefined : { y: -5, rotate: -1 }}
+              transition={{ type: "spring", stiffness: 220, damping: 24 }}
             >
               <span className="home-card-overline"><AudioLines size={12} /> AUDIO REACTIVE</span>
               <strong>Feel the<br /><em>frequency.</em></strong>
@@ -108,8 +109,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
 
             <motion.div
               className="home-float-card home-float-b"
-              animate={{ y: [0, 8, 0] }}
-              transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 0.8 }}
+              initial={{ y: 0 }}
+              whileHover={reduceMotion ? undefined : { y: 5 }}
+              transition={{ type: "spring", stiffness: 220, damping: 24 }}
             >
               <img src="/screenshots/lyrics.png" alt="" loading="lazy" />
               <span><b>LYRICS IN MOTION</b><small>Every line, in time.</small></span>

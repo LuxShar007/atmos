@@ -92,7 +92,12 @@ const NAV_ITEMS: ReadonlyArray<{
 
 export function MainApp() {
   const [activeTab, setActiveTab] = useState<AppNavTab>("home");
+  const [aiPageVisited, setAiPageVisited] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const navigateToTab = (tab: AppNavTab) => {
+    if (tab === "ai") setAiPageVisited(true);
+    setActiveTab(tab);
+  };
   const [peachUpgradeOpen, setPeachUpgradeOpen] = useState(false);
   const windowSuspended = useWindowSuspended();
 
@@ -113,7 +118,10 @@ export function MainApp() {
     if (!isDesktopRuntime()) return;
     let unlisten: (() => void) | undefined;
     let disposed = false;
-    void listen("atmos://open-ai", () => setActiveTab("ai")).then((stop) => {
+    void listen("atmos://open-ai", () => {
+      setAiPageVisited(true);
+      setActiveTab("ai");
+    }).then((stop) => {
       if (disposed) stop(); else unlisten = stop;
     }).catch(() => {
       // The native event bridge can be unavailable during desktop startup or preview.
@@ -197,7 +205,7 @@ export function MainApp() {
           open={commandOpen}
           onClose={() => setCommandOpen(false)}
           snapshot={snapshot}
-          onNavigate={setActiveTab}
+          onNavigate={navigateToTab}
           onSelectScene={(id) => void setScene(id)}
           onSelectTheme={(id) => void chooseTheme(id)}
           onUpdateSettings={(patch) => void updateSettings(patch)}
@@ -332,7 +340,7 @@ export function MainApp() {
                   type="button"
                   aria-label={item.label}
                   title={item.label}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => navigateToTab(item.id)}
                   className={cn(
                     "atmos-accent-ring relative flex w-full cursor-pointer items-center justify-center lg:justify-start gap-3 rounded-xl px-2.5 py-2.5 lg:px-3 lg:py-2 text-[13px] font-medium transition-colors",
                     isActive
@@ -463,7 +471,7 @@ export function MainApp() {
             {activeTab === "home" && (
               <HomePage
                 snapshot={snapshot}
-                onNavigate={setActiveTab}
+                onNavigate={navigateToTab}
                 onSelectScene={(id) => void setScene(id)}
                 onSelectMode={(modeId) => void selectMode(modeId)}
                 onControlMedia={(action) => void controlMedia(action)}
@@ -533,7 +541,6 @@ export function MainApp() {
                 onSelectScene={(id) => void setScene(id)}
               />
             )}
-            {activeTab === "ai" && <AtmosAIPage reducedMotion={reducedMotion} />}
             {activeTab === "settings" && (
               <SettingsPage
                 snapshot={snapshot}
@@ -545,6 +552,22 @@ export function MainApp() {
               />
             )}
           </motion.div>
+          {aiPageVisited && (
+            <div hidden={activeTab !== "ai"} aria-hidden={activeTab !== "ai"} className="min-h-full">
+              <AtmosAIPage
+                active={activeTab === "ai"}
+                reducedMotion={reducedMotion}
+                snapshot={snapshot}
+                onSelectScene={(id) => void setScene(id)}
+                onUpdateSceneOptions={updateSceneOptions}
+                onToggleWallpaper={toggleWallpaper}
+                onSelectTheme={chooseTheme}
+                onSelectMode={selectMode}
+                onControlMedia={controlMedia}
+                onUpdateSettings={updateSettings}
+              />
+            </div>
+          )}
         </Suspense>
       </main>
       </div>
