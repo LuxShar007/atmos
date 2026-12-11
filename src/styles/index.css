@@ -351,3 +351,112 @@ button:active:not(:disabled),
     will-change: auto;
   }
 }
+
+
+/* Atmos Dreamscapes — palette-matched living previews, animated with compositor-only transforms. */
+.atmos-dreamscape-card {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 18% 115%, color-mix(in srgb, var(--dreamscape-primary) 34%, transparent), transparent 55%),
+    radial-gradient(ellipse at 86% -8%, color-mix(in srgb, var(--dreamscape-highlight) 28%, transparent), transparent 50%),
+    linear-gradient(138deg, var(--dreamscape-base), color-mix(in srgb, var(--dreamscape-primary) 22%, #09090b) 56%, #08080b);
+}
+.atmos-dreamscape-orb {
+  position: absolute;
+  z-index: 0;
+  width: 72%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(27px);
+  opacity: .34;
+  transform: translate3d(0,0,0);
+  will-change: transform, opacity;
+  mix-blend-mode: screen;
+}
+.atmos-dreamscape-orb--primary {
+  left: -18%;
+  bottom: -76%;
+  background: radial-gradient(circle, var(--dreamscape-primary) 0%, transparent 68%);
+  animation: atmos-dreamscape-orbit-a 17s ease-in-out infinite alternate;
+}
+.atmos-dreamscape-orb--secondary {
+  right: -22%;
+  top: -78%;
+  background: radial-gradient(circle, var(--dreamscape-secondary) 0%, var(--dreamscape-highlight) 28%, transparent 70%);
+  animation: atmos-dreamscape-orbit-b 21s ease-in-out infinite alternate;
+}
+.atmos-dreamscape-filament {
+  position: absolute;
+  z-index: 0;
+  left: -20%;
+  top: 34%;
+  width: 140%;
+  height: 44%;
+  border-radius: 50%;
+  border-top: 1px solid color-mix(in srgb, var(--dreamscape-highlight) 45%, transparent);
+  box-shadow: 0 -12px 32px color-mix(in srgb, var(--dreamscape-primary) 16%, transparent);
+  opacity: .28;
+  transform: rotate(-9deg) translate3d(0,0,0);
+  animation: atmos-dreamscape-filament 24s ease-in-out infinite alternate;
+}
+.atmos-dreamscape-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .08;
+  background-image: radial-gradient(rgba(255,255,255,.72) .45px, transparent .7px);
+  background-size: 5px 5px;
+  mask-image: linear-gradient(to bottom, black, transparent 90%);
+}
+@keyframes atmos-dreamscape-orbit-a {
+  from { transform: translate3d(-2%, 0, 0) scale(.92); opacity: .24; }
+  to { transform: translate3d(18%, -16%, 0) scale(1.14); opacity: .48; }
+}
+@keyframes atmos-dreamscape-orbit-b {
+  from { transform: translate3d(1%, 4%, 0) scale(.9); opacity: .24; }
+  to { transform: translate3d(-19%, 20%, 0) scale(1.16); opacity: .46; }
+}
+@keyframes atmos-dreamscape-filament {
+  from { transform: rotate(-9deg) translate3d(-2%, 2%, 0); opacity: .17; }
+  to { transform: rotate(-3deg) translate3d(3%, -5%, 0); opacity: .38; }
+}
+
+/* 4K stills become slow, tactile desktop motion scenes with the active Dreamscape palette. */
+@keyframes atmos-4k-wallpaper-pan {
+  0% { transform: scale(1.055) translate3d(-.7%, -.45%, 0); }
+  50% { transform: scale(1.075) translate3d(.55%, .35%, 0); }
+  100% { transform: scale(1.06) translate3d(1%, -.2%, 0); }
+}
+@keyframes atmos-4k-wallpaper-wash {
+  0%, 100% { transform: translate3d(-1.5%, -1%, 0) scale(1.02); opacity: .24; }
+  50% { transform: translate3d(1.5%, 1%, 0) scale(1.07); opacity: .46; }
+}
+.atmos-4k-wallpaper-motion {
+  transform: scale(1.055);
+  animation: atmos-4k-wallpaper-pan 58s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.atmos-4k-wallpaper-colorwash {
+  overflow: hidden;
+  opacity: .24;
+  background:
+    radial-gradient(ellipse at 18% 26%, color-mix(in srgb, var(--atmos-wallpaper-primary) 28%, transparent), transparent 50%),
+    radial-gradient(ellipse at 84% 74%, color-mix(in srgb, var(--atmos-wallpaper-secondary) 22%, transparent), transparent 54%);
+  mix-blend-mode: screen;
+}
+.atmos-4k-wallpaper-colorwash--live {
+  animation: atmos-4k-wallpaper-wash 32s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .atmos-dreamscape-orb,
+  .atmos-dreamscape-filament,
+  .atmos-4k-wallpaper-motion,
+  .atmos-4k-wallpaper-colorwash--live {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}
