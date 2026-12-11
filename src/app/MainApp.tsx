@@ -290,7 +290,7 @@ export function MainApp() {
         />
       </div>
 
-      {isPeachEdition && (
+      {isPeachEdition && !reducedMotion && (
         <div className="atmos-peach-motion-field" aria-hidden="true">
           <div className="atmos-peach-motion-halo" />
           <div className="atmos-peach-motion-ring" />
