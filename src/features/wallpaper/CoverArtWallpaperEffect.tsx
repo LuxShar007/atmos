@@ -754,7 +754,10 @@ export function CoverArtWallpaperEffect({
       const w = parent?.clientWidth || window.innerWidth || 1280;
       const h = parent?.clientHeight || window.innerHeight || 720;
       const deviceDpr = window.devicePixelRatio || 1;
-      const limits = getAliveRenderLimits(configRef.current.qualityProfile);
+      const limits = getAliveRenderLimits(
+        configRef.current.qualityProfile,
+        configRef.current.targetFps,
+      );
       const renderSize = getRenderSurfaceSize(
         w,
         h,
