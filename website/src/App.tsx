@@ -152,41 +152,48 @@ export function App() {
 
     let activePage: HTMLElement | null = null;
     let revealObserver: IntersectionObserver | null = null;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const attachReveals = () => {
       const page = main.querySelector<HTMLElement>(`.site-page[data-motion-route="${route}"]`);
-      if (!page || page === activePage) return;
-      activePage = page;
-      revealObserver?.disconnect();
+      if (!page) return;
+
+      if (page !== activePage) {
+        revealObserver?.disconnect();
+        revealObserver = null;
+        activePage = page;
+
+        if (!reducedMotion && typeof IntersectionObserver !== "undefined") {
+          revealObserver = new IntersectionObserver((entries, observer) => {
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add("is-visible");
+              observer.unobserve(entry.target);
+            });
+          }, { threshold: 0.12, rootMargin: "0px 0px -7% 0px" });
+        }
+      }
 
       const selector = [
         "h1", "h2", "h3", "p", "figure", "img",
         ".atmos-stage", ".features-v3-row", ".gallery-v3-card",
+        ".peach-tier-card", "[data-motion-reveal]",
       ].join(",");
       const targets = Array.from(page.querySelectorAll<HTMLElement>(selector)).filter((element) => {
         if (element.closest("[data-motion-skip]")) return false;
+        if (element.classList.contains("atmos-scroll-reveal")) return false;
         return element.style.opacity === "" && element.style.transform === "";
       });
 
       targets.forEach((element, index) => {
         element.classList.add("atmos-scroll-reveal");
-        element.style.setProperty("--atmos-reveal-order", String(index % 6));
+        element.style.setProperty("--atmos-reveal-order", String(index % 5));
+        if (reducedMotion || !revealObserver) {
+          element.classList.add("is-visible");
+        } else {
+          revealObserver.observe(element);
+        }
       });
-
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reducedMotion || typeof IntersectionObserver === "undefined") {
-        targets.forEach((element) => element.classList.add("is-visible"));
-        return;
-      }
-
-      revealObserver = new IntersectionObserver((entries, observer) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
-        });
-      }, { threshold: 0.12, rootMargin: "0px 0px -7% 0px" });
-      targets.forEach((element) => revealObserver?.observe(element));
     };
 
     attachReveals();
