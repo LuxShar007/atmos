@@ -149,7 +149,7 @@ export function AtmospherePage({
               Dreamscapes
             </div>
             <p className="mt-1 text-[11px] text-[var(--atmos-text-secondary)]">
-              One-tap atmosphere recipes. Scene previews use the same live palette as the GPU wallpaper; Album Art RGB Sync follows your preference.
+              One-tap atmosphere recipes. Live scene colours match the GPU wallpaper; Album Art RGB Sync remains under your control.
             </p>
           </div>
           <span className="rounded-full border border-[rgba(var(--atmos-accent-rgb),0.35)] bg-[rgba(var(--atmos-accent-rgb),0.1)] px-2.5 py-1 text-[10px] font-medium text-[var(--atmos-highlight)]">
@@ -185,7 +185,7 @@ export function AtmospherePage({
               >
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-10 -top-14 h-36 w-36 rounded-full opacity-25 blur-3xl transition duration-700 group-hover:scale-125 group-hover:opacity-45"
+                  className="atmos-dreamscape-glow pointer-events-none absolute -right-10 -top-14 h-36 w-36 rounded-full opacity-25 blur-3xl transition duration-700 group-hover:scale-125 group-hover:opacity-45"
                   style={{ backgroundColor: palette[2] }}
                 />
                 <div
@@ -342,7 +342,7 @@ export function AtmospherePage({
           />
 
           <ToggleSwitch
-            label="Album-art tint"
+            label="Album Art RGB Sync"
             checked={snapshot.scene.albumArtTint}
             onChange={(albumArtTint) => onUpdateSceneOptions({ albumArtTint })}
           />
