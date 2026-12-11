@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowUp, Check, LoaderCircle, Mic, Monitor, Sparkles, Trash2, WandSparkles, Wifi, WifiOff } from "lucide-react";
+import { ArrowUp, Check, LoaderCircle, Mic, MicOff, Monitor, Sparkles, Trash2, Volume2, WandSparkles, Wifi, WifiOff, X } from "lucide-react";
 import { motion } from "motion/react";
 import type { AppSnapshot, MediaCommandAction, PersonalModeId, SceneId } from "@/types/contracts";
 
@@ -51,10 +51,13 @@ interface Props {
   onSelectMode: (id: PersonalModeId) => Promise<void>;
   onControlMedia: (action: MediaCommandAction) => Promise<void>;
   onUpdateSettings: (patch: Partial<AppSnapshot["settings"]>) => Promise<void>;
+  presentation?: "page" | "floating";
+  onClose?: () => void;
 }
 
 const OLLAMA_URL = "http://127.0.0.1:11434";
 const DEFAULT_MODEL = "qwen2.5:3b";
+const VOICE_MODEL = "frozenlab/qwen3-asr:0.6b";
 const ACTIONS_HELP = [
   "set_scene(sceneId: drift|aurora|still|pulse|focus|notorious)",
   "set_scene_options(intensity: 0..1, speed: 0.25..2)",
@@ -64,6 +67,66 @@ const ACTIONS_HELP = [
   "media(action: play|pause|next|previous)",
   "update_settings(patch: supported wallpaper and quality settings only)",
 ].join("\n");
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+  }
+  return window.btoa(binary);
+}
+
+async function audioBlobToWavBase64(blob: Blob): Promise<string> {
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+    const targetRate = 16_000;
+    const ratio = decoded.sampleRate / targetRate;
+    const outputLength = Math.max(1, Math.floor(decoded.length / ratio));
+    const samples = new Float32Array(outputLength);
+    const channels = Array.from({ length: decoded.numberOfChannels }, (_, index) => decoded.getChannelData(index));
+
+    for (let index = 0; index < outputLength; index += 1) {
+      const position = index * ratio;
+      const left = Math.floor(position);
+      const right = Math.min(decoded.length - 1, left + 1);
+      const fraction = position - left;
+      let mixed = 0;
+      for (const channel of channels) {
+        const sample = channel[left]! + (channel[right]! - channel[left]!) * fraction;
+        mixed += sample / channels.length;
+      }
+      samples[index] = Math.max(-1, Math.min(1, mixed));
+    }
+
+    const bytes = new Uint8Array(44 + samples.length * 2);
+    const view = new DataView(bytes.buffer);
+    const writeTag = (offset: number, tag: string) => {
+      for (let index = 0; index < tag.length; index += 1) bytes[offset + index] = tag.charCodeAt(index);
+    };
+    writeTag(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeTag(8, "WAVE");
+    writeTag(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeTag(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+    for (let index = 0; index < samples.length; index += 1) {
+      const sample = samples[index]!;
+      view.setInt16(44 + index * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+    return bytesToBase64(bytes);
+  } finally {
+    await context.close().catch(() => undefined);
+  }
+}
 
 function parsePlan(raw: string, snapshot: AppSnapshot): AIResult {
   const parsed = JSON.parse(raw) as Partial<AIResult>;
@@ -111,7 +174,21 @@ function parsePlan(raw: string, snapshot: AppSnapshot): AIResult {
   return { message: parsed.message.slice(0, 1800), actions: valid };
 }
 
-export function AtmosAIPage({ active, reducedMotion, snapshot, onSelectScene, onUpdateSceneOptions, onToggleWallpaper, onSelectTheme, onSelectMode, onControlMedia, onUpdateSettings }: Props) {
+export function AtmosAIPage({
+  active,
+  reducedMotion,
+  snapshot,
+  onSelectScene,
+  onUpdateSceneOptions,
+  onToggleWallpaper,
+  onSelectTheme,
+  onSelectMode,
+  onControlMedia,
+  onUpdateSettings,
+  presentation = "page",
+  onClose,
+}: Props) {
+  const isFloating = presentation === "floating";
   const [prompt, setPrompt] = useState("");
   const [model] = useState(DEFAULT_MODEL);
   const [status, setStatus] = useState<"checking" | "offline" | "ready" | "thinking" | "installing" | "downloading">("checking");
@@ -124,6 +201,18 @@ export function AtmosAIPage({ active, reducedMotion, snapshot, onSelectScene, on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
+  const [voiceModelInstalled, setVoiceModelInstalled] = useState(false);
+  const [voiceSetupVisible, setVoiceSetupVisible] = useState(false);
+  const [voiceDownloading, setVoiceDownloading] = useState(false);
+  const [voiceProgress, setVoiceProgress] = useState<number | null>(0);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [voiceReplies, setVoiceReplies] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const voiceTimerRef = useRef<number | null>(null);
 
 
   const sceneNames = useMemo(() => snapshot.scene.activeSceneId, [snapshot.scene.activeSceneId]);
