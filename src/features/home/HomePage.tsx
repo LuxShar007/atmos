@@ -89,8 +89,8 @@ export function HomePage({
             speed={snapshot.scene.speed ?? 1.0}
             qualityProfile={snapshot.settings.qualityProfile}
             reducedMotion={snapshot.settings.reducedMotion}
-            accentHex={activeTheme?.colors.accent}
-            highlightHex={activeTheme?.colors.highlight}
+            accentHex={activeScene.palette[1]}
+            highlightHex={activeScene.palette[2]}
             paletteOverride={
               snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
             }
