@@ -20,61 +20,14 @@ type DreamscapePreset = {
   sceneId: SceneId;
   intensity: number;
   speed: number;
-  albumArtTint: boolean;
-  colors: [string, string, string];
 };
 
 const DREAMSCAPES: readonly DreamscapePreset[] = [
-  {
-    id: "midnight-cinema",
-    name: "Midnight Cinema",
-    mood: "Deep contrast · slow drifting light",
-    sceneId: "drift",
-    intensity: 0.82,
-    speed: 0.68,
-    albumArtTint: true,
-    colors: ["#08070D", "#6D4AFF", "#D5C7FF"],
-  },
-  {
-    id: "aurora-dream",
-    name: "Aurora Dream",
-    mood: "Liquid ribbons · spectral glow",
-    sceneId: "aurora",
-    intensity: 0.92,
-    speed: 0.72,
-    albumArtTint: true,
-    colors: ["#061018", "#22B8A5", "#B7F3E5"],
-  },
-  {
-    id: "rain-room",
-    name: "Rain Room",
-    mood: "Quiet horizon · low stimulation",
-    sceneId: "still",
-    intensity: 0.46,
-    speed: 0.42,
-    albumArtTint: false,
-    colors: ["#080B12", "#506A86", "#A9C6D8"],
-  },
-  {
-    id: "afterhours",
-    name: "Afterhours",
-    mood: "Bass-led energy · restrained pulse",
-    sceneId: "pulse",
-    intensity: 0.88,
-    speed: 0.86,
-    albumArtTint: true,
-    colors: ["#10070F", "#E34D9A", "#F6B7D7"],
-  },
-  {
-    id: "monochrome-focus",
-    name: "Monochrome Focus",
-    mood: "Soft graphite · distraction-free",
-    sceneId: "focus",
-    intensity: 0.34,
-    speed: 0.3,
-    albumArtTint: false,
-    colors: ["#08090B", "#555B66", "#D6D9DF"],
-  },
+  { id: "midnight-cinema", name: "Midnight Cinema", mood: "Deep contrast · slow drifting light", sceneId: "drift", intensity: 0.82, speed: 0.68 },
+  { id: "aurora-dream", name: "Aurora Dream", mood: "Liquid ribbons · spectral glow", sceneId: "aurora", intensity: 0.92, speed: 0.72 },
+  { id: "rain-room", name: "Rain Room", mood: "Quiet horizon · low stimulation", sceneId: "still", intensity: 0.46, speed: 0.42 },
+  { id: "afterhours", name: "Afterhours", mood: "Bass-led energy · restrained pulse", sceneId: "pulse", intensity: 0.88, speed: 0.86 },
+  { id: "monochrome-focus", name: "Monochrome Focus", mood: "Soft graphite · distraction-free", sceneId: "focus", intensity: 0.34, speed: 0.3 },
 ];
 
 interface AtmospherePageProps {
@@ -98,10 +51,6 @@ export function AtmospherePage({
 }: AtmospherePageProps) {
   const [immersive, setImmersive] = useState(false);
   const activeScene = getSceneDescriptor(snapshot.scene.activeSceneId);
-  const activeTheme = snapshot.themes.find(
-    (t) => t.theme.id === snapshot.settings.activeThemeId,
-  )?.theme;
-
   const setImmersiveMode = async (next: boolean) => {
     setImmersive(next);
     if (isDesktopRuntime()) {
@@ -135,10 +84,10 @@ export function AtmospherePage({
   const applyDreamscape = (preset: DreamscapePreset) => {
     if (!isSceneUnlocked(snapshot, preset.sceneId)) return;
     onSelectScene(preset.sceneId);
+    // Dreamscapes never override the user's manual Album Art RGB Sync preference.
     onUpdateSceneOptions({
       intensity: preset.intensity,
       speed: preset.speed,
-      albumArtTint: preset.albumArtTint,
     });
   };
 
@@ -166,8 +115,8 @@ export function AtmospherePage({
             speed={speed}
             qualityProfile={snapshot.settings.qualityProfile}
             reducedMotion={snapshot.settings.reducedMotion}
-            accentHex={activeTheme?.colors.accent}
-            highlightHex={activeTheme?.colors.highlight}
+            accentHex={activeScene.palette[1]}
+            highlightHex={activeScene.palette[2]}
             paletteOverride={
               snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
             }
@@ -210,11 +159,14 @@ export function AtmospherePage({
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
           {DREAMSCAPES.map((preset) => {
             const unlocked = isSceneUnlocked(snapshot, preset.sceneId);
+            const scenePalette = getSceneDescriptor(preset.sceneId).palette;
+            const palette = snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.length
+              ? [scenePalette[0], snapshot.scene.extractedPalette[0] ?? scenePalette[1], snapshot.scene.extractedPalette[1] ?? snapshot.scene.extractedPalette[0] ?? scenePalette[2]]
+              : scenePalette;
             const selected =
               snapshot.scene.activeSceneId === preset.sceneId &&
               Math.abs(snapshot.scene.intensity - preset.intensity) < 0.03 &&
-              Math.abs(speed - preset.speed) < 0.03 &&
-              snapshot.scene.albumArtTint === preset.albumArtTint;
+              Math.abs(speed - preset.speed) < 0.03;
             return (
               <button
                 key={preset.id}
@@ -222,33 +174,39 @@ export function AtmospherePage({
                 disabled={!unlocked}
                 onClick={() => applyDreamscape(preset)}
                 aria-pressed={selected}
-                className={`group relative min-h-[116px] overflow-hidden rounded-xl border p-3 text-left transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-55 ${
+                className={`group relative min-h-[126px] overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-55 ${
                   selected
-                    ? "border-[rgba(var(--atmos-accent-rgb),0.75)] shadow-[0_0_24px_rgba(var(--atmos-accent-rgb),0.16)]"
-                    : "border-[var(--atmos-border-subtle)] hover:-translate-y-0.5 hover:border-white/25"
+                    ? "border-white/35 shadow-[0_10px_32px_rgba(0,0,0,.28)] ring-1 ring-white/10"
+                    : "border-white/10 hover:-translate-y-0.5 hover:border-white/25"
                 }`}
                 style={{
-                  backgroundImage: `radial-gradient(circle at 82% 15%, ${preset.colors[2]}55, transparent 48%), linear-gradient(135deg, ${preset.colors[0]}, ${preset.colors[1]}55 72%, #09090B)`,
+                  backgroundImage: `radial-gradient(ellipse at 82% 0%, ${palette[2]}66, transparent 54%), linear-gradient(138deg, ${palette[0]}, ${palette[1]}99 60%, #08080B)`,
                 }}
               >
-                <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-                  style={{ background: "linear-gradient(115deg, transparent 25%, rgba(255,255,255,0.12) 48%, transparent 70%)" }}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-10 -top-14 h-36 w-36 rounded-full opacity-25 blur-3xl transition duration-700 group-hover:scale-125 group-hover:opacity-45"
+                  style={{ backgroundColor: palette[2] }}
+                />
+                <div
+                  className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                  style={{ background: "linear-gradient(112deg, transparent 20%, rgba(255,255,255,0.13) 48%, transparent 74%)" }}
                 />
                 <div className="relative flex h-full flex-col justify-between gap-4">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1">
-                      {preset.colors.map((color) => (
-                        <span key={color} className="h-2 w-2 rounded-full border border-white/25" style={{ backgroundColor: color }} />
+                    <div className="flex items-center gap-1.5">
+                      {palette.map((color) => (
+                        <span key={color} className="h-2 w-2 rounded-full border border-white/25 shadow-sm" style={{ backgroundColor: color }} />
                       ))}
                     </div>
                     {!unlocked ? (
-                      <span className="rounded-full border border-amber-200/30 bg-black/30 px-1.5 py-0.5 text-[9px] font-semibold text-amber-100">Peach</span>
+                      <span className="rounded-full border border-[#F3A0CD]/30 bg-[#160F19]/75 px-2 py-0.5 text-[9px] font-semibold text-[#F5B4D5]">Peach</span>
                     ) : selected ? (
-                      <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-semibold text-white">Active</span>
+                      <span className="rounded-full border border-white/20 bg-black/25 px-2 py-0.5 text-[9px] font-semibold text-white">Playing</span>
                     ) : null}
                   </div>
                   <div>
-                    <div className="text-[12px] font-semibold text-white">{preset.name}</div>
+                    <div className="text-[12px] font-semibold tracking-[-0.02em] text-white">{preset.name}</div>
                     <div className="mt-1 text-[10px] leading-relaxed text-white/65">{preset.mood}</div>
                   </div>
                 </div>
