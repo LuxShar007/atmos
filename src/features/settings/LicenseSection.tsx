@@ -157,7 +157,10 @@ export function LicenseSection({
       {!isPeach ? (
         <div className="p-4 sm:p-6">
           <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
             whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.997 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="relative overflow-hidden rounded-[22px] border border-[#F0A0C0]/20 bg-[#120D12] p-5 sm:p-6"
           >
@@ -200,11 +203,18 @@ export function LicenseSection({
                 "Spatial widgets and Theme Studio",
                 "Custom atmosphere presets",
                 "Offline grace and license validation",
-              ].map((item) => (
-                <div key={item} className="flex items-start gap-2 text-[10px] leading-[1.55] text-white/65">
+              ].map((item, index) => (
+                <motion.div
+                  key={item}
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.08 + index * 0.04, duration: 0.22 }}
+                  whileHover={{ x: 2 }}
+                  className="flex items-start gap-2 text-[10px] leading-[1.55] text-white/65"
+                >
                   <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-[#F0A2C2]" />
                   {item}
-                </div>
+                </motion.div>
               ))}
             </div>
           </motion.div>
