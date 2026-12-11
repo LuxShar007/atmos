@@ -36,7 +36,9 @@ export function AtmosAIFloatingView() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape") {
+        void invoke("toggle_ai_window", { visible: false }).catch(() => {});
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
