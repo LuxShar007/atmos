@@ -2,13 +2,12 @@
 @import "./tokens.css";
 
 @keyframes atmos-motion-blur-ui-entry {
-  0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(.995); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  0% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 .atmos-motion-blur-ui-entry {
-  animation: atmos-motion-blur-ui-entry 180ms cubic-bezier(.2, .75, .25, 1) both;
-  backface-visibility: hidden;
+  animation: atmos-motion-blur-ui-entry 160ms cubic-bezier(.2, .75, .25, 1) both;
 }
 
 .atmos-motion-blur-x { filter: url("#atmos-motion-blur-x"); }
