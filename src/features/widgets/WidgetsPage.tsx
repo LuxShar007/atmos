@@ -1274,7 +1274,6 @@ export function WidgetsPage({
                           alt=""
                           loading="lazy"
                           decoding="async"
-                          referrerPolicy="no-referrer"
                           onError={() => setFailedWallpaperIds((previous) => new Set(previous).add(wp.id))}
                           className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
                         />
