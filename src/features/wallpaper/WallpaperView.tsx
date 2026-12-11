@@ -230,7 +230,7 @@ export function WallpaperView() {
             decoding="async"
             fetchPriority="high"
             onLoad={() => setFailedDesktopWallpaperUrl(null)}
-            onError={() => setFailedDesktopWallpaperUrl(settings.desktopWallpaperImageUrl)}
+            onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
             className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
           />
           {desktopWallpaperLoadError && (
