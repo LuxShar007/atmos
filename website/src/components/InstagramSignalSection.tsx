@@ -1,4 +1,4 @@
-import { ArrowUpRight, Instagram, Sparkles } from "lucide-react";
+import { ArrowUpRight, Camera, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import "./InstagramSignalSection.css";
 
@@ -47,7 +47,7 @@ export function InstagramSignalSection() {
 
             <div className="home-signal-actions">
               <a href={INSTAGRAM_PROFILE} target="_blank" rel="noreferrer">
-                <Instagram size={16} /> <span>@a5mosstudio</span> <ArrowUpRight size={15} />
+                <Camera size={16} /> <span>@a5mosstudio</span> <ArrowUpRight size={15} />
               </a>
               <a className="home-signal-post-link" href={FEATURED_POST} target="_blank" rel="noreferrer">
                 Explore the featured post <ArrowUpRight size={15} />
