@@ -13,7 +13,11 @@ use crate::widgets::WidgetConfig;
 use serde::Serialize;
 use std::sync::{Mutex, OnceLock};
 use sysinfo::System;
-use tauri::{webview::{PermissionKind, PermissionResponse}, window::{Effect, EffectState, EffectsBuilder}, AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    webview::{PermissionKind, PermissionResponse},
+    window::{Effect, EffectState, EffectsBuilder},
+    AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder,
+};
 
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), String> {
@@ -686,10 +690,7 @@ pub fn toggle_companion_internal(
 
 /// Show or hide the transparent, always-on-top Atmos AI surface.
 #[tauri::command]
-pub async fn toggle_ai_window(
-    app: AppHandle,
-    visible: Option<bool>,
-) -> Result<bool, String> {
+pub async fn toggle_ai_window(app: AppHandle, visible: Option<bool>) -> Result<bool, String> {
     let currently_visible = app
         .get_webview_window("ai")
         .and_then(|window| window.is_visible().ok())
