@@ -285,6 +285,7 @@ export interface AppSettings {
   activeThemeId: string;
   autoModeOnPlayback: boolean;
   lyricsOnlineLookup: boolean;
+  lyricsOnlineLookupUserSet?: boolean;
   lyricsMotionPreset: LyricsMotionPreset;
   lyricsStarNodeSpacing?: number;
   lyricsScale?: number;
