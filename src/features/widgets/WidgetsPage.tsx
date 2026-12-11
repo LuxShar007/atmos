@@ -1247,6 +1247,11 @@ export function WidgetsPage({
                       aria-pressed={selectedWp}
                       onClick={() => {
                         void (async () => {
+                          setFailedWallpaperIds((previous) => {
+                            const next = new Set(previous);
+                            next.delete(wp.id);
+                            return next;
+                          });
                           await onUpdateSettings({
                             desktopWallpaperImageUrl: wp.url,
                             desktopExperienceMode: "desktop",
@@ -1279,6 +1284,9 @@ export function WidgetsPage({
                           className="absolute inset-0"
                           style={{ background: `radial-gradient(ellipse at 78% 18%, ${wp.accentHex}72, transparent 62%), linear-gradient(135deg, #211B2A, #09090B 76%)` }}
                         />
+                      )}
+                      {failedWallpaperIds.has(wp.id) && (
+                        <span className="absolute left-2 top-2 rounded-md border border-white/10 bg-black/45 px-1.5 py-0.5 text-[8px] font-medium text-white/55">Preview unavailable</span>
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
                       <div className="absolute inset-x-2 bottom-2 flex items-end justify-between gap-2">
