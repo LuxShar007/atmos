@@ -259,7 +259,7 @@ impl AppState {
         if let Some(mode) = patch.desktop_experience_mode {
             if matches!(
                 mode.as_str(),
-                "auto" | "listening" | "focus" | "cinema" | "night"
+                "auto" | "listening" | "focus" | "cinema" | "night" | "desktop"
             ) {
                 guard.desktop_experience_mode = mode;
             }
@@ -686,5 +686,13 @@ mod tests {
             .expect("set high performance");
         assert_eq!(high.quality_profile, QualityProfile::HighPerformance);
         assert_eq!(high.target_fps, 240);
+
+        let desktop = state
+            .update_settings(AppSettingsPatch {
+                desktop_experience_mode: Some("desktop".into()),
+                ..Default::default()
+            })
+            .expect("enable 4K desktop wallpaper mode");
+        assert_eq!(desktop.desktop_experience_mode, "desktop");
     }
 }
