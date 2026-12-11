@@ -33,7 +33,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Liquid Obsidian",
     category: "abstract",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1668681919287-7367677cdc4c?fm=jpg&fit=crop&w=3840&q=88",
+    url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?fm=jpg&fit=crop&w=3840&q=88",
     accentHex: "#A855F7",
   },
   {
@@ -41,7 +41,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Prism Silk",
     category: "abstract",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1672009190560-12e7bade8d09?fm=jpg&fit=crop&w=3840&q=88",
+    url: "https://images.unsplash.com/photo-1634017839464-5c339ebe3cb4?fm=jpg&fit=crop&w=3840&q=88",
     accentHex: "#06B6D4",
   },
   {
@@ -57,7 +57,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Alpine Dusk",
     category: "nature",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?fm=jpg&fit=crop&w=3840&q=88",
+    url: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?fm=jpg&fit=crop&w=3840&q=88",
     accentHex: "#818CF8",
   },
   {
@@ -65,7 +65,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Monolith Concrete",
     category: "minimal",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1518005020951-eccb494ad742?fm=jpg&fit=crop&w=3840&q=88",
+    url: "https://images.unsplash.com/photo-1513694203232-719a280e022f?fm=jpg&fit=crop&w=3840&q=88",
     accentHex: "#CBD5E1",
   },
   {
@@ -73,7 +73,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     title: "Quiet Dunes",
     category: "minimal",
     resolution: "4K UHD",
-    url: "https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?fm=jpg&fit=crop&w=3840&q=88",
+    url: "https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?fm=jpg&fit=crop&w=3840&q=88",
     accentHex: "#F59E0B",
   },
   {
