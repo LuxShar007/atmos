@@ -112,8 +112,8 @@ vec3 renderAurora(vec2 uv, vec2 aspectUv) {
     float ribbon = exp(-dist * (9.0 - fb * 1.4 - u_audioBass * 2.2));
     float shimmer = 0.70 + 0.30 * sin(p.x * (4.1 + fb * 1.3) - t * 0.95 + warp * 5.2 + fb * 1.9);
     vec3 bandColor = band == 0
-      ? mix(u_primary, vec3(0.18, 0.83, 0.75), 0.48)
-      : (band == 1 ? mix(u_secondary, u_tertiary, 0.5) : u_primary);
+      ? mix(u_primary, u_tertiary, 0.18)
+      : (band == 1 ? mix(u_secondary, u_tertiary, 0.5) : mix(u_primary, u_secondary, 0.22));
     auroraAccum += bandColor * ribbon * shimmer * (0.34 - fb * 0.06);
   }
 
@@ -177,19 +177,18 @@ vec3 renderNotorious(vec2 uv, vec2 aspectUv) {
   float glint = pow(max(0.0, 1.0 - abs(contour - 0.035) * 22.0), 5.0);
   float edge = smoothstep(1.15, 0.28, length(aspectUv));
 
-  vec3 chrome = mix(vec3(0.16, 0.15, 0.19), vec3(0.82, 0.79, 0.88), clamp(0.24 + thinLine * 0.72 + glint * 0.5, 0.0, 1.0));
-  chrome = mix(chrome, vec3(0.50, 0.34, 0.48), clamp(warpA * 0.34, 0.0, 0.34));
-  vec3 violet = vec3(0.43, 0.32, 0.78);
-  vec3 crimson = vec3(0.24, 0.045, 0.085);
+  float polish = clamp(0.24 + thinLine * 0.72 + glint * 0.5, 0.0, 1.0);
+  vec3 chrome = mix(u_primary, u_tertiary, polish);
+  chrome = mix(chrome, u_secondary, clamp(warpA * 0.34, 0.0, 0.34));
 
   float centerLens = exp(-dot(aspectUv * vec2(0.78, 1.05), aspectUv * vec2(0.78, 1.05)) * 1.15);
   float lensRim = exp(-abs(length(aspectUv * vec2(0.78, 1.05)) - (0.54 + (warpA - 0.5) * 0.12)) * 24.0);
   vec3 col = vec3(0.006, 0.005, 0.009);
   col += chrome * thinLine * (0.11 + broadFlow * 0.22) * u_intensity * energy;
-  col += mix(violet, vec3(0.82, 0.78, 0.96), glint) * glint * 0.22 * u_intensity;
-  col += crimson * broadFlow * (0.10 + u_audioBass * 0.07) * u_intensity;
-  col += mix(u_secondary, vec3(0.82, 0.79, 0.90), 0.55) * lensRim * 0.20 * u_intensity;
-  col += vec3(0.20, 0.13, 0.28) * centerLens * 0.025;
+  col += mix(u_primary, u_tertiary, glint) * glint * 0.22 * u_intensity;
+  col += u_secondary * broadFlow * (0.10 + u_audioBass * 0.07) * u_intensity;
+  col += mix(u_secondary, u_tertiary, 0.55) * lensRim * 0.20 * u_intensity;
+  col += mix(u_primary, u_secondary, 0.45) * centerLens * 0.025;
   col *= mix(0.58, 1.0, edge);
   return col;
 }
