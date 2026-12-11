@@ -549,6 +549,23 @@ interface BrowserStoredState {
   widgets?: WidgetConfig[];
 }
 
+function normalizeBrowserScene(saved?: SceneConfig): SceneConfig {
+  const userSet = saved?.albumArtTintUserSet ?? false;
+  const albumArtTint = userSet ? (saved?.albumArtTint ?? true) : true;
+  return {
+    activeSceneId: saved?.activeSceneId ?? "drift",
+    recentSceneIds: saved?.recentSceneIds ?? ["drift", "aurora", "still"],
+    intensity: saved?.intensity ?? 0.82,
+    speed: saved?.speed ?? 1.0,
+    albumArtTint,
+    albumArtTintUserSet: userSet,
+    extractedPalette:
+      !albumArtTint || (!userSet && saved?.albumArtTint === false)
+        ? null
+        : (saved?.extractedPalette ?? null),
+  };
+}
+
 function readBrowserState(): BrowserStoredState {
   try {
     const raw = localStorage.getItem(BROWSER_KEY);
@@ -904,26 +921,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
         ? stored.settings.lyricsOnlineLookup
         : true,
     },
-    scene: {
-      activeSceneId: "drift",
-      recentSceneIds: ["drift", "aurora", "still"],
-      intensity: 0.82,
-      speed: 1.0,
-      albumArtTint: true,
-      albumArtTintUserSet: false,
-      extractedPalette: null,
-      ...stored.scene,
-      albumArtTintUserSet: stored.scene?.albumArtTintUserSet ?? false,
-      albumArtTint: stored.scene?.albumArtTintUserSet
-        ? stored.scene.albumArtTint
-        : true,
-      extractedPalette:
-        stored.scene?.albumArtTint === false && !stored.scene?.albumArtTintUserSet
-          ? null
-          : stored.scene?.albumArtTintUserSet && stored.scene.albumArtTint === false
-            ? null
-            : (stored.scene?.extractedPalette ?? null),
-    },
+    scene: normalizeBrowserScene(stored.scene),
     pulse: {
       status: "unavailable",
       config: {
