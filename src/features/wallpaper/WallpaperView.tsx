@@ -354,12 +354,12 @@ export function WallpaperView() {
             accentHex={
               scene.albumArtTint && scene.extractedPalette?.[0]
                 ? scene.extractedPalette[0]
-                : activeTheme?.colors.accent ?? "#8b78ff"
+                : activeScenePalette[1]
             }
             highlightHex={
               scene.albumArtTint && scene.extractedPalette?.[1]
                 ? scene.extractedPalette[1]
-                : activeTheme?.colors.highlight ?? "#c9b8ff"
+                : activeScenePalette[2]
             }
           />
         </>
@@ -549,12 +549,12 @@ export function WallpaperView() {
         accentHex={
           scene.albumArtTint && scene.extractedPalette?.[0]
             ? scene.extractedPalette[0]
-            : activeTheme?.colors.accent
+            : activeScenePalette[1]
         }
         highlightHex={
           scene.albumArtTint && scene.extractedPalette?.[1]
             ? scene.extractedPalette[1]
-            : activeTheme?.colors.highlight
+            : activeScenePalette[2]
         }
         reducedMotion={settings.reducedMotion}
         suspended={suspended}
@@ -562,7 +562,7 @@ export function WallpaperView() {
 
       <ArtistSpotlight
         session={session ?? null}
-        extractedPalette={scene.extractedPalette}
+        extractedPalette={scene.albumArtTint ? scene.extractedPalette : null}
         fallbackAccent={activeTheme?.colors.highlight ?? settings.wallpaperAccentColor}
         enabled={settings.artistSpotlightEnabled ?? true}
         durationSecs={settings.artistSpotlightDurationSecs ?? 5.5}
