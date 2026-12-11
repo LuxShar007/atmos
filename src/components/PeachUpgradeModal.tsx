@@ -46,23 +46,24 @@ export function PeachUpgradeModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const closeDialog = () => {
+    setLicenseKey("");
+    setErrorMsg(null);
+    onClose();
+  };
+
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !submitting) onClose();
+      if (event.key === "Escape" && !submitting) {
+        setLicenseKey("");
+        setErrorMsg(null);
+        onClose();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose, submitting]);
-
-  useEffect(() => {
-    if (open) {
-      setErrorMsg(null);
-      setSubmitting(false);
-    } else {
-      setLicenseKey("");
-    }
-  }, [open]);
 
   if (!open) return null;
 
@@ -83,7 +84,7 @@ export function PeachUpgradeModal({
         (license.status === "activated" || license.status === "offline-grace")
       ) {
         onActivated?.(license);
-        onClose();
+        closeDialog();
       } else {
         setErrorMsg(license.lastError || "This key could not be activated on this device.");
       }
@@ -100,7 +101,7 @@ export function PeachUpgradeModal({
       aria-modal="true"
       aria-label="Unlock Atmos Peach"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !submitting) onClose();
+        if (event.target === event.currentTarget && !submitting) closeDialog();
       }}
       className="fixed inset-0 z-[90] flex items-center justify-center bg-[#050407]/80 p-3 backdrop-blur-xl sm:p-5"
     >
@@ -149,7 +150,7 @@ export function PeachUpgradeModal({
           <button
             type="button"
             aria-label="Close upgrade dialog"
-            onClick={onClose}
+            onClick={closeDialog}
             disabled={submitting}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.035] text-white/55 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
           >
