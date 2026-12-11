@@ -279,6 +279,7 @@ export function WallpaperView() {
               qualityProfile={settings.qualityProfile}
               reducedMotion={settings.reducedMotion}
               suspended={suspended}
+              showStatus={settings.wallpaperEditMode}
             />
           ) : null}
 
