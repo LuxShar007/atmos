@@ -555,6 +555,7 @@ export function MainApp() {
           {aiPageVisited && (
             <div hidden={activeTab !== "ai"} aria-hidden={activeTab !== "ai"} className="min-h-full">
               <AtmosAIPage
+                active={activeTab === "ai"}
                 reducedMotion={reducedMotion}
                 snapshot={snapshot}
                 onSelectScene={(id) => void setScene(id)}
