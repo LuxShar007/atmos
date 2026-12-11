@@ -115,7 +115,7 @@ export function ScreenEdgeLight({
       [214, 198, 255],
     );
     const coreRgb = mixRgb(highlightRgb, [255, 252, 248], 0.72);
-    const coolRgb = mixRgb(baseAccent, [6, 182, 212], 0.4);
+    const coolRgb = mixRgb(baseAccent, highlightRgb, 0.28);
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
