@@ -220,7 +220,9 @@ fn install_runtime_archive(root: &Path, app: &AppHandle) -> Result<(), String> {
     let client = reqwest::blocking::Client::builder()
         .user_agent("Atmos-Desktop-AI-Runtime")
         .connect_timeout(Duration::from_secs(25))
-        .timeout(Duration::from_secs(900))
+        // A quiet connection must not leave first-run setup parked on a partial percentage.
+        // Each successful read resets this timeout, so large downloads can continue normally.
+        .timeout(Duration::from_secs(60))
         .build()
         .map_err(|error| error.to_string())?;
 
@@ -279,7 +281,13 @@ fn install_runtime_archive(root: &Path, app: &AppHandle) -> Result<(), String> {
     loop {
         let count = response
             .read(&mut buffer)
-            .map_err(|error| format!("Runtime download was interrupted: {error}"))?;
+            .map_err(|error| {
+                if error.kind() == std::io::ErrorKind::TimedOut {
+                    "Runtime download stopped receiving data for 60 seconds. Check your connection and retry Atmos AI setup.".to_string()
+                } else {
+                    format!("Runtime download was interrupted: {error}")
+                }
+            })?;
         if count == 0 {
             break;
         }
