@@ -295,6 +295,7 @@ export function LicenseSection({
               </div>
               <button
                 type="button"
+                aria-label="Deactivate this device"
                 disabled={busy}
                 onClick={() => void handleDeactivate()}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] px-3 py-1.5 text-[9px] font-medium text-white/55 transition hover:border-rose-300/25 hover:bg-rose-400/[0.06] hover:text-rose-200 disabled:opacity-40"
