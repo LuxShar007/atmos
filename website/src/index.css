@@ -1258,3 +1258,29 @@ html.atmos-home-scroll .home-v3{overflow:visible;isolation:isolate}
   .home-v3 .home-chapter:after{display:none}
   .site-page,.site-footer{animation:none!important}
 }
+
+
+
+/* Edition selector: one shared spring-loaded focus surface travels between tiers. */
+.peach-tier-card{isolation:isolate;overflow:hidden;transition:transform .45s cubic-bezier(.2,.8,.2,1),border-color .35s,box-shadow .45s!important}
+.peach-tier-card:hover{transform:translateY(-4px);border-color:rgba(184,169,255,.35)!important}
+.peach-tier-card:active{transform:translateY(-1px) scale(.996)}
+.peach-tier-active-glow{
+  position:absolute;z-index:0;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(151,119,255,.19),transparent 65%),
+    linear-gradient(145deg,rgba(184,169,255,.09),transparent 54%);
+  box-shadow:inset 0 1px 0 rgba(218,205,255,.12),inset 0 0 35px rgba(119,87,206,.08);
+}
+.peach-tier-card:focus-within{outline:2px solid rgba(191,173,255,.5);outline-offset:4px}
+
+/* Keep reveal layers cheap once an element has completed its entrance. */
+.atmos-scroll-reveal{will-change:opacity,transform,filter}
+.atmos-scroll-reveal.is-visible{will-change:auto}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .home-v3 .home-experience-card:focus-visible{transform:translateY(-3px) scale(1.006)}
+}
+@media(prefers-reduced-motion:reduce){
+  .peach-tier-card{transition:none!important}
+  .peach-tier-active-glow{display:none}
+}
