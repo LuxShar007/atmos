@@ -344,7 +344,6 @@ button:active:not(:disabled),
 }
 .atmos-dreamscape-glow {
   animation: atmos-dreamscape-glow 18s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 @media (prefers-reduced-motion: reduce) {
   .atmos-dreamscape-glow {
