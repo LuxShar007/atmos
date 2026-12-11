@@ -334,7 +334,12 @@ fn install_runtime_archive(root: &Path, app: &AppHandle) -> Result<(), String> {
     }
     drop(output);
 
-    emit_progress(app, "runtime-extract", Some(22), "Extracting the runtime securely");
+    emit_progress(
+        app,
+        "runtime-extract",
+        Some(22),
+        "Extracting the runtime securely",
+    );
     let staging_dir = root.join("runtime-staging");
     if staging_dir.exists() {
         fs::remove_dir_all(&staging_dir)
@@ -392,7 +397,12 @@ fn install_runtime_archive(root: &Path, app: &AppHandle) -> Result<(), String> {
     fs::rename(&staging_dir, &runtime_dir)
         .map_err(|error| format!("Cannot activate the downloaded runtime: {error}"))?;
 
-    emit_progress(app, "runtime-ready", Some(25), "Runtime installed. Starting the local engine.");
+    emit_progress(
+        app,
+        "runtime-ready",
+        Some(25),
+        "Runtime installed. Starting the local engine.",
+    );
     Ok(())
 }
 
