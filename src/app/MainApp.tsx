@@ -27,6 +27,7 @@ import { VolumeHud } from "@/components/VolumeHud";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { HomePage } from "@/features/home/HomePage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { getEdition } from "@/lib/entitlements";
 import { updaterService } from "@/services/updaterService";
@@ -178,9 +179,7 @@ export function MainApp() {
   }
 
   const reducedMotion = snapshot.settings.reducedMotion;
-  const activeTheme =
-    snapshot.themes.find((t) => t.theme.id === snapshot.settings.activeThemeId)?.theme ??
-    snapshot.themes[0]?.theme;
+  const activeScenePalette = getSceneDescriptor(snapshot.scene.activeSceneId).palette;
 
   const handleTitleBarDrag = (e: React.MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button")) return;
@@ -238,8 +237,8 @@ export function MainApp() {
             snapshot.settings.qualityProfile === "high-performance" ? "balanced" : "power-saver"
           }
           reducedMotion={reducedMotion}
-          accentHex={activeTheme?.colors.accent}
-          highlightHex={activeTheme?.colors.highlight}
+          accentHex={activeScenePalette[1]}
+          highlightHex={activeScenePalette[2]}
           paletteOverride={
             snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
           }
