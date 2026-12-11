@@ -139,7 +139,30 @@ export function GalleryPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div><p className="text-[10px] font-semibold tracking-[0.2em] text-[#B8A9FF]">THE STILL COLLECTION</p><h2 className="mt-2 text-3xl font-medium tracking-[-0.045em] text-white sm:text-4xl">Every detail, in focus.</h2></div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter gallery by category">
-            {CATEGORIES.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} aria-pressed={category === item} className={`rounded-full border px-3 py-2 text-[11px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] ${category === item ? "border-[#B8A9FF]/50 bg-[#B8A9FF]/15 text-white" : "border-white/10 bg-white/[0.025] text-white/55 hover:border-white/25 hover:text-white"}`}>{item}</button>)}
+            {CATEGORIES.map((item) => (
+              <motion.button
+                key={item}
+                type="button"
+                onClick={() => setCategory(item)}
+                aria-pressed={category === item}
+                whileTap={{ scale: 0.97 }}
+                className={`relative overflow-hidden rounded-full border px-3 py-2 text-[11px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] ${
+                  category === item
+                    ? "border-[#B8A9FF]/50 text-white"
+                    : "border-white/10 bg-white/[0.025] text-white/55 hover:border-white/25 hover:text-white"
+                }`}
+              >
+                {category === item && (
+                  <motion.span
+                    layoutId="gallery-active-filter"
+                    className="absolute inset-0 rounded-full bg-[#B8A9FF]/15"
+                    transition={{ type: "spring", stiffness: 320, damping: 30 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{item}</span>
+              </motion.button>
+            ))}
           </div>
         </div>
         <motion.div layout className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -192,7 +215,19 @@ export function GalleryPage() {
                 <button type="button" onClick={() => moveSelection(1)} aria-label="Next image" className="rounded-lg p-2 text-white/65 hover:bg-white/10 hover:text-white"><ArrowRight size={17} /></button>
                 <button type="button" onClick={close} aria-label="Close gallery" className="rounded-lg p-2 text-white/65 hover:bg-white/10 hover:text-white"><X size={18} /></button>
               </div></div>
-              <div className="min-h-0 flex-1 overflow-auto bg-black/40 p-2 sm:p-5"><img src={selected.src} alt={selected.title} className={`mx-auto max-h-[72vh] w-full object-contain transition-transform duration-500 ${zoomed ? "scale-[1.45] cursor-zoom-out" : "scale-100 cursor-zoom-in"}`} onClick={() => setZoomed((value) => !value)} /></div>
+              <div className="min-h-0 flex-1 overflow-auto bg-black/40 p-2 sm:p-5"><AnimatePresence mode="wait">
+                    <motion.img
+                      key={selected.id}
+                      src={selected.src}
+                      alt={selected.title}
+                      initial={{ opacity: 0, y: 12, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: zoomed ? 1.35 : 1 }}
+                      exit={{ opacity: 0, y: -8, scale: 0.99 }}
+                      transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                      className={`mx-auto max-h-[72vh] w-full object-contain ${zoomed ? "cursor-zoom-out" : "cursor-zoom-in"}`}
+                      onClick={() => setZoomed((value) => !value)}
+                    />
+                  </AnimatePresence></div>
             </motion.div>
           </motion.div>
         )}
