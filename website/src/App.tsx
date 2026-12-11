@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Analytics } from "@vercel/analytics/react";
@@ -55,6 +55,16 @@ const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
   { id: "contact", path: "/contact" },
 ];
 
+const pageVariants = {
+  enter: (direction: number) => ({
+    opacity: 0, x: direction * 34, y: 16, scale: 0.986, filter: "blur(10px)",
+  }),
+  center: { opacity: 1, x: 0, y: 0, scale: 1, filter: "blur(0px)" },
+  exit: (direction: number) => ({
+    opacity: 0, x: direction * -28, y: -10, scale: 1.012, filter: "blur(9px)",
+  }),
+};
+
 function routeFromPathname(pathname: string): WebsiteRoute {
   const clean = pathname.replace(/\/+$/, "") || "/";
   return ALL_ROUTES.find((item) => item.path === clean)?.id ?? "home";
@@ -64,6 +74,8 @@ export function App() {
   const [route, setRoute] = useState<WebsiteRoute>(() =>
     typeof window !== "undefined" ? routeFromPathname(window.location.pathname) : "home",
   );
+  const routeRef = useRef(route);
+  const [routeDirection, setRouteDirection] = useState(1);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [release, setRelease] = useState<PublishedReleaseInfo>(STABLE_FALLBACK_RELEASE);
   const [prerelease, setPrerelease] = useState<PublishedReleaseInfo | null>(null);
@@ -89,21 +101,94 @@ export function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      setRoute(routeFromPathname(window.location.pathname));
+      const next = routeFromPathname(window.location.pathname);
+      const currentIndex = ALL_ROUTES.findIndex((item) => item.id === routeRef.current);
+      const nextIndex = ALL_ROUTES.findIndex((item) => item.id === next);
+      setRouteDirection(nextIndex >= currentIndex ? 1 : -1);
+      routeRef.current = next;
+      setRoute(next);
+      setMobileMenuOpen(false);
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   const navigate = (next: WebsiteRoute) => {
+    if (next === routeRef.current) {
+      setMobileMenuOpen(false);
+      return;
+    }
+    const currentIndex = ALL_ROUTES.findIndex((item) => item.id === routeRef.current);
+    const nextIndex = ALL_ROUTES.findIndex((item) => item.id === next);
+    setRouteDirection(nextIndex >= currentIndex ? 1 : -1);
+    routeRef.current = next;
     setRoute(next);
     setMobileMenuOpen(false);
-    const target = ALL_ROUTES.find((i) => i.id === next)?.path ?? "/";
+    const target = ALL_ROUTES.find((item) => item.id === next)?.path ?? "/";
     if (window.location.pathname !== target) {
       window.history.pushState({}, "", target);
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   };
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("atmos-home-scroll", route === "home");
+    return () => root.classList.remove("atmos-home-scroll");
+  }, [route]);
+
+  useEffect(() => {
+    const main = document.getElementById("main-content");
+    if (!main) return;
+
+    let activePage: HTMLElement | null = null;
+    let revealObserver: IntersectionObserver | null = null;
+
+    const attachReveals = () => {
+      const page = main.querySelector<HTMLElement>(`.site-page[data-motion-route="${route}"]`);
+      if (!page || page === activePage) return;
+      activePage = page;
+      revealObserver?.disconnect();
+
+      const selector = [
+        "h1", "h2", "h3", "p", "figure", "img",
+        ".atmos-stage", ".features-v3-row", ".gallery-v3-card",
+      ].join(",");
+      const targets = Array.from(page.querySelectorAll<HTMLElement>(selector)).filter((element) => {
+        if (element.closest("[data-motion-skip]")) return false;
+        return element.style.opacity === "" && element.style.transform === "";
+      });
+
+      targets.forEach((element, index) => {
+        element.classList.add("atmos-scroll-reveal");
+        element.style.setProperty("--atmos-reveal-order", String(index % 6));
+      });
+
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reducedMotion || typeof IntersectionObserver === "undefined") {
+        targets.forEach((element) => element.classList.add("is-visible"));
+        return;
+      }
+
+      revealObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        });
+      }, { threshold: 0.12, rootMargin: "0px 0px -7% 0px" });
+      targets.forEach((element) => revealObserver?.observe(element));
+    };
+
+    attachReveals();
+    const mutationObserver = new MutationObserver(attachReveals);
+    mutationObserver.observe(main, { childList: true, subtree: true });
+    return () => {
+      mutationObserver.disconnect();
+      revealObserver?.disconnect();
+    };
+  }, [route]);
 
   return (
     <>
@@ -212,14 +297,17 @@ export function App() {
         </header>
 
         <main id="main-content" className="site-main mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" custom={routeDirection}>
             <motion.div
               className="site-page"
+              data-motion-route={route}
               key={route}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              custom={routeDirection}
+              variants={pageVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
             >
               {route === "home" && <HomePage release={release} onNavigate={navigate} />}
               {route === "features" && <FeaturesPage />}
@@ -248,7 +336,7 @@ export function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="site-footer border-t border-white/8 py-8">
+        {route !== "home" && <footer className="site-footer border-t border-white/8 py-8">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-white/55 sm:flex-row sm:px-6">
             <span className="inline-flex items-center gap-2">
               <AtmosMark className="h-4 w-4 shrink-0" />
@@ -278,7 +366,7 @@ export function App() {
               </button>
             </div>
           </div>
-        </footer>
+        </footer>}
       </div>
       </MotionConfig>
     </>
