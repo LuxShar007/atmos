@@ -34,6 +34,14 @@ export function AtmosAIFloatingView() {
     void invoke("toggle_ai_window", { visible: false }).catch(() => {});
   };
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   if (loading || !snapshot) {
     return (
       <div className="atmos-ai-window-loading flex h-screen w-screen items-center justify-center bg-transparent">
