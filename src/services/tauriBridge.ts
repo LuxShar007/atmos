@@ -101,6 +101,7 @@ export async function setActiveScene(sceneId: SceneId): Promise<SceneConfig> {
 
 export async function updateSceneConfig(patch: {
   intensity?: number;
+  speed?: number;
   albumArtTint?: boolean;
   extractedPalette?: string[] | null;
 }): Promise<SceneConfig> {
@@ -318,6 +319,9 @@ export async function updateAppSettings(patch: Partial<AppSettings>): Promise<Ap
       ...patch,
       qualityProfile: nextQuality,
       targetFps: patch.targetFps ?? (patch.qualityProfile ? targetFpsForProfile(nextQuality) : snap.settings.targetFps),
+      lyricsOnlineLookupUserSet: patch.lyricsOnlineLookup !== undefined
+        ? true
+        : (snap.settings.lyricsOnlineLookupUserSet ?? false),
     };
     saveBrowserState({ settings: next });
     return next;
@@ -545,6 +549,23 @@ interface BrowserStoredState {
   widgets?: WidgetConfig[];
 }
 
+function normalizeBrowserScene(saved?: SceneConfig): SceneConfig {
+  const userSet = saved?.albumArtTintUserSet ?? false;
+  const albumArtTint = userSet ? (saved?.albumArtTint ?? true) : true;
+  return {
+    activeSceneId: saved?.activeSceneId ?? "drift",
+    recentSceneIds: saved?.recentSceneIds ?? ["drift", "aurora", "still"],
+    intensity: saved?.intensity ?? 0.82,
+    speed: saved?.speed ?? 1.0,
+    albumArtTint,
+    albumArtTintUserSet: userSet,
+    extractedPalette:
+      !albumArtTint || (!userSet && saved?.albumArtTint === false)
+        ? null
+        : (saved?.extractedPalette ?? null),
+  };
+}
+
 function readBrowserState(): BrowserStoredState {
   try {
     const raw = localStorage.getItem(BROWSER_KEY);
@@ -575,6 +596,10 @@ function updateBrowserScene(patch: Partial<SceneConfig>): SceneConfig {
     ...patch,
     activeSceneId,
     recentSceneIds: recent,
+    albumArtTintUserSet:
+      patch.albumArtTint !== undefined
+        ? true
+        : (current.albumArtTintUserSet ?? false),
   };
   saveBrowserState({ scene: next });
   return next;
@@ -849,7 +874,8 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
     activeModeId: "listening",
     activeThemeId: "atmos-obsidian",
     autoModeOnPlayback: false,
-    lyricsOnlineLookup: false,
+    lyricsOnlineLookup: true,
+    lyricsOnlineLookupUserSet: false,
     lyricsMotionPreset: "fluid-focus",
     lyricsStarNodeSpacing: 1.0,
     lyricsScale: 1.0,
@@ -887,15 +913,15 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
   };
 
   return {
-    settings: { ...defaultSettings, ...stored.settings },
-    scene: stored.scene ?? {
-      activeSceneId: "drift",
-      recentSceneIds: ["drift", "aurora", "still"],
-      intensity: 0.82,
-      speed: 1.0,
-      albumArtTint: true,
-      extractedPalette: null,
+    settings: {
+      ...defaultSettings,
+      ...stored.settings,
+      lyricsOnlineLookupUserSet: stored.settings?.lyricsOnlineLookupUserSet ?? false,
+      lyricsOnlineLookup: stored.settings?.lyricsOnlineLookupUserSet
+        ? stored.settings.lyricsOnlineLookup
+        : true,
     },
+    scene: normalizeBrowserScene(stored.scene),
     pulse: {
       status: "unavailable",
       config: {

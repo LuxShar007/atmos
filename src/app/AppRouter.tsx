@@ -1,6 +1,10 @@
 import { lazy, Suspense } from "react";
 import { MainApp } from "@/app/MainApp";
 import { CompanionView } from "@/features/widgets/CompanionView";
+const AtmosAIFloatingView = lazy(async () => {
+  const mod = await import("@/features/ai/AtmosAIFloatingView");
+  return { default: mod.AtmosAIFloatingView };
+});
 
 const BenchmarkView = lazy(async () => {
   const mod = await import("@/features/scenes/gpu/BenchmarkView");
@@ -42,6 +46,14 @@ export function AppRouter() {
     return (
       <Suspense fallback={null}>
         <LockScreenView />
+      </Suspense>
+    );
+  }
+
+  if (windowKind === "ai") {
+    return (
+      <Suspense fallback={null}>
+        <AtmosAIFloatingView />
       </Suspense>
     );
   }

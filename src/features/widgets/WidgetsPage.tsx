@@ -160,6 +160,7 @@ export function WidgetsPage({
   const [layoutName, setLayoutName] = useState("Studio Setup");
   const [layoutStatus, setLayoutStatus] = useState<string | null>(null);
   const [wallpaperCat, setWallpaperCat] = useState<WallpaperCategory>("all");
+  const [failedWallpaperIds, setFailedWallpaperIds] = useState<Set<string>>(() => new Set());
   const [widgetCat, setWidgetCat] = useState<"all" | "media" | "productivity" | "system">("all");
   const layoutImportRef = useRef<HTMLInputElement | null>(null);
 
@@ -1242,8 +1243,15 @@ export function WidgetsPage({
                     <button
                       key={wp.id}
                       type="button"
+                      aria-label={`Apply ${wp.title} 4K wallpaper`}
+                      aria-pressed={selectedWp}
                       onClick={() => {
                         void (async () => {
+                          setFailedWallpaperIds((previous) => {
+                            const next = new Set(previous);
+                            next.delete(wp.id);
+                            return next;
+                          });
                           await onUpdateSettings({
                             desktopWallpaperImageUrl: wp.url,
                             desktopExperienceMode: "desktop",
@@ -1253,27 +1261,42 @@ export function WidgetsPage({
                           }
                         })();
                       }}
-                      className={`group relative h-14 cursor-pointer overflow-hidden rounded-lg border text-left transition-all ${
+                      className={`group relative aspect-video min-h-[76px] cursor-pointer overflow-hidden rounded-xl border text-left transition-all duration-300 ${
                         selectedWp
-                          ? "border-white ring-1 ring-white/50"
-                          : "border-white/12 hover:border-white/35"
+                          ? "border-[#F3A0CD]/65 ring-1 ring-[#F3A0CD]/35 shadow-[0_8px_24px_rgba(243,160,205,.12)]"
+                          : "border-white/10 hover:-translate-y-0.5 hover:border-white/25"
                       }`}
+                      style={{ background: `radial-gradient(ellipse at 80% 10%, ${wp.accentHex}55, transparent 58%), linear-gradient(135deg, #17151D, #09090B)` }}
                     >
-                      <img
-                        src={getWallpaperThumbnailUrl(wp)}
-                        alt={wp.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                      <div className="absolute inset-x-1.5 bottom-1 flex items-center justify-between gap-1">
-                        <span className="truncate text-[10px] font-medium text-white">
-                          {wp.title}
-                        </span>
-                        <span className="shrink-0 rounded bg-white/15 px-1 text-[8px] font-semibold text-white/85">
-                          4K
-                        </span>
+                      {!failedWallpaperIds.has(wp.id) ? (
+                        <img
+                          src={getWallpaperThumbnailUrl(wp)}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          onError={() => setFailedWallpaperIds((previous) => new Set(previous).add(wp.id))}
+                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
+                        />
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0"
+                          style={{ background: `radial-gradient(ellipse at 78% 18%, ${wp.accentHex}72, transparent 62%), linear-gradient(135deg, #211B2A, #09090B 76%)` }}
+                        />
+                      )}
+                      {failedWallpaperIds.has(wp.id) && (
+                        <span className="absolute left-2 top-2 rounded-md border border-white/10 bg-black/45 px-1.5 py-0.5 text-[8px] font-medium text-white/55">Preview unavailable</span>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
+                      <div className="absolute inset-x-2 bottom-2 flex items-end justify-between gap-2">
+                        <span className="truncate text-[10px] font-semibold text-white drop-shadow">{wp.title}</span>
+                        <span className="shrink-0 rounded-md border border-white/15 bg-black/35 px-1.5 py-0.5 text-[8px] font-bold tracking-wide text-white/80">4K</span>
                       </div>
+                      {selectedWp && (
+                        <span className="absolute right-2 top-2 rounded-full border border-[#F3A0CD]/30 bg-black/40 p-1 text-[#F5B4D5]">
+                          <Monitor className="h-3 w-3" />
+                        </span>
+                      )}
                     </button>
                   );
                 })}

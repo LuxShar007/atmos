@@ -16,6 +16,7 @@ export interface SceneConfig {
   intensity: number;
   speed?: number;
   albumArtTint: boolean;
+  albumArtTintUserSet?: boolean;
   extractedPalette: string[] | null;
 }
 
@@ -285,6 +286,7 @@ export interface AppSettings {
   activeThemeId: string;
   autoModeOnPlayback: boolean;
   lyricsOnlineLookup: boolean;
+  lyricsOnlineLookupUserSet?: boolean;
   lyricsMotionPreset: LyricsMotionPreset;
   lyricsStarNodeSpacing?: number;
   lyricsScale?: number;

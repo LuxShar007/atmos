@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Disc3 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
@@ -26,6 +27,13 @@ import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
 import { formatFriendlyAppName } from "@/lib/formatters";
 import { getSleepTimerState, subscribeSleepTimer, type SleepTimerState } from "@/lib/sleepTimerStore";
+
+function hexToRgbChannels(hex: string): string {
+  const normalized = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return "124, 92, 255";
+  const value = Number.parseInt(normalized, 16);
+  return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
+}
 
 export function WallpaperView() {
   const { snapshot, setScene, controlMedia, saveWidget, updateSettings, toggleLockscreen } =
@@ -181,6 +189,31 @@ export function WallpaperView() {
   const { settings, scene, pulse, widgets, themes } = snapshot;
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
+  const activeScenePalette = getSceneDescriptor(scene.activeSceneId).palette;
+  const desktopAccent =
+    scene.albumArtTint && scene.extractedPalette?.[0]
+      ? scene.extractedPalette[0]
+      : activeTheme?.colors.accent ?? activeScenePalette[1];
+  const desktopHighlight =
+    scene.albumArtTint && scene.extractedPalette?.[1]
+      ? scene.extractedPalette[1]
+      : activeTheme?.colors.highlight ?? activeScenePalette[2];
+  const desktopAccentStyle = {
+    "--atmos-accent": desktopAccent,
+    "--atmos-highlight": desktopHighlight,
+    "--atmos-accent-rgb": hexToRgbChannels(desktopAccent),
+    "--atmos-highlight-rgb": hexToRgbChannels(desktopHighlight),
+  } as CSSProperties;
+  const hasExtractedWallpaperPalette =
+    Boolean(scene.albumArtTint && scene.extractedPalette?.length);
+  const wallpaperMotionStyle = {
+    "--atmos-wallpaper-primary": hasExtractedWallpaperPalette
+      ? scene.extractedPalette?.[0] ?? activeScenePalette[1]
+      : activeScenePalette[1],
+    "--atmos-wallpaper-secondary": hasExtractedWallpaperPalette
+      ? scene.extractedPalette?.[1] ?? activeScenePalette[2]
+      : activeScenePalette[2],
+  } as CSSProperties;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
   const effectiveShowcase =
     settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
@@ -198,6 +231,7 @@ export function WallpaperView() {
 
   return (
     <div
+      style={desktopAccentStyle}
       className={`relative h-screen w-screen overflow-hidden select-none ${
         isDesktopMode ? "bg-transparent" : "bg-[#09090B]"
       }`}
@@ -224,21 +258,60 @@ export function WallpaperView() {
               className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_15%,rgba(110,90,170,.18),transparent_48%),linear-gradient(145deg,#11121a,#08090d_68%)]"
             />
           )}
-          <img
-            src={settings.desktopWallpaperImageUrl}
-            alt="Atmos 4K Desktop Wallpaper"
-            decoding="async"
-            fetchPriority="high"
-            onLoad={() => setFailedDesktopWallpaperUrl(null)}
-            onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
-          />
+          {desktopWallpaperLoadError && (
+            <div
+              role="status"
+              className="pointer-events-auto absolute bottom-6 left-6 z-40 flex items-center gap-3 rounded-xl border border-white/10 bg-[#0B0B10]/85 px-3.5 py-2.5 text-[10px] text-white/70 shadow-xl backdrop-blur-xl"
+            >
+              <span>Couldn’t load this 4K image.</span>
+              <button
+                type="button"
+                onClick={() => setFailedDesktopWallpaperUrl(null)}
+                className="rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.4)] bg-[rgba(var(--atmos-accent-rgb),0.14)] px-2.5 py-1.5 font-semibold text-[var(--atmos-highlight)] transition hover:bg-[rgba(var(--atmos-accent-rgb),0.24)]"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {desktopWallpaperLoadError ? (
+            <SceneCanvas
+              sceneId={scene.activeSceneId}
+              intensity={scene.intensity * (1 - sleepState.fadeProgress * 0.45)}
+              speed={scene.speed ?? 1}
+              qualityProfile={settings.qualityProfile}
+              reducedMotion={settings.reducedMotion}
+              accentHex={activeScenePalette[1]}
+              highlightHex={activeScenePalette[2]}
+              paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
+              pulseActive={pulse.status === "active"}
+              suspended={suspended}
+            />
+          ) : (
+            <>
+              <div className="pointer-events-none absolute inset-[-2.5%] overflow-hidden">
+                <img
+                  src={settings.desktopWallpaperImageUrl}
+                  alt="Atmos 4K Desktop Wallpaper"
+                  decoding="async"
+                  fetchPriority="high"
+                  onLoad={() => setFailedDesktopWallpaperUrl(null)}
+                  onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${!settings.reducedMotion && !suspended ? "atmos-4k-wallpaper-motion" : ""}`}
+                />
+              </div>
+              <div
+                aria-hidden="true"
+                className={`atmos-4k-wallpaper-colorwash pointer-events-none absolute inset-0 ${!settings.reducedMotion && !suspended ? "atmos-4k-wallpaper-colorwash--live" : ""}`}
+                style={wallpaperMotionStyle}
+              />
+            </>
+          )}
           {desktopWallpaperLoadError && (
             <div
               role="status"
               className="pointer-events-none absolute bottom-8 left-8 max-w-sm rounded-xl border border-white/10 bg-black/65 px-4 py-3 text-[11px] leading-relaxed text-white/75 shadow-xl"
             >
-              This wallpaper could not be loaded. Check your internet connection or choose another image from Widgets.
+              This wallpaper image could not be loaded. Atmos has kept your live scene running; check your connection or choose another image from Widgets.
             </div>
           )}
         </>
@@ -253,8 +326,8 @@ export function WallpaperView() {
               speed={scene.speed ?? 1.0}
               qualityProfile={settings.qualityProfile}
               reducedMotion={settings.reducedMotion}
-              accentHex={activeTheme?.colors.accent}
-              highlightHex={activeTheme?.colors.highlight}
+              accentHex={activeScenePalette[1]}
+              highlightHex={activeScenePalette[2]}
               paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
               pulseActive={pulse.status === "active"}
               suspended={suspended}
@@ -293,8 +366,16 @@ export function WallpaperView() {
             playing={snapshot.media.activeSession?.playbackStatus === "playing"}
             adaptive={settings.adaptiveDesktopEnabled}
             experienceMode={settings.desktopExperienceMode}
-            accentHex={activeTheme?.colors.accent ?? "#8b78ff"}
-            highlightHex={activeTheme?.colors.highlight ?? "#c9b8ff"}
+            accentHex={
+              scene.albumArtTint && scene.extractedPalette?.[0]
+                ? scene.extractedPalette[0]
+                : activeScenePalette[1]
+            }
+            highlightHex={
+              scene.albumArtTint && scene.extractedPalette?.[1]
+                ? scene.extractedPalette[1]
+                : activeScenePalette[2]
+            }
           />
         </>
       )}
@@ -435,7 +516,11 @@ export function WallpaperView() {
           }}
         >
           <LyricsStage
-              accentHex={settings.lyricsAccentColor}
+              accentHex={
+                scene.albumArtTint && scene.extractedPalette?.[0]
+                  ? scene.extractedPalette[0]
+                  : settings.lyricsAccentColor
+              }
             parsed={parsed}
             motionPreset={settings.lyricsMotionPreset}
             clockAnchor={clockAnchor}
@@ -479,12 +564,12 @@ export function WallpaperView() {
         accentHex={
           scene.albumArtTint && scene.extractedPalette?.[0]
             ? scene.extractedPalette[0]
-            : activeTheme?.colors.accent
+            : activeScenePalette[1]
         }
         highlightHex={
           scene.albumArtTint && scene.extractedPalette?.[1]
             ? scene.extractedPalette[1]
-            : activeTheme?.colors.highlight
+            : activeScenePalette[2]
         }
         reducedMotion={settings.reducedMotion}
         suspended={suspended}
@@ -492,7 +577,7 @@ export function WallpaperView() {
 
       <ArtistSpotlight
         session={session ?? null}
-        extractedPalette={scene.extractedPalette}
+        extractedPalette={scene.albumArtTint ? scene.extractedPalette : null}
         fallbackAccent={activeTheme?.colors.highlight ?? settings.wallpaperAccentColor}
         enabled={settings.artistSpotlightEnabled ?? true}
         durationSecs={settings.artistSpotlightDurationSecs ?? 5.5}
@@ -507,6 +592,16 @@ export function WallpaperView() {
         enabled={settings.volumeHudEnabled ?? true}
         reducedMotion={settings.reducedMotion}
         suspended={suspended}
+        accentHex={
+          scene.albumArtTint && scene.extractedPalette?.[0]
+            ? scene.extractedPalette[0]
+            : activeTheme?.colors.accent ?? "#7C5CFF"
+        }
+        highlightHex={
+          scene.albumArtTint && scene.extractedPalette?.[1]
+            ? scene.extractedPalette[1]
+            : activeTheme?.colors.highlight ?? "#A56BFF"
+        }
       />
 
       {!suspended && (

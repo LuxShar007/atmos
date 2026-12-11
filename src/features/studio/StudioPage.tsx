@@ -15,6 +15,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { hasEntitlement } from "@/lib/entitlements";
 import { applyThemeCssVariables, validateAtmosThemeJson } from "@/lib/themeValidator";
 import type {
@@ -154,6 +155,7 @@ export function StudioPage({
   const activeTheme =
     snapshot.themes.find((t) => t.theme.id === snapshot.settings.activeThemeId)?.theme ??
     snapshot.themes[0]?.theme;
+  const activeScenePalette = getSceneDescriptor(snapshot.scene.activeSceneId).palette;
   const activeRecord = snapshot.themes.find(
     (t) => t.theme.id === snapshot.settings.activeThemeId,
   );
@@ -163,7 +165,7 @@ export function StudioPage({
   const handleApplyVisualPack = async (pack: AtmosVisualPack) => {
     try {
       await onUpdateSettings(pack.settings);
-      await onUpdateSceneOptions({ intensity: pack.intensity, speed: pack.speed, albumArtTint: true });
+      await onUpdateSceneOptions({ intensity: pack.intensity, speed: pack.speed });
       onSelectScene(pack.sceneId);
       if (snapshot.themes.some((entry) => entry.theme.id === pack.themeId)) {
         await onSelectTheme(pack.themeId);
@@ -304,7 +306,7 @@ export function StudioPage({
               <div className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">Atmos Peach · Scene Studio</div>
               <p className="mt-1 text-[10px] text-[var(--atmos-text-secondary)]">Tune the ambient desktop, then carry the whole experience to another install with a portable preset.</p>
             </div>
-            <span className="rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-1 text-[9px] font-semibold text-amber-200">PEACH</span>
+            <span className="rounded-full border border-[#F2A1C6]/25 bg-[#F2A1C6]/[0.08] px-2 py-1 text-[9px] font-semibold text-[#F4B7D0]">PEACH</span>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <ToggleSwitch label="Depth Parallax" checked={snapshot.settings.wallpaperDepthEnabled} onChange={(wallpaperDepthEnabled) => void onUpdateSettings({ wallpaperDepthEnabled })} />
@@ -475,8 +477,8 @@ export function StudioPage({
                 speed={snapshot.scene.speed ?? 1.0}
                 qualityProfile={snapshot.settings.qualityProfile}
                 reducedMotion={snapshot.settings.reducedMotion}
-                accentHex={activeTheme?.colors.accent}
-                highlightHex={activeTheme?.colors.highlight}
+                accentHex={activeScenePalette[1]}
+                highlightHex={activeScenePalette[2]}
                 paletteOverride={
                   snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
                 }

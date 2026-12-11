@@ -184,6 +184,7 @@ impl AppState {
         }
         if let Some(album_art_tint) = patch.album_art_tint {
             guard.album_art_tint = album_art_tint;
+            guard.album_art_tint_user_set = true;
         }
         if let Some(palette_opt) = patch.extracted_palette {
             guard.extracted_palette = palette_opt;
@@ -294,6 +295,7 @@ impl AppState {
         }
         if let Some(online) = patch.lyrics_online_lookup {
             guard.lyrics_online_lookup = online;
+            guard.lyrics_online_lookup_user_set = true;
         }
         if let Some(preset) = patch.lyrics_motion_preset {
             let valid = matches!(

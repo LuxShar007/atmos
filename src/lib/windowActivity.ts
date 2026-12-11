@@ -14,6 +14,7 @@ export function getCurrentWindowLabel(): string {
   if (w === "companion") return "companion";
   if (w === "wallpaper") return "wallpaper";
   if (w === "lockscreen") return "lockscreen";
+  if (w === "ai") return "ai";
   return "main";
 }
 

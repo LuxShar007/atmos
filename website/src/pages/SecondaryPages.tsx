@@ -99,7 +99,7 @@ export function DocumentationPage() {
           <ul className="mt-3 space-y-2 text-sm text-white/65">
             <li>Settings, widget layouts, themes, and lyrics cache live in local SQLite (<code className="text-white/85">atmos.db</code>).</li>
             <li>Custom <code className="text-white/85">.atmos.json</code> themes are validated for size, schema, hex colors, and safe text before import.</li>
-            <li>Online lyrics lookup (LRCLIB) is opt-in and disabled until enabled in Lyrics or Settings.</li>
+            <li>Online lyrics lookup (LRCLIB) is enabled by default and can be turned off in Lyrics or Settings.</li>
           </ul>
         </div>
 

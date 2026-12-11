@@ -22,7 +22,7 @@ describe("getSessionRecipe", () => {
     const recipe = getSessionRecipe(snapshot(), new Date(2026, 5, 2, 12, 0));
     expect(recipe.id).toBe("day");
     expect(recipe.sceneId).toBe("focus");
-    expect(recipe.albumArtTint).toBe(false);
+    expect(recipe).not.toHaveProperty("albumArtTint");
   });
 
   it("selects the evening drift recipe", () => {

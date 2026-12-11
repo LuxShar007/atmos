@@ -151,7 +151,7 @@ export function renderSceneFrame(params: RenderSceneFrameParams): void {
       renderFocus(ctx, width, height, effectiveTime, clampedIntensity, primary);
       break;
     case "notorious":
-      renderNotorious(ctx, width, height, effectiveTime, clampedIntensity, audioBass, audioMid, reducedMotion);
+      renderNotorious(ctx, width, height, effectiveTime, clampedIntensity, audioBass, audioMid, reducedMotion, primary, secondary);
       break;
   }
 }
@@ -387,13 +387,15 @@ function renderNotorious(
   audioBass: number,
   audioMid: number,
   reducedMotion: boolean,
+  primary: [number, number, number],
+  secondary: [number, number, number],
 ): void {
   const t = reducedMotion ? 0.8 : timeSec;
   const energy = 1 + audioBass * 0.16 + audioMid * 0.08;
   const scale = Math.min(width, height);
   const glow = ctx.createRadialGradient(width * 0.5, height * 0.48, 0, width * 0.5, height * 0.48, scale * 0.72);
-  glow.addColorStop(0, "rgba(74, 42, 88, 0.12)");
-  glow.addColorStop(0.48, "rgba(30, 18, 35, 0.08)");
+  glow.addColorStop(0, rgba(primary, 0.12 * intensity));
+  glow.addColorStop(0.48, rgba(secondary, 0.08 * intensity));
   glow.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
@@ -410,10 +412,10 @@ function renderNotorious(
     ctx.beginPath();
     ctx.ellipse(x + drift, y, radius * (1.2 + audioMid * 0.12), radius * 0.62, phase, 0, Math.PI * 2);
     ctx.strokeStyle = i % 4 === 0
-      ? `rgba(170, 132, 210, ${0.12 * intensity * energy})`
-      : `rgba(205, 198, 216, ${0.075 * intensity * energy})`;
+      ? rgba(secondary, 0.12 * intensity * energy)
+      : rgba(primary, 0.075 * intensity * energy);
     ctx.lineWidth = 1 + (i % 3) * 0.45;
-    ctx.shadowColor = "rgba(184, 169, 255, 0.35)";
+    ctx.shadowColor = rgba(secondary, 0.35);
     ctx.shadowBlur = 7;
     ctx.stroke();
   }
@@ -421,8 +423,8 @@ function renderNotorious(
 
   const rim = ctx.createRadialGradient(width * 0.5, height * 0.49, scale * 0.19, width * 0.5, height * 0.49, scale * 0.56);
   rim.addColorStop(0, "rgba(0, 0, 0, 0)");
-  rim.addColorStop(0.72, `rgba(116, 82, 146, ${0.06 * intensity})`);
-  rim.addColorStop(0.82, `rgba(198, 190, 214, ${0.10 * intensity})`);
+  rim.addColorStop(0.72, rgba(primary, 0.06 * intensity));
+  rim.addColorStop(0.82, rgba(secondary, 0.10 * intensity));
   rim.addColorStop(0.88, "rgba(0, 0, 0, 0)");
   rim.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = rim;

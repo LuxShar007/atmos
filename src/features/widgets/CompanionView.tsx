@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { emit } from "@tauri-apps/api/event";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
   AppWindow,
   Disc3,
@@ -33,6 +33,13 @@ import { formatDurationSeconds } from "@/lib/formatters";
 import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
 import type { ScreenEdgeLightMode, WallpaperCoverStyle, WallpaperShowcaseMode } from "@/types/contracts";
 
+function hexToRgbChannels(hex: string): string {
+  const normalized = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return "124, 92, 255";
+  const value = Number.parseInt(normalized, 16);
+  return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
+}
+
 export function CompanionView() {
   const {
     snapshot,
@@ -56,6 +63,7 @@ export function CompanionView() {
   } | null>(null);
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
+  const orbClickTimerRef = useRef<number | null>(null);
   const prevWindowWidthRef = useRef<number | null>(null);
   const resizeSeqRef = useRef(0);
 
@@ -63,6 +71,12 @@ export function CompanionView() {
     document.body.classList.remove("atmos-main-body");
     document.body.classList.add("atmos-companion-body");
     return subscribeSleepTimer(setSleepState);
+  }, []);
+
+  useEffect(() => () => {
+    if (orbClickTimerRef.current !== null) {
+      window.clearTimeout(orbClickTimerRef.current);
+    }
   }, []);
 
   // Serialize native window resize/reposition to prevent WebView2 DWM line glitches
@@ -208,6 +222,20 @@ export function CompanionView() {
     snapshot.themes.find((t) => t.theme.id === snapshot.settings.activeThemeId)?.theme ??
     snapshot.themes[0]?.theme;
   const glassAlpha = Math.max(0.38, Math.min(0.88, snapshot.settings.companionTransparency));
+  const companionAccent =
+    snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.[0]
+      ? snapshot.scene.extractedPalette[0]
+      : activeTheme?.colors.accent ?? "#7C5CFF";
+  const companionHighlight =
+    snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.[1]
+      ? snapshot.scene.extractedPalette[1]
+      : activeTheme?.colors.highlight ?? "#B8A9FF";
+  const companionAccentStyle = {
+    "--atmos-accent": companionAccent,
+    "--atmos-highlight": companionHighlight,
+    "--atmos-accent-rgb": hexToRgbChannels(companionAccent),
+    "--atmos-highlight-rgb": hexToRgbChannels(companionHighlight),
+  } as CSSProperties;
 
   const handleOrbMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
@@ -234,18 +262,35 @@ export function CompanionView() {
 
   const handleOrbClick = () => {
     dragStartPos.current = null;
+    if (orbClickTimerRef.current !== null) {
+      window.clearTimeout(orbClickTimerRef.current);
+      orbClickTimerRef.current = null;
+    }
     if (clickThrough || didDragRef.current) {
       didDragRef.current = false;
       return;
     }
-    setExpanded((prev) => !prev);
+
+    // Wait briefly so a double-click launches Atmos AI without also toggling
+    // the companion controls twice during the browser's click sequence.
+    orbClickTimerRef.current = window.setTimeout(() => {
+      orbClickTimerRef.current = null;
+      setExpanded((prev) => !prev);
+    }, 260);
   };
 
   const handleOrbDoubleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    if (orbClickTimerRef.current !== null) {
+      window.clearTimeout(orbClickTimerRef.current);
+      orbClickTimerRef.current = null;
+    }
     if (clickThrough || didDragRef.current) return;
-    void emit("atmos://open-ai").then(() => showMainWindow()).catch(() => showMainWindow());
+    void invoke("toggle_ai_window", { visible: true }).catch(() => {
+      // Preserve access to the legacy AI page if the floating surface cannot open.
+      void showMainWindow();
+    });
   };
 
   const handleCoverPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -309,7 +354,7 @@ export function CompanionView() {
   const ringCircumference = 2 * Math.PI * 34;
 
   return (
-    <div className="flex h-screen w-screen flex-col items-center bg-transparent pt-3 select-none">
+    <div style={companionAccentStyle} className="flex h-screen w-screen flex-col items-center bg-transparent pt-3 select-none">
       {/* Crystal-Clear GPU-Animated Atmos Droplet / Orb (Minimized idle -> Medium on hover -> Full panel on click) */}
       <motion.button
         type="button"

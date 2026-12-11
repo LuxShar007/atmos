@@ -48,9 +48,6 @@ export function HomePage({
   onToggleWallpaper,
 }: HomePageProps) {
   const activeScene = getSceneDescriptor(snapshot.scene.activeSceneId);
-  const activeTheme = snapshot.themes.find(
-    (t) => t.theme.id === snapshot.settings.activeThemeId,
-  )?.theme;
   const session = snapshot.media.activeSession;
   const isPlaying = session?.playbackStatus === "playing";
   const visibleWidgetCount = snapshot.widgets.filter((w) => w.visible).length;
@@ -89,8 +86,8 @@ export function HomePage({
             speed={snapshot.scene.speed ?? 1.0}
             qualityProfile={snapshot.settings.qualityProfile}
             reducedMotion={snapshot.settings.reducedMotion}
-            accentHex={activeTheme?.colors.accent}
-            highlightHex={activeTheme?.colors.highlight}
+            accentHex={activeScene.palette[1]}
+            highlightHex={activeScene.palette[2]}
             paletteOverride={
               snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
             }

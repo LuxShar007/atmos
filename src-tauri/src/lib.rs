@@ -203,6 +203,18 @@ pub fn run() {
                             },
                         );
                         events::emit_snapshot(app, &state.snapshot());
+                    } else if window.label() == "ai" && !state.is_exiting() {
+                        api.prevent_close();
+                        let _ = window.hide();
+                        events::emit_window_visibility(
+                            app,
+                            &events::WindowVisibilityEvent {
+                                window: "ai".into(),
+                                visible: false,
+                                minimized: false,
+                                focused: false,
+                            },
+                        );
                     } else if window.label() == "lockscreen" && !state.is_exiting() {
                         api.prevent_close();
                         let _ = window.set_fullscreen(false);
@@ -296,6 +308,7 @@ pub fn run() {
             commands::update_app_settings,
             commands::show_main_window_cmd,
             commands::toggle_companion_window,
+            commands::toggle_ai_window,
             commands::toggle_wallpaper_window,
             commands::toggle_lockscreen_window,
             commands::list_monitors,

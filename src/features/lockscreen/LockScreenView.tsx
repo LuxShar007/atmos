@@ -1,11 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Disc3, LockOpen, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
+
+function hexToRgbChannels(hex: string): string {
+  const normalized = hex.trim().replace(/^#/, "");
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return "124, 92, 255";
+  const value = Number.parseInt(normalized, 16);
+  return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
+}
 
 export function LockScreenView() {
   const { snapshot, controlMedia, toggleLockscreen } = useAtmosApp();
@@ -65,9 +73,23 @@ export function LockScreenView() {
     month: "long",
     day: "numeric",
   });
+  const lockAccent =
+    scene.albumArtTint && scene.extractedPalette?.[0]
+      ? scene.extractedPalette[0]
+      : activeTheme?.colors.accent ?? "#7C5CFF";
+  const lockHighlight =
+    scene.albumArtTint && scene.extractedPalette?.[1]
+      ? scene.extractedPalette[1]
+      : activeTheme?.colors.highlight ?? "#B8A9FF";
+  const lockAccentStyle = {
+    "--atmos-accent": lockAccent,
+    "--atmos-highlight": lockHighlight,
+    "--atmos-accent-rgb": hexToRgbChannels(lockAccent),
+    "--atmos-highlight-rgb": hexToRgbChannels(lockHighlight),
+  } as CSSProperties;
 
   return (
-    <div className="relative flex h-screen w-screen flex-col justify-between overflow-hidden bg-[#09090B] select-none">
+    <div style={lockAccentStyle} className="relative flex h-screen w-screen flex-col justify-between overflow-hidden bg-[#09090B] select-none">
       {/* Fullscreen GPU Scene Backdrop */}
       <div className="pointer-events-none absolute inset-0">
         <SceneCanvas
@@ -76,8 +98,8 @@ export function LockScreenView() {
           speed={scene.speed ?? 1.0}
           qualityProfile={settings.qualityProfile}
           reducedMotion={settings.reducedMotion}
-          accentHex={activeTheme?.colors.accent}
-          highlightHex={activeTheme?.colors.highlight}
+          accentHex={getSceneDescriptor(scene.activeSceneId).palette[1]}
+          highlightHex={getSceneDescriptor(scene.activeSceneId).palette[2]}
           paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
           pulseActive={pulse.status === "active"}
           suspended={windowSuspended}
@@ -111,7 +133,11 @@ export function LockScreenView() {
         {parsed ? (
           <div className="h-full w-full max-w-4xl">
             <LyricsStage
-              accentHex={settings.lyricsAccentColor}
+              accentHex={
+                scene.albumArtTint && scene.extractedPalette?.[0]
+                  ? scene.extractedPalette[0]
+                  : settings.lyricsAccentColor
+              }
               parsed={parsed}
               motionPreset={settings.lyricsMotionPreset ?? "fluid-focus"}
               clockAnchor={clockAnchor}

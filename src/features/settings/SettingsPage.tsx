@@ -20,6 +20,7 @@ import type {
   AppSnapshot,
   MediaCommandAction,
   QualityProfile,
+  LicenseState,
 } from "@/types/contracts";
 
 interface SettingsPageProps {
@@ -29,6 +30,7 @@ interface SettingsPageProps {
   onRefreshMedia: () => Promise<void>;
   onSelectSession: (sessionId: string) => Promise<void>;
   onControlMedia: (action: MediaCommandAction) => Promise<void>;
+  onPeachActivated: (license: LicenseState) => void;
 }
 
 export function SettingsPage({
@@ -38,6 +40,7 @@ export function SettingsPage({
   onRefreshMedia,
   onSelectSession,
   onControlMedia,
+  onPeachActivated,
 }: SettingsPageProps) {
   const { settings, runtime, themes } = snapshot;
   const updater = useUpdaterState();
@@ -308,7 +311,7 @@ export function SettingsPage({
         </GlassSurface>
       </div>
 
-      <LicenseSection license={snapshot.license} appVersion={runtime.appVersion} />
+      <LicenseSection license={snapshot.license} appVersion={runtime.appVersion} onPeachActivated={onPeachActivated} />
 
       <MediaSessionsPanel
         media={snapshot.media}

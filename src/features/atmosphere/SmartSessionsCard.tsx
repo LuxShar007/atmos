@@ -15,7 +15,6 @@ interface SmartSessionsCardProps {
   onUpdateSceneOptions: (patch: {
     intensity?: number;
     speed?: number;
-    albumArtTint?: boolean;
   }) => void;
 }
 
@@ -44,7 +43,6 @@ export function SmartSessionsCard({
       onUpdateSceneOptions({
         intensity: recipe.intensity,
         speed: recipe.speed,
-        albumArtTint: recipe.albumArtTint,
       });
     }
   };
