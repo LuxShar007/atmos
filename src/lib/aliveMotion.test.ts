@@ -61,21 +61,39 @@ describe("aliveMotion resolver and quality limits", () => {
     expect(res.videoUrl).toBeNull();
   });
 
-  it("selects 4K default, 720p power-saver, and 4K 60fps high-performance limits", () => {
+  it("uses balanced resolution and caps shader work by quality profile", () => {
     expect(getAliveRenderLimits("power-saver")).toEqual({
       maxWidth: 1280,
       maxHeight: 720,
-      targetFps: 24,
+      targetFps: 30,
+    });
+    expect(getAliveRenderLimits("balanced")).toEqual({
+      maxWidth: 1920,
+      maxHeight: 1080,
+      targetFps: 60,
     });
     expect(getAliveRenderLimits("auto")).toEqual({
-      maxWidth: 3840,
-      maxHeight: 2160,
-      targetFps: 45,
+      maxWidth: 2560,
+      maxHeight: 1440,
+      targetFps: 60,
     });
     expect(getAliveRenderLimits("high-performance")).toEqual({
       maxWidth: 3840,
       maxHeight: 2160,
       targetFps: 60,
+    });
+  });
+
+  it("reduces shader resolution when high refresh is requested", () => {
+    expect(getAliveRenderLimits("auto", 240)).toEqual({
+      maxWidth: 1920,
+      maxHeight: 1080,
+      targetFps: 90,
+    });
+    expect(getAliveRenderLimits("high-performance", 240)).toEqual({
+      maxWidth: 1920,
+      maxHeight: 1080,
+      targetFps: 144,
     });
   });
 });
