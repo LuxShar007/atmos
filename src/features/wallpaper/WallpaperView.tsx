@@ -226,15 +226,31 @@ export function WallpaperView() {
               className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_15%,rgba(110,90,170,.18),transparent_48%),linear-gradient(145deg,#11121a,#08090d_68%)]"
             />
           )}
-          <img
-            src={settings.desktopWallpaperImageUrl}
-            alt="Atmos 4K Desktop Wallpaper"
-            decoding="async"
-            fetchPriority="high"
-            onLoad={() => setFailedDesktopWallpaperUrl(null)}
-            onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
-          />
+          {desktopWallpaperLoadError ? (
+            <SceneCanvas
+              sceneId={scene.activeSceneId}
+              intensity={scene.intensity * (1 - sleepState.fadeProgress * 0.45)}
+              speed={scene.speed ?? 1}
+              qualityProfile={settings.qualityProfile}
+              reducedMotion={settings.reducedMotion}
+              accentHex={activeScenePalette[1]}
+              highlightHex={activeScenePalette[2]}
+              paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
+              pulseActive={pulse.status === "active"}
+              suspended={suspended}
+            />
+          ) : (
+            <img
+              src={settings.desktopWallpaperImageUrl}
+              alt="Atmos 4K Desktop Wallpaper"
+              decoding="async"
+              fetchPriority="high"
+              referrerPolicy="no-referrer"
+              onLoad={() => setFailedDesktopWallpaperUrl(null)}
+              onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
+            />
+          )}
           {desktopWallpaperLoadError && (
             <div
               role="status"
