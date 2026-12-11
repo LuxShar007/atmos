@@ -213,6 +213,7 @@ export function AtmosAIPage({
   const streamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const voiceTimerRef = useRef<number | null>(null);
+  const messagesRef = useRef<HTMLDivElement | null>(null);
 
 
   const sceneNames = useMemo(() => snapshot.scene.activeSceneId, [snapshot.scene.activeSceneId]);
@@ -476,6 +477,15 @@ export function AtmosAIPage({
   }, []);
 
   useEffect(() => {
+    const element = messagesRef.current;
+    if (!element) return;
+    element.scrollTo({
+      top: element.scrollHeight,
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }, [chatHistory, busy, plan.length, reducedMotion]);
+
+  useEffect(() => {
     const syncConversation = (event: StorageEvent) => {
       if (event.key === CHAT_STORAGE_KEY) setChatHistory(readChatHistory());
     };
@@ -618,10 +628,10 @@ export function AtmosAIPage({
   const visibleMessages = chatHistory.slice(-12);
 
   return (
-    <section className={isFloating
+    <section className={`${isFloating
       ? "atmos-ai-window relative flex h-screen w-screen items-center justify-center overflow-hidden p-2.5 text-white"
       : "atmos-ai-page relative flex min-h-full w-full items-center justify-center overflow-hidden p-3 text-white"
-    }>
+    } ${reducedMotion ? "atmos-ai-reduced-motion" : ""}`}>
       <div aria-hidden="true" className="atmos-ai-contours pointer-events-none absolute inset-0" />
       <div className={isFloating ? "atmos-ai-surface relative z-10 flex h-full w-full max-w-[560px] min-h-0 flex-col overflow-hidden rounded-[28px]" : "atmos-ai-surface relative z-10 flex min-h-[680px] w-full max-w-[820px] flex-col overflow-hidden rounded-[30px]"}>
         <header data-tauri-drag-region className="atmos-ai-header relative flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-4 sm:px-6">
@@ -697,7 +707,7 @@ export function AtmosAIPage({
           {snapshot.media.activeSession?.title && <span className="max-w-[38%] truncate text-white/60">{snapshot.media.activeSession.title}</span>}
         </div>
 
-        <div className="atmos-ai-messages min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2 sm:px-5" aria-live="polite">
+        <div ref={messagesRef} className="atmos-ai-messages min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-2 sm:px-5" aria-live="polite">
           {visibleMessages.length === 0 ? (
             <div className="atmos-ai-message atmos-ai-message--assistant rounded-2xl px-4 py-3 text-[12px] leading-[1.7] text-white/75">{response}</div>
           ) : visibleMessages.map((message, index) => (
@@ -780,7 +790,7 @@ export function AtmosAIPage({
               rows={1}
               placeholder="Ask Atmos to shape your desktop…"
               aria-label="Ask Atmos AI"
-              className="max-h-24 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-[12px] leading-relaxed text-white outline-none placeholder:text-white/32"
+              className="atmos-ai-textarea max-h-24 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-[12px] leading-relaxed text-white outline-none placeholder:text-white/32"
             />
             <button type="button" aria-label={recording ? "Stop voice recording" : "Use offline voice input"} title={recording ? "Stop recording" : voiceModelInstalled ? "Offline voice input" : "Set up offline voice input"} disabled={busy || transcribing || !modelInstalled || status === "offline"} onClick={() => void toggleVoiceInput()} className={`atmos-ai-composer-button ${recording ? "atmos-ai-composer-button--recording" : ""}`}>
               {transcribing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : recording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
