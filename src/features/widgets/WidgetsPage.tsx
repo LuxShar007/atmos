@@ -49,7 +49,6 @@ import type {
   PulseState,
   SceneId,
   ScreenEdgeLightMode,
-  WallpaperCoverStyle,
   WallpaperShowcaseMode,
   WallpaperMotionDirection,
   WidgetConfig,
@@ -1279,42 +1278,6 @@ export function WidgetsPage({
               </div>
             </div>
             <div className="space-y-1.5 pt-1">
-              <div className="flex items-center justify-between text-[12px] font-medium text-[var(--atmos-text-secondary)]">
-                <span>Cover Art Wallpaper</span>
-                <span className="text-[10px] font-medium text-[var(--atmos-highlight)]">
-                  Full artwork · GPU
-                </span>
-              </div>
-              <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
-                Oil Paint and Retro render crisp 4K-enhanced artwork edge-to-edge without stretching.
-              </p>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { id: "none", label: "Off" },
-                    { id: "oil-paint", label: "Oil Paint" },
-                    { id: "retro", label: "Retro" },
-                  ] as ReadonlyArray<{ id: WallpaperCoverStyle; label: string }>
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      void onUpdateSettings({ wallpaperCoverStyle: opt.id });
-                      if (opt.id !== "none" && !settings.desktopWallpaperEnabled) {
-                        void onToggleWallpaper(true);
-                      }
-                    }}
-                    className={`cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors ${
-                      (settings.wallpaperCoverStyle ?? "none") === opt.id
-                        ? "border-[rgba(var(--atmos-accent-rgb),0.55)] bg-[rgba(var(--atmos-accent-rgb),0.2)] text-white"
-                        : "border-[var(--atmos-border-subtle)] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
               <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-[var(--atmos-text-primary)]">
