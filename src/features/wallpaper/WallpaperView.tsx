@@ -255,7 +255,7 @@ export function WallpaperView() {
               role="status"
               className="pointer-events-none absolute bottom-8 left-8 max-w-sm rounded-xl border border-white/10 bg-black/65 px-4 py-3 text-[11px] leading-relaxed text-white/75 shadow-xl"
             >
-              This wallpaper could not be loaded. Check your internet connection or choose another image from Widgets.
+              This wallpaper image could not be loaded. Atmos has kept your live scene running; check your connection or choose another image from Widgets.
             </div>
           )}
         </>
