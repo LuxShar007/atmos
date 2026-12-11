@@ -100,10 +100,54 @@ export function resolveAliveMotionSource(input: {
   return { backend: "none", videoUrl: null, reason: "Waiting for album artwork." };
 }
 
-export function getAliveRenderLimits(qualityProfile: QualityProfile): {
+export function getAliveRenderLimits(
+  qualityProfile: QualityProfile,
+  requestedFps = 60,
+): {
   maxWidth: number;
   maxHeight: number;
   targetFps: number;
+} {
+  const requested = Number.isFinite(requestedFps)
+    ? Math.max(24, Math.min(240, Math.round(requestedFps)))
+    : 60;
+
+  switch (qualityProfile) {
+    case "power-saver":
+      return {
+        maxWidth: 1280,
+        maxHeight: 720,
+        targetFps: Math.min(requested, 30),
+      };
+    case "balanced":
+      return {
+        maxWidth: 1920,
+        maxHeight: 1080,
+        targetFps: Math.min(requested, 60),
+      };
+    case "high-performance":
+      // High-refresh shader work is kept at 1080p to avoid making every
+      // 4K pixel run the oil/retro shader hundreds of times per second.
+      if (requested > 90) {
+        return {
+          maxWidth: 1920,
+          maxHeight: 1080,
+          targetFps: Math.min(requested, 144),
+        };
+      }
+      return {
+        maxWidth: 3840,
+        maxHeight: 2160,
+        targetFps: Math.min(requested, 60),
+      };
+    case "auto":
+    default:
+      return {
+        maxWidth: requested > 90 ? 1920 : 2560,
+        maxHeight: requested > 90 ? 1080 : 1440,
+        targetFps: Math.min(requested, 90),
+      };
+  }
 } {
   switch (qualityProfile) {
     case "power-saver":
