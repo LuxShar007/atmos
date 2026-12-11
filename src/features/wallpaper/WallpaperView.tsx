@@ -4,6 +4,7 @@ import { Disc3 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
@@ -181,6 +182,7 @@ export function WallpaperView() {
   const { settings, scene, pulse, widgets, themes } = snapshot;
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
+  const activeScenePalette = getSceneDescriptor(scene.activeSceneId).palette;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
   const effectiveShowcase =
     settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
@@ -253,8 +255,8 @@ export function WallpaperView() {
               speed={scene.speed ?? 1.0}
               qualityProfile={settings.qualityProfile}
               reducedMotion={settings.reducedMotion}
-              accentHex={activeTheme?.colors.accent}
-              highlightHex={activeTheme?.colors.highlight}
+              accentHex={activeScenePalette[1]}
+              highlightHex={activeScenePalette[2]}
               paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
               pulseActive={pulse.status === "active"}
               suspended={suspended}
