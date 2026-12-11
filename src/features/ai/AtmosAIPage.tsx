@@ -185,6 +185,8 @@ export function AtmosAIPage({ active, reducedMotion, snapshot, onSelectScene, on
       setSetupProgress(100); setStatus("ready"); setError(null);
     } catch (e) {
       setStatus("offline");
+      setSetupProgress(0);
+      setSetupLabel("Setup stopped — retry when your connection is stable");
       setError(e instanceof Error ? e.message : "Atmos AI setup could not be completed.");
     } finally { setBusy(false); }
   };
