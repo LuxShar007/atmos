@@ -127,7 +127,7 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
                     <span className="rounded-full border border-[#F2A1C6]/20 bg-[#F2A1C6]/[0.06] px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.13em] text-[#F5B8D2]/80">Lifetime edition</span>
                   </div>
                   <h2 id="peach-upgrade-title" className="mt-2 max-w-[500px] text-[25px] font-semibold leading-[1.04] tracking-[-0.055em] text-white sm:text-[34px]">
-                    Give your desktop room to breathe.
+                    Upgrade to Atmos Peach
                   </h2>
                   <p className="mt-2 max-w-[470px] text-[11px] leading-[1.7] text-white/50 sm:text-[12px]">
                     Peach brings your atmosphere, widgets and music experience together in one considered desktop.
