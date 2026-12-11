@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowUp, Check, LoaderCircle, Mic, Monitor, Sparkles, WandSparkles, Wifi, WifiOff } from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
+import { ArrowUp, Check, LoaderCircle, Mic, Monitor, Sparkles, Trash2, WandSparkles, Wifi, WifiOff } from "lucide-react";
 import { motion } from "motion/react";
 import type { AppSnapshot, MediaCommandAction, PersonalModeId, SceneId } from "@/types/contracts";
 
@@ -14,6 +15,31 @@ type Action =
   | { type: "update_settings"; patch: { reducedMotion?: boolean; qualityProfile?: "auto" | "power-saver" | "balanced" | "high-performance"; wallpaperDepthEnabled?: boolean; wallpaperAuraEnabled?: boolean; wallpaperCinematicEnabled?: boolean; wallpaperParticlesEnabled?: boolean; wallpaperParallaxIntensity?: number; screenEdgeLight?: "off" | "steady" | "beat-orbit"; wallpaperCoverStyle?: "none" | "default-cover" | "moving-cover" | "flow-cover" | "animated-cover" | "retro" | "oil-paint" | "motion-video" | "crumpled-paper" } };
 
 interface AIResult { message: string; actions: Action[] }
+interface ChatMessage { role: "user" | "assistant"; content: string }
+interface RuntimeProgressEvent { phase: string; progress: number | null; message: string }
+
+const CHAT_STORAGE_KEY = "atmos.ai.conversation.v1";
+const MAX_STORED_MESSAGES = 24;
+
+function readChatHistory(): ChatMessage[] {
+  try {
+    const raw = window.localStorage.getItem(CHAT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is ChatMessage =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        ((item as ChatMessage).role === "user" || (item as ChatMessage).role === "assistant") &&
+        typeof (item as ChatMessage).content === "string",
+      )
+      .slice(-MAX_STORED_MESSAGES)
+      .map((item) => ({ role: item.role, content: item.content.slice(0, 1800) }));
+  } catch {
+    return [];
+  }
+}
 interface Props {
   reducedMotion: boolean;
   snapshot: AppSnapshot;
@@ -90,8 +116,9 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
   const [model] = useState(DEFAULT_MODEL);
   const [status, setStatus] = useState<"checking" | "offline" | "ready" | "thinking" | "installing" | "downloading">("checking");
   const [modelInstalled, setModelInstalled] = useState(false);
-  const [setupProgress, setSetupProgress] = useState(0);
+  const [setupProgress, setSetupProgress] = useState<number | null>(0);
   const [setupLabel, setSetupLabel] = useState("Preparing local AI");
+  const [chatHistory, setChatHistory] = useState<ChatMessage[]>(() => readChatHistory());
   const [response, setResponse] = useState("I can shape your Atmos scenes, wallpaper, visual settings, themes and music controls. Tell me the mood or the change you want.");
   const [plan, setPlan] = useState<Action[]>([]);
   const [busy, setBusy] = useState(false);
@@ -117,11 +144,11 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
 
   const initializeAI = async () => {
     if (busy) return;
-    setBusy(true); setError(null); setSetupProgress(8);
+    setBusy(true); setError(null); setSetupProgress(2); setSetupLabel("Preparing the managed AI runtime");
     try {
       setStatus("installing"); setSetupLabel("Installing the verified local AI runtime");
       await invoke("ai_runtime_install");
-      setSetupProgress(25);
+      setSetupProgress(28);
       setStatus("downloading"); setSetupLabel(`Downloading ${model}`);
       const response = await fetch(`${OLLAMA_URL}/api/pull`, {
         method: "POST",
@@ -143,14 +170,14 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
           if (!line.trim()) continue;
           const item = JSON.parse(line) as {status?:string;completed?:number;total?:number;error?:string};
           if (item.error) throw new Error(item.error);
-          if (item.total && item.completed !== undefined) setSetupProgress(25 + Math.round(item.completed / item.total * 75));
+          if (item.total && item.completed !== undefined) setSetupProgress(28 + Math.round(item.completed / item.total * 72));
           if (item.status) setSetupLabel(item.status);
         }
       }
       if (buffer.trim()) {
         const finalItem = JSON.parse(buffer) as {status?:string;completed?:number;total?:number;error?:string};
         if (finalItem.error) throw new Error(finalItem.error);
-        if (finalItem.total && finalItem.completed !== undefined) setSetupProgress(25 + Math.round(finalItem.completed / finalItem.total * 75));
+        if (finalItem.total && finalItem.completed !== undefined) setSetupProgress(28 + Math.round(finalItem.completed / finalItem.total * 72));
       }
       const runtime = await invoke<{modelInstalled:boolean}>("ai_runtime_status");
       setModelInstalled(runtime.modelInstalled);
@@ -161,6 +188,38 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
       setError(e instanceof Error ? e.message : "Atmos AI setup could not be completed.");
     } finally { setBusy(false); }
   };
+
+  useEffect(() => {
+    try {
+      if (chatHistory.length) {
+        window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatHistory.slice(-MAX_STORED_MESSAGES)));
+      } else {
+        window.localStorage.removeItem(CHAT_STORAGE_KEY);
+      }
+    } catch {
+      setError("Conversation memory is unavailable because local storage could not be accessed.");
+    }
+  }, [chatHistory]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listen<RuntimeProgressEvent>("atmos://ai-runtime-progress", (event) => {
+      if (disposed) return;
+      setStatus("installing");
+      setSetupProgress(event.payload.progress);
+      setSetupLabel(event.payload.message);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch(() => {
+      // Progress events are available in the desktop runtime; status polling remains a fallback.
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => { void Promise.resolve().then(checkOllama); }, [checkOllama]);
 
@@ -181,6 +240,7 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
           format: "json",
           messages: [
             { role: "system", content: `You are Atmos AI, a local desktop atmosphere and wallpaper assistant. Be concise, creative, and practical. Suggest changes and request app actions only when useful. Never claim an action has happened. Return ONLY JSON matching { "message": string, "actions": Action[] }. Use at most 5 actions. Allowed actions:\n${ACTIONS_HELP}\nCurrent app state: ${JSON.stringify({ scene: snapshot.scene, settings: snapshot.settings, media: snapshot.media.activeSession, themes: snapshot.themes.map(t => ({id:t.theme.id,name:t.theme.name})), modes: snapshot.modes.map(m=>({id:m.id,name:m.name})) })}. Use exact IDs from this state. Keep numeric values in bounds. Do not invent IDs. For creative requests, explain your idea in message and provide a sensible action plan. If the request is ambiguous or risky, return no actions and ask a clarifying question. Do not change unrelated settings.` },
+            ...chatHistory.slice(-10).map((message) => ({ role: message.role, content: message.content })),
             { role: "user", content: question }
           ],
           options: { temperature: 0.35, num_ctx: 4096 }
@@ -190,7 +250,15 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
       const data = await res.json() as { message?: { content?: string }; error?: string };
       if (data.error) throw new Error(data.error);
       const result = parsePlan(data.message?.content ?? "", snapshot);
-      setResponse(result.message); setPlan(result.actions); setPrompt(""); setStatus("ready");
+      setResponse(result.message);
+      setPlan(result.actions);
+      setChatHistory((current) => [
+        ...current,
+        { role: "user", content: question },
+        { role: "assistant", content: result.message },
+      ].slice(-MAX_STORED_MESSAGES));
+      setPrompt("");
+      setStatus("ready");
     } catch (e) {
       setStatus("offline");
       setError(e instanceof Error ? e.message : "Atmos AI could not complete this request.");
@@ -214,9 +282,22 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
       }
       setApplied(true);
       setResponse((current) => current + "\n\nDone — I sent those changes to Atmos.");
+      setChatHistory((current) => current.map((message, index) =>
+        index === current.length - 1 && message.role === "assistant"
+          ? { ...message, content: `${message.content}\n\nDone — I sent those changes to Atmos.` }
+          : message,
+      ));
     } catch (e) {
       setError(e instanceof Error ? e.message : "One of the requested Atmos changes failed.");
     } finally { setBusy(false); }
+  };
+
+  const clearMemory = () => {
+    setChatHistory([]);
+    setResponse("Conversation memory cleared on this device.");
+    setPlan([]);
+    setApplied(false);
+    setError(null);
   };
 
   const actionLabel = (action: Action) => {
@@ -240,8 +321,18 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
       <div className="mb-5 space-y-2"><div className="flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[.28em] text-violet-200/75"><Sparkles className="h-3.5 w-3.5"/>Atmos Intelligence <span className={`ml-1 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] tracking-normal ${status==="ready"?"border-emerald-400/20 text-emerald-300":"border-white/10 text-white/45"}`}>{status==="ready"?<Wifi className="h-3 w-3"/>:<WifiOff className="h-3 w-3"/>}{modelInstalled?"LOCAL MODEL":"SETUP REQUIRED"}</span></div><h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Shape your atmosphere.</h1><p className="text-sm text-white/45">A local creative assistant for your desktop experience.</p></div>
       <div className="mb-4 flex w-full max-w-xl items-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 py-2 text-left text-xs text-white/55"><Monitor className="h-4 w-4 shrink-0 text-violet-300"/><span className="min-w-0 flex-1 truncate">Now: {sceneNames} · Wallpaper {snapshot.settings.desktopWallpaperEnabled?"on":"off"}</span><button type="button" onClick={()=>void checkOllama()} className="shrink-0 text-violet-200 hover:text-white">Refresh status</button></div>
       <div className="mb-4 flex w-full max-w-xl items-center gap-2"><label className="text-xs text-white/45" htmlFor="atmos-ai-model">Model</label><input id="atmos-ai-model" value={model} readOnly disabled className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-xs text-white outline-none focus:border-violet-400/50"/><span className="text-[10px] text-white/30">Managed locally</span></div>
-      {(!modelInstalled || status==="installing" || status==="downloading") && <div className="mb-5 w-full max-w-xl rounded-2xl border border-violet-300/20 bg-violet-400/[.06] p-4 text-left"><div className="mb-2 flex items-center justify-between text-xs text-white/75"><span>{setupLabel}</span><span>{setupProgress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-300 transition-all" style={{width:`${setupProgress}%`}}/></div><button type="button" disabled={busy} onClick={()=>void initializeAI()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-violet-100 disabled:opacity-40">{busy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>}{status==="installing"?"Installing runtime…":status==="downloading"?"Downloading model…":modelInstalled?"Repair / start local AI":"Initialize Atmos AI"}</button><p className="mt-2 text-[10px] text-white/40">One-time download. Model files are stored locally and can take several gigabytes.</p></div>}
-      <div className="mb-5 w-full max-w-xl rounded-2xl border border-white/10 bg-white/[.045] p-4 text-left text-sm leading-relaxed text-white/75 backdrop-blur-xl whitespace-pre-wrap">{response}</div>
+      {(!modelInstalled || status==="installing" || status==="downloading") && <div className="mb-5 w-full max-w-xl rounded-2xl border border-violet-300/20 bg-violet-400/[.06] p-4 text-left"><div className="mb-2 flex items-center justify-between text-xs text-white/75"><span>{setupLabel}</span><span>{setupProgress === null ? "Working…" : `${setupProgress}%`}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full bg-violet-300 transition-all ${setupProgress === null ? "w-1/3 animate-pulse" : ""}`} style={setupProgress === null ? undefined : {width:`${setupProgress}%`}}/></div><button type="button" disabled={busy} onClick={()=>void initializeAI()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-violet-100 disabled:opacity-40">{busy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>}{status==="installing"?"Installing runtime…":status==="downloading"?"Downloading model…":modelInstalled?"Repair / start local AI":"Initialize Atmos AI"}</button><p className="mt-2 text-[10px] text-white/40">One-time download. Model files are stored locally and can take several gigabytes.</p></div>}
+      <div className="mb-3 flex w-full max-w-xl items-center justify-between text-left"><span className="text-[10px] font-semibold uppercase tracking-[.18em] text-white/35">Conversation · stored on this device</span><button type="button" onClick={clearMemory} disabled={chatHistory.length === 0} className="inline-flex items-center gap-1.5 text-[10px] text-white/40 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-20"><Trash2 className="h-3 w-3"/>Clear memory</button></div>
+      <div className="mb-5 flex w-full max-w-xl flex-col gap-3 rounded-2xl border border-white/10 bg-white/[.035] p-4 text-left backdrop-blur-xl">
+        {chatHistory.length === 0 ? (
+          <p className="text-sm leading-relaxed text-white/70">{response}</p>
+        ) : chatHistory.slice(-12).map((message, index) => (
+          <div key={`${index}-${message.role}`} className={message.role === "user" ? "ml-8 rounded-xl bg-white/[.075] px-3.5 py-3 text-sm leading-relaxed text-white" : "mr-5 rounded-xl border border-violet-300/10 bg-violet-400/[.045] px-3.5 py-3 text-sm leading-relaxed text-white/75"}>
+            <p className="mb-1 text-[9px] font-semibold uppercase tracking-[.16em] text-white/35">{message.role === "user" ? "You" : "Atmos"}</p>
+            <p className="whitespace-pre-wrap">{message.content}</p>
+          </div>
+        ))}
+      </div>
       {plan.length>0 && <div className="mb-5 w-full max-w-xl rounded-2xl border border-violet-300/20 bg-violet-400/[.06] p-4 text-left"><div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-violet-200"><WandSparkles className="h-4 w-4"/>Proposed Atmos changes</div><ul className="space-y-2">{plan.map((action,i)=><li key={i} className="flex items-center gap-2 text-sm text-white/75"><Check className="h-4 w-4 text-violet-300"/>{actionLabel(action)}</li>)}</ul><button type="button" disabled={busy||applied} onClick={()=>void applyPlan()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-violet-100 disabled:opacity-40">{busy?<LoaderCircle className="h-4 w-4 animate-spin"/>:applied?<Check className="h-4 w-4"/>:<WandSparkles className="h-4 w-4"/>}{applied?"Changes applied": "Apply changes to Atmos"}</button></div>}
       {error&&<div role="alert" className="mb-4 w-full max-w-xl rounded-xl border border-amber-400/20 bg-amber-400/[.06] p-3 text-left text-xs text-amber-100/80">{error}</div>}
       <form className="flex w-full max-w-xl items-center gap-2 rounded-full border border-white/10 bg-[#111116]/85 p-2 pl-5 shadow-[0_12px_50px_rgba(0,0,0,.35)] backdrop-blur-2xl" onSubmit={e=>{e.preventDefault();void ask();}}>
