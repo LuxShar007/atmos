@@ -74,7 +74,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
           chapter.classList.toggle("is-active", chapter === entry.target);
         });
       }
-    }, { threshold: 0.58 });
+    }, { threshold: 0.34 });
 
     chapters.forEach((chapter) => observer.observe(chapter));
     return () => observer.disconnect();
@@ -208,14 +208,14 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
       <motion.section ref={experienceRef} style={reduceMotion ? undefined : { opacity: experienceOpacity, scale: experienceScale }} className="home-experiences home-chapter" data-home-chapter="03">
         <div className="home-section-label"><span>02 / THE EXPERIENCE</span><span>FOUR WAYS TO MAKE IT YOURS</span></div>
         <div className="home-experience-grid">
-          <button className="home-experience-card home-experience-large" onClick={() => onNavigate("gallery")}>
+          <button className="home-experience-card home-experience-large" data-motion-reveal onClick={() => onNavigate("gallery")}>
             <img src="/screenshots/atmosphere.png" alt="Atmos living desktop environments" loading="lazy" />
             <span className="home-image-shade" />
             <span className="home-experience-number">01 / ENVIRONMENTS</span>
             <span className="home-experience-title">A world that<br /><em>moves with you.</em></span>
             <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
           </button>
-          <button className="home-experience-card" onClick={() => onNavigate("gallery")}>
+          <button className="home-experience-card" data-motion-reveal onClick={() => onNavigate("gallery")}>
             <img src="/screenshots/pulse.png" alt="Atmos audio reactive visualizer" loading="lazy" />
             <span className="home-image-shade" />
             <span className="home-experience-number">02 / SOUND</span>
@@ -229,7 +229,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             <span className="home-experience-title">Details in<br /><em>their place.</em></span>
             <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
           </button>
-          <button className="home-experience-card home-experience-wide" onClick={() => onNavigate("gallery")}>
+          <button className="home-experience-card home-experience-wide" data-motion-reveal onClick={() => onNavigate("gallery")}>
             <img src="/screenshots/lyrics.png" alt="Atmos synchronized lyrics interface" loading="lazy" />
             <span className="home-image-shade" />
             <span className="home-experience-number">04 / LISTENING</span>
@@ -256,14 +256,14 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </motion.section>
 
-      <motion.section ref={finalRef} style={reduceMotion ? undefined : { opacity: finalOpacity, scale: finalScale }} className="home-final-cta home-chapter" data-home-chapter="05" initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.22 }} transition={{ duration: 0.8, ease }}>
-        <div className="home-final-mark"><AtmosMark /></div>
+      <motion.section ref={finalRef} style={reduceMotion ? undefined : { opacity: finalOpacity, scale: finalScale }} className="home-final-cta home-chapter" data-home-chapter="05">
+        <motion.div className="home-final-mark" initial={{ opacity: 0, scale: 0.88 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.6 }} transition={{ duration: 0.65, ease }}><AtmosMark /></motion.div>
         <p>YOUR WINDOWS. YOUR WORLD.</p>
         <h2>Find your<br /><em>atmosphere.</em></h2>
-        <div className="home-final-actions">
+        <motion.div className="home-final-actions" initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.6 }} transition={{ duration: 0.7, delay: 0.12, ease }}>
           <button className="home-button-primary" onClick={() => onNavigate("download")}><Download size={15} /> Download Atmos <ArrowDownRight size={15} /></button>
           <button className="home-button-quiet" onClick={() => onNavigate("features")}>Explore all features <ArrowRight size={15} /></button>
-        </div>
+        </motion.div>
         <div className="home-final-foot"><span>DESIGNED FOR WINDOWS</span><span>{STUDIO_NAME}</span><span>© 2026</span></div>
       </motion.section>
 
