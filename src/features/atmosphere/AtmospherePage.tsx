@@ -161,7 +161,11 @@ export function AtmospherePage({
             const unlocked = isSceneUnlocked(snapshot, preset.sceneId);
             const scenePalette = getSceneDescriptor(preset.sceneId).palette;
             const palette = snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.length
-              ? [scenePalette[0], snapshot.scene.extractedPalette[0] ?? scenePalette[1], snapshot.scene.extractedPalette[1] ?? snapshot.scene.extractedPalette[0] ?? scenePalette[2]]
+              ? [
+                  snapshot.scene.extractedPalette[0] ?? scenePalette[0],
+                  snapshot.scene.extractedPalette[1] ?? scenePalette[1],
+                  snapshot.scene.extractedPalette[2] ?? snapshot.scene.extractedPalette[1] ?? scenePalette[2],
+                ]
               : scenePalette;
             const selected =
               snapshot.scene.activeSceneId === preset.sceneId &&
