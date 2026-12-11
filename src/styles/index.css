@@ -497,14 +497,14 @@ body.atmos-ai-body #root {
 .atmos-ai-surface {
   min-height: 0;
   background:
-    linear-gradient(145deg, rgba(23, 21, 35, .78), rgba(9, 11, 18, .72) 48%, rgba(10, 14, 22, .76));
-  border: 1px solid rgba(230, 220, 255, .14);
+    linear-gradient(145deg, rgba(23, 21, 35, .52), rgba(9, 11, 18, .44) 48%, rgba(10, 14, 22, .50));
+  border: 1px solid rgba(230, 220, 255, .15);
   box-shadow:
-    0 28px 90px rgba(0,0,0,.48),
-    0 0 55px rgba(119,91,204,.08),
-    inset 0 1px 0 rgba(255,255,255,.11);
-  -webkit-backdrop-filter: blur(28px) saturate(155%) contrast(1.06);
-  backdrop-filter: blur(28px) saturate(155%) contrast(1.06);
+    0 28px 90px rgba(0,0,0,.38),
+    0 0 65px rgba(119,91,204,.10),
+    inset 0 1px 0 rgba(255,255,255,.13);
+  -webkit-backdrop-filter: blur(34px) saturate(175%) contrast(1.08);
+  backdrop-filter: blur(34px) saturate(175%) contrast(1.08);
 }
 .atmos-ai-header {
   border-bottom: 1px solid rgba(255,255,255,.055);
