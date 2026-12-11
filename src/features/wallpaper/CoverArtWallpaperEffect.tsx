@@ -818,7 +818,7 @@ export function CoverArtWallpaperEffect({
       const limits = getAliveRenderLimits(cfg.qualityProfile, cfg.targetFps);
       const minFrameMs = 1000 / limits.targetFps;
 
-      if (crossfade < 1.0 && !cfg.reducedMotion) {
+      if (crossfade < 1.0 && !cfg.reducedMotion && !cfg.suspended) {
         crossfade = Math.min(1.0, (now - crossfadeStartMs) / 650);
       }
 
@@ -879,10 +879,10 @@ export function CoverArtWallpaperEffect({
             : 0;
         const blurSamples =
           cfg.qualityProfile === "power-saver"
-            ? 3
+            ? 2
             : cfg.qualityProfile === "high-performance"
-              ? 9
-              : 7;
+              ? 5
+              : 3;
         gl.uniform1f(uMotionBlur, blurStrength);
         gl.uniform1i(uBlurSamples, blurSamples);
         gl.uniform2f(uDirection, cfg.directionVector[0], cfg.directionVector[1]);
@@ -984,7 +984,7 @@ export function CoverArtWallpaperEffect({
     if (!useVideoLayer) {
       glStateRef.current?.resize();
     }
-  }, [qualityProfile, useVideoLayer]);
+  }, [qualityProfile, targetFps, useVideoLayer]);
 
   useEffect(() => {
     if (!useVideoLayer && !fallbackMode && styleMode !== "none") {
@@ -994,6 +994,7 @@ export function CoverArtWallpaperEffect({
     styleMode,
     useVideoLayer,
     fallbackMode,
+    targetFps,
     reducedMotion,
     suspended,
     motionBlurEnabled,
