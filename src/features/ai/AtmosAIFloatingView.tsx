@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { LoaderCircle } from "lucide-react";
 import { AtmosAIPage } from "@/features/ai/AtmosAIPage";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
+import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 
 /**
  * Dedicated transparent, always-on-top AI surface.
@@ -10,6 +11,7 @@ import { useAtmosApp } from "@/hooks/useAtmosApp";
  * this view owns only its floating presentation.
  */
 export function AtmosAIFloatingView() {
+  const windowSuspended = useWindowSuspended();
   const {
     snapshot,
     loading,
@@ -54,7 +56,7 @@ export function AtmosAIFloatingView() {
 
   return (
     <AtmosAIPage
-      active
+      active={!windowSuspended}
       reducedMotion={snapshot.settings.reducedMotion}
       snapshot={snapshot}
       onSelectScene={(id) => void setScene(id)}
