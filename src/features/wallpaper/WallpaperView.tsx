@@ -76,10 +76,6 @@ export function WallpaperView() {
 
   useEffect(() => subscribeSleepTimer(setSleepState), []);
 
-  useEffect(() => {
-    setFailedDesktopWallpaperUrl(null);
-  }, [desktopWallpaperUrl]);
-
   const currentTrackSig = session ? `${session.title}::${session.artist}` : "";
   useEffect(() => {
     if (!currentTrackSig) return;
