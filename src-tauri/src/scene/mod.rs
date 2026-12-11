@@ -130,10 +130,10 @@ mod tests {
 
     #[test]
     fn preserves_manually_disabled_album_tint() {
-        let parsed: SceneConfig = serde_json::from_str(&legacy_scene_json(false, Some(true))).unwrap();
+        let parsed: SceneConfig =
+            serde_json::from_str(&legacy_scene_json(false, Some(true))).unwrap();
         let migrated = migrate_scene_config(parsed);
         assert!(!migrated.album_art_tint);
         assert!(migrated.album_art_tint_user_set);
     }
 }
-
