@@ -252,10 +252,10 @@ export function AtmosAIPage({ reducedMotion, snapshot, onSelectScene, onUpdateSc
       const result = parsePlan(data.message?.content ?? "", snapshot);
       setResponse(result.message);
       setPlan(result.actions);
-      setChatHistory((current) => [
+      setChatHistory((current): ChatMessage[] => [
         ...current,
-        { role: "user", content: question },
-        { role: "assistant", content: result.message },
+        { role: "user" as const, content: question },
+        { role: "assistant" as const, content: result.message },
       ].slice(-MAX_STORED_MESSAGES));
       setPrompt("");
       setStatus("ready");
