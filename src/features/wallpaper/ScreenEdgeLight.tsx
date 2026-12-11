@@ -103,7 +103,6 @@ export function ScreenEdgeLight({
     if (!ctx) return;
 
     let rafId = 0;
-    let frameTimerId = 0;
     let disposed = false;
     let width = 0;
     let height = 0;
@@ -139,14 +138,8 @@ export function ScreenEdgeLight({
     let smoothMid = 0;
     let smoothHigh = 0;
     let lastTs = performance.now();
+    let lastDrawTs = 0;
     const frameIntervalMs = 1000 / Math.max(30, Math.min(120, targetFps));
-
-    const scheduleNextFrame = () => {
-      if (disposed || reducedMotion || suspended) return;
-      frameTimerId = window.setTimeout(() => {
-        if (!disposed) rafId = requestAnimationFrame(renderFrame);
-      }, frameIntervalMs);
-    };
 
     const basePerimeterPoint = (norm: number): [number, number, number, number] => {
       const p = ((norm % 1) + 1) % 1;
@@ -317,6 +310,11 @@ export function ScreenEdgeLight({
 
     const renderFrame = (ts: number) => {
       if (disposed) return;
+      if (!reducedMotion && !suspended && lastDrawTs > 0 && ts - lastDrawTs < frameIntervalMs) {
+        rafId = requestAnimationFrame(renderFrame);
+        return;
+      }
+      lastDrawTs = ts;
       const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
 
@@ -475,14 +473,15 @@ export function ScreenEdgeLight({
 
       ctx.restore();
 
-      scheduleNextFrame();
+      if (!reducedMotion && !suspended) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
     };
 
     const startId = window.setTimeout(() => renderFrame(performance.now()), 0);
     return () => {
       disposed = true;
       window.clearTimeout(startId);
-      window.clearTimeout(frameTimerId);
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
     };
