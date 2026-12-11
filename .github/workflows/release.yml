@@ -16,6 +16,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Require release repository publishing credentials
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:RELEASES_REPO_TOKEN)) {
+            throw "RELEASES_REPO_TOKEN is required to publish the updater manifest and installer to LuxShar007/atmos-releases. Refusing to produce a release with a broken updater URL."
+          }
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -321,7 +328,6 @@ jobs:
             src-tauri/target/release/bundle/nsis/*-setup.exe
 
       - name: Stage draft release in LuxShar007/atmos-releases
-        if: ${{ env.RELEASES_REPO_TOKEN != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ env.RELEASES_REPO_TOKEN }}
