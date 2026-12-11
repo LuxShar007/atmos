@@ -1,5 +1,5 @@
 use crate::lyrics::TrackLyricsRecord;
-use crate::scene::{SceneConfig, SceneId};
+use crate::scene::{migrate_scene_config, SceneConfig, SceneId};
 use crate::storage::migrations::{apply_migrations, current_schema_version, LATEST_SCHEMA_VERSION};
 use crate::themes::{validator::validate_atmos_theme_json, ThemeRecord};
 use crate::widgets::{default_widgets, sanitize_widget_config, WidgetConfig, WidgetKind};
@@ -794,6 +794,7 @@ impl SqliteStore {
             .flatten();
 
         raw.and_then(|json| serde_json::from_str::<SceneConfig>(&json).ok())
+            .map(migrate_scene_config)
             .unwrap_or_default()
     }
 
