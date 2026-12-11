@@ -25,6 +25,7 @@ interface CoverArtWallpaperEffectProps {
   motionBlurEnabled?: boolean;
   motionBlurIntensity?: number;
   qualityProfile?: QualityProfile;
+  targetFps?: number;
   depthEnabled?: boolean;
   motionDirection?: WallpaperMotionDirection;
   accentColor?: string;
@@ -407,6 +408,7 @@ export function CoverArtWallpaperEffect({
   motionBlurEnabled = true,
   motionBlurIntensity = 0.65,
   qualityProfile = "auto",
+  targetFps = 60,
   depthEnabled = false,
   motionDirection = "auto",
   accentColor = "#8B5CF6",
@@ -508,6 +510,7 @@ export function CoverArtWallpaperEffect({
     motionBlurEnabled,
     motionBlurIntensity,
     qualityProfile,
+    targetFps,
     directionVector,
     motionDirection,
     tintRgb,
@@ -534,6 +537,7 @@ export function CoverArtWallpaperEffect({
       motionBlurEnabled,
       motionBlurIntensity,
       qualityProfile,
+      targetFps,
       directionVector,
       motionDirection,
       tintRgb,
@@ -558,6 +562,7 @@ export function CoverArtWallpaperEffect({
     motionBlurEnabled,
     motionBlurIntensity,
     qualityProfile,
+    targetFps,
     directionVector,
     motionDirection,
     tintRgb,
@@ -584,7 +589,7 @@ export function CoverArtWallpaperEffect({
   } | null>(null);
 
   useEffect(() => {
-    if (styleMode === "none" || !artworkDataUrl || useVideoLayer) return;
+    if (styleMode === "none" || !artworkDataUrl || useVideoLayer || fallbackMode) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const gl = canvas.getContext("webgl2", {
@@ -810,24 +815,24 @@ export function CoverArtWallpaperEffect({
       rafId = 0;
       if (disposed) return;
       const cfg = configRef.current;
-      const limits = getAliveRenderLimits(cfg.qualityProfile);
+      const limits = getAliveRenderLimits(cfg.qualityProfile, cfg.targetFps);
       const minFrameMs = 1000 / limits.targetFps;
 
       if (crossfade < 1.0 && !cfg.reducedMotion) {
         crossfade = Math.min(1.0, (now - crossfadeStartMs) / 650);
       }
 
+      // A not-yet-loaded or failed image must not keep a detached canvas
+      // alive in a permanent requestAnimationFrame loop.
+      const canAnimate = imageReady && !cfg.reducedMotion && !cfg.suspended && !cfg.staticOverride;
       const needsContinuous =
-        !imageReady ||
-        crossfade < 1.0 ||
-        (!cfg.reducedMotion &&
-          !cfg.suspended &&
-          !cfg.staticOverride &&
-          (cfg.styleMode === "moving-cover" ||
-            cfg.styleMode === "animated-cover" ||
-            (cfg.styleMode === "retro" &&
-              cfg.retroMotionIntensity > 0.01 &&
-              cfg.retroLiquidSpeed > 0.01)));
+        canAnimate &&
+        (crossfade < 1.0 ||
+          cfg.styleMode === "moving-cover" ||
+          cfg.styleMode === "animated-cover" ||
+          (cfg.styleMode === "retro" &&
+            cfg.retroMotionIntensity > 0.01 &&
+            cfg.retroLiquidSpeed > 0.01));
 
       if (imageReady && lastDrawMs !== 0 && needsContinuous && now - lastDrawMs < minFrameMs) {
         rafId = requestAnimationFrame(render);
@@ -960,14 +965,20 @@ export function CoverArtWallpaperEffect({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [styleMode === "none", useVideoLayer]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [styleMode === "none", useVideoLayer, fallbackMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Recreate the renderer when a different style or artwork is selected after
+  // a previous WebGL failure. This also releases a failed context before fallback.
+  useEffect(() => {
+    setFallbackMode(false);
+  }, [styleMode, artworkDataUrl, useVideoLayer]);
 
   // Hot-swap artwork & surface size without tearing down the WebGL2 context
   useEffect(() => {
-    if (artworkDataUrl && !useVideoLayer) {
+    if (artworkDataUrl && !useVideoLayer && !fallbackMode) {
       glStateRef.current?.loadArtwork(artworkDataUrl);
     }
-  }, [artworkDataUrl, useVideoLayer]);
+  }, [artworkDataUrl, useVideoLayer, fallbackMode]);
 
   useEffect(() => {
     if (!useVideoLayer) {
@@ -976,12 +987,13 @@ export function CoverArtWallpaperEffect({
   }, [qualityProfile, useVideoLayer]);
 
   useEffect(() => {
-    if (!useVideoLayer && styleMode !== "none") {
+    if (!useVideoLayer && !fallbackMode && styleMode !== "none") {
       glStateRef.current?.requestRedraw();
     }
   }, [
     styleMode,
     useVideoLayer,
+    fallbackMode,
     reducedMotion,
     suspended,
     motionBlurEnabled,
