@@ -555,6 +555,16 @@ export function WallpaperView() {
         enabled={settings.volumeHudEnabled ?? true}
         reducedMotion={settings.reducedMotion}
         suspended={suspended}
+        accentHex={
+          scene.albumArtTint && scene.extractedPalette?.[0]
+            ? scene.extractedPalette[0]
+            : activeTheme?.colors.accent ?? "#7C5CFF"
+        }
+        highlightHex={
+          scene.albumArtTint && scene.extractedPalette?.[1]
+            ? scene.extractedPalette[1]
+            : activeTheme?.colors.highlight ?? "#A56BFF"
+        }
       />
 
       {!suspended && (
