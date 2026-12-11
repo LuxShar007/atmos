@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Activity, Maximize2, Minimize2, Pause, Play } from "lucide-react";
 import { GlassSurface } from "@/components/GlassSurface";
@@ -173,6 +173,12 @@ export function AtmospherePage({
               snapshot.scene.activeSceneId === preset.sceneId &&
               Math.abs(snapshot.scene.intensity - preset.intensity) < 0.03 &&
               Math.abs(speed - preset.speed) < 0.03;
+            const previewStyle = {
+              "--dreamscape-base": scenePalette[0],
+              "--dreamscape-primary": palette[0],
+              "--dreamscape-secondary": palette[1],
+              "--dreamscape-highlight": palette[2],
+            } as CSSProperties;
             return (
               <button
                 key={preset.id}
@@ -180,25 +186,18 @@ export function AtmospherePage({
                 disabled={!unlocked}
                 onClick={() => applyDreamscape(preset)}
                 aria-pressed={selected}
-                className={`group relative min-h-[126px] overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-55 ${
+                className={`atmos-dreamscape-card group relative min-h-[142px] overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-55 ${
                   selected
-                    ? "border-white/35 shadow-[0_10px_32px_rgba(0,0,0,.28)] ring-1 ring-white/10"
+                    ? "border-white/40 shadow-[0_12px_34px_rgba(0,0,0,.34)] ring-1 ring-white/15"
                     : "border-white/10 hover:-translate-y-0.5 hover:border-white/25"
                 }`}
-                style={{
-                  backgroundImage: `radial-gradient(ellipse at 82% 0%, ${palette[2]}66, transparent 54%), linear-gradient(138deg, #09090B, ${palette[0]}99 46%, ${palette[1]}66 78%, #08080B)`,
-                }}
+                style={previewStyle}
               >
-                <div
-                  aria-hidden="true"
-                  className="atmos-dreamscape-glow pointer-events-none absolute -right-10 -top-14 h-36 w-36 rounded-full opacity-25 blur-3xl transition duration-700 group-hover:scale-125 group-hover:opacity-45"
-                  style={{ backgroundColor: palette[2] }}
-                />
-                <div
-                  className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-                  style={{ background: "linear-gradient(112deg, transparent 20%, rgba(255,255,255,0.13) 48%, transparent 74%)" }}
-                />
-                <div className="relative flex h-full flex-col justify-between gap-4">
+                <span aria-hidden="true" className="atmos-dreamscape-orb atmos-dreamscape-orb--primary" />
+                <span aria-hidden="true" className="atmos-dreamscape-orb atmos-dreamscape-orb--secondary" />
+                <span aria-hidden="true" className="atmos-dreamscape-filament" />
+                <span aria-hidden="true" className="atmos-dreamscape-grain" />
+                <div className="relative z-[1] flex h-full min-h-[112px] flex-col justify-between gap-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
                       {palette.map((color) => (
@@ -208,12 +207,14 @@ export function AtmospherePage({
                     {!unlocked ? (
                       <span className="rounded-full border border-[#F3A0CD]/30 bg-[#160F19]/75 px-2 py-0.5 text-[9px] font-semibold text-[#F5B4D5]">Peach</span>
                     ) : selected ? (
-                      <span className="rounded-full border border-white/20 bg-black/25 px-2 py-0.5 text-[9px] font-semibold text-white">Playing</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/30 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-white">
+                        <span className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,.9)]" /> Live
+                      </span>
                     ) : null}
                   </div>
                   <div>
-                    <div className="text-[12px] font-semibold tracking-[-0.02em] text-white">{preset.name}</div>
-                    <div className="mt-1 text-[10px] leading-relaxed text-white/65">{preset.mood}</div>
+                    <div className="text-[12px] font-semibold tracking-[-0.02em] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,.55)]">{preset.name}</div>
+                    <div className="mt-1 text-[10px] leading-relaxed text-white/70">{preset.mood}</div>
                   </div>
                 </div>
               </button>
