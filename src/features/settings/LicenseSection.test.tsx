@@ -60,13 +60,14 @@ describe("LicenseSection", () => {
 
     render(<LicenseSection license={FREE_LICENSE} />);
 
-    expect(screen.getByText("Atmos Free")).toBeInTheDocument();
-    expect(screen.getByText("Free forever.")).toBeInTheDocument();
-    expect(screen.getByText("Explore Atmos Peach")).toBeInTheDocument();
+    expect(screen.getByText("Edition & license")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your desktop, fully in bloom." })).toBeInTheDocument();
+    expect(screen.getByText(/Atmos Free remains available forever/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Explore Peach/i })).toBeInTheDocument();
 
     const input = screen.getByLabelText("Atmos Peach license key");
     fireEvent.change(input, { target: { value: "PEACH-TEST-KEY" } });
-    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Activate Peach" }));
 
     await waitFor(() => {
       expect(screen.getByText("Device limit reached (2 of 2).")).toBeInTheDocument();
@@ -76,9 +77,9 @@ describe("LicenseSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Activate" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Atmos Peach — Activated")).toBeInTheDocument();
-      expect(screen.getByText("Tier: 3 Devices")).toBeInTheDocument();
-      expect(screen.getByText("2 of 3 devices")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "You’re all set." })).toBeInTheDocument();
+      expect(screen.getByText("3 devices · Lifetime")).toBeInTheDocument();
+      expect(screen.getByText("2 / 3")).toBeInTheDocument();
       expect(screen.getByText(/Laptop-PC/)).toBeInTheDocument();
     });
 
@@ -91,9 +92,9 @@ describe("LicenseSection", () => {
       .mockResolvedValueOnce(FREE_LICENSE);
 
     render(<LicenseSection license={PEACH_LICENSE} />);
-    expect(screen.getByText("Atmos Peach — Activated")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "You’re all set." })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Deactivate this device" }));
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
 
     await waitFor(() => {
       expect(screen.getByText("Free forever.")).toBeInTheDocument();
