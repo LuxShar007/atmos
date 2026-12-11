@@ -118,7 +118,10 @@ export function MainApp() {
     if (!isDesktopRuntime()) return;
     let unlisten: (() => void) | undefined;
     let disposed = false;
-    void listen("atmos://open-ai", () => navigateToTab("ai")).then((stop) => {
+    void listen("atmos://open-ai", () => {
+      setAiPageVisited(true);
+      setActiveTab("ai");
+    }).then((stop) => {
       if (disposed) stop(); else unlisten = stop;
     }).catch(() => {
       // The native event bridge can be unavailable during desktop startup or preview.
@@ -468,7 +471,7 @@ export function MainApp() {
             {activeTab === "home" && (
               <HomePage
                 snapshot={snapshot}
-                onNavigate={setActiveTab}
+                onNavigate={navigateToTab}
                 onSelectScene={(id) => void setScene(id)}
                 onSelectMode={(modeId) => void selectMode(modeId)}
                 onControlMedia={(action) => void controlMedia(action)}
