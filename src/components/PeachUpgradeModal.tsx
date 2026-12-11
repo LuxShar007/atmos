@@ -31,13 +31,6 @@ const PEACH_BENEFITS = [
   },
 ] as const;
 
-interface PeachUpgradeModalProps {
-  open: boolean;
-  feature?: string;
-  onClose: () => void;
-  onActivated?: (license: LicenseState) => void;
-}
-
 export function PeachUpgradeModal({ open, feature, onClose, onActivated }: PeachUpgradeModalProps) {
   const [licenseKey, setLicenseKey] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -53,11 +46,15 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !submitting) closeDialog();
+      if (event.key === "Escape" && !submitting) {
+        setLicenseKey("");
+        setErrorMsg(null);
+        onClose();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, submitting]);
+  }, [open, onClose, submitting]);
 
   const handleActivate = async (event: React.FormEvent) => {
     event.preventDefault();
