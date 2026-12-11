@@ -1242,14 +1242,16 @@ export function WidgetsPage({
                     <button
                       key={wp.id}
                       type="button"
-                      onClick={async () => {
-                        await onUpdateSettings({
-                          desktopWallpaperImageUrl: wp.url,
-                          desktopExperienceMode: "desktop",
-                        });
-                        if (!settings.desktopWallpaperEnabled) {
-                          await onToggleWallpaper(true);
-                        }
+                      onClick={() => {
+                        void (async () => {
+                          await onUpdateSettings({
+                            desktopWallpaperImageUrl: wp.url,
+                            desktopExperienceMode: "desktop",
+                          });
+                          if (!settings.desktopWallpaperEnabled) {
+                            await onToggleWallpaper(true);
+                          }
+                        })();
                       }}
                       className={`group relative h-14 cursor-pointer overflow-hidden rounded-lg border text-left transition-all ${
                         selectedWp
