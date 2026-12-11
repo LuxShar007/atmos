@@ -105,7 +105,8 @@ export function MainApp() {
   const handlePeachActivated = useCallback((license: LicenseState) => {
     setPeachActivationLicense(license);
     setPeachUpgradeOpen(false);
-  }, []);
+    void refreshLicense();
+  }, [refreshLicense]);
   const dismissPeachCelebration = useCallback(() => setPeachActivationLicense(null), []);
   const windowSuspended = useWindowSuspended();
 
@@ -143,6 +144,7 @@ export function MainApp() {
     setScene,
     updateSceneOptions,
     refreshMedia,
+    refreshLicense,
     selectSession,
     controlMedia,
     togglePulse,
