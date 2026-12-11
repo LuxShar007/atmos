@@ -106,6 +106,7 @@ export function ScreenEdgeLight({
     let disposed = false;
     let width = 0;
     let height = 0;
+    let frameIntervalMs = 1000 / Math.max(30, Math.min(120, targetFps));
 
     const isSpectrum = customRgbColor === "spectrum";
     const baseAccent = parseHex(
@@ -125,6 +126,8 @@ export function ScreenEdgeLight({
       height = Math.max(1, window.innerHeight);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
+      const maxFpsForSurface = width * height >= 4_000_000 ? 60 : 120;
+      frameIntervalMs = 1000 / Math.max(30, Math.min(maxFpsForSurface, targetFps));
       if (typeof ctx.setTransform === "function") {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
@@ -139,9 +142,6 @@ export function ScreenEdgeLight({
     let smoothHigh = 0;
     let lastTs = performance.now();
     let lastDrawTs = 0;
-    const screenPixels = width * height;
-    const maxFpsForSurface = screenPixels >= 4_000_000 ? 60 : 120;
-    const frameIntervalMs = 1000 / Math.max(30, Math.min(maxFpsForSurface, targetFps));
 
     const basePerimeterPoint = (norm: number): [number, number, number, number] => {
       const p = ((norm % 1) + 1) % 1;
