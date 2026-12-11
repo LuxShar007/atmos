@@ -1,0 +1,73 @@
+/* Atmos Peach motion language
+   Small compositor-friendly accents: transform and opacity only, no continuous blur filters. */
+.atmos-peach-motion-field {
+  position: absolute;
+  z-index: 0;
+  inset: 36px 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .62;
+  contain: layout paint;
+}
+.atmos-peach-motion-halo {
+  position: absolute;
+  width: min(48vw, 620px);
+  aspect-ratio: 1;
+  right: -13%;
+  top: 4%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242,161,198,.105) 0%, rgba(242,161,198,.045) 35%, transparent 70%);
+  transform: translate3d(0,0,0);
+  animation: atmos-peach-halo-drift 24s ease-in-out infinite alternate;
+}
+.atmos-peach-motion-ring {
+  position: absolute;
+  width: min(58vw, 720px);
+  aspect-ratio: 1;
+  right: -19%;
+  top: -14%;
+  border: 1px solid rgba(244,183,208,.095);
+  border-radius: 50%;
+  box-shadow: 0 0 0 38px rgba(244,183,208,.018), 0 0 0 92px rgba(244,183,208,.012);
+  animation: atmos-peach-ring-turn 76s linear infinite;
+}
+.atmos-peach-motion-orb {
+  position: absolute;
+  width: clamp(92px, 12vw, 174px);
+  aspect-ratio: 1;
+  right: 13%;
+  top: 22%;
+  border-radius: 44% 56% 58% 42% / 48% 40% 60% 52%;
+  background:
+    radial-gradient(circle at 28% 24%, rgba(255,255,255,.74), transparent 17%),
+    radial-gradient(circle at 37% 34%, rgba(255,204,223,.62), rgba(221,126,169,.26) 44%, rgba(165,83,126,.09) 72%, transparent 82%);
+  box-shadow: inset -18px -20px 34px rgba(48,15,35,.14), 0 24px 70px rgba(226,126,171,.12);
+  animation: atmos-peach-orb-float 13s ease-in-out infinite;
+}
+@keyframes atmos-peach-halo-drift {
+  from { transform: translate3d(0, 0, 0) scale(.96); }
+  to { transform: translate3d(-34px, 22px, 0) scale(1.04); }
+}
+@keyframes atmos-peach-ring-turn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes atmos-peach-orb-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-5deg); }
+  50% { transform: translate3d(-12px, -17px, 0) rotate(4deg); }
+}
+[data-edition="peach"] .atmos-glass {
+  border-color: color-mix(in srgb, rgba(242,161,198,.22), var(--atmos-border-strong));
+}
+[data-edition="peach"] .atmos-glass-sidebar {
+  box-shadow: inset -1px 0 0 rgba(242,161,198,.055), 14px 0 44px rgba(52,20,39,.07);
+}
+@media (max-width: 900px) {
+  .atmos-peach-motion-field { opacity: .42; }
+  .atmos-peach-motion-orb { right: 4%; top: 18%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atmos-peach-motion-halo,
+  .atmos-peach-motion-ring,
+  .atmos-peach-motion-orb { animation: none !important; }
+}
