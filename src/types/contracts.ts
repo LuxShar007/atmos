@@ -16,6 +16,7 @@ export interface SceneConfig {
   intensity: number;
   speed?: number;
   albumArtTint: boolean;
+  albumArtTintUserSet?: boolean;
   extractedPalette: string[] | null;
 }
 
