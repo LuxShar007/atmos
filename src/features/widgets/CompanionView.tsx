@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { emit } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import {
   AppWindow,
   Disc3,
@@ -266,7 +266,10 @@ export function CompanionView() {
     e.preventDefault();
     e.stopPropagation();
     if (clickThrough || didDragRef.current) return;
-    void emit("atmos://open-ai").then(() => showMainWindow()).catch(() => showMainWindow());
+    void invoke("toggle_ai_window", { visible: true }).catch(() => {
+      // Preserve access to the legacy AI page if the floating surface cannot open.
+      void showMainWindow();
+    });
   };
 
   const handleCoverPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
