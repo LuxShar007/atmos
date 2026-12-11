@@ -13,7 +13,7 @@ use std::{
     sync::Mutex,
     time::Duration,
 };
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 const RELEASE_API: &str = "https://api.github.com/repos/ollama/ollama/releases/latest";
 const ASSET_NAME: &str = "ollama-windows-amd64.zip";
@@ -33,6 +33,25 @@ pub struct AiRuntimeStatus {
     pub model_installed: bool,
     pub runtime_path: String,
     pub model_tag: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiRuntimeProgress {
+    phase: String,
+    progress: Option<u8>,
+    message: String,
+}
+
+fn emit_progress(app: &AppHandle, phase: &str, progress: Option<u8>, message: &str) {
+    let _ = app.emit(
+        "atmos://ai-runtime-progress",
+        AiRuntimeProgress {
+            phase: phase.to_string(),
+            progress,
+            message: message.to_string(),
+        },
+    );
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -197,7 +216,7 @@ pub async fn ai_runtime_status(runtime: State<'_, AiRuntime>) -> Result<AiRuntim
     })
 }
 
-fn install_runtime_archive(root: &Path) -> Result<(), String> {
+fn install_runtime_archive(root: &Path, app: &AppHandle) -> Result<(), String> {
     let client = reqwest::blocking::Client::builder()
         .user_agent("Atmos-Desktop-AI-Runtime")
         .timeout(Duration::from_secs(900))
@@ -241,9 +260,19 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
         .error_for_status()
         .map_err(|error| error.to_string())?;
 
+    let content_length = response.content_length();
+    emit_progress(
+        app,
+        "runtime-download",
+        Some(4),
+        "Downloading the verified local AI runtime",
+    );
+
     let mut output = File::create(&archive_path).map_err(|error| error.to_string())?;
     let mut context = ring::digest::Context::new(&ring::digest::SHA256);
     let mut buffer = [0_u8; 128 * 1024];
+    let mut downloaded = 0_u64;
+    let mut last_reported = 4_u8;
 
     loop {
         let count = response
@@ -256,9 +285,36 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
             .write_all(&buffer[..count])
             .map_err(|error| error.to_string())?;
         context.update(&buffer[..count]);
+        downloaded = downloaded.saturating_add(count as u64);
+
+        if let Some(total) = content_length.filter(|total| *total > 0) {
+            let next = 4 + ((downloaded.saturating_mul(16) / total).min(16) as u8);
+            if next > last_reported {
+                last_reported = next;
+                emit_progress(
+                    app,
+                    "runtime-download",
+                    Some(next),
+                    "Downloading the verified local AI runtime",
+                );
+            }
+        } else if downloaded >= 32 * 1024 * 1024 && downloaded / (32 * 1024 * 1024) % 4 == 0 {
+            emit_progress(
+                app,
+                "runtime-download",
+                None,
+                "Downloading the verified local AI runtime",
+            );
+        }
     }
 
     output.flush().map_err(|error| error.to_string())?;
+    emit_progress(
+        app,
+        "runtime-verify",
+        Some(21),
+        "Verifying the runtime checksum",
+    );
     let actual = context
         .finish()
         .as_ref()
@@ -276,6 +332,7 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
     }
     drop(output);
 
+    emit_progress(app, "runtime-extract", Some(22), "Extracting the runtime securely");
     let staging_dir = root.join("runtime-staging");
     if staging_dir.exists() {
         fs::remove_dir_all(&staging_dir)
@@ -333,23 +390,48 @@ fn install_runtime_archive(root: &Path) -> Result<(), String> {
     fs::rename(&staging_dir, &runtime_dir)
         .map_err(|error| format!("Cannot activate the downloaded runtime: {error}"))?;
 
+    emit_progress(app, "runtime-ready", Some(25), "Runtime installed. Starting the local engine.");
     Ok(())
 }
 
 #[tauri::command]
-pub async fn ai_runtime_install(runtime: State<'_, AiRuntime>) -> Result<(), String> {
+pub async fn ai_runtime_install(
+    app: AppHandle,
+    runtime: State<'_, AiRuntime>,
+) -> Result<(), String> {
     if !cfg!(all(target_os = "windows", target_arch = "x86_64")) {
         return Err("The managed Atmos AI runtime currently supports Windows x64 only.".into());
     }
 
     if !runtime.is_installed() {
         let root = runtime.root.clone();
-        tauri::async_runtime::spawn_blocking(move || install_runtime_archive(&root))
+        let progress_app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || install_runtime_archive(&root, &progress_app))
             .await
             .map_err(|error| format!("Runtime installer task failed: {error}"))??;
+    } else {
+        emit_progress(
+            &app,
+            "runtime-ready",
+            Some(25),
+            "Runtime already installed. Starting the local engine.",
+        );
     }
 
-    runtime.start_process()
+    emit_progress(
+        &app,
+        "runtime-start",
+        Some(26),
+        "Starting the local AI engine",
+    );
+    runtime.start_process()?;
+    emit_progress(
+        &app,
+        "model-ready",
+        Some(28),
+        "Local engine is ready. Preparing the model download.",
+    );
+    Ok(())
 }
 
 #[tauri::command]
