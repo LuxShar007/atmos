@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -22,6 +22,7 @@ import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
 import { AtmosMark } from "@/components/AtmosMark";
 import { UpdateModal } from "@/components/UpdateModal";
 import { PeachUpgradeModal } from "@/components/PeachUpgradeModal";
+import { PeachActivationCelebration } from "@/components/PeachActivationCelebration";
 import { VolumeHud } from "@/components/VolumeHud";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { HomePage } from "@/features/home/HomePage";
@@ -72,7 +73,7 @@ const SettingsPage = lazy(async () => {
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { cn } from "@/lib/utils";
 import { isDesktopRuntime } from "@/services/tauriBridge";
-import type { AppNavTab } from "@/types/contracts";
+import type { AppNavTab, LicenseState } from "@/types/contracts";
 
 const NAV_ITEMS: ReadonlyArray<{
   id: AppNavTab;
@@ -99,6 +100,12 @@ export function MainApp() {
     setActiveTab(tab);
   };
   const [peachUpgradeOpen, setPeachUpgradeOpen] = useState(false);
+  const [peachActivationLicense, setPeachActivationLicense] = useState<LicenseState | null>(null);
+  const handlePeachActivated = useCallback((license: LicenseState) => {
+    setPeachActivationLicense(license);
+    setPeachUpgradeOpen(false);
+  }, []);
+  const dismissPeachCelebration = useCallback(() => setPeachActivationLicense(null), []);
   const windowSuspended = useWindowSuspended();
 
   useEffect(() => {
@@ -194,6 +201,12 @@ export function MainApp() {
         open={peachUpgradeOpen}
         feature="Advanced Audio Visualizer"
         onClose={() => setPeachUpgradeOpen(false)}
+        onActivated={handlePeachActivated}
+      />
+      <PeachActivationCelebration
+        license={peachActivationLicense}
+        reducedMotion={reducedMotion}
+        onComplete={dismissPeachCelebration}
       />
       <VolumeHud
         enabled={(snapshot.settings.volumeHudEnabled ?? true) && !snapshot.settings.desktopWallpaperEnabled}
@@ -549,6 +562,7 @@ export function MainApp() {
                 onRefreshMedia={refreshMedia}
                 onSelectSession={selectSession}
                 onControlMedia={controlMedia}
+                onPeachActivated={handlePeachActivated}
               />
             )}
           </motion.div>
