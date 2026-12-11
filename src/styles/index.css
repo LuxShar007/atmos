@@ -525,11 +525,11 @@ body.atmos-ai-body #root {
   z-index: 1;
 }
 .atmos-ai-ring-stage {
-  min-height: 206px;
+  min-height: 296px;
 }
 .atmos-ai-ring {
-  width: 168px;
-  height: 168px;
+  width: 258px;
+  height: 258px;
   border-radius: 50%;
   padding: 3px;
   isolation: isolate;
@@ -734,8 +734,8 @@ body.atmos-ai-body #root {
   50% { box-shadow: 0 0 24px rgba(228,103,173,.38); }
 }
 @media (max-height: 700px) {
-  .atmos-ai-ring-stage { min-height: 176px; }
-  .atmos-ai-ring { width: 142px; height: 142px; }
+  .atmos-ai-ring-stage { min-height: 236px; }
+  .atmos-ai-ring { width: 212px; height: 212px; }
   .atmos-ai-header { padding-top: 11px; }
   .atmos-ai-footer { padding-bottom: 10px; }
 }
