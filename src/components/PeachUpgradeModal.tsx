@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Check, KeyRound, Layers, Palette, X } from "lucide-react";
+import { ArrowUpRight, Check, KeyRound, Layers, Palette, Sparkles, X } from "lucide-react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { PEACH_EXPLORE_URL } from "@/lib/entitlements";
 import { activatePeachLicense, openExternalUrl } from "@/services/tauriBridge";
