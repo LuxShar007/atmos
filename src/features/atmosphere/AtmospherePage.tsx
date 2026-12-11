@@ -149,7 +149,7 @@ export function AtmospherePage({
               Dreamscapes
             </div>
             <p className="mt-1 text-[11px] text-[var(--atmos-text-secondary)]">
-              One-tap atmosphere recipes. Each preset tunes scene, intensity, flow and album-art response together.
+              One-tap atmosphere recipes. Scene previews use the same live palette as the GPU wallpaper; Album Art RGB Sync follows your preference.
             </p>
           </div>
           <span className="rounded-full border border-[rgba(var(--atmos-accent-rgb),0.35)] bg-[rgba(var(--atmos-accent-rgb),0.1)] px-2.5 py-1 text-[10px] font-medium text-[var(--atmos-highlight)]">
@@ -358,8 +358,8 @@ export function AtmospherePage({
             speed={speed}
             qualityProfile={snapshot.settings.qualityProfile}
             reducedMotion={snapshot.settings.reducedMotion}
-            accentHex={activeTheme?.colors.accent}
-            highlightHex={activeTheme?.colors.highlight}
+            accentHex={activeScene.palette[1]}
+            highlightHex={activeScene.palette[2]}
             paletteOverride={
               snapshot.scene.albumArtTint ? snapshot.scene.extractedPalette : null
             }
