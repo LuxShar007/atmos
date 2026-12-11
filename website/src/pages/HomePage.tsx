@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowRight, AudioLines, Download, Sparkles } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
@@ -34,6 +34,23 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
   const peachMotion = useSpring(peachProgress, { stiffness: 80, damping: 24, restDelta: 0.001 });
   const heroVisualY = useTransform(heroMotion, [0, 1], [0, -72]);
   const peachVisualY = useTransform(peachMotion, [0, 1], [38, -38]);
+
+  useEffect(() => {
+    const chapters = pageRef.current?.querySelectorAll<HTMLElement>(".home-chapter");
+    if (!chapters?.length || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        chapters.forEach((chapter) => {
+          chapter.classList.toggle("is-active", chapter === entry.target);
+        });
+      }
+    }, { threshold: 0.58 });
+
+    chapters.forEach((chapter) => observer.observe(chapter));
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div ref={pageRef} className="atmos-editorial home-v3">
