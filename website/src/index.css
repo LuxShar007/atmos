@@ -1022,7 +1022,6 @@ html.atmos-home-scroll{
   scroll-padding-block-start:var(--atmos-home-offset);
   overscroll-behavior-y:contain;
 }
-html.atmos-home-scroll body{scroll-snap-type:y inherit}
 html.atmos-home-scroll .site-header{z-index:100}
 html.atmos-home-scroll .site-main:has(.home-v3){padding:0!important}
 html.atmos-home-scroll .home-v3{overflow:visible;isolation:isolate}
