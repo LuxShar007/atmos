@@ -5,6 +5,7 @@ import type { ScreenEdgeLightMode } from "@/types/contracts";
 
 interface ScreenEdgeLightProps {
   mode: ScreenEdgeLightMode;
+  targetFps?: number;
   direction?: "clockwise" | "anticlockwise";
   customRgbColor?: string;
   orbBypass?: CompanionScreenBounds | null;
@@ -79,6 +80,7 @@ function mixRgb(
 
 export function ScreenEdgeLight({
   mode,
+  targetFps = 60,
   direction = "clockwise",
   customRgbColor,
   orbBypass,
@@ -101,6 +103,7 @@ export function ScreenEdgeLight({
     if (!ctx) return;
 
     let rafId = 0;
+    let frameTimerId = 0;
     let disposed = false;
     let width = 0;
     let height = 0;
@@ -136,6 +139,14 @@ export function ScreenEdgeLight({
     let smoothMid = 0;
     let smoothHigh = 0;
     let lastTs = performance.now();
+    const frameIntervalMs = 1000 / Math.max(30, Math.min(120, targetFps));
+
+    const scheduleNextFrame = () => {
+      if (disposed || reducedMotion || suspended) return;
+      frameTimerId = window.setTimeout(() => {
+        if (!disposed) rafId = requestAnimationFrame(renderFrame);
+      }, frameIntervalMs);
+    };
 
     const basePerimeterPoint = (norm: number): [number, number, number, number] => {
       const p = ((norm % 1) + 1) % 1;
@@ -464,19 +475,18 @@ export function ScreenEdgeLight({
 
       ctx.restore();
 
-      if (!reducedMotion && !suspended) {
-        rafId = requestAnimationFrame(renderFrame);
-      }
+      scheduleNextFrame();
     };
 
     const startId = window.setTimeout(() => renderFrame(performance.now()), 0);
     return () => {
       disposed = true;
       window.clearTimeout(startId);
+      window.clearTimeout(frameTimerId);
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
     };
-  }, [mode, direction, customRgbColor, accentHex, highlightHex, reducedMotion, suspended]);
+  }, [mode, targetFps, direction, customRgbColor, accentHex, highlightHex, reducedMotion, suspended]);
 
   if (mode === "off") {
     return null;
