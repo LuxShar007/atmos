@@ -4,7 +4,6 @@ import { Disc3 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
-import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
@@ -179,9 +178,6 @@ export function WallpaperView() {
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
-  const coverArtActive =
-    Boolean(settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none") &&
-    Boolean(snapshot.media.artworkDataUrl);
   const effectiveShowcase =
     settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
       ? settings.wallpaperShowcaseMode
@@ -237,7 +233,7 @@ export function WallpaperView() {
               highlightHex={activeTheme?.colors.highlight}
               paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
               pulseActive={pulse.status === "active"}
-              suspended={suspended || coverArtActive}
+              suspended={suspended}
             />
           </div>
 
@@ -257,33 +253,6 @@ export function WallpaperView() {
               qualityProfile={settings.qualityProfile}
               reducedMotion={settings.reducedMotion}
               suspended={suspended}
-            />
-          ) : settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
-            <CoverArtWallpaperEffect
-                    styleMode={settings.wallpaperCoverStyle}
-              reducedMotion={settings.reducedMotion}
-              suspended={suspended}
-              motionBlurEnabled={settings.motionBlurEnabled}
-              motionBlurIntensity={settings.motionBlurIntensity}
-              qualityProfile={settings.qualityProfile}
-              depthEnabled={settings.wallpaperDepthEnabled}
-              motionDirection={settings.wallpaperMotionDirection}
-              accentColor={settings.wallpaperAccentColor}
-              aliveSourceMode={settings.aliveMotionSource ?? "auto"}
-              aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
-              aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
-              aliveCustomVideoUrl={settings.aliveCustomVideoUrl ?? ""}
-              nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
-              oilPaintIntensity={settings.oilPaintIntensity ?? 0.78}
-              oilPaintScale={settings.oilPaintScale ?? 1.0}
-              retroDistortionIntensity={settings.retroDistortionIntensity}
-              retroContourDensity={settings.retroContourDensity}
-              retroLiquidSpeed={settings.retroLiquidSpeed}
-              retroHighlightIntensity={settings.retroHighlightIntensity}
-              retroColorIntensity={settings.retroColorIntensity}
-              retroBackgroundDarkness={settings.retroBackgroundDarkness}
-              retroGrainIntensity={settings.retroGrainIntensity}
-              retroMotionIntensity={settings.retroMotionIntensity}
             />
           ) : null}
 
@@ -498,7 +467,6 @@ export function WallpaperView() {
 
       <ArtistSpotlight
         session={session ?? null}
-        artworkDataUrl={snapshot.media.artworkDataUrl}
         extractedPalette={scene.extractedPalette}
         fallbackAccent={activeTheme?.colors.highlight ?? settings.wallpaperAccentColor}
         enabled={settings.artistSpotlightEnabled ?? true}
