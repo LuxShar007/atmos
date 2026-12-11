@@ -294,6 +294,7 @@ impl AppState {
         }
         if let Some(online) = patch.lyrics_online_lookup {
             guard.lyrics_online_lookup = online;
+            guard.lyrics_online_lookup_user_set = true;
         }
         if let Some(preset) = patch.lyrics_motion_preset {
             let valid = matches!(
