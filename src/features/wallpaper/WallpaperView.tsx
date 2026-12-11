@@ -7,6 +7,7 @@ import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
+import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { AtmosWallpaperEffects } from "@/features/wallpaper/AtmosWallpaperEffects";
@@ -69,8 +70,19 @@ export function WallpaperView() {
   const prevTrackRef = useRef<string>("");
   const desktopWallpaperUrl = snapshot?.settings.desktopWallpaperImageUrl ?? "";
   const [failedDesktopWallpaperUrl, setFailedDesktopWallpaperUrl] = useState<string | null>(null);
+  const [desktopWallpaperRetryNonce, setDesktopWallpaperRetryNonce] = useState(0);
   const desktopWallpaperLoadError =
     Boolean(desktopWallpaperUrl) && failedDesktopWallpaperUrl === desktopWallpaperUrl;
+  const desktopWallpaperSource = (() => {
+    if (!desktopWallpaperUrl || desktopWallpaperRetryNonce === 0) return desktopWallpaperUrl;
+    try {
+      const retryUrl = new URL(desktopWallpaperUrl);
+      retryUrl.searchParams.set("atmos_retry", String(desktopWallpaperRetryNonce));
+      return retryUrl.toString();
+    } catch {
+      return desktopWallpaperUrl;
+    }
+  })();
 
   const isDesktopMode = snapshot?.settings.desktopExperienceMode === "desktop";
 
@@ -266,7 +278,10 @@ export function WallpaperView() {
               <span>Couldn’t load this 4K image.</span>
               <button
                 type="button"
-                onClick={() => setFailedDesktopWallpaperUrl(null)}
+                onClick={() => {
+                  setFailedDesktopWallpaperUrl(null);
+                  setDesktopWallpaperRetryNonce((value) => value + 1);
+                }}
                 className="rounded-lg border border-[rgba(var(--atmos-accent-rgb),0.4)] bg-[rgba(var(--atmos-accent-rgb),0.14)] px-2.5 py-1.5 font-semibold text-[var(--atmos-highlight)] transition hover:bg-[rgba(var(--atmos-accent-rgb),0.24)]"
               >
                 Retry
@@ -290,9 +305,11 @@ export function WallpaperView() {
             <>
               <div className="pointer-events-none absolute inset-[-2.5%] overflow-hidden">
                 <img
-                  src={settings.desktopWallpaperImageUrl}
+                  key={`${desktopWallpaperUrl}:${desktopWallpaperRetryNonce}`}
+                  src={desktopWallpaperSource}
                   alt="Atmos 4K Desktop Wallpaper"
                   decoding="async"
+                  loading="eager"
                   fetchPriority="high"
                   onLoad={() => setFailedDesktopWallpaperUrl(null)}
                   onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
@@ -305,14 +322,6 @@ export function WallpaperView() {
                 style={wallpaperMotionStyle}
               />
             </>
-          )}
-          {desktopWallpaperLoadError && (
-            <div
-              role="status"
-              className="pointer-events-none absolute bottom-8 left-8 max-w-sm rounded-xl border border-white/10 bg-black/65 px-4 py-3 text-[11px] leading-relaxed text-white/75 shadow-xl"
-            >
-              This wallpaper image could not be loaded. Atmos has kept your live scene running; check your connection or choose another image from Widgets.
-            </div>
           )}
         </>
       )}
@@ -333,6 +342,42 @@ export function WallpaperView() {
               suspended={suspended}
             />
           </div>
+
+          {/* GPU cover-art treatment. This is intentionally driven by the same
+              saved setting used by the companion orb and Studio controls. */}
+          {settings.wallpaperCoverStyle !== "none" &&
+            settings.wallpaperCoverStyle !== "motion-video" &&
+            effectiveShowcase !== "video" &&
+            snapshot.media.artworkDataUrl && (
+              <CoverArtWallpaperEffect
+                artworkDataUrl={snapshot.media.artworkDataUrl}
+                styleMode={settings.wallpaperCoverStyle}
+                reducedMotion={settings.reducedMotion}
+                suspended={suspended}
+                motionBlurEnabled={settings.motionBlurEnabled}
+                motionBlurIntensity={settings.motionBlurIntensity}
+                qualityProfile={settings.qualityProfile}
+                targetFps={settings.targetFps}
+                depthEnabled={settings.wallpaperDepthEnabled}
+                motionDirection={settings.wallpaperMotionDirection}
+                accentColor={settings.wallpaperAccentColor}
+                aliveSourceMode={settings.aliveMotionSource}
+                aliveIntensity={settings.aliveMotionIntensity}
+                aliveSpeed={settings.aliveMotionSpeed}
+                aliveCustomVideoUrl={settings.aliveCustomVideoUrl}
+                nativeMotionUrl={snapshot.media.motionArtworkUrl}
+                oilPaintIntensity={settings.oilPaintIntensity}
+                oilPaintScale={settings.oilPaintScale}
+                retroDistortionIntensity={settings.retroDistortionIntensity}
+                retroContourDensity={settings.retroContourDensity}
+                retroLiquidSpeed={settings.retroLiquidSpeed}
+                retroHighlightIntensity={settings.retroHighlightIntensity}
+                retroColorIntensity={settings.retroColorIntensity}
+                retroBackgroundDarkness={settings.retroBackgroundDarkness}
+                retroGrainIntensity={settings.retroGrainIntensity}
+                retroMotionIntensity={settings.retroMotionIntensity}
+              />
+            )}
 
           {/* Full-bleed cover-art & integrated Motion Video background modes */}
           {settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
