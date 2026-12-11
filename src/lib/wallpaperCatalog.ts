@@ -109,3 +109,17 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     accentHex: "#8B5CF6",
   },
 ];
+
+
+/** Returns a small gallery preview while preserving the original 4K source URL for the desktop. */
+export function getWallpaperThumbnailUrl(wallpaper: Curated4KWallpaper): string {
+  try {
+    const preview = new URL(wallpaper.url);
+    preview.searchParams.set("w", "720");
+    preview.searchParams.set("q", "65");
+    preview.searchParams.set("fit", "crop");
+    return preview.toString();
+  } catch {
+    return wallpaper.url;
+  }
+}
