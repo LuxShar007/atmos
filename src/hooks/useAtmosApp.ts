@@ -38,6 +38,7 @@ export interface UseAtmosAppResult {
     albumArtTint?: boolean;
   }) => Promise<void>;
   refreshMedia: () => Promise<void>;
+  refreshLicense: () => Promise<void>;
   selectSession: (sessionId: string) => Promise<void>;
   controlMedia: (action: MediaCommandAction) => Promise<void>;
   togglePulse: (enabled: boolean) => Promise<void>;
@@ -61,6 +62,15 @@ export function useAtmosApp(): UseAtmosAppResult {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const refreshLicense = useCallback(async () => {
+    try {
+      const license = await bridge.getLicenseState();
+      setSnapshot((previous) => previous ? { ...previous, license } : previous);
+    } catch (refreshError) {
+      setError(refreshError instanceof Error ? refreshError.message : "Unable to refresh the Atmos Peach license.");
+    }
+  }, []);
+
   const motionArtworkRequestRef = useRef(0);
   const motionArtworkTrackRef = useRef<string | null>(null);
 
@@ -532,6 +542,7 @@ export function useAtmosApp(): UseAtmosAppResult {
     setScene,
     updateSceneOptions,
     refreshMedia,
+    refreshLicense,
     selectSession,
     controlMedia,
     togglePulse,
