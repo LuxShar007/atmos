@@ -653,6 +653,24 @@ body.atmos-ai-body #root {
   backdrop-filter: blur(20px) saturate(180%);
   transform: translateY(-1px);
 }
+.atmos-ai-textarea {
+  field-sizing: content;
+}
+.atmos-ai-message {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.atmos-ai-reduced-motion *,
+.atmos-ai-reduced-motion *::before,
+.atmos-ai-reduced-motion *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: .01ms !important;
+}
+.atmos-ai-reduced-motion .atmos-ai-ring {
+  animation: none !important;
+}
 .atmos-ai-composer {
   position: relative;
   isolation: isolate;
