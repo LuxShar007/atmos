@@ -166,8 +166,16 @@ export function LyricsPage({
     // Do not allow an already-saved Peach-only preset to remain active after
     // a license expires or is removed.
     void onUpdateSettings({ lyricsMotionPreset: "fluid-focus" });
-    setPremiumNotice("Star Nodes and Fisheye Lens require an active Atmos Peach license.");
   }, [hasPeachAccess, motionPreset, onUpdateSettings]);
+
+  const lockedPremiumPreset =
+    !hasPeachAccess && (motionPreset === "star-nodes" || motionPreset === "lens-fisheye");
+  const displayedPremiumNotice = hasPeachAccess
+    ? null
+    : premiumNotice ??
+      (lockedPremiumPreset
+        ? "Star Nodes and Fisheye Lens require an active Atmos Peach license."
+        : null);
 
   const setFullscreenStage = async (next: boolean) => {
     setFullscreen(next);
@@ -562,12 +570,12 @@ export function LyricsPage({
               );
             })}
           </div>
-          {premiumNotice && (
+          {displayedPremiumNotice && (
             <div
               role="status"
               className="mt-2 rounded-xl border border-[#E88EAA]/25 bg-[#E88EAA]/[0.07] px-3 py-2 text-[11px] text-[#F4C3CE]"
             >
-              {premiumNotice}
+              {displayedPremiumNotice}
             </div>
           )}
         </div>
