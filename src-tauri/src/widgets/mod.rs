@@ -36,8 +36,8 @@ pub struct WidgetConfig {
 }
 
 pub fn sanitize_widget_config(mut widget: WidgetConfig) -> WidgetConfig {
-    widget.x = widget.x.clamp(0, 1200);
-    widget.y = widget.y.clamp(0, 900);
+    widget.x = widget.x.clamp(0, 32_768);
+    widget.y = widget.y.clamp(0, 32_768);
     widget.width = widget.width.clamp(120, 640);
     widget.height = widget.height.clamp(72, 480);
     widget.opacity = widget.opacity.clamp(0.25, 1.0);
@@ -207,4 +207,50 @@ pub fn default_widgets() -> Vec<WidgetConfig> {
             use_theme_accent: true,
         },
     ]
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_widget() -> WidgetConfig {
+        WidgetConfig {
+            id: "w-test".into(),
+            kind: WidgetKind::NowPlaying,
+            title: "Now Playing".into(),
+            visible: true,
+            x: 20,
+            y: 20,
+            width: 312,
+            height: 124,
+            opacity: 0.88,
+            custom_text: None,
+            use_theme_accent: true,
+        }
+    }
+
+    #[test]
+    fn preserves_positions_on_large_monitors() {
+        let sanitized = sanitize_widget_config(WidgetConfig {
+            x: 4_000,
+            y: 2_400,
+            ..sample_widget()
+        });
+
+        assert_eq!(sanitized.x, 4_000);
+        assert_eq!(sanitized.y, 2_400);
+    }
+
+    #[test]
+    fn clamps_only_to_safe_coordinate_limits_not_legacy_monitor_dimensions() {
+        let sanitized = sanitize_widget_config(WidgetConfig {
+            x: 50_000,
+            y: -500,
+            ..sample_widget()
+        });
+
+        assert_eq!(sanitized.x, 32_768);
+        assert_eq!(sanitized.y, 0);
+    }
 }
