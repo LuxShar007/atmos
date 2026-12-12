@@ -154,6 +154,7 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
   const [record, setRecord] = useState<TrackLyricsRecord | null>(null);
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const requestSequenceRef = useRef(0);
 
   const anchorRef = useRef<LyricsClockAnchor>({
     baseMs: 0,
@@ -194,13 +195,15 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
 
   const fetchTrack = useCallback(
     async (forceOnline: boolean) => {
+      const requestId = ++requestSequenceRef.current;
       if (!title.trim()) {
         setRecord(null);
+        setLoading(false);
         setStatusMessage("No active track");
         return;
       }
       setLoading(true);
-      setStatusMessage(null);
+      setStatusMessage(forceOnline ? "Looking up fresh lyrics…" : null);
       try {
         const res = await bridge.getTrackLyrics({
           title,
@@ -209,12 +212,16 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
           durationSecs,
           forceOnline,
         });
+        // A slower response for the previous song must never overwrite the
+        // lyrics now being displayed for the current song.
+        if (requestId !== requestSequenceRef.current) return;
         setRecord(res.record);
         setStatusMessage(res.message);
       } catch (err) {
+        if (requestId !== requestSequenceRef.current) return;
         setStatusMessage(err instanceof Error ? err.message : String(err));
       } finally {
-        setLoading(false);
+        if (requestId === requestSequenceRef.current) setLoading(false);
       }
     },
     [title, artist, album, durationSecs],
@@ -222,21 +229,24 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
 
   useEffect(() => {
     let active = true;
+    // Clear the previous track immediately. Do not keep its lyrics or Star
+    // Nodes visible while the next song is resolving its own lyric source.
+    setRecord(null);
+    setStatusMessage(title.trim() ? "Loading lyrics for this track…" : "No active track");
     const id = window.setTimeout(() => {
-      if (!active) return;
-      void fetchTrack(false);
+      if (active) void fetchTrack(false);
     }, 0);
     const unsubUpdates = subscribeLyricsUpdated(() => {
-      if (active) {
-        void fetchTrack(false);
-      }
+      if (active) void fetchTrack(false);
     });
     return () => {
       active = false;
       window.clearTimeout(id);
+      // Invalidate requests still in flight when the media session changes.
+      requestSequenceRef.current += 1;
       unsubUpdates();
     };
-  }, [fetchTrack]);
+  }, [fetchTrack, trackKey, title]);
 
   const parsed = useMemo(() => {
     if (!record) return null;
