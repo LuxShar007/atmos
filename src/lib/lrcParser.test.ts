@@ -39,33 +39,41 @@ describe("lrcParser", () => {
     expect(parsed.lines[0]?.words[1]?.explicitTiming).toBe(true);
   });
 
-  it("removes enhanced LRC word-end and line-end annotations from Star Nodes text", () => {
-    const sample = "[01:02.80]<01:02.80>might<end:01:02.860>[line-end:01:02.860]";
+  it("preserves explicit word-end timestamps and strips timing tags from visible lyrics", () => {
+    const sample = "[01:02.80]<01:02.80>hold<end:01:03.10> <01:03.10>on<end:01:03.50>[line-end:01:03.60]";
     const parsed = parseLrcContent(sample);
 
     expect(parsed.synced).toBe(true);
     expect(parsed.hasWordTiming).toBe(true);
     expect(parsed.lines).toHaveLength(1);
-    expect(parsed.lines[0]?.text).toBe("might");
-    expect(parsed.lines[0]?.words.map((word) => word.text).join("")).toBe("might");
+    expect(parsed.lines[0]?.text).toBe("hold on");
+    expect(parsed.lines[0]?.words[0]?.startMs).toBe(62_800);
+    expect(parsed.lines[0]?.words[0]?.endMs).toBe(63_100);
+    expect(parsed.lines[0]?.words[1]?.startMs).toBe(63_100);
+    expect(parsed.lines[0]?.words[1]?.endMs).toBe(63_500);
     expect(parsed.lines[0]?.text).not.toContain("<end:");
     expect(parsed.lines[0]?.text).not.toContain("[line-end:");
-    expect(stripLrcTimestamps(sample)).toEqual(["might"]);
+    expect(stripLrcTimestamps(sample)).toEqual(["holdon"]);
   });
 
-  it("removes closing timing annotations when a provider only supplies line timestamps", () => {
+  it("keeps line-only timing as one line-level unit instead of guessing word boundaries", () => {
     const sample = "[01:02.80]I might<end:01:02.860>[line-end:01:02.860]";
     const parsed = parseLrcContent(sample);
 
     expect(parsed.lines[0]?.text).toBe("I might");
-    expect(parsed.lines[0]?.words.map((word) => word.text).join("")).toBe("I might");
+    expect(parsed.hasWordTiming).toBe(false);
+    expect(parsed.lines[0]?.words).toHaveLength(1);
+    expect(parsed.lines[0]?.words[0]?.text).toBe("I might");
+    expect(parsed.lines[0]?.words[0]?.explicitTiming).toBe(false);
     expect(stripLrcTimestamps(sample)).toEqual(["I might"]);
   });
 
-  it("segments lyrics without spaces and advances estimated unsynced lines", () => {
+  it("keeps unsynced text line-level rather than fabricating per-word timing", () => {
     const plain = parseLrcContent("こんにちは世界\n次の歌詞");
     expect(plain.synced).toBe(false);
-    expect(plain.lines[0]?.words.length).toBeGreaterThan(1);
+    expect(plain.lines[0]?.words).toHaveLength(1);
+    expect(plain.lines[0]?.words[0]?.text).toBe("こんにちは世界");
+    expect(plain.lines[0]?.words[0]?.explicitTiming).toBe(false);
     expect(evaluateLyricsAtTime(plain, 4100).activeIndex).toBe(1);
   });
 
