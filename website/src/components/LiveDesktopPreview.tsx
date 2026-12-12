@@ -91,8 +91,6 @@ export function LiveDesktopPreview() {
       : [...current, id]);
   };
 
-  const motionStyle = <T extends object>(style: T): T | undefined => reduceMotion ? undefined : style;
-
   return (
     <section ref={sectionRef} className="live-studio" aria-label="Atmos cinematic product story">
       <div className="live-studio-pin">
@@ -107,19 +105,19 @@ export function LiveDesktopPreview() {
 
           <div className="live-studio-stage">
             <div className="live-studio-card-deck" style={{ perspective: 1450 }}>
-              <motion.figure className="live-studio-scene-card live-card-atmosphere" style={motionStyle({ x: cardOneX, y: cardOneY, rotateY: cardOneRotateY, rotateZ: cardOneRotateZ, scale: cardOneScale, opacity: cardOneOpacity })}>
+              <motion.figure className="live-studio-scene-card live-card-atmosphere" style={reduceMotion ? undefined : { x: cardOneX, y: cardOneY, rotateY: cardOneRotateY, rotateZ: cardOneRotateZ, scale: cardOneScale, opacity: cardOneOpacity }}>
                 <img src={CARDS[0].image} alt={CARDS[0].alt} />
                 <figcaption>{CARDS[0].label}</figcaption>
               </motion.figure>
-              <motion.figure className="live-studio-scene-card live-card-pulse" style={motionStyle({ x: cardTwoX, y: cardTwoY, rotateY: cardTwoRotateY, rotateZ: cardTwoRotateZ, scale: cardTwoScale, opacity: cardTwoOpacity })}>
+              <motion.figure className="live-studio-scene-card live-card-pulse" style={reduceMotion ? undefined : { x: cardTwoX, y: cardTwoY, rotateY: cardTwoRotateY, rotateZ: cardTwoRotateZ, scale: cardTwoScale, opacity: cardTwoOpacity }}>
                 <img src={CARDS[1].image} alt={CARDS[1].alt} />
                 <figcaption>{CARDS[1].label}</figcaption>
               </motion.figure>
-              <motion.figure className="live-studio-scene-card live-card-companion" style={motionStyle({ x: cardThreeX, y: cardThreeY, rotateY: cardThreeRotateY, rotateZ: cardThreeRotateZ, scale: cardThreeScale, opacity: cardThreeOpacity })}>
+              <motion.figure className="live-studio-scene-card live-card-companion" style={reduceMotion ? undefined : { x: cardThreeX, y: cardThreeY, rotateY: cardThreeRotateY, rotateZ: cardThreeRotateZ, scale: cardThreeScale, opacity: cardThreeOpacity }}>
                 <img src={CARDS[2].image} alt={CARDS[2].alt} />
                 <figcaption>{CARDS[2].label}</figcaption>
               </motion.figure>
-              <motion.div className="live-studio-live-widgets" style={motionStyle({ x: cardOneX, y: cardOneY, rotateY: cardOneRotateY, rotateZ: cardOneRotateZ, scale: cardOneScale, opacity: cardOneOpacity })} aria-hidden="true">
+              <motion.div className="live-studio-live-widgets" style={reduceMotion ? undefined : { x: cardOneX, y: cardOneY, rotateY: cardOneRotateY, rotateZ: cardOneRotateZ, scale: cardOneScale, opacity: cardOneOpacity }} aria-hidden="true">
                 {widgets.includes("clock") && <span className="live-studio-widget-chip live-clock-chip">09:41 <small>MON</small></span>}
                 {widgets.includes("music") && <span className="live-studio-widget-chip live-music-chip"><i /> MUSIC / IN MOTION</span>}
                 {widgets.includes("focus") && <span className="live-studio-widget-chip live-focus-chip">FOCUS <b>25:00</b></span>}
@@ -128,13 +126,13 @@ export function LiveDesktopPreview() {
             </div>
 
             <div className="live-studio-story-copy">
-              <motion.div className="live-story-line" style={motionStyle({ opacity: firstTextOpacity, y: firstTextY })}>
+              <motion.div className="live-story-line" style={reduceMotion ? undefined : { opacity: firstTextOpacity, y: firstTextY }}>
                 <span>01 / ENVIRONMENT</span><strong><ScrollRevealText text="Set the" progress={progress} start={0.03} reduceMotion={reduceMotion} /><br /><em><ScrollRevealText text="atmosphere." progress={progress} start={0.08} reduceMotion={reduceMotion} /></em></strong><p>Find the world you want to return to.</p>
               </motion.div>
-              <motion.div className="live-story-line" style={motionStyle({ opacity: secondTextOpacity, y: secondTextY })}>
+              <motion.div className="live-story-line" style={reduceMotion ? undefined : { opacity: secondTextOpacity, y: secondTextY }}>
                 <span>02 / SOUND</span><strong><ScrollRevealText text="See what" progress={progress} start={0.37} reduceMotion={reduceMotion} /><br /><em><ScrollRevealText text="you hear." progress={progress} start={0.42} reduceMotion={reduceMotion} /></em></strong><p>Let music find a visual language.</p>
               </motion.div>
-              <motion.div className="live-story-line" style={motionStyle({ opacity: thirdTextOpacity, y: thirdTextY })}>
+              <motion.div className="live-story-line" style={reduceMotion ? undefined : { opacity: thirdTextOpacity, y: thirdTextY }}>
                 <span>03 / PRESENCE</span><strong><ScrollRevealText text="Keep what" progress={progress} start={0.70} reduceMotion={reduceMotion} /><br /><em><ScrollRevealText text="matters close." progress={progress} start={0.75} reduceMotion={reduceMotion} /></em></strong><p>Small details. A space that feels like yours.</p>
               </motion.div>
             </div>
@@ -142,7 +140,7 @@ export function LiveDesktopPreview() {
 
           <div className="live-studio-bottom">
             <div className="live-studio-story-progress" aria-hidden="true">
-              <motion.span style={motionStyle({ scaleX: rulerScale })} />
+              <motion.span style={reduceMotion ? { scaleX: 1 } : { scaleX: rulerScale }} />
             </div>
             <div className="live-studio-personalise">
               <div className="live-personalise-group">
