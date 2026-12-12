@@ -922,7 +922,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
         sceneId: "drift",
         themeId: "atmos-obsidian",
         pulseRecommended: true,
-        visibleWidgets: ["now-playing", "album-artwork", "audio-waveform", "scene-switcher"],
+        visibleWidgets: ["now-playing", "audio-waveform", "scene-switcher"],
       },
       {
         id: "studying",
