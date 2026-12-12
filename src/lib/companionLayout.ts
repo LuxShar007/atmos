@@ -42,9 +42,10 @@ const isSectionId = (value: unknown): value is CompanionSectionId =>
 export function normalizeCompanionLayout(value: unknown): CompanionLayoutSettings {
   if (!value || typeof value !== "object") return DEFAULT_COMPANION_LAYOUT;
   const candidate = value as Partial<CompanionLayoutSettings>;
-  const visible = candidate.visibleSections && typeof candidate.visibleSections === "object"
-    ? candidate.visibleSections
-    : {};
+  const visible: Partial<Record<CompanionSectionId, boolean>> =
+    candidate.visibleSections && typeof candidate.visibleSections === "object"
+      ? candidate.visibleSections as Partial<Record<CompanionSectionId, boolean>>
+      : {};
   const rawOrder = Array.isArray(candidate.sectionOrder)
     ? candidate.sectionOrder.filter(isSectionId)
     : [];
