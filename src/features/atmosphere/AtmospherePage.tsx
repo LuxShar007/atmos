@@ -159,7 +159,7 @@ export function AtmospherePage({
       />
 
       <GlassSurface className="overflow-hidden p-0">
-        <div className="relative h-[400px] w-full">
+        <div className="relative h-[min(42vh,440px)] min-h-[260px] w-full">
           <SceneCanvas
             sceneId={snapshot.scene.activeSceneId}
             intensity={snapshot.scene.intensity}
@@ -207,7 +207,7 @@ export function AtmospherePage({
             5 curated moods
           </span>
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           {DREAMSCAPES.map((preset) => {
             const unlocked = isSceneUnlocked(snapshot, preset.sceneId);
             const selected =
