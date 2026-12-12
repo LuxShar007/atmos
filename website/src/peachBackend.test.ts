@@ -663,6 +663,9 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       expect(String(firstCall.html)).toContain("PEACH-SDK-TEST-KEY");
       expect(String(firstCall.html)).toContain("SF Pro Display");
       expect(String(firstCall.html)).toContain("Made for your desktop.");
+      expect(String(firstCall.html)).not.toContain("monospace");
+      expect(String(firstCall.html)).not.toContain("Consolas");
+      expect(String(firstCall.html)).not.toContain("Menlo");
       expect(String(firstCall.html)).not.toContain("linear-gradient(120deg");
       expect(String(firstCall.html)).not.toContain("rgba(124,92,255");
       const attachments = firstCall.attachments as Array<{
