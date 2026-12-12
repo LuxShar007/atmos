@@ -56,21 +56,21 @@ export function LiveDesktopPreview() {
   const [widgets, setWidgets] = useState<WidgetId[]>(["clock", "music"]);
   const accent = ACCENTS.find((item) => item.id === accentId) ?? ACCENTS[0];
 
-  const cardOneX = useTransform(progress, [0, 0.5, 1], [210, -8, -330]);
+  const cardOneX = useTransform(progress, [0, 0.5, 1], ["26%", "-1%", "-41%"]);
   const cardOneY = useTransform(progress, [0, 0.5, 1], [30, 0, -28]);
   const cardOneRotateY = useTransform(progress, [0, 0.5, 1], [-34, 0, 34]);
   const cardOneRotateZ = useTransform(progress, [0, 0.5, 1], [8, 0, -10]);
   const cardOneScale = useTransform(progress, [0, 0.5, 1], [0.77, 1, 0.78]);
   const cardOneOpacity = useTransform(progress, [0, 0.22, 0.72, 1], [0.45, 1, 1, 0.38]);
 
-  const cardTwoX = useTransform(progress, [0, 0.5, 1], [500, 230, 0]);
+  const cardTwoX = useTransform(progress, [0, 0.5, 1], ["62%", "29%", "0%"]);
   const cardTwoY = useTransform(progress, [0, 0.5, 1], [10, 16, 0]);
   const cardTwoRotateY = useTransform(progress, [0, 0.5, 1], [-45, -24, 0]);
   const cardTwoRotateZ = useTransform(progress, [0, 0.5, 1], [12, 8, 0]);
   const cardTwoScale = useTransform(progress, [0, 0.5, 1], [0.65, 0.84, 1]);
   const cardTwoOpacity = useTransform(progress, [0, 0.28, 0.65, 1], [0.2, 0.54, 0.9, 1]);
 
-  const cardThreeX = useTransform(progress, [0, 0.5, 1], [-500, -240, 260]);
+  const cardThreeX = useTransform(progress, [0, 0.5, 1], ["-62%", "-30%", "32%"]);
   const cardThreeY = useTransform(progress, [0, 0.5, 1], [36, 26, -14]);
   const cardThreeRotateY = useTransform(progress, [0, 0.5, 1], [46, 28, -30]);
   const cardThreeRotateZ = useTransform(progress, [0, 0.5, 1], [-13, -8, 10]);
