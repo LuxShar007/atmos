@@ -2,14 +2,12 @@ import { useState } from "react";
 import {
   Activity,
   ArrowUpRight,
-  AudioLines,
   BadgeCheck,
   Check,
   CircleDot,
   KeyRound,
   Layers3,
   Monitor,
-  Palette,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -254,7 +252,7 @@ export function LicenseSection({
                 </div>
               </div>
             </div>
-            <span className="shrink-0 text-[10px] font-medium text-white/40">Free forever</span>
+            <span className="shrink-0 text-[10px] font-medium text-white/40">Free forever.</span>
           </div>
 
           <form
@@ -310,7 +308,7 @@ export function LicenseSection({
                   License active
                 </div>
                 <h3 className="mt-3 text-[25px] font-semibold tracking-[-0.04em] text-white">
-                  Atmos Peach
+                  Atmos Peach — Activated
                 </h3>
                 <div className="mt-1 text-[11px] text-white/55">
                   {license?.status === "offline-grace" && license.offlineGraceRemainingDays != null
@@ -323,7 +321,7 @@ export function LicenseSection({
                   {activatedCount}<span className="text-white/35">/{maxDevices}</span>
                 </div>
                 <div className="text-[9px] uppercase tracking-[0.15em] text-white/40">
-                  Devices used
+                  {activatedCount} of {maxDevices} devices
                 </div>
               </div>
             </div>
