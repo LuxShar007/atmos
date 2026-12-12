@@ -763,6 +763,7 @@ function LegacyLyricsStage({
                     />
                   )}
                   <p
+                    aria-label={motionPreset === "lens-fisheye" ? activeLine.text : undefined}
                     className={cn(
                       "relative z-10 m-0 leading-[1.2]",
                       motionPreset === "paper-comic" && "atmos-lyric-paper-comic",
@@ -964,6 +965,7 @@ function LegacyLyricsStage({
                     />
                   )}
                   <p
+                    aria-label={motionPreset === "lens-fisheye" ? line.text : undefined}
                     className={cn(
                       "relative z-10 m-0 leading-[1.22]",
                       motionPreset === "paper-comic" && "atmos-lyric-paper-comic",
