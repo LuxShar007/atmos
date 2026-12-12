@@ -566,7 +566,6 @@ pub fn default_modes() -> Vec<PersonalModePreset> {
             pulse_recommended: true,
             visible_widgets: vec![
                 WidgetKind::NowPlaying,
-                WidgetKind::AlbumArtwork,
                 WidgetKind::AudioWaveform,
                 WidgetKind::SceneSwitcher,
             ],
