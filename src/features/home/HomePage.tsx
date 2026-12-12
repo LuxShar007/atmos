@@ -17,6 +17,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { getSceneDescriptor, SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
 import { formatDurationSeconds, formatFriendlyAppName } from "@/lib/formatters";
+import { isSceneUnlocked } from "@/lib/entitlements";
 import type {
   AppNavTab,
   AppSnapshot,
@@ -339,12 +340,18 @@ export function HomePage({
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
             {SCENE_CATALOG.map((scene) => {
               const isSelected = scene.id === snapshot.scene.activeSceneId;
+              const unlocked = isSceneUnlocked(snapshot, scene.id);
               return (
                 <button
                   key={scene.id}
                   type="button"
-                  onClick={() => onSelectScene(scene.id)}
-                  className={`cursor-pointer rounded-xl border p-3.5 text-left transition-all ${
+                  disabled={!unlocked}
+                  title={unlocked ? scene.name : "Atmos Peach required"}
+                  aria-label={unlocked ? scene.name : `${scene.name}, Atmos Peach required`}
+                  onClick={() => {
+                    if (unlocked) onSelectScene(scene.id);
+                  }}
+                  className={`cursor-pointer rounded-xl border p-3.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
                     isSelected
                       ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.16)] shadow-[var(--atmos-shadow-glow)]"
                       : "border-[var(--atmos-border-subtle)] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"
@@ -359,8 +366,13 @@ export function HomePage({
                       />
                     ))}
                   </div>
-                  <div className="mt-3 text-[13px] font-semibold text-[var(--atmos-text-primary)]">
-                    {scene.name}
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-[var(--atmos-text-primary)]">
+                      {scene.name}
+                    </span>
+                    {!unlocked && (
+                      <span className="text-[9px] font-semibold text-[#E6A9B9]">PEACH</span>
+                    )}
                   </div>
                 </button>
               );
