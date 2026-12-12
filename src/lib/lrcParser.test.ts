@@ -53,7 +53,7 @@ describe("lrcParser", () => {
     expect(parsed.lines[0]?.words[1]?.endMs).toBe(63_500);
     expect(parsed.lines[0]?.text).not.toContain("<end:");
     expect(parsed.lines[0]?.text).not.toContain("[line-end:");
-    expect(stripLrcTimestamps(sample)).toEqual(["holdon"]);
+    expect(stripLrcTimestamps(sample)).toEqual(["hold on"]);
   });
 
   it("keeps line-only timing as one line-level unit instead of guessing word boundaries", () => {
