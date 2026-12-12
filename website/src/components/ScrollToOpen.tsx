@@ -7,7 +7,7 @@ interface ScrollToOpenProps {
 }
 
 export function ScrollToOpen({ onOpen }: ScrollToOpenProps) {
-  const sectionRef = useRef<HTMLElement>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -20,7 +20,7 @@ export function ScrollToOpen({ onOpen }: ScrollToOpenProps) {
     restDelta: 0.001,
   });
   const fill = useTransform(progress, [0.08, 0.78], [0, 1]);
-  const scale = useTransform(progress, [0, 0.84, 1], [0.72, 0.94, 1]);
+  const scale = useTransform(progress, [0, 0.84, 1], [0.66, 0.94, 1]);
   const radius = useTransform(progress, [0, 0.84, 1], [26, 18, 0]);
   const contentOpacity = useTransform(progress, [0.22, 0.46, 0.8], [0.35, 0.8, 1]);
 
