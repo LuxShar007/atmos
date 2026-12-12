@@ -77,7 +77,7 @@ function drawText(
   size: number,
   font = "F1",
   color = WHITE,
-  tracking = 0,
+  _tracking = 0,
 ): string {
   return "BT /" + font + " " + size + " Tf 0 Tc " + hexRgb(color) +
     " rg 1 0 0 1 " + x + " " + y + " Tm (" + pdfString(value) + ") Tj ET\n";
