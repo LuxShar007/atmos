@@ -11,7 +11,6 @@ import {
   CircleHelp,
   Home,
   LayoutGrid,
-  Monitor,
   Music2,
   Palette,
   Settings,
@@ -353,9 +352,18 @@ export function AtmosCommunicationCenter({
                 );
               })}
             </div>
-            <p className="px-1 pt-2 text-[9px] leading-relaxed text-white/35">
-              Product announcements ship with Atmos updates. Inbox state is stored locally on this device.
-            </p>
+            <div className="flex items-center justify-between gap-2 px-1 pt-2">
+              <p className="text-[9px] leading-relaxed text-white/35">
+                Product announcements ship with Atmos updates. Inbox state is stored locally.
+              </p>
+              <button
+                type="button"
+                onClick={beginTour}
+                className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1.5 text-[9px] font-medium text-white/70 transition hover:bg-white/[0.06] hover:text-white"
+              >
+                Take a tour
+              </button>
+            </div>
           </motion.section>
         )}
 
