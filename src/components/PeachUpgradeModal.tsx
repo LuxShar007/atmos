@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { Check, KeyRound, Layers, Palette, Sparkles, X } from "lucide-react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { PEACH_EXPLORE_URL } from "@/lib/entitlements";
