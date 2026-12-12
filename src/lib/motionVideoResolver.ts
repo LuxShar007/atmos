@@ -106,7 +106,7 @@ export function resolveMotionVideoAsset(options: {
       src: null,
       providerLabel: "Spotify",
       unavailableReason:
-        "Spotify does not expose Canvas video streams via public APIs. Falling back to Cover Background.",
+        "Spotify does not expose Canvas video streams via public APIs. No motion video is available for this track.",
     };
   }
 
@@ -114,7 +114,7 @@ export function resolveMotionVideoAsset(options: {
     kind: "unavailable",
     src: null,
     providerLabel: "Cover Fallback",
-    unavailableReason: "No authorized motion video selected. Showing Cover Background.",
+    unavailableReason: "No authorized motion video selected. The Atmos scene remains visible.",
   };
 }
 

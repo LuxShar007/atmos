@@ -120,11 +120,11 @@ fn default_edge_light() -> String {
 }
 
 fn default_wallpaper_accent_color() -> String {
-    "#8B5CF6".into()
+    "#E88EAA".into()
 }
 
 fn default_lyrics_accent_color() -> String {
-    "#B8A9FF".into()
+    "#F5C1CB".into()
 }
 
 fn default_motion_direction() -> String {
@@ -319,7 +319,7 @@ fn default_edge_light_direction() -> String {
 }
 
 fn default_edge_light_rgb_color() -> String {
-    "#A855F7".into()
+    "#E88EAA".into()
 }
 
 fn default_artist_spotlight_duration() -> f64 {
@@ -566,7 +566,6 @@ pub fn default_modes() -> Vec<PersonalModePreset> {
             pulse_recommended: true,
             visible_widgets: vec![
                 WidgetKind::NowPlaying,
-                WidgetKind::AlbumArtwork,
                 WidgetKind::AudioWaveform,
                 WidgetKind::SceneSwitcher,
             ],

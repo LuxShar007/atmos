@@ -13,13 +13,17 @@ describe("MainApp vertical slice", () => {
     // Must not fabricate media metadata in preview mode
     expect(screen.getByText(/Requires Windows desktop app/i)).toBeInTheDocument();
 
-    // Switch scene to Aurora
-    fireEvent.click(screen.getByRole("button", { name: /Aurora/i }));
+    // Aurora is a Peach-only scene in the current entitlement model.
+    expect(screen.getByRole("button", { name: /Aurora, Atmos Peach required/i })).toBeDisabled();
+
+    // Switch to Still, which is included in the free edition.
+    fireEvent.click(screen.getByRole("button", { name: "Still" }));
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Aurora" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Still" })).toBeInTheDocument();
     });
 
     const nav = within(screen.getByRole("navigation", { name: "Primary" }));
+    expect(nav.queryByRole("button", { name: "Atmos AI" })).not.toBeInTheDocument();
 
     // Navigate to Pulse and confirm audio capture is unavailable rather than faked
     fireEvent.click(nav.getByRole("button", { name: "Pulse" }));

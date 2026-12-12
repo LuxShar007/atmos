@@ -32,7 +32,6 @@ describe("ArtistSpotlight", () => {
     render(
       <ArtistSpotlight
         session={TRACK_A}
-        artworkDataUrl={null}
         durationSecs={5}
         allowOnlineLookup={false}
         reducedMotion={true}
@@ -66,7 +65,6 @@ describe("ArtistSpotlight", () => {
     const { rerender } = render(
       <ArtistSpotlight
         session={TRACK_A}
-        artworkDataUrl={null}
         durationSecs={4}
         allowOnlineLookup={false}
         replayNonce={0}
@@ -82,7 +80,6 @@ describe("ArtistSpotlight", () => {
     rerender(
       <ArtistSpotlight
         session={TRACK_A_PAUSED}
-        artworkDataUrl={null}
         durationSecs={4}
         allowOnlineLookup={false}
         replayNonce={0}
@@ -97,7 +94,6 @@ describe("ArtistSpotlight", () => {
     rerender(
       <ArtistSpotlight
         session={TRACK_A}
-        artworkDataUrl={null}
         durationSecs={4}
         allowOnlineLookup={false}
         replayNonce={1}
@@ -113,7 +109,6 @@ describe("ArtistSpotlight", () => {
     const { container } = render(
       <ArtistSpotlight
         session={TRACK_A}
-        artworkDataUrl={null}
         durationSecs={12}
         allowOnlineLookup={false}
         reducedMotion

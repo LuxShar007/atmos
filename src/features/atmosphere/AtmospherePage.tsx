@@ -33,7 +33,7 @@ const DREAMSCAPES: readonly DreamscapePreset[] = [
     intensity: 0.82,
     speed: 0.68,
     albumArtTint: true,
-    colors: ["#08070D", "#6D4AFF", "#D5C7FF"],
+    colors: ["#08070D", "#B46D85", "#F6C8CD"],
   },
   {
     id: "aurora-dream",
@@ -322,12 +322,18 @@ export function AtmospherePage({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {SCENE_CATALOG.filter((s) => !FREE_SCENES.has(s.id)).map((scene) => {
                 const selected = scene.id === snapshot.scene.activeSceneId;
+                const unlocked = isSceneUnlocked(snapshot, scene.id);
                 return (
                   <button
                     key={scene.id}
                     type="button"
-                    onClick={() => onSelectScene(scene.id)}
-                    className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
+                    disabled={!unlocked}
+                    title={unlocked ? scene.name : "Atmos Peach required"}
+                    aria-label={unlocked ? scene.name : `${scene.name}, Atmos Peach required`}
+                    onClick={() => {
+                      if (unlocked) onSelectScene(scene.id);
+                    }}
+                    className={`cursor-pointer rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                       selected
                         ? "border-[rgba(var(--atmos-accent-rgb),0.7)] bg-[rgba(var(--atmos-accent-rgb),0.16)]"
                         : "border-[var(--atmos-border-subtle)] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]"
@@ -413,18 +419,25 @@ export function AtmospherePage({
               <div className="flex items-center gap-1">
                 {SCENE_CATALOG.map((scene) => {
                   const active = scene.id === snapshot.scene.activeSceneId;
+                  const unlocked = isSceneUnlocked(snapshot, scene.id);
                   return (
                     <button
                       key={scene.id}
                       type="button"
-                      onClick={() => onSelectScene(scene.id)}
-                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                      disabled={!unlocked}
+                      title={unlocked ? scene.name : "Atmos Peach required"}
+                      aria-label={unlocked ? scene.name : `${scene.name}, Atmos Peach required`}
+                      onClick={() => {
+                        if (unlocked) onSelectScene(scene.id);
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                         active
                           ? "bg-[rgba(var(--atmos-accent-rgb),0.28)] text-white"
                           : "text-[var(--atmos-text-secondary)] hover:text-white"
                       }`}
                     >
                       {scene.name}
+                      {!unlocked ? " · PEACH" : ""}
                     </button>
                   );
                 })}

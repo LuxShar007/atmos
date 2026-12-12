@@ -263,17 +263,9 @@ function NowPlayingContent({
     return (
       <div className="relative flex h-full items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          {media.artworkDataUrl ? (
-            <img
-              src={media.artworkDataUrl}
-              alt={session.album || session.title}
-              className="h-11 w-11 shrink-0 rounded-full border border-white/25 object-cover shadow"
-            />
-          ) : (
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
-              <Disc3 className="h-5 w-5" />
-            </div>
-          )}
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
+            <Disc3 className="h-5 w-5" />
+          </div>
           <div className="min-w-0">
             <div className="truncate text-[13px] font-semibold text-white">{session.title || "Untitled"}</div>
             <div className="truncate text-[11px] text-white/70">{session.artist || formatFriendlyAppName(session.appId)}</div>
@@ -307,30 +299,16 @@ function NowPlayingContent({
 
   return (
     <div className="relative flex h-full flex-col justify-between gap-2">
-      {media.artworkDataUrl && (
-        <img
-          src={media.artworkDataUrl}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-6 h-[160%] w-[160%] object-cover opacity-20 blur-2xl"
-        />
-      )}
+
 
       <div className="relative z-10 flex items-center gap-3">
-        {showArtwork &&
-          (media.artworkDataUrl ? (
-            <img
-              src={media.artworkDataUrl}
-              alt={session.album || session.title}
-              className={`${artSize} shrink-0 rounded-xl border border-white/15 object-cover shadow-[0_8px_18px_rgba(0,0,0,0.45)]`}
-            />
-          ) : (
-            <div
-              className={`flex ${artSize} shrink-0 items-center justify-center rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.05] text-[var(--atmos-highlight)]`}
-            >
-              <Disc3 className="h-6 w-6" />
-            </div>
-          ))}
+        {showArtwork && (
+          <div
+            className={`flex ${artSize} shrink-0 items-center justify-center rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.05] text-[var(--atmos-highlight)]`}
+          >
+            <Disc3 className="h-6 w-6" />
+          </div>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-[var(--atmos-highlight)]">
             <span
@@ -539,7 +517,7 @@ function AmbientClockContent({
           {/* Liquid caustic shimmer */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-1 rounded-full bg-[conic-gradient(from_0deg,rgba(56,189,248,0.16),transparent_32%,rgba(184,169,255,0.22)_58%,transparent_88%,rgba(56,189,248,0.16))] blur-[5px] ${
+            className={`pointer-events-none absolute inset-1 rounded-full bg-[conic-gradient(from_0deg,rgba(56,189,248,0.16),transparent_32%,rgba(245,193,203,0.22)_58%,transparent_88%,rgba(56,189,248,0.16))] blur-[5px] ${
               animateRipples ? "atmos-water-caustic-spin" : ""
             }`}
           />
@@ -880,7 +858,7 @@ function SystemHudContent({
           </div>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#6C8CFF] to-[#B8A9FF] transition-[width] duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#E88EAA] to-[#F5C1CB] transition-[width] duration-500"
               style={{ width: `${Math.min(100, Math.max(0, memory))}%` }}
             />
           </div>
@@ -1231,8 +1209,8 @@ function SceneSwitcherContent({
     >
       {SCENE_CATALOG.map((scene) => {
         const active = scene.id === activeSceneId;
-        const c1 = scene.palette[1] ?? "#7C5CFF";
-        const c2 = scene.palette[2] ?? "#B8A9FF";
+        const c1 = scene.palette[1] ?? "#E88EAA";
+        const c2 = scene.palette[2] ?? "#F5C1CB";
         return (
           <button
             key={scene.id}

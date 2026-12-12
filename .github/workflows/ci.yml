@@ -2,7 +2,11 @@ name: Atmos Windows CI
 
 on:
   push:
-    branches: [main, master, feat/atmos-dreamscapes]
+    branches:
+      - main
+      - master
+      - feat/atmos-dreamscapes
+      - feat/peach-secure-activation-experience
   pull_request:
     branches: [main, master, feat/atmos-visual-engine-2, fix/peach-pulse-security-cleanup]
   workflow_dispatch:

@@ -120,7 +120,7 @@ describe("motionVideoResolver & adaptive layout", () => {
     expect(spotify.kind).toBe("unavailable");
   });
 
-  it("renders muted video element for direct video and falls back cleanly when unavailable", () => {
+  it("renders muted video for direct video and leaves the Atmos scene untouched when unavailable", () => {
     const { container, rerender } = render(
       <MotionVideoBackground
         media={BASE_MEDIA}
@@ -133,5 +133,7 @@ describe("motionVideoResolver & adaptive layout", () => {
 
     rerender(<MotionVideoBackground media={BASE_MEDIA} />);
     expect(container.querySelectorAll("video").length).toBe(0);
+    // The unavailable path must not silently render album artwork as a fallback.
+    expect(container.firstChild).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import {
   setPulseBandGains,
 } from "@/lib/audioFeatureBus";
 import { extractPaletteFromDataUrl } from "@/lib/colorExtractor";
+import { isSceneUnlocked } from "@/lib/entitlements";
 import { publishLyricsUpdated } from "@/lib/lyricsBus";
 import { setSleepCompleteHandler } from "@/lib/sleepTimerStore";
 import { applyThemeCssVariables } from "@/lib/themeValidator";
@@ -63,6 +64,7 @@ export function useAtmosApp(): UseAtmosAppResult {
   const [error, setError] = useState<string | null>(null);
   const motionArtworkRequestRef = useRef(0);
   const motionArtworkTrackRef = useRef<string | null>(null);
+  const [paletteArtworkKey, setPaletteArtworkKey] = useState<string | null>(null);
 
   const resolveAppleMotionForMedia = useCallback((media: MediaState) => {
     const session = media.activeSession;
@@ -132,20 +134,31 @@ export function useAtmosApp(): UseAtmosAppResult {
 
   useEffect(() => {
     let cancelled = false;
+    // The consumer-facing snapshot hides a previous track's palette until
+    // extraction for the current artwork has completed.
     if (!albumArtTint || !artworkDataUrl) {
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
-    void extractPaletteFromDataUrl(artworkDataUrl).then((palette) => {
-      if (cancelled || palette.length === 0) return;
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              scene: { ...prev.scene, extractedPalette: palette },
-            }
-          : prev,
-      );
-    });
+    void extractPaletteFromDataUrl(artworkDataUrl)
+      .then((palette) => {
+        if (cancelled || palette.length === 0) return;
+        setPaletteArtworkKey(artworkDataUrl);
+        setSnapshot((prev) =>
+          prev
+            ? {
+                ...prev,
+                scene: { ...prev.scene, extractedPalette: palette },
+              }
+            : prev,
+        );
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          console.warn("[Atmos] Album-art palette extraction failed:", error);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -273,12 +286,16 @@ export function useAtmosApp(): UseAtmosAppResult {
 
   const setScene = useCallback(
     async (sceneId: SceneId) => {
+      if (!isSceneUnlocked(snapshot, sceneId)) {
+        setError("This Atmosphere scene is part of Atmos Peach. Activate a Peach license to use it.");
+        return;
+      }
       await wrap(async () => {
         const scene = await bridge.setActiveScene(sceneId);
         setSnapshot((prev) => (prev ? { ...prev, scene } : prev));
       });
     },
-    [wrap],
+    [snapshot, wrap],
   );
 
   const updateSceneOptions = useCallback(
@@ -525,8 +542,17 @@ export function useAtmosApp(): UseAtmosAppResult {
     return () => setSleepCompleteHandler(null);
   }, [controlMedia, setScene, updateSettings]);
 
+  const snapshotForConsumers =
+    snapshot &&
+    albumArtTint &&
+    artworkDataUrl &&
+    snapshot.scene.extractedPalette &&
+    paletteArtworkKey !== artworkDataUrl
+      ? { ...snapshot, scene: { ...snapshot.scene, extractedPalette: null } }
+      : snapshot;
+
   return {
-    snapshot,
+    snapshot: snapshotForConsumers,
     loading,
     error,
     setScene,

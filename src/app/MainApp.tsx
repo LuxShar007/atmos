@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { listen } from "@tauri-apps/api/event";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
 import { AtmosMark } from "@/components/AtmosMark";
 import { UpdateModal } from "@/components/UpdateModal";
@@ -61,10 +60,6 @@ const StudioPage = lazy(async () => {
   const m = await import("@/features/studio/StudioPage");
   return { default: m.StudioPage };
 });
-const AtmosAIPage = lazy(async () => {
-  const m = await import("@/features/ai/AtmosAIPage");
-  return { default: m.AtmosAIPage };
-});
 const SettingsPage = lazy(async () => {
   const m = await import("@/features/settings/SettingsPage");
   return { default: m.SettingsPage };
@@ -80,7 +75,6 @@ const NAV_ITEMS: ReadonlyArray<{
   icon: typeof Home;
 }> = [
   { id: "home", label: "Home", icon: Home },
-  { id: "ai", label: "Atmos AI", icon: Sparkles },
   { id: "atmosphere", label: "Atmosphere", icon: Sparkles },
   { id: "pulse", label: "Pulse", icon: Activity },
   { id: "insights", label: "Insights", icon: BarChart3 },
@@ -109,17 +103,6 @@ export function MainApp() {
 
   useEffect(() => updaterService.startLifecycle(), []);
 
-  useEffect(() => {
-    if (!isDesktopRuntime()) return;
-    let unlisten: (() => void) | undefined;
-    let disposed = false;
-    void listen("atmos://open-ai", () => setActiveTab("ai")).then((stop) => {
-      if (disposed) stop(); else unlisten = stop;
-    }).catch(() => {
-      // The native event bridge can be unavailable during desktop startup or preview.
-    });
-    return () => { disposed = true; unlisten?.(); };
-  }, []);
   const {
     snapshot,
     loading,
@@ -533,7 +516,6 @@ export function MainApp() {
                 onSelectScene={(id) => void setScene(id)}
               />
             )}
-            {activeTab === "ai" && <AtmosAIPage reducedMotion={reducedMotion} />}
             {activeTab === "settings" && (
               <SettingsPage
                 snapshot={snapshot}

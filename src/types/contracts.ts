@@ -448,7 +448,6 @@ export type MediaCommandAction = "play" | "pause" | "next" | "previous";
 
 export type AppNavTab =
   | "home"
-  | "ai"
   | "atmosphere"
   | "pulse"
   | "insights"

@@ -14,8 +14,8 @@ const DEFAULT_ANALYSIS: RetroArtworkAnalysis = {
   centerSubjectStrength: 0.45,
   adaptiveWarpScale: 1.0,
   adaptiveHighlightBoost: 1.0,
-  primaryRgb: [0.647, 0.42, 1.0], // #A56BFF Atmos Violet
-  secondaryRgb: [0.78, 0.34, 0.42], // Muted iridescent crimson/silver
+  primaryRgb: [0.965, 0.955, 0.94], // Porcelain white
+  secondaryRgb: [0.34, 0.33, 0.36], // Graphite gray
 };
 
 const analysisCache = new Map<string, RetroArtworkAnalysis>();
@@ -71,6 +71,7 @@ export function analyzeRgbaBufferForRetro(
   }
 
   let lumaSum = 0;
+  let saturationSum = 0;
   let edgeSum = 0;
   let centerEdgeSum = 0;
   let centerPixels = 0;
@@ -117,6 +118,7 @@ export function analyzeRgbaBufferForRetro(
       const maxC = Math.max(r, g, b);
       const minC = Math.min(r, g, b);
       const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+      saturationSum += sat;
       const score = sat * (0.35 + l * 0.65);
 
       if (score > bestPrimaryScore) {
@@ -133,9 +135,18 @@ export function analyzeRgbaBufferForRetro(
   }
 
   const meanLuma = totalPixels > 0 ? lumaSum / totalPixels : DEFAULT_ANALYSIS.meanLuma;
+  const meanSaturation = totalPixels > 0 ? saturationSum / totalPixels : 0;
   const edgeDensity = totalPixels > 0 ? Math.min(1, (edgeSum / totalPixels) * 1.8) : 0.25;
   const centerSubjectStrength =
     centerPixels > 0 ? Math.min(1, (centerEdgeSum / centerPixels) * 2.1) : 0.45;
+
+  // Near-monochrome cover art should read as an intentional black-and-white
+  // Notorious treatment: white primary highlights and graphite secondary.
+  // A colourful accent extracted from a noisy pixel is not a good substitute.
+  if (meanSaturation < 0.12) {
+    primaryRgb = [0.965, 0.955, 0.94];
+    secondaryRgb = [0.34, 0.33, 0.36];
+  }
 
   return computeAdaptiveRetroFactors({
     meanLuma,

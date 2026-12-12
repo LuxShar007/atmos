@@ -7,6 +7,7 @@ import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { MediaSessionsPanel } from "@/features/media/MediaSessionsPanel";
 import { LicenseSection } from "@/features/settings/LicenseSection";
+import { CompanionLayoutSettings } from "@/features/settings/CompanionLayoutSettings";
 import {
   getLocalUsageSummary,
   isAnalyticsOptedIn,
@@ -235,6 +236,8 @@ export function SettingsPage({
               void onUpdateSettings({ companionTransparency })
             }
           />
+
+          <CompanionLayoutSettings />
         </GlassSurface>
 
         <GlassSurface className="lg:col-span-6 space-y-3 p-5">

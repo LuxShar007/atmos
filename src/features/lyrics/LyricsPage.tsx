@@ -142,9 +142,40 @@ export function LyricsPage({
   const [tapIndex, setTapIndex] = useState(0);
   const [editorStatus, setEditorStatus] = useState<string | null>(null);
 
+  const hasPeachAccess =
+    snapshot.license?.edition === "peach" &&
+    (snapshot.license.status === "activated" || snapshot.license.status === "offline-grace");
+  const [premiumNotice, setPremiumNotice] = useState<string | null>(null);
+
   const handleSelectPreset = (preset: LyricsMotionPreset) => {
+    const descriptor = LYRICS_MOTION_PRESETS.find((item) => item.id === preset);
+    if (descriptor?.tier === "peach" && !hasPeachAccess) {
+      setPremiumNotice(
+        `${descriptor.label} is part of Atmos Peach. Activate your purchase from Settings → License.`,
+      );
+      return;
+    }
+    setPremiumNotice(null);
     void onUpdateSettings({ lyricsMotionPreset: preset });
   };
+
+  useEffect(() => {
+    if (hasPeachAccess || (motionPreset !== "star-nodes" && motionPreset !== "lens-fisheye")) {
+      return;
+    }
+    // Do not allow an already-saved Peach-only preset to remain active after
+    // a license expires or is removed.
+    void onUpdateSettings({ lyricsMotionPreset: "fluid-focus" });
+  }, [hasPeachAccess, motionPreset, onUpdateSettings]);
+
+  const lockedPremiumPreset =
+    !hasPeachAccess && (motionPreset === "star-nodes" || motionPreset === "lens-fisheye");
+  const displayedPremiumNotice = hasPeachAccess
+    ? null
+    : premiumNotice ??
+      (lockedPremiumPreset
+        ? "Star Nodes and Fisheye Lens require an active Atmos Peach license."
+        : null);
 
   const setFullscreenStage = async (next: boolean) => {
     setFullscreen(next);
@@ -287,9 +318,9 @@ export function LyricsPage({
               <input
                 type="color"
                 aria-label="Lyrics RGB accent"
-                value={settings.lyricsAccentColor ?? "#B8A9FF"}
+                value={settings.lyricsAccentColor ?? "#F5C1CB"}
                 onChange={(event) => void onUpdateSettings({ lyricsAccentColor: event.target.value.toUpperCase() })}
-                className="h-7 w-7 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_16px_rgba(184,169,255,0.2)]"
+                className="h-7 w-7 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_16px_rgba(245,193,203,0.2)]"
               />
             </label>
           </div>
@@ -307,7 +338,7 @@ export function LyricsPage({
                 <span className="text-[12px] font-semibold text-white">
                   Experience A · Kinetic Typography
                 </span>
-                <span className="rounded-full border border-[#B8A9FF]/35 bg-[#B8A9FF]/15 px-2 py-0.5 text-[9px] font-semibold text-[#D6CCFF]">
+                <span className="rounded-full border border-[#F5C1CB]/35 bg-[#F5C1CB]/15 px-2 py-0.5 text-[9px] font-semibold text-[#FFE4E8]">
                   Ready
                 </span>
               </div>
@@ -534,10 +565,19 @@ export function LyricsPage({
                   }`}
                 >
                   {preset.label}
+                  {preset.tier === "peach" ? " · PEACH" : ""}
                 </button>
               );
             })}
           </div>
+          {displayedPremiumNotice && (
+            <div
+              role="status"
+              className="mt-2 rounded-xl border border-[#E88EAA]/25 bg-[#E88EAA]/[0.07] px-3 py-2 text-[11px] text-[#F4C3CE]"
+            >
+              {displayedPremiumNotice}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-4 border-t border-white/[0.07] pt-3.5 md:grid-cols-12 md:items-center">
@@ -842,27 +882,13 @@ export function LyricsPage({
 
       {/* Main Frosted Lyrics Stage */}
       <GlassSurface className="relative overflow-hidden p-0">
-        {media.artworkDataUrl && (
-          <img
-            src={media.artworkDataUrl}
-            alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-20 blur-3xl"
-          />
-        )}
+
 
         <div className="relative flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-black/25 px-5 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            {media.artworkDataUrl ? (
-              <img
-                src={media.artworkDataUrl}
-                alt={session?.album || session?.title || "Artwork"}
-                className="h-9 w-9 rounded-lg border border-white/15 object-cover"
-              />
-            ) : (
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-[var(--atmos-highlight)]">
-                <Disc3 className="h-4 w-4" />
-              </div>
-            )}
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-[var(--atmos-highlight)]">
+              <Disc3 className="h-4 w-4" />
+            </div>
             <div className="min-w-0">
               <div className="truncate text-[13px] font-semibold text-white">
                 {session?.title || "No active track"}

@@ -314,7 +314,7 @@ export function WidgetsPage({
 
     const hasVisibleFreeWidget = widgets.some((widget) => widget.visible && FREE_WIDGETS.has(widget.kind));
     if (!hasVisibleFreeWidget) {
-      const starterKinds = new Set<WidgetKind>(["now-playing", "album-artwork", "ambient-clock"]);
+      const starterKinds = new Set<WidgetKind>(["now-playing", "ambient-clock"]);
       await Promise.all(
         widgets
           .filter((widget) => starterKinds.has(widget.kind) && FREE_WIDGETS.has(widget.kind))
@@ -381,7 +381,7 @@ export function WidgetsPage({
                 }
                 className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                   previewMode === "compact"
-                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#B8A9FF]"
+                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#F5C1CB]"
                     : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
                 }`}
               >
@@ -396,7 +396,7 @@ export function WidgetsPage({
                 }}
                 className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                   gridSnap
-                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#B8A9FF]"
+                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#F5C1CB]"
                     : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
                 }`}
               >
@@ -442,7 +442,7 @@ export function WidgetsPage({
                 }}
                 className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                   settings.wallpaperEditMode
-                    ? "border-[#9D7BFF]/65 bg-[#9D7BFF]/25 text-white"
+                    ? "border-[#E88EAA]/65 bg-[#E88EAA]/25 text-white"
                     : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
                 }`}
               >
@@ -467,14 +467,14 @@ export function WidgetsPage({
               <div
                 aria-hidden="true"
                 style={{ left: `${activeGuides.x}px` }}
-                className="pointer-events-none absolute inset-y-0 z-30 w-px bg-[#9D7BFF]/75"
+                className="pointer-events-none absolute inset-y-0 z-30 w-px bg-[#E88EAA]/75"
               />
             )}
             {activeGuides.y !== null && (
               <div
                 aria-hidden="true"
                 style={{ top: `${activeGuides.y}px` }}
-                className="pointer-events-none absolute inset-x-0 z-30 h-px bg-[#9D7BFF]/75"
+                className="pointer-events-none absolute inset-x-0 z-30 h-px bg-[#E88EAA]/75"
               />
             )}
             {widgets.every((w) => !w.visible) && (
@@ -886,7 +886,7 @@ export function WidgetsPage({
                     ))}
                   </div>
                 )}
-                {layoutStatus && <div className="text-[10px] text-[#B8A9FF]">{layoutStatus}</div>}
+                {layoutStatus && <div className="text-[10px] text-[#F5C1CB]">{layoutStatus}</div>}
               </div>
 
               {(selected.kind === "personal-quote" || selected.kind === "focus-timer" || selected.kind === "weather") && (
@@ -1037,9 +1037,8 @@ export function WidgetsPage({
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
-                    { id: "none", label: "Off" },
+                    { id: "none", label: "Stage" },
                     { id: "lyrics", label: "Lyrics" },
-                    { id: "vinyl", label: "Vinyl" },
                   ] as ReadonlyArray<{ id: WallpaperShowcaseMode; label: string }>
                 ).map((opt) => {
                   const activeMode =
@@ -1127,12 +1126,12 @@ export function WidgetsPage({
                 <div className="flex items-center gap-1.5">
                   {[
                     { id: "spectrum", label: "RGB", bg: "linear-gradient(135deg,#a855f7,#06b6d4,#ec4899)" },
-                    { id: "#A855F7", label: "Violet", bg: "#A855F7" },
+                    { id: "#E88EAA", label: "Rose", bg: "#E88EAA" },
                     { id: "#06B6D4", label: "Cyan", bg: "#06B6D4" },
                     { id: "#FF9F7A", label: "Peach", bg: "#FF9F7A" },
                     { id: "#34D399", label: "Emerald", bg: "#34D399" },
                   ].map((swatch) => {
-                    const active = (settings.edgeLightRgbColor ?? "#A855F7") === swatch.id;
+                    const active = (settings.edgeLightRgbColor ?? "#E88EAA") === swatch.id;
                     return (
                       <button
                         key={swatch.id}
@@ -1152,7 +1151,7 @@ export function WidgetsPage({
                     value={
                       settings.edgeLightRgbColor && settings.edgeLightRgbColor.startsWith("#")
                         ? settings.edgeLightRgbColor
-                        : "#A855F7"
+                        : "#E88EAA"
                     }
                     onChange={(e) => void onUpdateSettings({ edgeLightRgbColor: e.target.value })}
                     className="h-5 w-6 cursor-pointer rounded border border-white/20 bg-transparent p-0"
@@ -1250,11 +1249,19 @@ export function WidgetsPage({
                           : "border-white/12 hover:border-white/35"
                       }`}
                     >
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-[radial-gradient(ellipse_at_25%_20%,rgba(255,255,255,0.14),transparent_54%),linear-gradient(140deg,rgba(255,255,255,0.06),rgba(0,0,0,0.55))]"
+                        style={{ boxShadow: `inset 0 0 0 999px ${wp.accentHex}18` }}
+                      />
                       <img
                         src={wp.url}
-                        alt={wp.title}
+                        alt=""
                         loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                        }}
+                        className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                       <div className="absolute inset-x-1.5 bottom-1 flex items-center justify-between gap-1">
@@ -1292,7 +1299,12 @@ export function WidgetsPage({
                     key={opt.id}
                     type="button"
                     onClick={() => {
-                      void onUpdateSettings({ wallpaperCoverStyle: opt.id });
+                      void onUpdateSettings({
+                        wallpaperCoverStyle: opt.id,
+                        // Selecting Off / Oil Paint / Retro clears any saved
+                        // legacy Vinyl/Cover Art showcase that could bypass it.
+                        wallpaperShowcaseMode: settings.wallpaperShowLyrics ? "lyrics" : "none",
+                      });
                       if (opt.id !== "none" && !settings.desktopWallpaperEnabled) {
                         void onToggleWallpaper(true);
                       }
@@ -1514,9 +1526,9 @@ export function WidgetsPage({
                 <input
                   type="color"
                   aria-label="Wallpaper RGB tint"
-                  value={settings.wallpaperAccentColor ?? "#8B5CF6"}
+                  value={settings.wallpaperAccentColor ?? "#E88EAA"}
                   onChange={(event) => void onUpdateSettings({ wallpaperAccentColor: event.target.value.toUpperCase() })}
-                  className="h-8 w-8 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_18px_rgba(139,92,246,0.22)]"
+                  className="h-8 w-8 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_18px_rgba(232,142,170,0.22)]"
                 />
               </label>
             </div>
