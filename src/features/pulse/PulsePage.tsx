@@ -92,7 +92,7 @@ export function PulsePage({
       );
       glow.addColorStop(
         0,
-        `rgba(124, 92, 255, ${Math.min(0.45, 0.08 + features.bass * 0.38)})`,
+        `rgba(232, 142, 170, ${Math.min(0.45, 0.08 + features.bass * 0.38)})`,
       );
       glow.addColorStop(1, "rgba(9, 9, 13, 0)");
       ctx.fillStyle = glow;
@@ -112,7 +112,7 @@ export function PulsePage({
 
         const barH = Math.max(3, amp * height * 0.34);
         const x = b * barStep + (barStep - barWidth) * 0.5;
-        ctx.fillStyle = `rgba(124, 92, 255, ${0.14 + amp * 0.28})`;
+        ctx.fillStyle = `rgba(232, 142, 170, ${0.14 + amp * 0.28})`;
         ctx.fillRect(x, height - barH - 12, barWidth, barH);
 
         const capY = height - Math.max(4, nextCap * height * 0.34) - 15;
@@ -141,7 +141,7 @@ export function PulsePage({
           if (idx === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         });
-        ctx.strokeStyle = "rgba(124, 92, 255, 0.45)";
+        ctx.strokeStyle = "rgba(232, 142, 170, 0.45)";
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
