@@ -153,7 +153,7 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
 
   const [recordState, setRecordState] = useState<{
     trackKey: string;
-    record: TrackLyricsRecord;
+    record: TrackLyricsRecord | null;
   } | null>(null);
   // A record from the prior media session is hidden immediately on track change.
   const record = recordState?.trackKey === trackKey ? recordState.record : null;
