@@ -113,13 +113,7 @@ export function MainApp() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  useEffect(() => {
-    if (!snapshot) return;
-    // Wait until the native runtime identifies Store vs direct distribution.
-    // Starting earlier could briefly schedule the direct updater for an MSIX install.
-    updaterService.setDistributionChannel(snapshot.runtime.distributionChannel ?? "direct");
-    return updaterService.startLifecycle();
-  }, [snapshot?.runtime.distributionChannel]);
+
 
   const {
     snapshot,
@@ -147,6 +141,17 @@ export function MainApp() {
     toggleLockscreen,
     clearError,
   } = useAtmosApp();
+
+  const updaterRuntimeReady = Boolean(snapshot);
+  const updaterDistributionChannel = snapshot?.runtime.distributionChannel ?? "direct";
+
+  useEffect(() => {
+    if (!updaterRuntimeReady) return;
+    // Wait until the native runtime identifies Store vs direct distribution.
+    // Starting earlier could briefly schedule the direct updater for an MSIX install.
+    updaterService.setDistributionChannel(updaterDistributionChannel);
+    return updaterService.startLifecycle();
+  }, [updaterRuntimeReady, updaterDistributionChannel]);
 
   const handlePeachActivated = useCallback((license: LicenseState) => {
     setPeachActivationLicense(license);
