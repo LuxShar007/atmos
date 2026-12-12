@@ -20,6 +20,7 @@ describe("MainApp vertical slice", () => {
     });
 
     const nav = within(screen.getByRole("navigation", { name: "Primary" }));
+    expect(nav.queryByRole("button", { name: "Atmos AI" })).not.toBeInTheDocument();
 
     // Navigate to Pulse and confirm audio capture is unavailable rather than faked
     fireEvent.click(nav.getByRole("button", { name: "Pulse" }));

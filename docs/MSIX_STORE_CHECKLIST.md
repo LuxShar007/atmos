@@ -26,3 +26,15 @@
 9. **No Direct NSIS Self-Updater:** Confirm the Store build never contacts GitHub Releases `latest.json` or launches `Atmos-Setup.exe`.
 10. **Settings Updater Message:** Confirm **Settings → Software Updates** displays `"Managed by Microsoft Store"` with no *"Check for Updates"* button.
 11. **Windows App Certification Kit (WACK):** Run `appcert.exe` (Windows SDK) against the installed `.msix` on a clean Windows 11 VM before Partner Center upload.
+
+
+## In-App Communication & Onboarding (Store Build)
+- [ ] Header bell opens the local Atmos inbox; welcome, Peach licensing, and Store-update messages are readable.
+- [ ] Mark one message and all messages as read; confirm read state persists after closing/restarting the packaged app.
+- [ ] Inbox update guidance explicitly says Microsoft Store delivers app updates; the manual path says **Microsoft Store → Library → Get updates**.
+- [ ] Store build shows no direct-download updater prompt, no download/install action from Atmos, and no request to use the GitHub Releases endpoint.
+- [ ] Help & Guide opens from the header and all guide topics render without clipping at the packaged app's minimum window size.
+- [ ] Quick tour advances through Home, Atmosphere, Pulse, Lyrics, Widgets, Studio and Settings; each step navigates to its relevant app section.
+- [ ] Tour and guide respect the Reduced Motion setting and can be dismissed with Escape or the close control.
+- [ ] Notifications are local in-app messages bundled with the release; no remote notification service, account, or background polling is required.
+- [ ] Confirm the same inbox adapts correctly in a direct-download build, where update guidance points to the signed in-app updater.

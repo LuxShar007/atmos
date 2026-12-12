@@ -27,7 +27,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com; media-src 'self' blob: data: asset: http://asset.localhost https://asset.localhost https:; font-src 'self' data:; connect-src ipc: http://ipc.localhost https://ipc.localhost http://127.0.0.1:11434 http://localhost:11434 https://geocoding-api.open-meteo.com https://api.open-meteo.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com; media-src 'self' blob: data: asset: http://asset.localhost https://asset.localhost https:; font-src 'self' data:; connect-src ipc: http://ipc.localhost https://ipc.localhost https://geocoding-api.open-meteo.com https://api.open-meteo.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com"
     }
   },
   "bundle": {

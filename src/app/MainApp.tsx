@@ -14,10 +14,10 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { listen } from "@tauri-apps/api/event";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
+import { AtmosCommunicationCenter } from "@/components/AtmosCommunicationCenter";
 import { AtmosMark } from "@/components/AtmosMark";
 import { UpdateModal } from "@/components/UpdateModal";
 import { PeachUpgradeModal } from "@/components/PeachUpgradeModal";
@@ -32,6 +32,7 @@ import { getEdition } from "@/lib/entitlements";
 import { updaterService } from "@/services/updaterService";
 import { useListeningTracker } from "@/lib/listeningIntelligence";
 import { useSmartSessionsScheduler } from "@/lib/smartSessions";
+import "@/styles/peach-motion.css";
 
 const CommandPalette = lazy(async () => {
   const m = await import("@/components/CommandPalette");
@@ -62,10 +63,6 @@ const StudioPage = lazy(async () => {
   const m = await import("@/features/studio/StudioPage");
   return { default: m.StudioPage };
 });
-const AtmosAIPage = lazy(async () => {
-  const m = await import("@/features/ai/AtmosAIPage");
-  return { default: m.AtmosAIPage };
-});
 const SettingsPage = lazy(async () => {
   const m = await import("@/features/settings/SettingsPage");
   return { default: m.SettingsPage };
@@ -88,7 +85,6 @@ const NAV_ITEMS: ReadonlyArray<{
   icon: typeof Home;
 }> = [
   { id: "home", label: "Home", icon: Home },
-  { id: "ai", label: "Atmos AI", icon: Sparkles },
   { id: "atmosphere", label: "Atmosphere", icon: Sparkles },
   { id: "pulse", label: "Pulse", icon: Activity },
   { id: "insights", label: "Insights", icon: BarChart3 },
@@ -100,12 +96,8 @@ const NAV_ITEMS: ReadonlyArray<{
 
 export function MainApp() {
   const [activeTab, setActiveTab] = useState<AppNavTab>("home");
-  const [aiPageVisited, setAiPageVisited] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const navigateToTab = (tab: AppNavTab) => {
-    if (tab === "ai") setAiPageVisited(true);
-    setActiveTab(tab);
-  };
+  const navigateToTab = useCallback((tab: AppNavTab) => setActiveTab(tab), []);
   const [peachUpgradeOpen, setPeachUpgradeOpen] = useState(false);
   const [peachActivationLicense, setPeachActivationLicense] = useState<LicenseState | null>(null);
   const windowSuspended = useWindowSuspended();
@@ -121,22 +113,8 @@ export function MainApp() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  useEffect(() => updaterService.startLifecycle(), []);
 
-  useEffect(() => {
-    if (!isDesktopRuntime()) return;
-    let unlisten: (() => void) | undefined;
-    let disposed = false;
-    void listen("atmos://open-ai", () => {
-      setAiPageVisited(true);
-      setActiveTab("ai");
-    }).then((stop) => {
-      if (disposed) stop(); else unlisten = stop;
-    }).catch(() => {
-      // The native event bridge can be unavailable during desktop startup or preview.
-    });
-    return () => { disposed = true; unlisten?.(); };
-  }, []);
+
   const {
     snapshot,
     loading,
@@ -164,6 +142,17 @@ export function MainApp() {
     clearError,
   } = useAtmosApp();
 
+  const updaterRuntimeReady = Boolean(snapshot);
+  const updaterDistributionChannel = snapshot?.runtime.distributionChannel ?? "direct";
+
+  useEffect(() => {
+    if (!updaterRuntimeReady) return;
+    // Wait until the native runtime identifies Store vs direct distribution.
+    // Starting earlier could briefly schedule the direct updater for an MSIX install.
+    updaterService.setDistributionChannel(updaterDistributionChannel);
+    return updaterService.startLifecycle();
+  }, [updaterRuntimeReady, updaterDistributionChannel]);
+
   const handlePeachActivated = useCallback((license: LicenseState) => {
     setPeachActivationLicense(license);
     setPeachUpgradeOpen(false);
@@ -188,6 +177,8 @@ export function MainApp() {
   }
 
   const reducedMotion = snapshot.settings.reducedMotion;
+  const isPeachEdition = getEdition(snapshot) === "peach";
+  const peachMotionBlur = isPeachEdition && snapshot.settings.motionBlurEnabled && !reducedMotion && snapshot.settings.qualityProfile !== "power-saver";
   const activeScenePalette = getSceneDescriptor(snapshot.scene.activeSceneId).palette;
   const activeTheme =
     snapshot.themes.find((entry) => entry.theme.id === snapshot.settings.activeThemeId)?.theme ??
@@ -217,11 +208,12 @@ export function MainApp() {
   return (
     <MotionConfig
       reducedMotion={reducedMotion ? "always" : "user"}
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: isPeachEdition ? 0.34 : 0.28, ease: [0.22, 1, 0.36, 1] }}
     >
     <MotionBlurFilters intensity={snapshot.settings.motionBlurIntensity} />
     <div
-      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atmos-bg)] text-[var(--atmos-text-primary)]"
+      className="atmos-app-shell relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atmos-bg)] text-[var(--atmos-text-primary)]"
+      data-edition={isPeachEdition ? "peach" : "free"}
       style={appAccentStyle}
     >
       <AtmosIntroOverlay reducedMotion={reducedMotion} />
@@ -286,6 +278,14 @@ export function MainApp() {
         />
       </div>
 
+      {isPeachEdition && !reducedMotion && (
+        <div className="atmos-peach-motion-field" aria-hidden="true">
+          <div className="atmos-peach-motion-halo" />
+          <div className="atmos-peach-motion-ring" />
+          <div className="atmos-peach-motion-orb" />
+        </div>
+      )}
+
       {/* Unified Glass Window Titlebar */}
       <header
         onMouseDown={handleTitleBarDrag}
@@ -310,6 +310,12 @@ export function MainApp() {
             <Search className="h-3 w-3" />
             <span>Ctrl+K</span>
           </button>
+          <AtmosCommunicationCenter
+            distributionChannel={snapshot.runtime.distributionChannel ?? "direct"}
+            appVersion={snapshot.runtime.appVersion}
+            reducedMotion={reducedMotion}
+            onNavigate={navigateToTab}
+          />
           <button
             type="button"
             aria-label="Minimize window"
@@ -493,16 +499,32 @@ export function MainApp() {
         )}
 
         <Suspense fallback={null}>
-        <motion.div
-          key={activeTab}
-          initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.995 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={
-            reducedMotion
-              ? { duration: 0 }
-              : { type: "spring", stiffness: 390, damping: 32, mass: 0.82 }
-          }
-        >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            initial={
+              reducedMotion
+                ? false
+                : isPeachEdition
+                  ? { opacity: 0, y: 18, scale: 0.985, filter: peachMotionBlur ? "blur(10px)" : "blur(0px)" }
+                  : { opacity: 0, y: 8, scale: 0.995 }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+            exit={
+              reducedMotion
+                ? undefined
+                : isPeachEdition
+                  ? { opacity: 0, y: -10, scale: 0.99, filter: peachMotionBlur ? "blur(8px)" : "blur(0px)" }
+                  : { opacity: 0, y: -5, scale: 0.995 }
+            }
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : isPeachEdition
+                  ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                  : { type: "spring", stiffness: 390, damping: 32, mass: 0.82 }
+            }
+          >
             {activeTab === "home" && (
               <HomePage
                 snapshot={snapshot}
@@ -588,22 +610,7 @@ export function MainApp() {
               />
             )}
           </motion.div>
-          {aiPageVisited && (
-            <div hidden={activeTab !== "ai"} aria-hidden={activeTab !== "ai"} className="min-h-full">
-              <AtmosAIPage
-                active={activeTab === "ai"}
-                reducedMotion={reducedMotion}
-                snapshot={snapshot}
-                onSelectScene={(id) => void setScene(id)}
-                onUpdateSceneOptions={updateSceneOptions}
-                onToggleWallpaper={toggleWallpaper}
-                onSelectTheme={chooseTheme}
-                onSelectMode={selectMode}
-                onControlMedia={controlMedia}
-                onUpdateSettings={updateSettings}
-              />
-            </div>
-          )}
+        </AnimatePresence>
         </Suspense>
       </main>
       </div>

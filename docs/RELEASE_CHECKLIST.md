@@ -14,3 +14,11 @@
 - [ ] Draft release contains `Atmos-Setup.exe`, `*-setup.exe`, `*-setup.exe.sig`, `SHA256SUMS.txt`, and `latest.json` (or `latest-beta.json` for `-rc`/`-beta`).
 - [ ] `latest.json` URL resolves to `https://github.com/LuxShar007/atmos-releases/releases/download/<tag>/<asset>`.
 - [ ] Tested controlled RC upgrade from previous stable version before manual publication.
+
+
+## 5. In-App Communication & User Guidance
+- [ ] Header notification inbox and Help & Guide entry points verified in a packaged build.
+- [ ] Guided tour verified with keyboard dismissal and Reduced Motion.
+- [ ] Release announcements use new unique IDs in `src/components/AtmosCommunicationCenter.tsx`; update the bundled message copy alongside each release.
+- [ ] Store build communicates Microsoft Store-managed updates only; direct build communicates signed updater behavior only.
+- [ ] Confirm inbox read state remains local; do not add analytics or remote messaging dependencies without a separate privacy review.
