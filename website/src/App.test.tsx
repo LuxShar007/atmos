@@ -120,7 +120,7 @@ describe("Atmos Website & Release Service", () => {
     render(<App />);
     expect(screen.getByText(/A NEW FEELING FOR YOUR DESKTOP/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get Atmos" }));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Download Atmos for Windows/i })).toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent(/Live release metadata unavailable/i);
@@ -177,7 +177,7 @@ describe("Atmos Website & Release Service", () => {
     );
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get Atmos" }));
 
     await waitFor(() => {
       expect(screen.getByText(/Latest Published Stable Release · v0\.1\.0/i)).toBeInTheDocument();
