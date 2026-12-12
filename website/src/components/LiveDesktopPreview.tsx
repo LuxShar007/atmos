@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "motion/react";
 
 const SCENES = [
@@ -65,7 +65,7 @@ export function LiveDesktopPreview() {
           </p>
         </header>
 
-        <div className="live-studio-display" style={{ "--studio-accent": accent.value } as React.CSSProperties}>
+        <div className="live-studio-display" style={{ "--studio-accent": accent.value } as CSSProperties}>
           <div className="live-studio-display-top">
             <span><i /> ATMOS / PERSONAL ENVIRONMENT</span>
             <span>LIVE CONCEPT PREVIEW</span>
