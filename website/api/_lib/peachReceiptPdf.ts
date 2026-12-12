@@ -14,7 +14,6 @@ export interface PeachReceiptPdfInput {
   isSample?: boolean;
 }
 
-const INK = "#111115";
 const BLACK = "#09090C";
 const PANEL = "#151519";
 const PANEL_LIGHT = "#1B1B20";
@@ -23,7 +22,6 @@ const MUTED = "#9A9AA3";
 const SOFT = "#C9C9D0";
 const WHITE = "#F5F5F7";
 const PEACH = "#E6A9B9";
-const PEACH_DARK = "#B8798B";
 const GREEN = "#A8D8BD";
 
 function safeText(value: string | null | undefined): string {
@@ -115,7 +113,9 @@ function formatMoney(amountMinor?: string | null, currency?: string | null): str
   const amount = Number(amountMinor);
   if (!Number.isFinite(amount)) return "See payment provider receipt";
   try {
-    const digits = new Intl.NumberFormat("en", { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits;
+    const digits =
+      new Intl.NumberFormat("en", { style: "currency", currency: code }).resolvedOptions()
+        .maximumFractionDigits ?? 2;
     const formatted = new Intl.NumberFormat("en", { minimumFractionDigits: digits, maximumFractionDigits: digits })
       .format(amount / Math.pow(10, digits));
     return safeText(code + " " + formatted);
