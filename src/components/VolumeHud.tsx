@@ -50,7 +50,7 @@ export function VolumeHud({
                 className={`h-full rounded-full transition-[width] duration-150 ${
                   volume.muted
                     ? "bg-white/30"
-                    : "bg-gradient-to-r from-[#7C5CFF] to-[#A56BFF]"
+                    : "bg-gradient-to-r from-[#E88EAA] to-[#F5C1CB]"
                 }`}
               />
             </div>
