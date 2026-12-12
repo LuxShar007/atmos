@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
 import { GENUINE_SCREENSHOTS, type ScreenshotItem } from "@/config/release";
@@ -23,11 +23,11 @@ export function GalleryPage() {
   );
   const selectedIndex = selected ? items.findIndex((item) => item.id === selected.id) : -1;
 
-  const moveSelection = (direction: -1 | 1) => {
+  const moveSelection = useCallback((direction: -1 | 1) => {
     if (selectedIndex < 0 || items.length < 2) return;
     const nextIndex = (selectedIndex + direction + items.length) % items.length;
     setSelected(items[nextIndex] ?? null);
-  };
+  }, [items, selectedIndex]);
 
   useEffect(() => {
     if (!selected) return;
@@ -44,7 +44,7 @@ export function GalleryPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, selectedIndex, items]);
+  }, [selected, moveSelection]);
 
   return (
     <div className="gallery-v3 gallery-v4">
