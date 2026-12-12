@@ -71,11 +71,11 @@ function wrapAtmosEmailShell(input: {
               <td style="padding:22px 30px 18px;background-color:#141417;border-bottom:1px solid rgba(255,255,255,0.1);">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td align="left" style="font-size:10px;font-weight:750;letter-spacing:0.06em;text-transform:uppercase;color:#f1e9ed;">A5MOS STUDIO <span style="color:#eaaac2;">/</span> ATMOS PEACH</td>
-                    <td align="right" style="font-size:9px;font-weight:700;letter-spacing:0.05em;color:#96969e;">WINDOWS EDITION</td>
+                    <td align="left" style="font-size:10px;font-weight:750;letter-spacing:0;text-transform:uppercase;color:#f1e9ed;">A5MOS STUDIO <span style="color:#eaaac2;">/</span> ATMOS PEACH</td>
+                    <td align="right" style="font-size:9px;font-weight:700;letter-spacing:0;color:#96969e;">WINDOWS EDITION</td>
                   </tr>
                 </table>
-                <div style="margin-top:31px;font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#e6b7d1;">${eyebrow}</div>
+                <div style="margin-top:31px;font-size:10px;font-weight:700;letter-spacing:0;text-transform:uppercase;color:#e6b7d1;">${eyebrow}</div>
                 <h1 style="margin:9px 0 4px;font-size:30px;line-height:1.12;font-weight:650;letter-spacing:-0.04em;color:#ffffff;">${heading}</h1>
                 <p style="margin:0;font-size:13px;line-height:1.6;color:#a8a8b0;">A considered desktop experience. Yours for a lifetime.</p>
               </td>
@@ -94,7 +94,7 @@ function wrapAtmosEmailShell(input: {
                       <div style="margin-top:3px;">${footerLink}</div>
                       <div style="margin-top:5px;">Need a hand? Reply to <a href="mailto:${replyTo}" style="color:#e3b9d0;text-decoration:none;">${replyTo}</a>.</div>
                     </td>
-                    <td align="right" valign="middle" style="font-size:9px;line-height:1.5;letter-spacing:0.05em;color:#766c80;">DESIGNED TO<br />FEEL DIFFERENT.</td>
+                    <td align="right" valign="middle" style="font-size:9px;line-height:1.5;letter-spacing:0;color:#766c80;">DESIGNED TO<br />FEEL DIFFERENT.</td>
                   </tr>
                 </table>
               </td>
@@ -113,7 +113,7 @@ function desktopProductGraphicHtml(): string {
   return [
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;background-color:#101013;border-top:1px solid #34343a;border-bottom:1px solid #34343a;">',
     '<tr><td valign="middle" style="padding:16px 16px 16px 0;">',
-    '<div style="font-size:8px;font-weight:700;letter-spacing:0.06em;color:#e6a9b9;">ATMOS / PEACH</div>',
+    '<div style="font-size:8px;font-weight:700;letter-spacing:0;color:#e6a9b9;">ATMOS / PEACH</div>',
     '<div style="margin-top:7px;font-size:17px;line-height:1.18;font-weight:650;letter-spacing:-0.035em;color:#f5f5f7;">Made for your desktop.</div>',
     '<div style="margin-top:6px;font-size:10px;line-height:1.55;color:#a3a3ab;">A quieter, more considered way to personalise Windows.</div>',
     '</td><td width="156" valign="middle" align="right" style="padding:12px 12px 12px 0;">',
@@ -190,7 +190,7 @@ export function renderPeachLicenseEmail(input: {
   const paid = escapeHtml(total ?? "Shown on your payment provider receipt");
   const paymentRef = escapeHtml(input.transactionId ?? "Recorded by payment provider");
   const downloadCta = downloadUrl
-    ? `<a href="${escapeHtml(downloadUrl)}" style="display:inline-block;padding:13px 19px;border-radius:7px;background-color:#E6A9B9;color:#171216;font-size:12px;font-weight:750;letter-spacing:0.02em;text-decoration:none;">DOWNLOAD ATMOS</a>`
+    ? `<a href="${escapeHtml(downloadUrl)}" style="display:inline-block;padding:13px 19px;border-radius:7px;background-color:#E6A9B9;color:#171216;font-size:12px;font-weight:750;letter-spacing:0;text-decoration:none;">DOWNLOAD ATMOS</a>`
     : "";
   const manageCta = manageUrl
     ? `<a href="${escapeHtml(manageUrl)}" style="display:inline-block;padding:12px 18px;border-radius:7px;border:1px solid rgba(232,181,205,0.42);background-color:rgba(232,181,205,0.08);color:#e6a9b9;font-size:12px;font-weight:700;text-decoration:none;">MANAGE DEVICES</a>`
@@ -199,12 +199,12 @@ export function renderPeachLicenseEmail(input: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
       <tr>
         <td valign="middle">
-          <div style="font-size:10px;font-weight:700;letter-spacing:0.06em;color:#92929b;">PURCHASE CONFIRMED</div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:0;color:#92929b;">PURCHASE CONFIRMED</div>
           <div style="margin-top:5px;font-size:19px;line-height:1.3;font-weight:680;color:#ffffff;">Your Peach license is ready.</div>
           <div style="margin-top:5px;font-size:12px;color:#aaa1b4;">Lifetime access for ${escapeHtml(deviceLabel)}.</div>
         </td>
         <td align="right" valign="middle" style="padding-left:12px;">
-          <span style="display:inline-block;padding:7px 11px;border-radius:4px;border:1px solid #395b48;background-color:#142019;font-size:9px;font-weight:750;letter-spacing:0.02em;color:#b6dfc8;">PAID</span>
+          <span style="display:inline-block;padding:7px 11px;border-radius:4px;border:1px solid #395b48;background-color:#142019;font-size:9px;font-weight:750;letter-spacing:0;color:#b6dfc8;">PAID</span>
         </td>
       </tr>
     </table>
@@ -212,8 +212,8 @@ export function renderPeachLicenseEmail(input: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;border:1px solid rgba(255,255,255,0.13);border-radius:8px;background-color:#171321;">
       <tr>
         <td style="padding:18px 20px 13px;">
-          <div style="font-size:9px;font-weight:700;letter-spacing:0.06em;color:#e6a9b9;">YOUR LICENSE KEY</div>
-          <div style="margin-top:10px;padding:15px 13px;border-radius:6px;background-color:#0d0d10;border:1px solid #3a3a42;font-family:Consolas,Menlo,monospace;font-size:15px;font-weight:750;line-height:1.55;letter-spacing:0.035em;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;">${key}</div>
+          <div style="font-size:9px;font-weight:700;letter-spacing:0;color:#e6a9b9;">YOUR LICENSE KEY</div>
+          <div style="margin-top:10px;padding:15px 13px;border-radius:6px;background-color:#0d0d10;border:1px solid #3a3a42;font-family:${EMAIL_FONT_STACK};font-size:15px;font-weight:750;line-height:1.55;letter-spacing:0.01em;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;">${key}</div>
           <div style="margin-top:9px;font-size:10px;color:#8e8e97;">Select the code to copy it. Keep it private and store the attached PDF somewhere safe.</div>
         </td>
       </tr>
@@ -222,11 +222,11 @@ export function renderPeachLicenseEmail(input: {
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
             <tr>
               <td style="padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
-                <div style="font-size:9px;letter-spacing:0.02em;color:#909098;">PLAN</div>
+                <div style="font-size:9px;letter-spacing:0;color:#909098;">PLAN</div>
                 <div style="margin-top:3px;font-size:12px;font-weight:650;color:#f4edf7;">${tier}</div>
               </td>
               <td style="padding:10px 0 0 14px;border-top:1px solid rgba(255,255,255,0.08);">
-                <div style="font-size:9px;letter-spacing:0.02em;color:#909098;">AMOUNT PAID</div>
+                <div style="font-size:9px;letter-spacing:0;color:#909098;">AMOUNT PAID</div>
                 <div style="margin-top:3px;font-size:12px;font-weight:650;color:#f4edf7;">${paid}</div>
               </td>
             </tr>
@@ -237,15 +237,15 @@ export function renderPeachLicenseEmail(input: {
 
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 23px;">
       <tr>
-        <td style="padding:0 0 8px;font-size:9px;letter-spacing:0.05em;font-weight:700;color:#a99bbf;">ORDER DETAILS</td>
+        <td style="padding:0 0 8px;font-size:9px;letter-spacing:0;font-weight:700;color:#a99bbf;">ORDER DETAILS</td>
       </tr>
       <tr>
         <td style="padding:12px 14px;border-radius:8px;background-color:#141417;border:1px solid #34343a;">
           <div style="font-size:10px;color:#90879b;">ORDER REFERENCE</div>
-          <div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#d9d9df;overflow-wrap:anywhere;">${order}</div>
-          ${input.invoiceNumber ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">INVOICE NUMBER</div><div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#d9d9df;">${escapeHtml(input.invoiceNumber)}</div>` : ""}
+          <div style="margin-top:3px;font-size:11px;font-family:${EMAIL_FONT_STACK};color:#d9d9df;overflow-wrap:anywhere;">${order}</div>
+          ${input.invoiceNumber ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">INVOICE NUMBER</div><div style="margin-top:3px;font-size:11px;font-family:${EMAIL_FONT_STACK};color:#d9d9df;">${escapeHtml(input.invoiceNumber)}</div>` : ""}
           <div style="margin-top:10px;font-size:10px;color:#90879b;">PAYMENT REFERENCE</div>
-          <div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#d9d9df;overflow-wrap:anywhere;">${paymentRef}</div>
+          <div style="margin-top:3px;font-size:11px;font-family:${EMAIL_FONT_STACK};color:#d9d9df;overflow-wrap:anywhere;">${paymentRef}</div>
           ${customer ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">PURCHASE EMAIL</div><div style="margin-top:3px;font-size:11px;color:#d9d9df;">${customer}</div>` : ""}
         </td>
       </tr>
@@ -301,7 +301,7 @@ export function renderTestPeachLicenseEmail(input: {
   const testNoticeText =
     "[TEST EMAIL - NOT A REAL PURCHASE OR LICENSE. No payment was processed and no Keygen license was issued.]";
   const testNoticeHtml =
-    `<div style="margin:0 0 16px;padding:11px 14px;border-radius:6px;background-color:rgba(255,159,122,0.10);border:1px solid rgba(255,159,122,0.34);color:#ffd2bf;font-size:11px;font-weight:700;letter-spacing:0.02em;">` +
+    `<div style="margin:0 0 16px;padding:11px 14px;border-radius:6px;background-color:rgba(255,159,122,0.10);border:1px solid rgba(255,159,122,0.34);color:#ffd2bf;font-size:11px;font-weight:700;letter-spacing:0;">` +
     "TEST EMAIL - NOT A REAL PURCHASE OR LICENSE. No Paddle charge or Keygen license was created." +
     "</div>";
   return {
@@ -331,7 +331,7 @@ export function renderManageLinkEmail(input: {
   const bodyHtml = `
     <p style="margin:0 0 14px;">Use this private link within <strong style="color:#ffffff;">30 minutes</strong> to review the Windows devices using your Atmos Peach license.</p>
     <div style="margin:20px 0 18px;">
-      <a href="${safeUrl}" style="display:inline-block;padding:13px 20px;border-radius:7px;background-color:#e6a9b9;color:#ffffff;font-size:12px;font-weight:750;letter-spacing:0.02em;text-decoration:none;">OPEN DEVICE MANAGER</a>
+      <a href="${safeUrl}" style="display:inline-block;padding:13px 20px;border-radius:7px;background-color:#e6a9b9;color:#ffffff;font-size:12px;font-weight:750;letter-spacing:0;text-decoration:none;">OPEN DEVICE MANAGER</a>
     </div>
     <p style="margin:0;font-size:11px;line-height:1.6;color:#9a91a4;word-break:break-all;">Or open this link directly:<br /><a href="${safeUrl}" style="color:#e1b9d2;">${safeUrl}</a></p>
   `;
@@ -368,7 +368,7 @@ export function renderFulfillmentFailureEmail(input: {
   const bodyHtml = `
     <p style="margin:0 0 14px;">We encountered an issue completing your <strong style="color:#ffffff;">${escapeHtml(meta.label)}</strong> purchase.</p>
     <div style="margin:16px 0;padding:15px 17px;border-radius:8px;border:1px solid rgba(245,190,129,0.32);background-color:rgba(245,190,129,0.07);font-size:12px;color:#f4d6ae;">
-      <div><strong>Order reference:</strong> <span style="font-family:Consolas,Menlo,monospace;">${escapeHtml(input.purchaseId)}</span></div>
+      <div><strong>Order reference:</strong> <span style="font-family:${EMAIL_FONT_STACK};">${escapeHtml(input.purchaseId)}</span></div>
       <div style="margin-top:6px;"><strong>Details:</strong> ${escapeHtml(input.reason)}</div>
     </div>
     <p style="margin:0;">Reply to <a href="mailto:${escapeHtml(input.replyToEmail)}" style="color:#e1b9d2;">${escapeHtml(input.replyToEmail)}</a> with your order reference and we'll help resolve this.</p>
