@@ -566,7 +566,6 @@ export function WallpaperView() {
 
       <ArtistSpotlight
         session={session ?? null}
-        artworkDataUrl={snapshot.media.artworkDataUrl}
         extractedPalette={scene.extractedPalette}
         fallbackAccent={activeTheme?.colors.highlight ?? settings.wallpaperAccentColor}
         enabled={settings.artistSpotlightEnabled ?? true}
