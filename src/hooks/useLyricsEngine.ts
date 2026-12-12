@@ -290,7 +290,7 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
         setRecordState({ trackKey, record: updated });
       }
     },
-    [record],
+    [record, trackKey],
   );
 
   const deleteCurrentLyrics = useCallback(async () => {
