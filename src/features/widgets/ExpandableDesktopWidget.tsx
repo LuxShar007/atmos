@@ -115,15 +115,7 @@ function CompactWidgetModule({
 
   switch (widget.kind) {
     case "now-playing": {
-      icon = media.artworkDataUrl ? (
-        <img
-          src={media.artworkDataUrl}
-          alt=""
-          className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/15"
-        />
-      ) : (
-        <Disc3 className="h-3.5 w-3.5 text-[#F5C1CB]" />
-      );
+      icon = <Disc3 className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       primaryText = session?.title ?? "Standby";
       secondaryText = session?.artist || (isPlaying ? "Playing" : "Idle");
       trailing = (
