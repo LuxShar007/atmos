@@ -260,8 +260,8 @@ export function AtmosCommunicationCenter({
 
   const messages = useMemo(() => getInboxMessages(distributionChannel, appVersion), [distributionChannel, appVersion]);
   const unreadCount = messages.filter((message) => !readIds.includes(message.id)).length;
-  const activeArticle = GUIDE_ARTICLES.find((article) => article.id === activeArticleId) ?? GUIDE_ARTICLES[0];
-  const tourStep = TOUR_STEPS[tourIndex];
+  const activeArticle = GUIDE_ARTICLES.find((article) => article.id === activeArticleId) ?? GUIDE_ARTICLES[0]!;
+  const tourStep = TOUR_STEPS[tourIndex]!;
 
   useEffect(() => {
     try {
