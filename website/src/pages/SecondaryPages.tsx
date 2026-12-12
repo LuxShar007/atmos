@@ -120,21 +120,47 @@ export function PrivacyPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight text-white">Privacy</h1>
-
       <div className="space-y-4 rounded-2xl border border-white/8 bg-[#111115] p-6 text-sm leading-relaxed text-white/70">
         <p>
-          Atmos runs locally on your Windows device. Settings, scenes, widgets, and cached lyrics
-          are stored locally in SQLite without telemetry, analytics, or user accounts.
+          Atmos keeps desktop settings, scenes, themes, widget layouts, personal modes, and local
+          lyrics data on your Windows device. Core features do not require an Atmos account.
         </p>
         <p>
-          <strong className="text-white">Audio Capture:</strong> Pulse WASAPI loopback capture is
-          opt-in, processes frequency bands in memory on your device, and never records or
-          transmits audio.
+          <strong className="text-white">Audio:</strong> Pulse is off by default and starts only
+          when you enable it. It uses Windows WASAPI loopback to analyse system output in memory.
+          Raw audio is not saved or uploaded, and Atmos does not capture microphone input.
         </p>
         <p>
-          <strong className="text-white">Network Requests:</strong> Atmos only makes outbound HTTPS
-          requests when you opt into LRCLIB lyrics lookup or when checking/downloading signed
-          updates from GitHub Releases.
+          <strong className="text-white">Weather:</strong> When the Weather widget is configured
+          and refreshes, Atmos sends its configured city to Open-Meteo for geocoding and forecast
+          data. The widget does not use GPS location.
+        </p>
+        <p>
+          <strong className="text-white">Lyrics:</strong> Local lyric files are scanned on-device.
+          When you explicitly request an online lookup, track metadata such as title and artist
+          is sent to LRCLIB. Audio is never sent.
+        </p>
+        <p>
+          <strong className="text-white">Atmos Peach licensing:</strong> When you activate,
+          revalidate, or deactivate a Peach licence, Atmos contacts Keygen over HTTPS. The request
+          includes your licence key, a one-way SHA-256 device fingerprint derived from the Windows
+          machine identifier with an Atmos-specific salt, and your Windows device name to enforce
+          the device limit. The raw machine identifier is not sent as the fingerprint.
+        </p>
+        <p>
+          <strong className="text-white">Updates:</strong> Direct-download builds check signed
+          update metadata from A5mos Studio&apos;s GitHub Releases. Microsoft Store builds use
+          Store-managed updates instead.
+        </p>
+        <p>
+          <strong className="text-white">Website services:</strong> The A5mos Studio website uses
+          Vercel Analytics for page-view measurement and may send customers to Paddle for payment
+          or billing. These website services are separate from the desktop application.
+        </p>
+        <p>
+          The desktop application does not include a general-purpose usage analytics SDK and does
+          not upload raw audio. Third-party providers receive the request information needed to
+          operate their services and apply their own privacy terms.
         </p>
       </div>
     </div>

@@ -57,11 +57,11 @@ const ALL_ROUTES: Array<{ id: WebsiteRoute; path: string }> = [
 
 const pageVariants = {
   enter: (direction: number) => ({
-    opacity: 0, x: direction * 34, y: 16, scale: 0.986, filter: "blur(10px)",
+    opacity: 0, x: direction * 20, y: 10, scale: 0.992, filter: "blur(7px)",
   }),
   center: { opacity: 1, x: 0, y: 0, scale: 1, filter: "blur(0px)" },
   exit: (direction: number) => ({
-    opacity: 0, x: direction * -28, y: -10, scale: 1.012, filter: "blur(9px)",
+    opacity: 0, x: direction * -16, y: -6, scale: 1.006, filter: "blur(5px)",
   }),
 };
 
@@ -331,7 +331,7 @@ export function App() {
               initial="enter"
               animate="center"
               exit="exit"
-              transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1] }}
             >
               {route === "home" && <HomePage release={release} onNavigate={navigate} />}
               {route === "features" && <FeaturesPage />}

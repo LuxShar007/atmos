@@ -2,6 +2,7 @@ import { ArrowDownRight, ArrowRight, AudioLines, Download, Sparkles } from "luci
 import { useEffect, useRef } from "react";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
+import { InstagramSignalSection } from "@/components/InstagramSignalSection";
 import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
 
 export type WebsiteRoute =
@@ -239,7 +240,9 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </div>
       </motion.section>
 
-      <motion.section ref={peachRef} style={reduceMotion ? undefined : { opacity: peachOpacity, scale: peachScale }} className="home-peach home-chapter" data-home-chapter="04">
+      <InstagramSignalSection />
+
+      <motion.section ref={peachRef} style={reduceMotion ? undefined : { opacity: peachOpacity, scale: peachScale }} className="home-peach home-chapter" data-home-chapter="05">
         <div className="home-peach-orbit home-peach-orbit-one" />
         <div className="home-peach-orbit home-peach-orbit-two" />
         <motion.div className="home-peach-copy" initial={{ opacity: 0, x: -24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.75, ease }}>
@@ -256,7 +259,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </motion.section>
 
-      <motion.section ref={finalRef} style={reduceMotion ? undefined : { opacity: finalOpacity, scale: finalScale }} className="home-final-cta home-chapter" data-home-chapter="05">
+      <motion.section ref={finalRef} style={reduceMotion ? undefined : { opacity: finalOpacity, scale: finalScale }} className="home-final-cta home-chapter" data-home-chapter="06">
         <motion.div className="home-final-mark" initial={{ opacity: 0, scale: 0.88 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.6 }} transition={{ duration: 0.65, ease }}><AtmosMark /></motion.div>
         <p>YOUR WINDOWS. YOUR WORLD.</p>
         <h2>Find your<br /><em>atmosphere.</em></h2>

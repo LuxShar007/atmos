@@ -1293,3 +1293,24 @@ html.atmos-home-scroll .home-v3{overflow:visible;isolation:isolate}
   .peach-tier-card{transition:none!important}
   .peach-tier-active-glow{display:none}
 }
+
+
+/* Final motion polish: let chapters flow naturally instead of forcing every stop. */
+@media (prefers-reduced-motion: no-preference) {
+  html.atmos-home-scroll {
+    scroll-snap-type: y proximity;
+    scroll-behavior: smooth;
+  }
+  .home-v3 .home-chapter {
+    scroll-snap-stop: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.atmos-home-scroll {
+    scroll-snap-type: y proximity;
+    scroll-behavior: auto;
+  }
+  .home-v3 .home-chapter {
+    scroll-snap-stop: normal;
+  }
+}
