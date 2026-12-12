@@ -17,6 +17,7 @@ import {
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
+import { AtmosCommunicationCenter } from "@/components/AtmosCommunicationCenter";
 import { AtmosMark } from "@/components/AtmosMark";
 import { UpdateModal } from "@/components/UpdateModal";
 import { PeachUpgradeModal } from "@/components/PeachUpgradeModal";
@@ -96,7 +97,7 @@ const NAV_ITEMS: ReadonlyArray<{
 export function MainApp() {
   const [activeTab, setActiveTab] = useState<AppNavTab>("home");
   const [commandOpen, setCommandOpen] = useState(false);
-  const navigateToTab = (tab: AppNavTab) => setActiveTab(tab);
+  const navigateToTab = useCallback((tab: AppNavTab) => setActiveTab(tab), []);
   const [peachUpgradeOpen, setPeachUpgradeOpen] = useState(false);
   const [peachActivationLicense, setPeachActivationLicense] = useState<LicenseState | null>(null);
   const windowSuspended = useWindowSuspended();
@@ -298,6 +299,12 @@ export function MainApp() {
             <Search className="h-3 w-3" />
             <span>Ctrl+K</span>
           </button>
+          <AtmosCommunicationCenter
+            distributionChannel={snapshot.runtime.distributionChannel ?? "direct"}
+            appVersion={snapshot.runtime.appVersion}
+            reducedMotion={reducedMotion}
+            onNavigate={navigateToTab}
+          />
           <button
             type="button"
             aria-label="Minimize window"
