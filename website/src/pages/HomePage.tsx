@@ -4,6 +4,7 @@ import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "mo
 import { AtmosMark } from "@/components/AtmosMark";
 import { LiveDesktopPreview } from "@/components/LiveDesktopPreview";
 import { ScrollToOpen } from "@/components/ScrollToOpen";
+import { HomeHowItWorks, HomeProductReadiness } from "@/components/HomeProductSections";
 import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
 
 export type WebsiteRoute =
@@ -130,6 +131,8 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <div className="home-manifesto-rule"><span>ATMOS / 2026</span><span>DESIGN YOUR EVERYDAY</span></div>
       </section>
 
+      <HomeHowItWorks onNavigate={onNavigate} />
+
       <LiveDesktopPreview />
 
       <section className="home-experiences">
@@ -182,6 +185,8 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </motion.div>
         <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </section>
+
+      <HomeProductReadiness release={release} onNavigate={onNavigate} />
 
       <ScrollToOpen onOpen={() => onNavigate("download")} />
 
