@@ -133,20 +133,35 @@ export function useAtmosApp(): UseAtmosAppResult {
 
   useEffect(() => {
     let cancelled = false;
+    // Never keep the previous track's colours on screen while a new cover is
+    // being sampled. The new palette is applied only after this artwork resolves.
+    setSnapshot((prev) =>
+      prev && prev.scene.extractedPalette
+        ? { ...prev, scene: { ...prev.scene, extractedPalette: null } }
+        : prev,
+    );
     if (!albumArtTint || !artworkDataUrl) {
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
-    void extractPaletteFromDataUrl(artworkDataUrl).then((palette) => {
-      if (cancelled || palette.length === 0) return;
-      setSnapshot((prev) =>
-        prev
-          ? {
-              ...prev,
-              scene: { ...prev.scene, extractedPalette: palette },
-            }
-          : prev,
-      );
-    });
+    void extractPaletteFromDataUrl(artworkDataUrl)
+      .then((palette) => {
+        if (cancelled || palette.length === 0) return;
+        setSnapshot((prev) =>
+          prev
+            ? {
+                ...prev,
+                scene: { ...prev.scene, extractedPalette: palette },
+              }
+            : prev,
+        );
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          console.warn("[Atmos] Album-art palette extraction failed:", error);
+        }
+      });
     return () => {
       cancelled = true;
     };
