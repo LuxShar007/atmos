@@ -190,7 +190,7 @@ export function renderPeachLicenseEmail(input: {
   const paid = escapeHtml(total ?? "Shown on your payment provider receipt");
   const paymentRef = escapeHtml(input.transactionId ?? "Recorded by payment provider");
   const downloadCta = downloadUrl
-    ? `<a href="${escapeHtml(downloadUrl)}" style="display:inline-block;padding:13px 19px;border-radius:12px;background:linear-gradient(110deg,#8065ff,#b27fda);color:#ffffff;font-size:12px;font-weight:750;letter-spacing:0.04em;text-decoration:none;">DOWNLOAD ATMOS</a>`
+    ? `<a href="${escapeHtml(downloadUrl)}" style="display:inline-block;padding:13px 19px;border-radius:12px;background-color:#E6A9B9;color:#171216;font-size:12px;font-weight:750;letter-spacing:0.04em;text-decoration:none;">DOWNLOAD ATMOS</a>`
     : "";
   const manageCta = manageUrl
     ? `<a href="${escapeHtml(manageUrl)}" style="display:inline-block;padding:12px 18px;border-radius:12px;border:1px solid rgba(232,181,205,0.42);background-color:rgba(232,181,205,0.08);color:#e6a9b9;font-size:12px;font-weight:700;text-decoration:none;">MANAGE DEVICES</a>`
