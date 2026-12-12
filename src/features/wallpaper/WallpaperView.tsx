@@ -197,14 +197,19 @@ export function WallpaperView() {
       ? scene.extractedPalette[0]
       : settings.wallpaperAccentColor;
   const artworkTrackKey = session ? `${session.title}::${session.artist}` : "no-track";
+  const selectedCoverStyle = settings.wallpaperCoverStyle ?? "none";
+  // Off is authoritative: Apple Motion must never silently override the user's
+  // explicit Off / Oil Paint / Retro selection.
   const coverVisualMode =
-    appleMotionArtworkEnabled && session?.playbackStatus === "playing"
-      ? "apple-motion"
-      : settings.wallpaperCoverStyle === "motion-video" || settings.wallpaperShowcaseMode === "video"
-        ? "motion-video"
-        : settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none"
-          ? settings.wallpaperCoverStyle
-          : "none";
+    selectedCoverStyle === "none"
+      ? settings.wallpaperShowcaseMode === "video" ? "motion-video" : "none"
+      : appleMotionArtworkEnabled &&
+          selectedCoverStyle === "animated-cover" &&
+          session?.playbackStatus === "playing"
+        ? "apple-motion"
+        : selectedCoverStyle === "motion-video" || settings.wallpaperShowcaseMode === "video"
+          ? "motion-video"
+          : selectedCoverStyle;
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
   const coverArtActive =
     Boolean(settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none") &&
@@ -347,17 +352,6 @@ export function WallpaperView() {
                   />
                 )}
               </motion.div>
-            ) : snapshot.media.artworkDataUrl && scene.albumArtTint ? (
-              <motion.img
-                key={`ambient-artwork::${artworkTrackKey}`}
-                src={snapshot.media.artworkDataUrl}
-                alt=""
-                initial={settings.reducedMotion ? false : { opacity: 0, filter: "blur(48px)" }}
-                animate={{ opacity: 0.15, filter: "blur(40px)" }}
-                exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0, filter: "blur(52px)" }}
-                transition={{ duration: settings.reducedMotion ? 0 : 0.48, ease: [0.22, 1, 0.36, 1] }}
-                className="pointer-events-none absolute inset-0 z-[1] h-full w-full scale-110 object-cover"
-              />
             ) : null}
           </AnimatePresence>
 
