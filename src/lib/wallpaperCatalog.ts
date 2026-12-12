@@ -34,7 +34,7 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
     category: "abstract",
     resolution: "4K UHD",
     url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=3840&q=85",
-    accentHex: "#A855F7",
+    accentHex: "#F1A4B7",
   },
   {
     id: "prism-silk",
@@ -102,10 +102,10 @@ export const CURATED_4K_WALLPAPERS: ReadonlyArray<Curated4KWallpaper> = [
   },
   {
     id: "synth-grid",
-    title: "Violet Pulse Grid",
+    title: "Rose Pulse Grid",
     category: "cyber",
     resolution: "4K UHD",
     url: "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=3840&q=85",
-    accentHex: "#8B5CF6",
+    accentHex: "#E88EAA",
   },
 ];
