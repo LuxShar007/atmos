@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
+import { DesktopWallpaperBackground } from "@/features/wallpaper/DesktopWallpaperBackground";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
@@ -217,10 +218,10 @@ export function WallpaperView() {
       <MotionBlurFilters intensity={settings.motionBlurIntensity} />
       {/* 4K Desktop Wallpaper Layer (Outside of Wall Mode / Custom 4K Gallery) */}
       {isDesktopMode && settings.desktopWallpaperImageUrl && (
-        <img
-          src={settings.desktopWallpaperImageUrl}
-          alt="Atmos 4K Desktop Wallpaper"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
+        <DesktopWallpaperBackground
+          imageUrl={settings.desktopWallpaperImageUrl}
+          settings={settings}
+          suspended={suspended}
         />
       )}
       {!isDesktopMode && (
