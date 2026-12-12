@@ -413,18 +413,25 @@ export function AtmospherePage({
               <div className="flex items-center gap-1">
                 {SCENE_CATALOG.map((scene) => {
                   const active = scene.id === snapshot.scene.activeSceneId;
+                  const unlocked = isSceneUnlocked(snapshot, scene.id);
                   return (
                     <button
                       key={scene.id}
                       type="button"
-                      onClick={() => onSelectScene(scene.id)}
-                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                      disabled={!unlocked}
+                      title={unlocked ? scene.name : "Atmos Peach required"}
+                      aria-label={unlocked ? scene.name : `${scene.name}, Atmos Peach required`}
+                      onClick={() => {
+                        if (unlocked) onSelectScene(scene.id);
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                         active
                           ? "bg-[rgba(var(--atmos-accent-rgb),0.28)] text-white"
                           : "text-[var(--atmos-text-secondary)] hover:text-white"
                       }`}
                     >
                       {scene.name}
+                      {!unlocked ? " · PEACH" : ""}
                     </button>
                   );
                 })}
