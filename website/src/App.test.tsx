@@ -118,7 +118,7 @@ describe("Atmos Website & Release Service", () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline"));
 
     render(<App />);
-    expect(screen.getByText(/THE DESKTOP, RE-ENGINEERED/i)).toBeInTheDocument();
+    expect(screen.getByText(/A NEW FEELING FOR YOUR DESKTOP/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Download" }));
     await waitFor(() => {
