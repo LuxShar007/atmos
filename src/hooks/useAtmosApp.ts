@@ -64,7 +64,7 @@ export function useAtmosApp(): UseAtmosAppResult {
   const [error, setError] = useState<string | null>(null);
   const motionArtworkRequestRef = useRef(0);
   const motionArtworkTrackRef = useRef<string | null>(null);
-  const paletteArtworkKeyRef = useRef<string | null>(null);
+  const [paletteArtworkKey, setPaletteArtworkKey] = useState<string | null>(null);
 
   const resolveAppleMotionForMedia = useCallback((media: MediaState) => {
     const session = media.activeSession;
@@ -144,7 +144,7 @@ export function useAtmosApp(): UseAtmosAppResult {
     void extractPaletteFromDataUrl(artworkDataUrl)
       .then((palette) => {
         if (cancelled || palette.length === 0) return;
-        paletteArtworkKeyRef.current = artworkDataUrl;
+        setPaletteArtworkKey(artworkDataUrl);
         setSnapshot((prev) =>
           prev
             ? {
@@ -547,7 +547,7 @@ export function useAtmosApp(): UseAtmosAppResult {
     albumArtTint &&
     artworkDataUrl &&
     snapshot.scene.extractedPalette &&
-    paletteArtworkKeyRef.current !== artworkDataUrl
+    paletteArtworkKey !== artworkDataUrl
       ? { ...snapshot, scene: { ...snapshot.scene, extractedPalette: null } }
       : snapshot;
 
