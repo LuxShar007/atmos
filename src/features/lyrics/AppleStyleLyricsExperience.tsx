@@ -78,6 +78,7 @@ export function AppleStyleLyricsExperience({
       lastStepMs = nowMs;
 
       const playbackMs = getPlaybackMs();
+      const adjustedPlaybackMs = playbackMs + parsed.offsetMs;
       const evalState = evaluateLyricsAtTime(parsed, playbackMs);
 
       if (evalState.activeIndex !== lastActiveRef.current) {
@@ -142,17 +143,17 @@ export function AppleStyleLyricsExperience({
         if (!el) return;
 
         if (reducedMotion) {
-          const reached = playbackMs >= word.startMs;
+          const reached = adjustedPlaybackMs >= word.startMs;
           el.style.opacity = reached ? "1" : "0.42";
           el.style.transform = "translate3d(0, 0, 0)";
           return;
         }
 
         const dur = Math.max(120, word.endMs - word.startMs);
-        const rawT = Math.max(0, Math.min(1, (playbackMs - word.startMs) / dur));
+        const rawT = Math.max(0, Math.min(1, (adjustedPlaybackMs - word.startMs) / dur));
         const eased = rawT * rawT * (3 - 2 * rawT); // smoothstep
-        const isPast = playbackMs > word.endMs;
-        const isUpcoming = playbackMs < word.startMs;
+        const isPast = adjustedPlaybackMs > word.endMs;
+        const isUpcoming = adjustedPlaybackMs < word.startMs;
 
         const opacity = isUpcoming ? 0.36 : isPast ? 0.96 : 0.38 + eased * 0.62;
         const liftY = isUpcoming ? 2 : isPast ? -0.5 : 2 - eased * 3.5;
