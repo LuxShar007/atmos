@@ -1494,3 +1494,201 @@ body:has(.launch-screen){overflow-x:hidden}
   .live-studio-playing i b{animation:none!important}
   .live-studio button{transition:none!important}
 }
+
+
+/* PREMIOTIO-INSPIRED MOTION LANGUAGE, REINTERPRETED FOR ATMOS.
+   Native scroll + spring-driven CSS 3D: no heavy scene dependency. */
+.live-studio{
+  position:relative!important;
+  height:285svh!important;
+  min-height:1900px;
+  padding:0!important;
+  overflow:clip;
+  color:#f5f1f8!important;
+  background:
+    radial-gradient(ellipse at 50% 30%,rgba(111,87,148,.15),transparent 47%),
+    linear-gradient(180deg,#101015 0%,#08080b 100%)!important;
+}
+.live-studio-pin{
+  position:sticky;top:0;height:100svh;min-height:650px;
+  display:flex;align-items:center;overflow:hidden;
+  padding:clamp(35px,5vh,70px) clamp(22px,5vw,82px);
+}
+.live-studio-inner{width:100%;max-width:1400px;margin:0 auto}
+.live-studio-heading{
+  display:flex!important;align-items:flex-end;justify-content:space-between;
+  gap:40px;margin:0 auto 20px!important;
+}
+.live-studio-eyebrow{color:rgba(230,218,244,.5)!important}
+.live-studio-heading h2{
+  color:#f7f4fa!important;font-size:clamp(2.8rem,5vw,5.6rem)!important;
+  font-weight:550!important;line-height:.88!important;letter-spacing:-.09em!important;
+}
+.live-studio-heading h2 em{color:#bba8d5!important;font-weight:420!important}
+.live-studio-intro{max-width:320px;color:rgba(231,224,239,.46)!important;font-size:12px!important;line-height:1.8}
+.live-studio-stage{
+  position:relative;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(220px,.55fr);
+  align-items:center;gap:clamp(20px,3.3vw,50px);
+  min-height:min(57vh,570px);
+}
+.live-studio-card-deck{
+  position:relative;min-width:0;height:min(55vh,510px);min-height:310px;
+  display:grid;place-items:center;transform-style:preserve-3d;
+  perspective:1450px;isolation:isolate;
+}
+.live-studio-scene-card{
+  position:absolute;left:50%;top:50%;width:min(76%,800px);margin:0;
+  transform-style:preserve-3d;backface-visibility:hidden;
+  padding:9px;border:1px solid rgba(255,255,255,.2);border-radius:19px;
+  background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.025) 55%);
+  box-shadow:0 34px 90px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.22);
+  will-change:transform,opacity;
+}
+.live-studio-scene-card img{
+  display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top;
+  border:1px solid rgba(255,255,255,.12);border-radius:12px;background:#15131b;
+}
+.live-studio-scene-card figcaption{
+  padding:11px 5px 3px;color:rgba(242,236,249,.47);
+  font-size:7px;font-weight:760;letter-spacing:.16em;
+}
+.live-card-atmosphere{z-index:3}
+.live-card-pulse{z-index:2}
+.live-card-companion{z-index:1}
+.live-studio-card-glow{
+  position:absolute;z-index:-1;inset:17%;border-radius:50%;
+  filter:blur(62px);opacity:.75;pointer-events:none;
+}
+.live-studio-story-copy{position:relative;min-height:245px;display:flex;align-items:center}
+.live-story-line{
+  position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;
+  will-change:transform,opacity;
+}
+.live-story-line>span{color:rgba(213,195,233,.55);font-size:8px;font-weight:760;letter-spacing:.17em}
+.live-story-line strong{
+  color:#f7f3fa;font-size:clamp(2.2rem,4.2vw,4.35rem);
+  font-weight:540;line-height:.88;letter-spacing:-.09em;
+}
+.live-story-line em{color:#b8a3d2;font-style:normal;font-weight:420}
+.live-story-line p{max-width:250px;margin:0;color:rgba(233,226,239,.48);font-size:11px;line-height:1.75}
+.live-studio-bottom{margin-top:14px}
+.live-studio-story-progress{height:1px;background:rgba(255,255,255,.14);overflow:hidden}
+.live-studio-story-progress span{display:block;width:100%;height:100%;background:#c0a9de;transform-origin:left center}
+.live-studio-personalise{
+  display:flex;align-items:center;justify-content:space-between;gap:24px;padding-top:14px;
+}
+.live-personalise-group{display:flex;align-items:center;gap:13px}
+.live-personalise-group>span,.live-studio-hint{
+  color:rgba(230,222,239,.37);font-size:7px;font-weight:750;letter-spacing:.15em;
+}
+.live-accent-options{display:flex;gap:8px}
+.live-accent-option{display:grid;place-items:center;width:25px;height:25px;border:1px solid transparent;border-radius:50%;background:none;cursor:pointer}
+.live-accent-option i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 1px 1px rgba(255,255,255,.5)}
+.live-accent-option.is-selected{border-color:rgba(255,255,255,.48)}
+.live-widget-options{display:flex;gap:6px}
+.live-widget-option{
+  min-height:27px;padding:0 9px;border:1px solid rgba(255,255,255,.14);
+  border-radius:7px;background:transparent;color:rgba(239,233,246,.47);
+  font-size:8px;cursor:pointer;transition:all .2s ease;
+}
+.live-widget-option.is-selected{border-color:rgba(197,174,223,.42);background:rgba(197,174,223,.1);color:#fff}
+.live-studio button:focus-visible{outline:2px solid #cdb6e4;outline-offset:4px}
+.live-studio button:active{transform:scale(.97)}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+
+/* Scroll-to-open: the product frame grows as the final capsule fills. */
+.scroll-open{
+  position:relative;height:175svh;min-height:1200px;overflow:clip;
+  color:#f5f2f8;
+  background:radial-gradient(ellipse at 50% 48%,rgba(110,83,145,.14),transparent 54%),#09090c;
+}
+.scroll-open-pin{
+  position:sticky;top:0;height:100svh;min-height:660px;display:flex;align-items:center;justify-content:center;
+  padding:45px clamp(22px,5vw,80px);overflow:hidden;
+}
+.scroll-open-content{width:100%;max-width:1200px;margin:0 auto;text-align:center}
+.scroll-open-eyebrow{margin:0 0 17px;color:rgba(218,204,234,.54);font-size:8px;font-weight:750;letter-spacing:.2em}
+.scroll-open h2{
+  margin:0;color:#f7f4fa;font-size:clamp(3rem,6.4vw,6.4rem);
+  font-weight:550;line-height:.87;letter-spacing:-.095em;
+}
+.scroll-open h2 em{color:#b9a4d5;font-style:normal;font-weight:420}
+.scroll-open-copy{margin:17px auto 25px;color:rgba(234,226,242,.49);font-size:12px;line-height:1.7}
+.scroll-open-window{
+  position:relative;width:min(100%,1050px);aspect-ratio:16/8.2;margin:0 auto;overflow:hidden;
+  border:1px solid rgba(255,255,255,.2);
+  background:linear-gradient(140deg,rgba(255,255,255,.14),rgba(255,255,255,.02));
+  box-shadow:0 42px 120px -52px rgba(0,0,0,.9),0 0 55px -35px rgba(178,151,209,.38);
+  transform-origin:center center;will-change:transform,border-radius;
+}
+.scroll-open-window>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;filter:brightness(.7) saturate(.82)}
+.scroll-open-window:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,6,10,.82),rgba(7,6,10,.1) 77%)}
+.scroll-open-window-overlay{
+  position:absolute;z-index:1;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  padding:clamp(20px,5vw,70px);text-align:left;
+}
+.scroll-open-window-overlay>span{color:rgba(255,255,255,.6);font-size:8px;font-weight:750;letter-spacing:.18em}
+.scroll-open-window-overlay strong{
+  margin:14px 0 18px;color:#fff;font-size:clamp(2rem,5vw,4.8rem);
+  font-weight:560;line-height:.9;letter-spacing:-.08em;
+}
+.scroll-open-window-overlay button{
+  display:inline-flex;align-items:center;gap:12px;min-height:40px;padding:0 17px;
+  border:1px solid rgba(255,255,255,.36);border-radius:99px;
+  color:#fff;background:rgba(255,255,255,.1);backdrop-filter:blur(14px);
+  font-size:10px;font-weight:650;cursor:pointer;transition:background .25s,transform .25s,border-color .25s;
+}
+.scroll-open-window-overlay button:hover{transform:translateY(-2px);background:rgba(255,255,255,.19);border-color:rgba(255,255,255,.7)}
+.scroll-open-window-overlay button svg{transition:transform .25s}
+.scroll-open-window-overlay button:hover svg{transform:translate(3px,-3px)}
+.scroll-open-progress{display:flex;align-items:center;gap:17px;width:min(100%,1050px);margin:20px auto 0}
+.scroll-open-track{height:2px;flex:1;background:rgba(255,255,255,.16);overflow:hidden}
+.scroll-open-track span{display:block;width:100%;height:100%;background:#c5b1de;transform-origin:left center}
+.scroll-open-progress>span{color:rgba(237,228,245,.4);font-size:7px;font-weight:750;letter-spacing:.14em;white-space:nowrap}
+.scroll-open-progress b{margin-left:5px;color:#c5b1de}
+@media(max-width:1000px){
+  .live-studio{height:240svh;min-height:1700px}
+  .live-studio-stage{grid-template-columns:minmax(0,1.25fr) minmax(190px,.6fr);gap:18px}
+  .live-studio-scene-card{width:88%}
+  .live-story-line strong{font-size:clamp(2rem,4vw,3.2rem)}
+  .live-studio-intro{max-width:260px}
+}
+@media(max-width:760px){
+  .live-studio{height:220svh;min-height:1600px}
+  .live-studio-pin{min-height:620px;padding:45px 20px 28px;align-items:flex-start}
+  .live-studio-inner{display:flex;flex-direction:column;justify-content:center;min-height:100%}
+  .live-studio-heading{display:block!important;margin-bottom:12px!important}
+  .live-studio-heading h2{font-size:clamp(2.9rem,12vw,4.2rem)!important}
+  .live-studio-intro{max-width:420px;margin-top:12px;font-size:10px!important}
+  .live-studio-stage{display:flex;flex-direction:column;gap:0;min-height:0}
+  .live-studio-card-deck{width:100%;height:34vh;min-height:225px;max-height:310px}
+  .live-studio-scene-card{width:94%;padding:5px;border-radius:12px}
+  .live-studio-scene-card img{border-radius:8px}
+  .live-studio-scene-card figcaption{padding:7px 4px 2px;font-size:5px}
+  .live-studio-story-copy{width:100%;min-height:105px;margin-top:5px}
+  .live-story-line{gap:7px}
+  .live-story-line>span{font-size:6px}
+  .live-story-line strong{font-size:clamp(2.2rem,10vw,3rem)}
+  .live-story-line p{font-size:9px}
+  .live-studio-bottom{margin-top:14px}
+  .live-studio-personalise{gap:10px;flex-wrap:wrap}
+  .live-personalise-group{gap:8px}
+  .live-personalise-group>span,.live-studio-hint{font-size:5px}
+  .live-widget-options{gap:4px}
+  .live-widget-option{min-height:24px;padding-inline:7px;font-size:7px}
+  .scroll-open{height:150svh;min-height:1050px}
+  .scroll-open-pin{min-height:620px;padding:40px 18px}
+  .scroll-open h2{font-size:clamp(2.8rem,12vw,4rem)}
+  .scroll-open-window{aspect-ratio:4/3}
+  .scroll-open-window>img{object-position:45% top}
+  .scroll-open-window-overlay{padding:17px}
+  .scroll-open-window-overlay strong{font-size:clamp(1.8rem,8vw,2.7rem)}
+  .scroll-open-window-overlay>span{font-size:6px}
+  .scroll-open-window-overlay button{min-height:34px;padding-inline:13px;font-size:8px}
+  .scroll-open-progress{gap:9px}
+  .scroll-open-progress>span{font-size:5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .live-studio-scene-card,.scroll-open-window{will-change:auto}
+  .live-widget-option,.scroll-open-window-overlay button{transition:none!important}
+}
