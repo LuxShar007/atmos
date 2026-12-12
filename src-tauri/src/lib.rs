@@ -1,4 +1,3 @@
-pub mod ai_runtime;
 pub mod audio;
 pub mod commands;
 pub mod events;
@@ -112,11 +111,6 @@ pub fn run() {
                 .unwrap_or((false, false));
 
             app.manage(state);
-            let ai_root = app
-                .path()
-                .app_local_data_dir()
-                .unwrap_or_else(|_| data_dir.join("ai-runtime"));
-            app.manage(ai_runtime::AiRuntime::new(ai_root));
             setup_tray(app.handle())?;
 
             #[cfg(windows)]
@@ -203,18 +197,6 @@ pub fn run() {
                             },
                         );
                         events::emit_snapshot(app, &state.snapshot());
-                    } else if window.label() == "ai" && !state.is_exiting() {
-                        api.prevent_close();
-                        let _ = window.hide();
-                        events::emit_window_visibility(
-                            app,
-                            &events::WindowVisibilityEvent {
-                                window: "ai".into(),
-                                visible: false,
-                                minimized: false,
-                                focused: false,
-                            },
-                        );
                     } else if window.label() == "lockscreen" && !state.is_exiting() {
                         api.prevent_close();
                         let _ = window.set_fullscreen(false);
@@ -284,10 +266,6 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            ai_runtime::ai_runtime_status,
-            ai_runtime::ai_runtime_install,
-            ai_runtime::ai_runtime_start,
-            ai_runtime::ai_runtime_stop,
             commands::get_app_snapshot,
             commands::set_active_scene,
             commands::update_scene_config,
@@ -308,7 +286,6 @@ pub fn run() {
             commands::update_app_settings,
             commands::show_main_window_cmd,
             commands::toggle_companion_window,
-            commands::toggle_ai_window,
             commands::toggle_wallpaper_window,
             commands::toggle_lockscreen_window,
             commands::list_monitors,
@@ -337,8 +314,6 @@ pub fn run() {
             let state = app_handle.state::<AppState>();
             state.request_exit();
             let _ = state.audio_engine.set_enabled(false);
-            let ai_runtime = app_handle.state::<ai_runtime::AiRuntime>();
-            let _ = ai_runtime.stop_process();
         }
     });
 }
