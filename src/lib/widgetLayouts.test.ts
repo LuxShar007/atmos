@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clampExpandedPanelPosition,
+  clampWidgetPosition,
   computeAlignmentGuides,
   exportLayoutJson,
   parseImportedLayoutJson,
@@ -48,6 +49,21 @@ describe("widgetLayouts", () => {
 
     const clamped768 = clampExpandedPanelPosition(1250, 700, 320, 200, 1366, 768, 16);
     expect(clamped768).toEqual({ left: 1030, top: 552 });
+  });
+
+  it("allows widget placement across large desktop viewports and keeps the whole widget visible", () => {
+    expect(clampWidgetPosition(3200, 1700, 420, 240, 3840, 2160)).toEqual({
+      x: 3200,
+      y: 1700,
+    });
+    expect(clampWidgetPosition(3790, 2100, 420, 240, 3840, 2160)).toEqual({
+      x: 3408,
+      y: 1908,
+    });
+    expect(clampWidgetPosition(-200, -100, 420, 240, 1920, 1080)).toEqual({
+      x: 12,
+      y: 12,
+    });
   });
 
   it("computes magnetic alignment guides against canvas centerlines and siblings", () => {
