@@ -38,6 +38,21 @@ describe("AtmosCommunicationCenter", () => {
     expect(screen.getByText(/Software Updates/i)).toBeInTheDocument();
   });
 
+  it("shows a version-specific release announcement in the inbox", () => {
+    render(
+      <AtmosCommunicationCenter
+        distributionChannel="msix"
+        appVersion="1.1.0"
+        reducedMotion
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /notifications/i }));
+    expect(screen.getByText("Atmos 1.1.0 is here")).toBeInTheDocument();
+    expect(screen.getByText(/refines the Peach motion language/i)).toBeInTheDocument();
+  });
+
   it("marks inbox messages as read and persists that state", () => {
     render(
       <AtmosCommunicationCenter
