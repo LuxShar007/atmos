@@ -56,7 +56,7 @@ describe("Lyrics motion preset coverage", () => {
       } else {
         expect(container.querySelector('[data-lyrics-stage="true"]')).not.toBeNull();
         const lineSurface = container.querySelector('[data-lyrics-drag-surface="true"]');
-        expect(lineSurface?.textContent?.replace(/\\s+/g, "")).toContain("Atmosreliabilitylyric");
+        expect(lineSurface?.textContent?.replace(/\s+/g, "")).toContain("Atmosreliabilitylyric");
         if (presetId === "lens-fisheye") {
           expect(container.querySelector('[aria-label="Atmos reliability lyric"]')).not.toBeNull();
         }
