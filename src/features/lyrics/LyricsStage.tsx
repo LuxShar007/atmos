@@ -139,18 +139,13 @@ function LegacyLyricsStage({
   const [parallax, setParallax] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   useEffect(() => {
-    const state = evaluateLyricsAtTime(parsed, getPlaybackMs());
-    lastActiveRef.current = state.activeIndex;
-    lastInterludeRef.current = state.inInterlude;
-    setActiveIndex(state.activeIndex);
-    setInInterlude(state.inInterlude);
-
     // A new track gets a fresh constellation. Clear the canvas before the
     // first lyric frame so no nodes/edges from the previous song can linger.
+    // The animation loop below owns active-line/interlude state updates.
     const canvas = starCanvasRef.current;
     const context = canvas?.getContext("2d");
     if (canvas && context) context.clearRect(0, 0, canvas.width, canvas.height);
-  }, [parsed, clockAnchor.trackKey, getPlaybackMs]);
+  }, [parsed, clockAnchor.trackKey]);
 
   // Imperative 60/144 Hz word/beat choreographer: updates CSS custom vars & transforms without React churn
   useEffect(() => {
