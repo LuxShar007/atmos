@@ -4,6 +4,7 @@ export interface PeachReceiptPdfInput {
   maxDevices: number;
   licenseKey: string;
   purchaseId: string;
+  invoiceNumber?: string | null;
   transactionId?: string | null;
   amountMinor?: string | null;
   currency?: string | null;
@@ -140,7 +141,10 @@ function buildInvoicePage(input: PeachReceiptPdfInput): string {
   c += fillRect(419, 764, 134, 26, "#24352F");
   c += drawText(sampleLabel, 430, 773, 7.2, "F2", "#B9F2D4");
   c += drawText("DOCUMENT", 419, 727, 7.5, "F2", "#9289A0");
-  c += drawText("INV / " + input.purchaseId.slice(0, 22), 419, 711, 9, "F3", "#F2EAF8");
+  const documentReference = input.invoiceNumber?.trim()
+    ? "INVOICE / " + input.invoiceNumber.trim()
+    : "ORDER / " + input.purchaseId.slice(0, 18);
+  c += drawText(documentReference, 419, 711, 8.2, "F3", "#F2EAF8");
   c += drawText("ISSUED", 419, 686, 7.5, "F2", "#9289A0");
   c += drawText(date, 419, 670, 9, "F1", "#E8DDEB");
 
