@@ -25,7 +25,7 @@ export interface ParsedLyrics {
 
 const LINE_TAG_RE = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 const WORD_TAG_RE = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
-const WORD_END_TAG_RE = /<end:\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/gi;
+const WORD_END_TAG_RE = /<end:(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/gi;
 const LINE_END_TAG_RE = /\[line-end:\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/gi;
 const META_TAG_RE = /^\[(ti|ar|al|by|offset):([^\]]*)\]$/i;
 
@@ -43,46 +43,59 @@ function parseTimestampMs(minStr: string, secStr: string, fracStr?: string): num
 
 function parseEnhancedWords(rawBody: string): { cleanText: string; words: LyricWord[] } | null {
   WORD_TAG_RE.lastIndex = 0;
-  if (!WORD_TAG_RE.test(rawBody)) {
-    return null;
-  }
+  if (!WORD_TAG_RE.test(rawBody)) return null;
 
   WORD_TAG_RE.lastIndex = 0;
-  const segments: Array<{ startMs: number; text: string }> = [];
+  const segments: Array<{ startMs: number; endMs: number | null; text: string; order: number }> = [];
   let match: RegExpExecArray | null;
   let lastIndex = 0;
   let pendingStartMs: number | null = null;
+  let order = 0;
+
+  const pushSegment = (rawSegment: string) => {
+    if (pendingStartMs === null) return;
+    let text = rawSegment;
+    let endMs: number | null = null;
+    WORD_END_TAG_RE.lastIndex = 0;
+    const endMatch = WORD_END_TAG_RE.exec(rawSegment);
+    if (endMatch) {
+      text = rawSegment.slice(0, endMatch.index) + rawSegment.slice(endMatch.index + endMatch[0].length);
+      endMs = parseTimestampMs(endMatch[1] ?? "0", endMatch[2] ?? "0", endMatch[3]);
+    }
+    if (text.length > 0 && text.trim().length > 0) {
+      segments.push({ startMs: pendingStartMs, endMs, text, order: order++ });
+    }
+  };
 
   while ((match = WORD_TAG_RE.exec(rawBody)) !== null) {
-    const preceding = rawBody.slice(lastIndex, match.index);
-    if (pendingStartMs !== null && preceding.length > 0) {
-      segments.push({ startMs: pendingStartMs, text: preceding });
-    }
+    pushSegment(rawBody.slice(lastIndex, match.index));
     pendingStartMs = parseTimestampMs(match[1] ?? "0", match[2] ?? "0", match[3]);
     lastIndex = match.index + match[0].length;
   }
+  pushSegment(rawBody.slice(lastIndex));
 
-  const trailing = rawBody.slice(lastIndex);
-  if (pendingStartMs !== null && trailing.length > 0) {
-    segments.push({ startMs: pendingStartMs, text: trailing });
-  }
+  if (segments.length === 0) return null;
 
-  if (segments.length === 0) {
-    return null;
-  }
-
+  // Providers occasionally emit out-of-order word markers. Sort them, then clamp
+  // every end to the next marker so highlights cannot spill into the next word.
+  segments.sort((a, b) => a.startMs - b.startMs || a.order - b.order);
   const words: LyricWord[] = segments.map((seg, idx) => {
-    const nextStart = segments[idx + 1]?.startMs ?? seg.startMs + Math.max(260, seg.text.trim().length * 95);
+    const nextStart = segments[idx + 1]?.startMs;
+    const inferredEnd = nextStart ?? seg.startMs + Math.max(260, seg.text.trim().length * 95);
+    const preferredEnd = seg.endMs ?? inferredEnd;
+    const clampedEnd = nextStart !== undefined && nextStart > seg.startMs
+      ? Math.min(preferredEnd, nextStart)
+      : preferredEnd;
     return {
       text: seg.text,
-      startMs: seg.startMs,
-      endMs: Math.max(seg.startMs + 80, nextStart),
+      startMs: Math.max(0, seg.startMs),
+      endMs: Math.max(seg.startMs + 80, clampedEnd),
       explicitTiming: true,
     };
   });
 
   return {
-    cleanText: segments.map((s) => s.text).join("").trim(),
+    cleanText: segments.map((segment) => segment.text).join("").trim(),
     words,
   };
 }
@@ -118,41 +131,19 @@ function segmentLyricWords(text: string): string[] {
 }
 
 function buildEstimatedWords(text: string, startMs: number, endMs: number): LyricWord[] {
-  const tokens = segmentLyricWords(text);
-  if (tokens.length === 0) return [];
+  const cleanText = text.trim();
+  if (!cleanText) return [];
 
-  const speakTokens = tokens.filter((token) => token.trim().length > 0);
-  const totalWeight = Math.max(
-    1,
-    speakTokens.reduce((sum, token) => sum + Math.max(1, Array.from(token.trim()).length), 0),
-  );
-  const spanMs = Math.max(400, endMs - startMs);
-
-  const result: LyricWord[] = [];
-  let cursorMs = startMs;
-
-  for (let i = 0; i < tokens.length; i += 1) {
-    const token = tokens[i]!;
-    if (token.trim().length === 0) {
-      // Attach trailing space cleanly to preceding word so inline wrapping stays natural
-      if (result.length > 0) {
-        result[result.length - 1]!.text += token;
-      }
-      continue;
-    }
-    const share = (Math.max(1, Array.from(token.trim()).length) / totalWeight) * spanMs;
-    const wordStart = Math.round(cursorMs);
-    const wordEnd = Math.round(cursorMs + share);
-    result.push({
-      text: token,
-      startMs: wordStart,
-      endMs: Math.max(wordStart + 60, wordEnd),
-      explicitTiming: false,
-    });
-    cursorMs += share;
-  }
-
-  return result;
+  // Line-only LRC has no evidence for word boundaries. Treat the full line as
+  // one timed unit instead of inventing word timings from character count.
+  // This keeps karaoke/Star Nodes from running ahead or trailing behind.
+  const safeStart = Math.max(0, Math.round(startMs));
+  return [{
+    text: cleanText,
+    startMs: safeStart,
+    endMs: Math.max(safeStart + 80, Math.round(endMs)),
+    explicitTiming: false,
+  }];
 }
 
 export function parseLrcContent(rawLrc: string): ParsedLyrics {
@@ -202,10 +193,12 @@ export function parseLrcContent(rawLrc: string): ParsedLyrics {
     }
 
     const rawBody = line.slice(bodyStartIndex).trim();
-    // Closing timestamps supplied by some lyric providers are metadata, never visible lyric tokens.
-    const lyricBody = rawBody.replace(WORD_END_TAG_RE, "").trim();
-    const enhanced = parseEnhancedWords(lyricBody);
-    const cleanText = enhanced ? enhanced.cleanText : lyricBody.replace(WORD_TAG_RE, "").trim();
+    // Keep word-end annotations until the enhanced parser has consumed them.
+    // They are timing metadata and are never surfaced as lyric text.
+    const enhanced = parseEnhancedWords(rawBody);
+    const cleanText = enhanced
+      ? enhanced.cleanText
+      : rawBody.replace(WORD_TAG_RE, "").replace(WORD_END_TAG_RE, "").trim();
     if (enhanced) {
       hasWordTiming = true;
     }
@@ -300,9 +293,9 @@ export interface ActiveLyricState {
 }
 
 export function evaluateLyricsAtTime(parsed: ParsedLyrics, playbackMs: number): ActiveLyricState {
-  // Unsynced text receives estimated line/word timestamps during parsing.
-  // Evaluate those timelines too, so animated lyrics and Star Nodes remain
-  // active even when the source does not contain official LRC timestamps.
+  // Unsynced text receives line-level fallback timestamps. Line-only LRC is
+  // also kept line-level: we never fabricate individual word boundaries from
+  // character counts when the source does not provide word timestamps.
   if (parsed.lines.length === 0) {
     return { activeIndex: -1, lineProgress: 0, inInterlude: false, interludeProgress: 0 };
   }
