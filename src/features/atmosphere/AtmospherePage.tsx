@@ -33,7 +33,7 @@ const DREAMSCAPES: readonly DreamscapePreset[] = [
     intensity: 0.82,
     speed: 0.68,
     albumArtTint: true,
-    colors: ["#08070D", "#6D4AFF", "#D5C7FF"],
+    colors: ["#08070D", "#B46D85", "#F6C8CD"],
   },
   {
     id: "aurora-dream",
