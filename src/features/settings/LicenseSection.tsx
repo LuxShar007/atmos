@@ -1,4 +1,3 @@
-import { normalizePeachLicenseKey } from "@/lib/peachLicenseKey";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -20,6 +19,7 @@ import {
   revalidatePeachLicense,
 } from "@/services/tauriBridge";
 import type { LicenseState, PeachTier } from "@/types/contracts";
+import { normalizePeachLicenseKey } from "@/lib/peachLicenseKey";
 
 function formatTierLabel(tier: PeachTier | null | undefined, maxDevices?: number): string {
   switch (tier) {
