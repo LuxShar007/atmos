@@ -5,6 +5,7 @@ import {
   setPulseBandGains,
 } from "@/lib/audioFeatureBus";
 import { extractPaletteFromDataUrl } from "@/lib/colorExtractor";
+import { isSceneUnlocked } from "@/lib/entitlements";
 import { publishLyricsUpdated } from "@/lib/lyricsBus";
 import { setSleepCompleteHandler } from "@/lib/sleepTimerStore";
 import { applyThemeCssVariables } from "@/lib/themeValidator";
@@ -273,12 +274,16 @@ export function useAtmosApp(): UseAtmosAppResult {
 
   const setScene = useCallback(
     async (sceneId: SceneId) => {
+      if (!isSceneUnlocked(snapshot, sceneId)) {
+        setError("This Atmosphere scene is part of Atmos Peach. Activate a Peach license to use it.");
+        return;
+      }
       await wrap(async () => {
         const scene = await bridge.setActiveScene(sceneId);
         setSnapshot((prev) => (prev ? { ...prev, scene } : prev));
       });
     },
-    [wrap],
+    [snapshot, wrap],
   );
 
   const updateSceneOptions = useCallback(
