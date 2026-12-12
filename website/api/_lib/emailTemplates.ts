@@ -113,6 +113,7 @@ export function renderPeachLicenseEmail(input: {
   maxDevices: number;
   licenseKey: string;
   purchaseId: string;
+  invoiceNumber?: string | null;
   replyToEmail: string;
   customerEmail?: string;
   transactionId?: string | null;
@@ -136,6 +137,7 @@ export function renderPeachLicenseEmail(input: {
     `Your Atmos Peach purchase is confirmed - ${meta.label}.`,
     "",
     `Plan: ${meta.label} (${deviceLabel})`,
+    ...(input.invoiceNumber ? [`Invoice number: ${input.invoiceNumber}`] : []),
     `Order reference: ${input.purchaseId}`,
     `Payment reference: ${input.transactionId ?? "See payment provider receipt"}`,
     `Amount paid: ${total ?? "See payment provider receipt"}`,
@@ -216,6 +218,7 @@ export function renderPeachLicenseEmail(input: {
         <td style="padding:12px 14px;border-radius:12px;background-color:#111018;border:1px solid rgba(255,255,255,0.08);">
           <div style="font-size:10px;color:#90879b;">ORDER REFERENCE</div>
           <div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#e6deed;overflow-wrap:anywhere;">${order}</div>
+          ${input.invoiceNumber ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">INVOICE NUMBER</div><div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#e6deed;">${escapeHtml(input.invoiceNumber)}</div>` : ""}
           <div style="margin-top:10px;font-size:10px;color:#90879b;">PAYMENT REFERENCE</div>
           <div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#e6deed;overflow-wrap:anywhere;">${paymentRef}</div>
           ${customer ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">PURCHASE EMAIL</div><div style="margin-top:3px;font-size:11px;color:#e6deed;">${customer}</div>` : ""}
