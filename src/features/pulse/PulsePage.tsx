@@ -116,7 +116,7 @@ export function PulsePage({
         ctx.fillRect(x, height - barH - 12, barWidth, barH);
 
         const capY = height - Math.max(4, nextCap * height * 0.34) - 15;
-        ctx.fillStyle = "rgba(184, 169, 255, 0.6)";
+        ctx.fillStyle = "rgba(245, 193, 203, 0.66)";
         ctx.fillRect(x, capY, barWidth, 2);
       }
 
@@ -130,7 +130,7 @@ export function PulsePage({
           if (idx === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         });
-        ctx.strokeStyle = "#B8A9FF";
+        ctx.strokeStyle = "#F5C1CB";
         ctx.lineWidth = 2;
         ctx.stroke();
 
@@ -154,7 +154,7 @@ export function PulsePage({
         const waveOffset = Math.sin(phase + i * 0.65) * (16 + features.high * 44) * intensity;
         const y = height * 0.46 + waveOffset;
         const radius = 1.8 + features.mid * 4.5 * intensity;
-        ctx.fillStyle = `rgba(184, 169, 255, ${0.24 + features.rms * 0.56})`;
+        ctx.fillStyle = `rgba(245, 193, 203, ${0.24 + features.rms * 0.56})`;
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -362,9 +362,9 @@ export function PulsePage({
             />
 
             {!hasAdvancedVisualizer && (
-              <div className="rounded-2xl border border-[#B8A9FF]/20 bg-[#7C5CFF]/[0.07] p-3.5">
+              <div className="rounded-2xl border border-[#F5C1CB]/20 bg-[#E88EAA]/[0.07] p-3.5">
                 <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
-                  <LockKeyhole className="h-3.5 w-3.5 text-[#B8A9FF]" />
+                  <LockKeyhole className="h-3.5 w-3.5 text-[#F5C1CB]" />
                   Advanced audio controls are part of Atmos Peach
                 </div>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-white/55">
