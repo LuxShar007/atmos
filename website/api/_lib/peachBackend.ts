@@ -124,6 +124,12 @@ export interface EmailGateway {
     maxDevices: number;
     licenseKey: string;
     purchaseId: string;
+    customerEmail?: string;
+    transactionId?: string | null;
+    amountMinor?: string | null;
+    currency?: string | null;
+    issuedAt?: string | null;
+    siteUrl?: string | null;
   }): Promise<void>;
   sendManageLinkEmail(input: {
     to: string;
@@ -420,6 +426,8 @@ export async function handlePaddleWebhook(
       customer?: { id?: string; email?: string };
       custom_data?: { purchase_id?: string; tier?: string };
       details?: { totals?: { total?: string } };
+      billed_at?: string;
+      updated_at?: string;
       items?: Array<{ price?: { id?: string }; quantity?: number }>;
     };
   };
@@ -516,6 +524,12 @@ export async function handlePaddleWebhook(
             maxDevices: purchase.maxDevices,
             licenseKey: existing.licenseKey,
             purchaseId: purchase.purchaseId,
+            customerEmail: purchase.email,
+            transactionId: purchase.paddleTransactionId ?? tx.id,
+            amountMinor: purchase.amount,
+            currency: purchase.currency,
+            issuedAt: tx.billed_at ?? tx.updated_at ?? undefined,
+            siteUrl: env.PUBLIC_SITE_URL,
           });
           await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "accepted" });
         } catch {
@@ -584,6 +598,12 @@ export async function handlePaddleWebhook(
       maxDevices: tierMeta.maxDevices,
       licenseKey: issued.licenseKey,
       purchaseId: purchase.purchaseId,
+      customerEmail: purchase.email,
+      transactionId: tx.id,
+      amountMinor: tx.details?.totals?.total ?? null,
+      currency: tx.currency_code ?? null,
+      issuedAt: tx.billed_at ?? tx.updated_at ?? undefined,
+      siteUrl: env.PUBLIC_SITE_URL,
     });
     await store.updatePurchase(purchase.purchaseId, { deliveryStatus: "accepted" });
   } catch {
