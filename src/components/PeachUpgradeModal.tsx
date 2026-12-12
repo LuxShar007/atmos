@@ -1,3 +1,4 @@
+import { normalizePeachLicenseKey } from "@/lib/peachLicenseKey";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Check, KeyRound, Layers3, Palette, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
@@ -58,7 +59,7 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
 
   const handleActivate = async (event: React.FormEvent) => {
     event.preventDefault();
-    const trimmed = licenseKey.trim();
+    const trimmed = normalizePeachLicenseKey(licenseKey);
     if (!trimmed) {
       setErrorMsg("Enter the license key from your Atmos Peach purchase email.");
       return;
