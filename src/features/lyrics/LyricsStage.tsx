@@ -138,6 +138,20 @@ function LegacyLyricsStage({
   const [inInterlude, setInInterlude] = useState<boolean>(false);
   const [parallax, setParallax] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
+  useEffect(() => {
+    const state = evaluateLyricsAtTime(parsed, getPlaybackMs());
+    lastActiveRef.current = state.activeIndex;
+    lastInterludeRef.current = state.inInterlude;
+    setActiveIndex(state.activeIndex);
+    setInInterlude(state.inInterlude);
+
+    // A new track gets a fresh constellation. Clear the canvas before the
+    // first lyric frame so no nodes/edges from the previous song can linger.
+    const canvas = starCanvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (canvas && context) context.clearRect(0, 0, canvas.width, canvas.height);
+  }, [parsed, clockAnchor.trackKey, getPlaybackMs]);
+
   // Imperative 60/144 Hz word/beat choreographer: updates CSS custom vars & transforms without React churn
   useEffect(() => {
     let rafId = 0;
@@ -568,7 +582,7 @@ function LegacyLyricsStage({
               const lit = a.active && b.active;
               ctx.strokeStyle = lit
                 ? `rgba(232, 240, 255, ${(0.72 + bass * 0.25).toFixed(3)})`
-                : "rgba(184, 169, 255, 0.22)";
+                : "rgba(241, 164, 183, 0.26)";
               ctx.lineWidth = lit ? 1.5 + bass * 0.65 : 0.9;
               ctx.beginPath();
               ctx.moveTo(a.x, a.y);
@@ -582,7 +596,7 @@ function LegacyLyricsStage({
               const r = pt.current ? 4.2 + bass * 2.0 : 2.6;
               ctx.fillStyle = pt.current
                 ? "rgba(255, 255, 255, 0.98)"
-                : "rgba(216, 206, 255, 0.82)";
+                : "rgba(255, 220, 226, 0.88)";
               ctx.beginPath();
               ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
               ctx.fill();
@@ -605,7 +619,7 @@ function LegacyLyricsStage({
                 ctx.lineTo(pt.x, pt.y + crossLen);
                 ctx.stroke();
 
-                ctx.fillStyle = "rgba(184, 169, 255, 0.34)";
+                ctx.fillStyle = "rgba(241, 164, 183, 0.34)";
                 ctx.beginPath();
                 ctx.arc(pt.x, pt.y, r * 2.8, 0, Math.PI * 2);
                 ctx.fill();
