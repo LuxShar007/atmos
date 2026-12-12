@@ -99,7 +99,7 @@ export function PeachUpgradeModal({
       <div className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/[0.14] bg-[linear-gradient(155deg,rgba(18,19,28,0.94),rgba(8,9,13,0.97))] p-6 text-[#F5F5F7] shadow-[0_32px_90px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.16)]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 h-48 w-96 -translate-x-1/2 rounded-full bg-[#9D7BFF]/20 blur-[80px]"
+          className="pointer-events-none absolute -top-24 left-1/2 h-48 w-96 -translate-x-1/2 rounded-full bg-[#E88EAA]/20 blur-[80px]"
         />
 
         <button
@@ -112,7 +112,7 @@ export function PeachUpgradeModal({
         </button>
 
         <div className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#B8A9FF]/30 bg-[#9D7BFF]/15">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#F5C1CB]/30 bg-[#E88EAA]/15">
             <AtmosMark className="h-5 w-5" />
           </div>
           <div>
@@ -135,7 +135,7 @@ export function PeachUpgradeModal({
                 className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5"
               >
                 <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
-                  <Icon className="h-3.5 w-3.5 text-[#B8A9FF]" />
+                  <Icon className="h-3.5 w-3.5 text-[#F5C1CB]" />
                   <span>{item.title}</span>
                 </div>
                 <p className="mt-1 text-[11px] leading-relaxed text-[#9A9AA6]">
@@ -156,12 +156,12 @@ export function PeachUpgradeModal({
               value={licenseKey}
               onChange={(e) => setLicenseKey(e.target.value)}
               placeholder="ATMOS-XXXX-XXXX-XXXX"
-              className="min-w-0 flex-1 rounded-xl border border-white/12 bg-black/45 px-3 py-2 font-mono text-[12px] text-white placeholder:text-white/30 outline-none focus:border-[#9D7BFF]"
+              className="min-w-0 flex-1 rounded-xl border border-white/12 bg-black/45 px-3 py-2 font-mono text-[12px] text-white placeholder:text-white/30 outline-none focus:border-[#E88EAA]"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#B8A9FF]/45 bg-[#7C5CFF]/30 px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#7C5CFF]/45 disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#F5C1CB]/45 bg-[#E88EAA]/30 px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#E88EAA]/45 disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" />
               {submitting ? "Activating..." : "Activate Key"}
@@ -178,7 +178,7 @@ export function PeachUpgradeModal({
           <button
             type="button"
             onClick={() => void openExternalUrl(PEACH_EXPLORE_URL)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#8E6BFF] to-[#A56BFF] px-4 py-2 text-[12px] font-semibold text-white shadow-[0_8px_24px_rgba(124,92,255,0.38)] transition-opacity hover:opacity-95"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F1A4B7] to-[#E878A8] px-4 py-2 text-[12px] font-semibold text-white shadow-[0_8px_24px_rgba(232,142,170,0.28)] transition-opacity hover:opacity-95"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Get Atmos Peach
