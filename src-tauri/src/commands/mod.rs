@@ -13,9 +13,7 @@ use crate::widgets::WidgetConfig;
 use serde::Serialize;
 use std::sync::{Mutex, OnceLock};
 use sysinfo::System;
-use tauri::{
-    AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder,
-};
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), String> {
