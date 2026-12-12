@@ -72,7 +72,7 @@ export const WidgetRenderer = memo(function WidgetRenderer({
   const accentBorder = widget.useThemeAccent
     ? "border-[rgba(157,123,255,0.45)]"
     : "border-white/[0.18]";
-  const tintAlpha = Math.max(0.14, Math.min(0.42, widget.opacity * 0.4));
+  const tintAlpha = Math.max(0.78, Math.min(0.94, 0.72 + widget.opacity * 0.22));
   const customAccent = visualOverride?.accentColor ?? null;
   const resolvedBlurPx =
     qualityProfile === "power-saver"
