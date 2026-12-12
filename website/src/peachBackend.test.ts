@@ -122,7 +122,7 @@ describe("Atmos Peach purchase PDF", () => {
     expect(pdf).toContain("ATMOS-PDF-TEST-KEY");
     expect(pdf).toContain("peach_order_test_123");
     expect(pdf).toContain("Atmos Peach - 3 Devices");
-    expect(pdf).toContain("Repeat the same activation steps");
+    expect(pdf).toContain("Repeat these steps on each additional PC");
     expect(pdf).toContain("5 DEVICES");
   });
 });
@@ -661,6 +661,10 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       expect(String(firstCall.text)).toContain("PEACH-SDK-TEST-KEY");
       expect(String(firstCall.html)).toContain("A5mos Studio");
       expect(String(firstCall.html)).toContain("PEACH-SDK-TEST-KEY");
+      expect(String(firstCall.html)).toContain("SF Pro Display");
+      expect(String(firstCall.html)).toContain("Made for your desktop.");
+      expect(String(firstCall.html)).not.toContain("linear-gradient(120deg");
+      expect(String(firstCall.html)).not.toContain("rgba(124,92,255");
       const attachments = firstCall.attachments as Array<{
         content: string;
         filename: string;
