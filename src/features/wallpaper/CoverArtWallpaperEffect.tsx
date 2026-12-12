@@ -1025,19 +1025,18 @@ export function CoverArtWallpaperEffect({
     );
   }
 
-  if (fallbackMode && artworkDataUrl) {
+  if (fallbackMode) {
+    // Never substitute an unprocessed song cover when WebGL2 or a shader fails.
+    // Keep the Atmos scene visually coherent without revealing album artwork.
     return (
       <div
-        data-alive-backend="static-fallback"
+        data-alive-backend="neutral-fallback"
+        data-cover-style={styleMode}
         className="pointer-events-none absolute inset-0 overflow-hidden bg-[#080910]"
-      >
-        <img
-          src={artworkDataUrl}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 bg-black/10" />
-      </div>
+        style={{
+          background: `radial-gradient(ellipse at 22% 24%, ${accentColor}24, transparent 56%), radial-gradient(ellipse at 78% 82%, ${accentColor}12, transparent 48%), linear-gradient(135deg, #080910, #15121C 55%, #090A11)`,
+        }}
+      />
     );
   }
 
