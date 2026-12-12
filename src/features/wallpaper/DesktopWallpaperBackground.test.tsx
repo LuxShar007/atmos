@@ -72,7 +72,7 @@ describe("DesktopWallpaperBackground", () => {
       />,
     );
 
-    expect(screen.getByRole("img", { hidden: true })).toHaveAttribute("src", "/wallpapers/4k-static.png");
+    expect(document.querySelector("[data-desktop-wallpaper='true']")).toHaveAttribute("src", "/wallpapers/4k-static.png");
     expect(screen.queryByTestId("cover-art-effect")).toBeNull();
   });
 
@@ -84,7 +84,7 @@ describe("DesktopWallpaperBackground", () => {
       />,
     );
 
-    expect(screen.getByRole("img", { hidden: true })).toHaveAttribute("data-wallpaper-style", "motion-video");
+    expect(document.querySelector("[data-desktop-wallpaper='true']")).toHaveAttribute("data-wallpaper-style", "motion-video");
     expect(screen.queryByTestId("cover-art-effect")).toBeNull();
   });
 });
