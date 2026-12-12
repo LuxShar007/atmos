@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { Check, KeyRound, Layers, Palette, Sparkles, X } from "lucide-react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { PEACH_EXPLORE_URL } from "@/lib/entitlements";
@@ -87,7 +88,10 @@ export function PeachUpgradeModal({
   };
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
+      animate={{ opacity: 1, backdropFilter: "blur(18px)" }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       role="dialog"
       aria-modal="true"
       aria-label="Upgrade to Atmos Peach"
@@ -96,7 +100,11 @@ export function PeachUpgradeModal({
       }}
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black/58 p-4 backdrop-blur-2xl"
     >
-      <div className="relative w-full max-w-xl overflow-hidden rounded-[30px] border border-[#F4C1CB]/20 bg-[linear-gradient(145deg,rgba(43,31,39,0.72),rgba(13,10,14,0.78))] p-6 text-[#F8F3F4] shadow-[0_34px_110px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-3xl">
+      <motion.div
+        initial={{ opacity: 0, y: 18, scale: 0.975, filter: "blur(12px)" }}
+        animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+        transition={{ type: "spring", stiffness: 310, damping: 28, mass: 0.82 }}
+        className="relative w-full max-w-xl overflow-hidden rounded-[30px] border border-[#F4C1CB]/20 bg-[linear-gradient(145deg,rgba(43,31,39,0.72),rgba(13,10,14,0.78))] p-6 text-[#F8F3F4] shadow-[0_34px_110px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-3xl">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 left-1/2 h-64 w-[30rem] -translate-x-1/2 rounded-full bg-[#E88EAA]/24 blur-[88px]"
@@ -188,7 +196,7 @@ export function PeachUpgradeModal({
             Get Atmos Peach
           </button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
