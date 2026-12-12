@@ -39,7 +39,7 @@ const CARDS = [
 ] as const;
 
 export function LiveDesktopPreview() {
-  const sectionRef = useRef<HTMLElement>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll({
     target: sectionRef,
