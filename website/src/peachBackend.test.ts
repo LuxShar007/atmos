@@ -119,6 +119,10 @@ describe("Atmos Peach purchase PDF", () => {
 
     expect(pdf.startsWith("%PDF-1.4")).toBe(true);
     expect(pdf).toContain("/Count 2");
+    expect(pdf).toContain("/BaseFont /Helvetica");
+    expect(pdf).toContain("/BaseFont /Helvetica-Bold");
+    expect(pdf).not.toContain("/BaseFont /Courier");
+    expect(pdf).not.toContain("0.95 Tc");
     expect(pdf).toContain("ATMOS-PDF-TEST-KEY");
     expect(pdf).toContain("peach_order_test_123");
     expect(pdf).toContain("Atmos Peach - 3 Devices");
