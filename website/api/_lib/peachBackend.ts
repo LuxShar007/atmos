@@ -124,6 +124,7 @@ export interface EmailGateway {
     maxDevices: number;
     licenseKey: string;
     purchaseId: string;
+    invoiceNumber?: string | null;
     customerEmail?: string;
     transactionId?: string | null;
     amountMinor?: string | null;
@@ -420,6 +421,7 @@ export async function handlePaddleWebhook(
     data?: {
       id?: string;
       status?: string;
+      invoice_number?: string | null;
       currency_code?: string;
       customer_id?: string;
       email?: string;
@@ -524,6 +526,7 @@ export async function handlePaddleWebhook(
             maxDevices: purchase.maxDevices,
             licenseKey: existing.licenseKey,
             purchaseId: purchase.purchaseId,
+            invoiceNumber: tx.invoice_number,
             customerEmail: purchase.email,
             transactionId: purchase.paddleTransactionId ?? tx.id,
             amountMinor: purchase.amount,
@@ -598,6 +601,7 @@ export async function handlePaddleWebhook(
       maxDevices: tierMeta.maxDevices,
       licenseKey: issued.licenseKey,
       purchaseId: purchase.purchaseId,
+      invoiceNumber: tx.invoice_number,
       customerEmail: purchase.email,
       transactionId: tx.id,
       amountMinor: tx.details?.totals?.total ?? null,
