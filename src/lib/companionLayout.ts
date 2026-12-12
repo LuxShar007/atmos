@@ -44,7 +44,7 @@ export function normalizeCompanionLayout(value: unknown): CompanionLayoutSetting
   const candidate = value as Partial<CompanionLayoutSettings>;
   const visible: Partial<Record<CompanionSectionId, boolean>> =
     candidate.visibleSections && typeof candidate.visibleSections === "object"
-      ? candidate.visibleSections as Partial<Record<CompanionSectionId, boolean>>
+      ? candidate.visibleSections
       : {};
   const rawOrder = Array.isArray(candidate.sectionOrder)
     ? candidate.sectionOrder.filter(isSectionId)
