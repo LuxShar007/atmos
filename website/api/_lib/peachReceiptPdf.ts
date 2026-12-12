@@ -79,7 +79,7 @@ function drawText(
   color = WHITE,
   tracking = 0,
 ): string {
-  return "BT /" + font + " " + size + " Tf " + tracking + " Tc " + hexRgb(color) +
+  return "BT /" + font + " " + size + " Tf 0 Tc " + hexRgb(color) +
     " rg 1 0 0 1 " + x + " " + y + " Tm (" + pdfString(value) + ") Tj ET\n";
 }
 
@@ -224,16 +224,16 @@ function buildInvoicePage(input: PeachReceiptPdfInput): string {
   c += drawLine(42, 298, 553, 298, LINE, 0.75);
   c += drawText("ORDER REFERENCES", 42, 279, 7.2, "F2", PEACH, 0.9);
   c += drawText("Order", 42, 256, 8, "F1", MUTED);
-  c += drawText(input.purchaseId, 155, 256, 8, "F3", SOFT);
+  c += drawText(input.purchaseId, 155, 256, 8, "F1", SOFT);
   c += drawText("Payment", 42, 237, 8, "F1", MUTED);
-  c += drawText(input.transactionId || "Recorded by payment provider", 155, 237, 8, "F3", SOFT);
+  c += drawText(input.transactionId || "Recorded by payment provider", 155, 237, 8, "F1", SOFT);
   c += drawText("Invoice", 42, 218, 8, "F1", MUTED);
-  c += drawText(input.invoiceNumber || "See official Paddle invoice, if attached", 155, 218, 8, "F3", SOFT);
+  c += drawText(input.invoiceNumber || "See official Paddle invoice, if attached", 155, 218, 8, "F1", SOFT);
 
   c += fillRect(42, 111, 511, 78, PANEL);
   c += fillRect(42, 111, 2, 78, PEACH);
   c += drawText("LICENSE CREDENTIAL", 60, 169, 7.2, "F2", PEACH, 0.95);
-  c += drawText(input.licenseKey, 60, 144, 11, "F3", WHITE);
+  c += drawText(input.licenseKey, 60, 144, 10.5, "F2", WHITE);
   c += drawText("Keep this key private. It grants the device allowance shown above.", 60, 126, 7.7, "F1", MUTED);
   c += drawText("A5MOS STUDIO  /  ATMOS FOR WINDOWS", 42, 76, 7, "F2", MUTED, 0.8);
   c += drawText("This branded receipt is not a substitute for a tax invoice issued by Paddle.", 42, 59, 7, "F1", MUTED);
@@ -310,13 +310,12 @@ function buildPdf(pages: string[]): string {
   const pagesRef = add("");
   const regularFont = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
   const boldFont = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
-  const monoFont = add("<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>");
   const pageRefs: number[] = [];
   for (const pageContent of pages) {
     const streamRef = add("<< /Length " + pageContent.length + " >>\nstream\n" + pageContent + "endstream");
     const pageRef = add(
       "<< /Type /Page /Parent " + pagesRef + " 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 " +
-      regularFont + " 0 R /F2 " + boldFont + " 0 R /F3 " + monoFont + " 0 R >> >> /Contents " +
+      regularFont + " 0 R /F2 " + boldFont + " 0 R >> >> /Contents " +
       streamRef + " 0 R >>",
     );
     pageRefs.push(pageRef);
