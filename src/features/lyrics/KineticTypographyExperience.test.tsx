@@ -137,6 +137,51 @@ describe("Dual Lyrics Motion Experiences", () => {
     expect(screen.getByText("Second track opening line")).toBeInTheDocument();
   });
 
+  it("applies LRC offsets to word-level animation in both modern experiences", () => {
+    const offsetLrc = `
+[offset:2000]
+[00:01.00]<00:01.00>Neon <00:02.00>skyline <00:03.00>burning
+`;
+    const parsed = parseLrcContent(offsetLrc);
+    const anchor = makeAnchor({ baseMs: 1200, playing: false });
+
+    const kinetic = render(
+      <LyricsStage
+        parsed={parsed}
+        motionPreset="kinetic-typography"
+        clockAnchor={anchor}
+        getPlaybackMs={() => 1200}
+        blurDepth
+        wordSweep
+        beatReactive={false}
+        motionIntensity={1}
+        sizeScale="standard"
+        alignment="center"
+        reducedMotion={false}
+      />,
+    );
+    expect(screen.getByText("skyline").style.opacity).toBe("0.86");
+    kinetic.unmount();
+
+    const apple = render(
+      <LyricsStage
+        parsed={parsed}
+        motionPreset="reference-b-experience"
+        clockAnchor={anchor}
+        getPlaybackMs={() => 1200}
+        blurDepth
+        wordSweep
+        beatReactive={false}
+        motionIntensity={1}
+        sizeScale="standard"
+        alignment="center"
+        reducedMotion={false}
+      />,
+    );
+    expect(screen.getByText("skyline").style.opacity).toBe("0.96");
+    apple.unmount();
+  });
+
   it("suspends rAF on pause, reducedMotion, suspended, and cleans up on unmount", () => {
     const rafSpy = vi
       .spyOn(window, "requestAnimationFrame")
