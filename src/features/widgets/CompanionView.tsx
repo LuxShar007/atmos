@@ -285,14 +285,19 @@ export function CompanionView() {
   };
 
   const cycleShowcaseMode = () => {
+    // The Orb cycles lyrics, vinyl and stage only. Cover artwork remains
+    // available in the main wallpaper workspace, not as an Orb quick mode.
+    const stored = snapshot.settings.wallpaperShowcaseMode;
     const cur: WallpaperShowcaseMode =
-      snapshot.settings.wallpaperShowcaseMode && snapshot.settings.wallpaperShowcaseMode !== "none"
-        ? snapshot.settings.wallpaperShowcaseMode
-        : snapshot.settings.wallpaperShowLyrics
-          ? "lyrics"
-          : "none";
-    const order: WallpaperShowcaseMode[] = ["lyrics", "cover-art", "vinyl", "none"];
-    const next = order[(order.indexOf(cur) + 1) % order.length]!;
+      stored === "cover-art"
+        ? snapshot.settings.wallpaperShowLyrics ? "lyrics" : "none"
+        : stored && stored !== "none"
+          ? stored
+          : snapshot.settings.wallpaperShowLyrics
+            ? "lyrics"
+            : "none";
+    const order: WallpaperShowcaseMode[] = ["lyrics", "vinyl", "none"];
+    const next = order[(Math.max(0, order.indexOf(cur)) + 1) % order.length]!;
     void updateSettings({
       wallpaperShowcaseMode: next,
       wallpaperShowLyrics: next === "lyrics",
@@ -332,7 +337,7 @@ export function CompanionView() {
         whileHover={reducedMotion ? undefined : { scale: isMiniDot ? 1.18 : 1.06 }}
         whileTap={reducedMotion ? undefined : { scale: 0.94 }}
         transition={{ type: "spring", stiffness: 420, damping: 26 }}
-        className="group/orb relative isolate flex cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/40 bg-transparent shadow-[0_2px_8px_rgba(0,0,0,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.75),inset_0_-6px_14px_rgba(0,0,0,0.18)] before:pointer-events-none before:absolute before:inset-[3px] before:rounded-full before:border before:border-white/18 before:content-[''] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:content-[''] after:bg-[radial-gradient(ellipse_at_30%_12%,rgba(255,255,255,0.68),transparent_36%),radial-gradient(ellipse_at_76%_88%,rgba(145,120,255,0.20),transparent_48%)] after:opacity-80"
+        className="group/orb relative isolate flex cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/40 bg-transparent shadow-[0_2px_8px_rgba(0,0,0,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.75),inset_0_-6px_14px_rgba(0,0,0,0.18)] before:pointer-events-none before:absolute before:inset-[3px] before:rounded-full before:border before:border-white/18 before:content-[''] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:content-[''] after:bg-[radial-gradient(ellipse_at_30%_12%,rgba(255,255,255,0.68),transparent_36%),radial-gradient(ellipse_at_76%_88%,rgba(241,164,183,0.20),transparent_48%)] after:opacity-80"
       >
         <span aria-hidden="true" className="pointer-events-none absolute left-[18%] top-[10%] z-20 h-[22%] w-[46%] -rotate-[28deg] rounded-full bg-gradient-to-r from-white/70 via-white/25 to-transparent blur-[1px] opacity-80" />
         <span aria-hidden="true" className="pointer-events-none absolute inset-[9%] z-[5] rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.14),transparent_62%)] shadow-[inset_0_0_22px_rgba(255,255,255,0.12)]" />
@@ -647,7 +652,7 @@ export function CompanionView() {
               <button
                 type="button"
                 onClick={cycleShowcaseMode}
-                title="Cycle Showcase (Lyrics / Cover Art / Vinyl / Off)"
+                title="Cycle Orb mode (Lyrics / Vinyl / Stage)"
                 className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                   snapshot.settings.wallpaperShowcaseMode !== "none" ||
                   snapshot.settings.wallpaperShowLyrics
@@ -658,9 +663,7 @@ export function CompanionView() {
                 <Disc3 className="h-3 w-3" />
                 {snapshot.settings.wallpaperShowcaseMode === "vinyl"
                   ? "Vinyl"
-                  : snapshot.settings.wallpaperShowcaseMode === "cover-art"
-                    ? "Cover"
-                    : snapshot.settings.wallpaperShowcaseMode === "lyrics" ||
+                  : snapshot.settings.wallpaperShowcaseMode === "lyrics" ||
                         snapshot.settings.wallpaperShowLyrics
                       ? "Lyrics"
                       : "Stage"}
