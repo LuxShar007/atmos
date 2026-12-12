@@ -132,6 +132,7 @@ export function KineticTypographyExperience({
       lastStepMs = nowMs;
 
       const playbackMs = getPlaybackMs();
+      const adjustedPlaybackMs = playbackMs + parsed.offsetMs;
       const evalState = evaluateLyricsAtTime(parsed, playbackMs);
 
       if (evalState.activeIndex !== lastActiveRef.current) {
@@ -186,7 +187,7 @@ export function KineticTypographyExperience({
         if (!el) return;
 
         if (reducedMotion) {
-          const reached = playbackMs >= word.startMs;
+          const reached = adjustedPlaybackMs >= word.startMs;
           el.style.transform = "translate3d(0, 0, 0) scale(1)";
           el.style.opacity = reached ? "1" : "0.35";
           return;
@@ -194,11 +195,11 @@ export function KineticTypographyExperience({
 
         const leadMs = Math.round(90 / speed);
         const settleMs = Math.round(220 / speed);
-        const rel = playbackMs - (word.startMs - leadMs);
+        const rel = adjustedPlaybackMs - (word.startMs - leadMs);
         const rawT = Math.max(0, Math.min(1, rel / (leadMs + settleMs)));
         const eased = 1 - Math.pow(1 - rawT, 3);
-        const isCurrent = playbackMs >= word.startMs && playbackMs <= word.endMs;
-        const isDone = playbackMs > word.endMs;
+        const isCurrent = adjustedPlaybackMs >= word.startMs && adjustedPlaybackMs <= word.endMs;
+        const isDone = adjustedPlaybackMs > word.endMs;
 
         const dir = wIdx % 2 === 0 ? 1 : -1;
         let startY = 18 * intensity;
