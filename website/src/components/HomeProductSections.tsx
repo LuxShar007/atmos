@@ -1,10 +1,10 @@
 import { motion } from "motion/react";
-import { ArrowRight, Check, Download, Headphones, LockKeyhole, Monitor, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Headphones, LockKeyhole, Monitor } from "lucide-react";
 import type { PublishedReleaseInfo } from "@/config/release";
 
 interface HomeProductSectionsProps {
   release: PublishedReleaseInfo;
-  onNavigate: (route: "download" | "features" | "gallery" | "peach") => void;
+  onNavigate: (route: "download" | "features" | "gallery" | "peach" | "docs") => void;
 }
 
 const HOW_STEPS = [
