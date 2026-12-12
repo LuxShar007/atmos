@@ -55,7 +55,11 @@ describe("Lyrics motion preset coverage", () => {
         expect(container.querySelector('[data-lyrics-experience="apple-style"]')).not.toBeNull();
       } else {
         expect(container.querySelector('[data-lyrics-stage="true"]')).not.toBeNull();
-        expect(container.querySelector('[data-lyrics-drag-surface="true"]')?.textContent).toContain("Atmos reliability lyric");
+        const lineSurface = container.querySelector('[data-lyrics-drag-surface="true"]');
+        expect(lineSurface?.textContent?.replace(/\\s+/g, "")).toContain("Atmosreliabilitylyric");
+        if (presetId === "lens-fisheye") {
+          expect(container.querySelector('[aria-label="Atmos reliability lyric"]')).not.toBeNull();
+        }
       }
     },
   );
