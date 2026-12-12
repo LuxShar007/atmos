@@ -42,10 +42,6 @@ function strokeRect(x: number, y: number, width: number, height: number, color: 
   return `${hexRgb(color)} RG ${lineWidth} w ${x} ${y} ${width} ${height} re S\n`;
 }
 
-function line(x1: number, y1: number, x2: number, y2: number, color: string, lineWidth = 1): string {
-  return `${hexRgb(color)} RG ${lineWidth} w ${x1} ${y1} m ${x2} ${y2} l S\n`;
-}
-
 function drawText(
   value: string,
   x: number,
