@@ -3,7 +3,7 @@ import type { LyricsMotionPreset } from "@/types/contracts";
 export interface LyricsMotionDescriptor {
   id: LyricsMotionPreset;
   label: string;
-  tier?: "2.0" | "classic";
+  tier?: "2.0" | "classic" | "peach";
 }
 
 export const LYRICS_MOTION_PRESETS: ReadonlyArray<LyricsMotionDescriptor> = [
@@ -24,16 +24,16 @@ export const LYRICS_MOTION_PRESETS: ReadonlyArray<LyricsMotionDescriptor> = [
   { id: "typewriter-reveal", label: "Typewriter", tier: "classic" },
   { id: "spotlight-stage", label: "Spotlight", tier: "classic" },
   { id: "paper-comic", label: "Paper Comic", tier: "classic" },
-  { id: "star-nodes", label: "Star Nodes", tier: "classic" },
-  { id: "cloud-drift", label: "Cloud Drift", tier: "classic" },
-  { id: "wind-sweep", label: "Wind Sweep", tier: "classic" },
-  { id: "orbit-drift", label: "Orbit Drift", tier: "classic" },
-  { id: "gravity-bounce", label: "Gravity Bounce", tier: "classic" },
-  { id: "spiral-vortex", label: "Spiral Vortex", tier: "classic" },
-  { id: "scatter-magnet", label: "Scatter Magnet", tier: "classic" },
-  { id: "neon-echo", label: "Neon Echo", tier: "classic" },
-  { id: "prism-split", label: "Prism Split", tier: "classic" },
-  { id: "wave-ribbon", label: "Wave Ribbon", tier: "classic" },
-  { id: "ink-bloom", label: "Ink Bloom", tier: "classic" },
-  { id: "lens-fisheye", label: "Fisheye Lens", tier: "classic" },
+  { id: "star-nodes", label: "Star Nodes", tier: "peach" },
+  { id: "cloud-drift", label: "Cloud Drift", tier: "peach" },
+  { id: "wind-sweep", label: "Wind Sweep", tier: "peach" },
+  { id: "orbit-drift", label: "Orbit Drift", tier: "peach" },
+  { id: "gravity-bounce", label: "Gravity Bounce", tier: "peach" },
+  { id: "spiral-vortex", label: "Spiral Vortex", tier: "peach" },
+  { id: "scatter-magnet", label: "Scatter Magnet", tier: "peach" },
+  { id: "neon-echo", label: "Neon Echo", tier: "peach" },
+  { id: "prism-split", label: "Prism Split", tier: "peach" },
+  { id: "wave-ribbon", label: "Wave Ribbon", tier: "peach" },
+  { id: "ink-bloom", label: "Ink Bloom", tier: "peach" },
+  { id: "lens-fisheye", label: "Fisheye Lens", tier: "peach" },
 ];

@@ -156,7 +156,7 @@ export function AtmosOrbCanvas({
       const s = initial.size;
       const grad = ctx.createRadialGradient(s * 0.35, s * 0.3, 4, s * 0.5, s * 0.5, s * 0.5);
       grad.addColorStop(0, "rgba(255,255,255,0.85)");
-      grad.addColorStop(0.5, initial.highlightHex ?? "rgba(184,169,255,0.45)");
+      grad.addColorStop(0.5, initial.highlightHex ?? "rgba(245,193,203,0.48)");
       grad.addColorStop(1, "rgba(255,255,255,0.12)");
       ctx.fillStyle = grad;
       ctx.beginPath();

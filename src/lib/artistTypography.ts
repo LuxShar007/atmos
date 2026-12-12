@@ -15,7 +15,7 @@ export function resolveSpotlightTypography(options: {
   fallbackAccent?: string;
 }): SpotlightTypographyStyle {
   const identity = (options.genreOrIdentity ?? "").toLowerCase();
-  const accentColor = options.extractedPalette?.[0] || options.fallbackAccent || "#B8A9FF";
+  const accentColor = options.extractedPalette?.[0] || options.fallbackAccent || "#F1A4B7";
 
   if (/classical|jazz|orchestra|acoustic|folk|opera|piano|indie/.test(identity)) {
     return {

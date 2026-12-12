@@ -23,7 +23,6 @@ interface MotionVideoBackgroundProps {
   qualityProfile?: QualityProfile;
   reducedMotion?: boolean;
   suspended?: boolean;
-  showStatus?: boolean;
 }
 
 export function MotionVideoBackground({
@@ -40,7 +39,6 @@ export function MotionVideoBackground({
   qualityProfile = "balanced",
   reducedMotion = false,
   suspended = false,
-  showStatus = false,
 }: MotionVideoBackgroundProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const bgVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -64,12 +62,6 @@ export function MotionVideoBackground({
   );
 
   const activeSrc = resolved.src && failedSrc !== resolved.src ? resolved.src : null;
-  const statusMessage =
-    resolved.kind === "unavailable"
-      ? resolved.unavailableReason
-      : resolved.src && failedSrc === resolved.src
-        ? "This video source could not be loaded. Check the URL or choose another MP4/WebM file."
-        : null;
   const isPlaying = media.activeSession?.playbackStatus !== "paused";
   const shouldPlay = !suspended && !reducedMotion && isPlaying;
 
@@ -126,18 +118,10 @@ export function MotionVideoBackground({
     [videoDims, viewportDims, layoutMode, foregroundScale],
   );
 
-  // Keep the existing Atmos scene visible when a live-video source is missing or fails.
-  // Never substitute the current track's album artwork as a wallpaper.
+  // A missing motion-video asset is not permission to display album art.
+  // Return no overlay so the selected Atmos scene remains visible underneath.
   if (!activeSrc || resolved.kind === "unavailable") {
-    if (!showStatus || !statusMessage) return null;
-    return (
-      <div
-        role="status"
-        className="pointer-events-none absolute bottom-7 right-7 z-10 max-w-sm rounded-lg border border-white/10 bg-black/70 px-3.5 py-2.5 text-[10px] leading-relaxed text-white/70 shadow-xl"
-      >
-        {statusMessage}
-      </div>
-    );
+    return null;
   }
 
   if (resolved.kind === "youtube-muted-embed") {
