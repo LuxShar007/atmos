@@ -87,8 +87,11 @@ function drawWrapped(
 
 function moneyLabel(amountMinor?: string | null, currency?: string | null): string {
   const code = (currency || "").toUpperCase();
+  if (!code || amountMinor == null || amountMinor.trim() === "") {
+    return "See payment provider receipt";
+  }
   const amount = Number(amountMinor);
-  if (!code || !Number.isFinite(amount)) return "See payment provider receipt";
+  if (!Number.isFinite(amount)) return "See payment provider receipt";
   try {
     const fractionDigits = new Intl.NumberFormat("en", {
       style: "currency",
@@ -96,12 +99,10 @@ function moneyLabel(amountMinor?: string | null, currency?: string | null): stri
     }).resolvedOptions().maximumFractionDigits;
     const major = amount / Math.pow(10, fractionDigits);
     const formatted = new Intl.NumberFormat("en", {
-      style: "currency",
-      currency: code,
       minimumFractionDigits: fractionDigits,
       maximumFractionDigits: fractionDigits,
     }).format(major);
-    return safeText(formatted);
+    return safeText(`${code} ${formatted}`);
   } catch {
     return safeText(`${code} ${amountMinor}`);
   }
