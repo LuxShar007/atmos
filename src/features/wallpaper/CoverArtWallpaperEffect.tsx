@@ -311,7 +311,7 @@ vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
     float warpedLuma = luma(warpedCol);
 
     // Organic contour iso-lines & reflective highlights, derived from the
-    // current album artwork rather than a fixed violet/red brand gradient.
+    // current album artwork rather than a fixed brand-hue gradient.
     float contourPhase = warpedLuma * (14.0 * clamp(u_retroContour, 0.2, 2.0)) + (n2 - 0.5) * 3.2;
     float contourWave = abs(sin(contourPhase));
     float contourLine = pow(1.0 - contourWave, 4.5);
