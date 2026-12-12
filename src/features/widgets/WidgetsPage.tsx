@@ -1037,9 +1037,8 @@ export function WidgetsPage({
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
-                    { id: "none", label: "Off" },
+                    { id: "none", label: "Stage" },
                     { id: "lyrics", label: "Lyrics" },
-                    { id: "vinyl", label: "Vinyl" },
                   ] as ReadonlyArray<{ id: WallpaperShowcaseMode; label: string }>
                 ).map((opt) => {
                   const activeMode =
@@ -1300,7 +1299,12 @@ export function WidgetsPage({
                     key={opt.id}
                     type="button"
                     onClick={() => {
-                      void onUpdateSettings({ wallpaperCoverStyle: opt.id });
+                      void onUpdateSettings({
+                        wallpaperCoverStyle: opt.id,
+                        // Selecting Off / Oil Paint / Retro clears any saved
+                        // legacy Vinyl/Cover Art showcase that could bypass it.
+                        wallpaperShowcaseMode: settings.wallpaperShowLyrics ? "lyrics" : "none",
+                      });
                       if (opt.id !== "none" && !settings.desktopWallpaperEnabled) {
                         void onToggleWallpaper(true);
                       }
