@@ -113,7 +113,13 @@ export function MainApp() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  useEffect(() => updaterService.startLifecycle(), []);
+  useEffect(() => {
+    if (!snapshot) return;
+    // Wait until the native runtime identifies Store vs direct distribution.
+    // Starting earlier could briefly schedule the direct updater for an MSIX install.
+    updaterService.setDistributionChannel(snapshot.runtime.distributionChannel ?? "direct");
+    return updaterService.startLifecycle();
+  }, [snapshot?.runtime.distributionChannel]);
 
   const {
     snapshot,
