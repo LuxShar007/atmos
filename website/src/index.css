@@ -1692,3 +1692,33 @@ body:has(.launch-screen){overflow-x:hidden}
   .live-studio-scene-card,.scroll-open-window{will-change:auto}
   .live-widget-option,.scroll-open-window-overlay button{transition:none!important}
 }
+
+
+/* Final alignment: CSS-owned centring remains separate from Motion transforms. */
+.live-studio-scene-card{
+  translate:-50% -50%;
+}
+.live-studio-live-widgets{
+  position:absolute;z-index:5;left:50%;top:50%;translate:-50% -50%;
+  width:min(76%,800px);aspect-ratio:16/9;pointer-events:none;
+}
+.live-studio-widget-chip{
+  position:absolute;display:inline-flex;align-items:center;gap:7px;
+  padding:9px 12px;border:1px solid rgba(255,255,255,.3);border-radius:9px;
+  color:#fff;background:rgba(14,13,19,.56);backdrop-filter:blur(16px);
+  box-shadow:0 10px 28px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.12);
+  font-size:10px;font-weight:700;letter-spacing:.03em;
+}
+.live-studio-widget-chip small{color:rgba(255,255,255,.6);font-size:6px;letter-spacing:.14em}
+.live-clock-chip{top:7%;right:5%}
+.live-music-chip{right:5%;bottom:7%;font-size:7px;letter-spacing:.12em}
+.live-music-chip i{width:6px;height:6px;border-radius:50%;background:#bba6d7;box-shadow:0 0 0 4px rgba(187,166,215,.17)}
+.live-focus-chip{top:7%;left:5%}
+.live-focus-chip b{font-size:12px;font-weight:550}
+@media(max-width:760px){
+  .live-studio-live-widgets{width:94%}
+  .live-studio-widget-chip{padding:6px 8px;border-radius:7px;font-size:7px}
+  .live-studio-widget-chip small{font-size:5px}
+  .live-music-chip{font-size:5px}
+  .live-focus-chip b{font-size:9px}
+}
