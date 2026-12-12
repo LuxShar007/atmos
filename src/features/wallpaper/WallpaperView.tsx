@@ -97,6 +97,13 @@ export function WallpaperView() {
 
   useEffect(() => subscribeSleepTimer(setSleepState), []);
 
+  useEffect(
+    () => subscribeAppleOriginalMotionArtworkSetting(() => {
+      setAppleMotionArtworkEnabled(isAppleOriginalMotionArtworkEnabled());
+    }),
+    [],
+  );
+
   const currentTrackSig = session ? `${session.title}::${session.artist}` : "";
   useEffect(() => {
     if (!currentTrackSig) return;
@@ -411,7 +418,6 @@ export function WallpaperView() {
                     qualityProfile={settings.qualityProfile}
                     reducedMotion={settings.reducedMotion}
                     suspended={suspended}
-                    showStatus={settings.wallpaperEditMode}
                   />
                 ) : (
                   <CoverArtWallpaperEffect
