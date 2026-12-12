@@ -1250,11 +1250,19 @@ export function WidgetsPage({
                           : "border-white/12 hover:border-white/35"
                       }`}
                     >
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-[radial-gradient(ellipse_at_25%_20%,rgba(255,255,255,0.14),transparent_54%),linear-gradient(140deg,rgba(255,255,255,0.06),rgba(0,0,0,0.55))]"
+                        style={{ boxShadow: `inset 0 0 0 999px ${wp.accentHex}18` }}
+                      />
                       <img
                         src={wp.url}
-                        alt={wp.title}
+                        alt=""
                         loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                        }}
+                        className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                       <div className="absolute inset-x-1.5 bottom-1 flex items-center justify-between gap-1">
