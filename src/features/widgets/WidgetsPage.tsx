@@ -1152,7 +1152,7 @@ export function WidgetsPage({
                     value={
                       settings.edgeLightRgbColor && settings.edgeLightRgbColor.startsWith("#")
                         ? settings.edgeLightRgbColor
-                        : #E88EAA
+                        : "#E88EAA"
                     }
                     onChange={(e) => void onUpdateSettings({ edgeLightRgbColor: e.target.value })}
                     className="h-5 w-6 cursor-pointer rounded border border-white/20 bg-transparent p-0"
