@@ -18,6 +18,7 @@ import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { AtmosOrbCanvas } from "@/features/widgets/AtmosOrbCanvas";
 import { SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
+import { isSceneUnlocked } from "@/lib/entitlements";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import {
@@ -505,12 +506,18 @@ export function CompanionView() {
             <div className="grid grid-cols-5 gap-1">
               {SCENE_CATALOG.map((sc) => {
                 const active = snapshot.scene.activeSceneId === sc.id;
+                const unlocked = isSceneUnlocked(snapshot, sc.id);
                 return (
                   <button
                     key={sc.id}
                     type="button"
-                    onClick={() => void setScene(sc.id)}
-                    className={`cursor-pointer rounded-lg border py-1.5 text-[10px] font-medium transition-colors ${
+                    disabled={!unlocked}
+                    title={unlocked ? sc.name : "Atmos Peach required"}
+                    aria-label={unlocked ? sc.name : `${sc.name}, Atmos Peach required`}
+                    onClick={() => {
+                      if (unlocked) void setScene(sc.id);
+                    }}
+                    className={`cursor-pointer rounded-lg border py-1.5 text-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                       active
                         ? "border-white/30 bg-white/[0.14] text-white"
                         : "border-white/[0.07] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
