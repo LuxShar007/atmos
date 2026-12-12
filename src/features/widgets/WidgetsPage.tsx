@@ -314,7 +314,7 @@ export function WidgetsPage({
 
     const hasVisibleFreeWidget = widgets.some((widget) => widget.visible && FREE_WIDGETS.has(widget.kind));
     if (!hasVisibleFreeWidget) {
-      const starterKinds = new Set<WidgetKind>(["now-playing", "album-artwork", "ambient-clock"]);
+      const starterKinds = new Set<WidgetKind>(["now-playing", "ambient-clock"]);
       await Promise.all(
         widgets
           .filter((widget) => starterKinds.has(widget.kind) && FREE_WIDGETS.has(widget.kind))
