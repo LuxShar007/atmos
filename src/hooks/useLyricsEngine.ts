@@ -301,6 +301,7 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
         offsetMs: offsetMs ?? currentRecord?.offsetMs ?? 0,
       });
       if (currentTrackKeyRef.current === saveTrackKey) {
+        setResolvedTrackKey(saveTrackKey);
         setRecord(saved);
         setStatusMessage(null);
       }
