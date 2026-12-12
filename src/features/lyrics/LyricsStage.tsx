@@ -473,7 +473,7 @@ function LegacyLyricsStage({
             el.style.transform = `translate3d(0, ${ny}px, 0) scale(${(1 + crest * 0.08).toFixed(3)})`;
             el.style.textShadow = "";
             el.style.filter = hasStarted
-              ? `drop-shadow(${(-echoOffset).toFixed(1)}px 0 10px rgba(184,169,255,0.82)) drop-shadow(${echoOffset.toFixed(1)}px 0 14px rgba(124,92,255,0.75))`
+              ? `drop-shadow(${(-echoOffset).toFixed(1)}px 0 10px rgba(245,193,203,0.82)) drop-shadow(${echoOffset.toFixed(1)}px 0 14px rgba(232,142,170,0.75))`
               : "none";
             el.style.opacity = hasStarted ? "1" : "0.4";
           } else if (motionPreset === "prism-split") {
@@ -627,6 +627,12 @@ function LegacyLyricsStage({
             }
           }
         }
+      } else if (motionPreset === "star-nodes" && starCanvasRef.current) {
+        // No active lyric line means silence, a pause, or a gap between songs.
+        // Clear the constellation instead of leaving the previous word suspended.
+        const canvas = starCanvasRef.current;
+        const context = canvas.getContext("2d");
+        if (context) context.clearRect(0, 0, canvas.width, canvas.height);
       }
 
       const useLowPowerInterval = reducedMotion || motionPreset === "minimal-lyrics";
