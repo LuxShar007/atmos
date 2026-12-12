@@ -3,7 +3,7 @@ import type { LyricsMotionPreset } from "@/types/contracts";
 export interface LyricsMotionDescriptor {
   id: LyricsMotionPreset;
   label: string;
-  tier?: "2.0" | "classic";
+  tier?: "2.0" | "classic" | "peach";
 }
 
 export const LYRICS_MOTION_PRESETS: ReadonlyArray<LyricsMotionDescriptor> = [
@@ -24,7 +24,7 @@ export const LYRICS_MOTION_PRESETS: ReadonlyArray<LyricsMotionDescriptor> = [
   { id: "typewriter-reveal", label: "Typewriter", tier: "classic" },
   { id: "spotlight-stage", label: "Spotlight", tier: "classic" },
   { id: "paper-comic", label: "Paper Comic", tier: "classic" },
-  { id: "star-nodes", label: "Star Nodes", tier: "classic" },
+  { id: "star-nodes", label: "Star Nodes", tier: "peach" },
   { id: "cloud-drift", label: "Cloud Drift", tier: "classic" },
   { id: "wind-sweep", label: "Wind Sweep", tier: "classic" },
   { id: "orbit-drift", label: "Orbit Drift", tier: "classic" },
@@ -35,5 +35,5 @@ export const LYRICS_MOTION_PRESETS: ReadonlyArray<LyricsMotionDescriptor> = [
   { id: "prism-split", label: "Prism Split", tier: "classic" },
   { id: "wave-ribbon", label: "Wave Ribbon", tier: "classic" },
   { id: "ink-bloom", label: "Ink Bloom", tier: "classic" },
-  { id: "lens-fisheye", label: "Fisheye Lens", tier: "classic" },
+  { id: "lens-fisheye", label: "Fisheye Lens", tier: "peach" },
 ];
