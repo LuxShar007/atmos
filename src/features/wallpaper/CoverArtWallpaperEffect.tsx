@@ -711,6 +711,10 @@ export function CoverArtWallpaperEffect({
         activeImgElement.onerror = null;
       }
       const img = new Image();
+      // WebGL texture upload requires a CORS-clean image. Set this before src;
+      // otherwise remote 4K wallpapers can display in <img> but fail in texImage2D.
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
       activeImgElement = img;
       img.onload = () => {
         if (disposed || loadId !== activeLoadId) return;
