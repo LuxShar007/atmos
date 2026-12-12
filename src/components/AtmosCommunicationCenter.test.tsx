@@ -70,7 +70,7 @@ describe("AtmosCommunicationCenter", () => {
     expect(screen.getByRole("dialog", { name: "Atmos help and guide" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start quick tour" }));
 
-    expect(screen.getByRole("dialog", { name: /THE ATMOS QUICK TOUR/i })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Your Atmos home" })).toBeInTheDocument();
     expect(onNavigate).toHaveBeenLastCalledWith("home");
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
