@@ -1722,3 +1722,14 @@ body:has(.launch-screen){overflow-x:hidden}
   .live-music-chip{font-size:5px}
   .live-focus-chip b{font-size:9px}
 }
+
+.live-card-atmosphere{transform:translateZ(35px)}
+.live-card-pulse{transform:translateX(110px) rotateY(-18deg) scale(.88)}
+.live-card-companion{transform:translateX(-110px) rotateY(19deg) scale(.86)}
+@media(prefers-reduced-motion:reduce){
+  .live-story-line{display:none!important}
+  .live-story-line:first-child{display:flex!important;opacity:1!important;transform:none!important}
+  .live-studio-scene-card{will-change:auto!important}
+  .live-card-pulse{opacity:.72!important}
+  .live-card-companion{opacity:.64!important}
+}
