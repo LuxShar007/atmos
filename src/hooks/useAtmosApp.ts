@@ -64,6 +64,7 @@ export function useAtmosApp(): UseAtmosAppResult {
   const [error, setError] = useState<string | null>(null);
   const motionArtworkRequestRef = useRef(0);
   const motionArtworkTrackRef = useRef<string | null>(null);
+  const paletteArtworkKeyRef = useRef<string | null>(null);
 
   const resolveAppleMotionForMedia = useCallback((media: MediaState) => {
     const session = media.activeSession;
@@ -133,13 +134,8 @@ export function useAtmosApp(): UseAtmosAppResult {
 
   useEffect(() => {
     let cancelled = false;
-    // Never keep the previous track's colours on screen while a new cover is
-    // being sampled. The new palette is applied only after this artwork resolves.
-    setSnapshot((prev) =>
-      prev && prev.scene.extractedPalette
-        ? { ...prev, scene: { ...prev.scene, extractedPalette: null } }
-        : prev,
-    );
+    // The consumer-facing snapshot hides a previous track's palette until
+    // extraction for the current artwork has completed.
     if (!albumArtTint || !artworkDataUrl) {
       return () => {
         cancelled = true;
@@ -148,6 +144,7 @@ export function useAtmosApp(): UseAtmosAppResult {
     void extractPaletteFromDataUrl(artworkDataUrl)
       .then((palette) => {
         if (cancelled || palette.length === 0) return;
+        paletteArtworkKeyRef.current = artworkDataUrl;
         setSnapshot((prev) =>
           prev
             ? {
@@ -545,8 +542,17 @@ export function useAtmosApp(): UseAtmosAppResult {
     return () => setSleepCompleteHandler(null);
   }, [controlMedia, setScene, updateSettings]);
 
+  const snapshotForConsumers =
+    snapshot &&
+    albumArtTint &&
+    artworkDataUrl &&
+    snapshot.scene.extractedPalette &&
+    paletteArtworkKeyRef.current !== artworkDataUrl
+      ? { ...snapshot, scene: { ...snapshot.scene, extractedPalette: null } }
+      : snapshot;
+
   return {
-    snapshot,
+    snapshot: snapshotForConsumers,
     loading,
     error,
     setScene,
