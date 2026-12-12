@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { listen } from "@tauri-apps/api/event";
 import { AtmosIntroOverlay } from "@/components/AtmosIntroOverlay";
 import { AtmosMark } from "@/components/AtmosMark";
 import { UpdateModal } from "@/components/UpdateModal";
@@ -63,10 +62,6 @@ const StudioPage = lazy(async () => {
   const m = await import("@/features/studio/StudioPage");
   return { default: m.StudioPage };
 });
-const AtmosAIPage = lazy(async () => {
-  const m = await import("@/features/ai/AtmosAIPage");
-  return { default: m.AtmosAIPage };
-});
 const SettingsPage = lazy(async () => {
   const m = await import("@/features/settings/SettingsPage");
   return { default: m.SettingsPage };
@@ -89,7 +84,6 @@ const NAV_ITEMS: ReadonlyArray<{
   icon: typeof Home;
 }> = [
   { id: "home", label: "Home", icon: Home },
-  { id: "ai", label: "Atmos AI", icon: Sparkles },
   { id: "atmosphere", label: "Atmosphere", icon: Sparkles },
   { id: "pulse", label: "Pulse", icon: Activity },
   { id: "insights", label: "Insights", icon: BarChart3 },
@@ -101,12 +95,8 @@ const NAV_ITEMS: ReadonlyArray<{
 
 export function MainApp() {
   const [activeTab, setActiveTab] = useState<AppNavTab>("home");
-  const [aiPageVisited, setAiPageVisited] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const navigateToTab = (tab: AppNavTab) => {
-    if (tab === "ai") setAiPageVisited(true);
-    setActiveTab(tab);
-  };
+  const navigateToTab = (tab: AppNavTab) => setActiveTab(tab);
   const [peachUpgradeOpen, setPeachUpgradeOpen] = useState(false);
   const [peachActivationLicense, setPeachActivationLicense] = useState<LicenseState | null>(null);
   const windowSuspended = useWindowSuspended();
@@ -124,20 +114,6 @@ export function MainApp() {
 
   useEffect(() => updaterService.startLifecycle(), []);
 
-  useEffect(() => {
-    if (!isDesktopRuntime()) return;
-    let unlisten: (() => void) | undefined;
-    let disposed = false;
-    void listen("atmos://open-ai", () => {
-      setAiPageVisited(true);
-      setActiveTab("ai");
-    }).then((stop) => {
-      if (disposed) stop(); else unlisten = stop;
-    }).catch(() => {
-      // The native event bridge can be unavailable during desktop startup or preview.
-    });
-    return () => { disposed = true; unlisten?.(); };
-  }, []);
   const {
     snapshot,
     loading,
@@ -617,22 +593,6 @@ export function MainApp() {
             )}
           </motion.div>
         </AnimatePresence>
-          {aiPageVisited && (
-            <div hidden={activeTab !== "ai"} aria-hidden={activeTab !== "ai"} className="min-h-full">
-              <AtmosAIPage
-                active={activeTab === "ai"}
-                reducedMotion={reducedMotion}
-                snapshot={snapshot}
-                onSelectScene={(id) => void setScene(id)}
-                onUpdateSceneOptions={updateSceneOptions}
-                onToggleWallpaper={toggleWallpaper}
-                onSelectTheme={chooseTheme}
-                onSelectMode={selectMode}
-                onControlMedia={controlMedia}
-                onUpdateSettings={updateSettings}
-              />
-            </div>
-          )}
         </Suspense>
       </main>
       </div>
