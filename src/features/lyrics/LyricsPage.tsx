@@ -142,9 +142,32 @@ export function LyricsPage({
   const [tapIndex, setTapIndex] = useState(0);
   const [editorStatus, setEditorStatus] = useState<string | null>(null);
 
+  const hasPeachAccess =
+    snapshot.license?.edition === "peach" &&
+    (snapshot.license.status === "activated" || snapshot.license.status === "offline-grace");
+  const [premiumNotice, setPremiumNotice] = useState<string | null>(null);
+
   const handleSelectPreset = (preset: LyricsMotionPreset) => {
+    const descriptor = LYRICS_MOTION_PRESETS.find((item) => item.id === preset);
+    if (descriptor?.tier === "peach" && !hasPeachAccess) {
+      setPremiumNotice(
+        `${descriptor.label} is part of Atmos Peach. Activate your purchase from Settings → License.`,
+      );
+      return;
+    }
+    setPremiumNotice(null);
     void onUpdateSettings({ lyricsMotionPreset: preset });
   };
+
+  useEffect(() => {
+    if (hasPeachAccess || (motionPreset !== "star-nodes" && motionPreset !== "lens-fisheye")) {
+      return;
+    }
+    // Do not allow an already-saved Peach-only preset to remain active after
+    // a license expires or is removed.
+    void onUpdateSettings({ lyricsMotionPreset: "fluid-focus" });
+    setPremiumNotice("Star Nodes and Fisheye Lens require an active Atmos Peach license.");
+  }, [hasPeachAccess, motionPreset, onUpdateSettings]);
 
   const setFullscreenStage = async (next: boolean) => {
     setFullscreen(next);
@@ -534,10 +557,19 @@ export function LyricsPage({
                   }`}
                 >
                   {preset.label}
+                  {preset.tier === "peach" ? " · PEACH" : ""}
                 </button>
               );
             })}
           </div>
+          {premiumNotice && (
+            <div
+              role="status"
+              className="mt-2 rounded-xl border border-[#E88EAA]/25 bg-[#E88EAA]/[0.07] px-3 py-2 text-[11px] text-[#F4C3CE]"
+            >
+              {premiumNotice}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-4 border-t border-white/[0.07] pt-3.5 md:grid-cols-12 md:items-center">
