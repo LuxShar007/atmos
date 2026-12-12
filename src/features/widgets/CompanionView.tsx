@@ -256,18 +256,12 @@ export function CompanionView() {
   };
 
   const cycleShowcaseMode = () => {
-    // The Orb cycles lyrics, vinyl and stage only. Cover artwork remains
-    // available in the main wallpaper workspace, not as an Orb quick mode.
+    // The Orb cycles Lyrics and Stage only. Legacy Vinyl / Cover Art selections
+    // are normalized to Stage so playback cannot unexpectedly expose an album.
     const stored = snapshot.settings.wallpaperShowcaseMode;
     const cur: WallpaperShowcaseMode =
-      stored === "cover-art"
-        ? snapshot.settings.wallpaperShowLyrics ? "lyrics" : "none"
-        : stored && stored !== "none"
-          ? stored
-          : snapshot.settings.wallpaperShowLyrics
-            ? "lyrics"
-            : "none";
-    const order: WallpaperShowcaseMode[] = ["lyrics", "vinyl", "none"];
+      stored === "lyrics" || snapshot.settings.wallpaperShowLyrics ? "lyrics" : "none";
+    const order: WallpaperShowcaseMode[] = ["lyrics", "none"];
     const next = order[(Math.max(0, order.indexOf(cur)) + 1) % order.length]!;
     void updateSettings({
       wallpaperShowcaseMode: next,
@@ -635,7 +629,7 @@ export function CompanionView() {
               <button
                 type="button"
                 onClick={cycleShowcaseMode}
-                title="Cycle Orb mode (Lyrics / Vinyl / Stage)"
+                title="Cycle Orb mode (Lyrics / Stage)"
                 className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                   snapshot.settings.wallpaperShowcaseMode !== "none" ||
                   snapshot.settings.wallpaperShowLyrics
@@ -644,12 +638,7 @@ export function CompanionView() {
                 }`}
               >
                 <Disc3 className="h-3 w-3" />
-                {snapshot.settings.wallpaperShowcaseMode === "vinyl"
-                  ? "Vinyl"
-                  : snapshot.settings.wallpaperShowcaseMode === "lyrics" ||
-                        snapshot.settings.wallpaperShowLyrics
-                      ? "Lyrics"
-                      : "Stage"}
+                {snapshot.settings.wallpaperShowcaseMode === "lyrics" || snapshot.settings.wallpaperShowLyrics ? "Lyrics" : "Stage"}
               </button>
               <button
                 type="button"
