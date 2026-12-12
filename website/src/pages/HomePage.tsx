@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { LiveDesktopPreview } from "@/components/LiveDesktopPreview";
+import { ScrollToOpen } from "@/components/ScrollToOpen";
 import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
 
 export type WebsiteRoute =
@@ -181,6 +182,8 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </motion.div>
         <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </section>
+
+      <ScrollToOpen onOpen={() => onNavigate("download")} />
 
       <motion.section className="home-final-cta" initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.22 }} transition={{ duration: 0.8, ease }}>
         <div className="home-final-mark"><AtmosMark /></div>
