@@ -62,26 +62,26 @@ function wrapAtmosEmailShell(input: {
     <meta name="color-scheme" content="dark" />
     <title>${heading}</title>
   </head>
-  <body style="margin:0;padding:0;background-color:#07070b;color:#f5f3f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif;">
+  <body style="margin:0;padding:0;background-color:#07070b;color:#f5f3f8;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#07070b;padding:36px 14px;">
       <tr>
         <td align="center">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:660px;background-color:#101018;border:1px solid rgba(255,255,255,0.12);border-radius:22px;overflow:hidden;">
             <tr>
-              <td style="padding:22px 30px 18px;background-color:#151020;background-image:linear-gradient(125deg,rgba(124,92,255,0.24) 0%,rgba(232,142,170,0.14) 56%,rgba(242,187,170,0.08) 100%);border-bottom:1px solid rgba(255,255,255,0.1);">
+              <td style="padding:22px 30px 18px;background-color:#141417;border-bottom:1px solid rgba(255,255,255,0.1);">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td align="left" style="font-size:10px;font-weight:750;letter-spacing:0.2em;text-transform:uppercase;color:#ddc9f4;">A5MOS STUDIO <span style="color:#eaaac2;">/</span> ATMOS PEACH</td>
-                    <td align="right" style="font-size:9px;font-weight:700;letter-spacing:0.14em;color:#d8c3e8;">WINDOWS EDITION</td>
+                    <td align="left" style="font-size:10px;font-weight:750;letter-spacing:0.2em;text-transform:uppercase;color:#f1e9ed;">A5MOS STUDIO <span style="color:#eaaac2;">/</span> ATMOS PEACH</td>
+                    <td align="right" style="font-size:9px;font-weight:700;letter-spacing:0.14em;color:#96969e;">WINDOWS EDITION</td>
                   </tr>
                 </table>
                 <div style="margin-top:31px;font-size:10px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#e6b7d1;">${eyebrow}</div>
-                <h1 style="margin:9px 0 4px;font-size:30px;line-height:1.12;font-weight:680;letter-spacing:-0.045em;color:#ffffff;">${heading}</h1>
-                <p style="margin:0;font-size:13px;line-height:1.6;color:#c7bbd1;">A considered desktop experience. Yours for a lifetime.</p>
+                <h1 style="margin:9px 0 4px;font-size:30px;line-height:1.12;font-weight:650;letter-spacing:-0.04em;color:#ffffff;">${heading}</h1>
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#a8a8b0;">A considered desktop experience. Yours for a lifetime.</p>
               </td>
             </tr>
             <tr>
-              <td style="padding:28px 30px 30px;font-size:14px;line-height:1.7;color:#d7d1df;">
+              <td style="padding:28px 30px 30px;font-size:14px;line-height:1.7;color:#d1d1d6;">
                 ${input.bodyHtml}
               </td>
             </tr>
@@ -106,6 +106,31 @@ function wrapAtmosEmailShell(input: {
     </table>
   </body>
 </html>`;
+}
+
+
+function desktopProductGraphicHtml(): string {
+  return [
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;background-color:#141417;border-top:1px solid #38383f;border-bottom:1px solid #38383f;">',
+    '<tr><td valign="middle" style="padding:16px 16px 16px 0;">',
+    '<div style="font-size:8px;font-weight:700;letter-spacing:0.16em;color:#e6a9b9;">ATMOS / PEACH</div>',
+    '<div style="margin-top:7px;font-size:17px;line-height:1.18;font-weight:650;letter-spacing:-0.035em;color:#f5f5f7;">Made for your desktop.</div>',
+    '<div style="margin-top:6px;font-size:10px;line-height:1.55;color:#a3a3ab;">A quieter, more considered way to personalise Windows.</div>',
+    '</td><td width="156" valign="middle" align="right" style="padding:12px 12px 12px 0;">',
+    '<table role="presentation" width="130" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #74747c;background-color:#0c0c0f;">',
+    '<tr><td height="9" style="border-bottom:1px solid #3c3c43;padding-left:7px;font-size:6px;color:#e6a9b9;">&#9679; <span style="color:#777780;">&#9679; &#9679;</span></td></tr>',
+    '<tr><td valign="bottom" height="43" style="padding:0 8px 7px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="1" border="0"><tr>',
+    '<td valign="bottom"><div style="height:7px;background:#7e6470;"></div></td>',
+    '<td valign="bottom"><div style="height:15px;background:#ba8797;"></div></td>',
+    '<td valign="bottom"><div style="height:10px;background:#9a7380;"></div></td>',
+    '<td valign="bottom"><div style="height:22px;background:#e6a9b9;"></div></td>',
+    '<td valign="bottom"><div style="height:13px;background:#ae7f8c;"></div></td>',
+    '<td valign="bottom"><div style="height:18px;background:#d494a6;"></div></td>',
+    '<td valign="bottom"><div style="height:8px;background:#805f6a;"></div></td>',
+    '</tr></table></td></tr></table>',
+    '<div style="height:4px;width:140px;background:#74747c;margin:0 0 0 auto;"></div>',
+    '</td></tr></table>'
+  ].join("");
 }
 
 export function renderPeachLicenseEmail(input: {
@@ -179,7 +204,7 @@ export function renderPeachLicenseEmail(input: {
           <div style="margin-top:5px;font-size:12px;color:#aaa1b4;">Lifetime access for ${escapeHtml(deviceLabel)}.</div>
         </td>
         <td align="right" valign="middle" style="padding-left:12px;">
-          <span style="display:inline-block;padding:7px 11px;border-radius:999px;border:1px solid rgba(143,213,178,0.35);background-color:rgba(79,170,125,0.11);font-size:9px;font-weight:750;letter-spacing:0.1em;color:#a9e4c4;">PAID</span>
+          <span style="display:inline-block;padding:7px 11px;border-radius:4px;border:1px solid #395b48;background-color:#142019;font-size:9px;font-weight:750;letter-spacing:0.1em;color:#b6dfc8;">PAID</span>
         </td>
       </tr>
     </table>
@@ -188,7 +213,7 @@ export function renderPeachLicenseEmail(input: {
       <tr>
         <td style="padding:18px 20px 13px;">
           <div style="font-size:9px;font-weight:700;letter-spacing:0.17em;color:#c3a8df;">YOUR LICENSE KEY</div>
-          <div style="margin-top:10px;padding:15px 13px;border-radius:10px;background-color:#0c0b12;border:1px solid rgba(192,154,224,0.28);font-family:Consolas,Menlo,monospace;font-size:15px;font-weight:750;line-height:1.55;letter-spacing:0.035em;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;">${key}</div>
+          <div style="margin-top:10px;padding:15px 13px;border-radius:6px;background-color:#0d0d10;border:1px solid #3a3a42;font-family:Consolas,Menlo,monospace;font-size:15px;font-weight:750;line-height:1.55;letter-spacing:0.035em;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;">${key}</div>
           <div style="margin-top:9px;font-size:10px;color:#9d93a8;">Select the code to copy it. Keep it private and store the attached PDF somewhere safe.</div>
         </td>
       </tr>
@@ -215,7 +240,7 @@ export function renderPeachLicenseEmail(input: {
         <td style="padding:0 0 8px;font-size:9px;letter-spacing:0.15em;font-weight:700;color:#a99bbf;">ORDER DETAILS</td>
       </tr>
       <tr>
-        <td style="padding:12px 14px;border-radius:12px;background-color:#111018;border:1px solid rgba(255,255,255,0.08);">
+        <td style="padding:12px 14px;border-radius:8px;background-color:#141417;border:1px solid #34343a;">
           <div style="font-size:10px;color:#90879b;">ORDER REFERENCE</div>
           <div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#e6deed;overflow-wrap:anywhere;">${order}</div>
           ${input.invoiceNumber ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">INVOICE NUMBER</div><div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#e6deed;">${escapeHtml(input.invoiceNumber)}</div>` : ""}
@@ -233,12 +258,17 @@ export function renderPeachLicenseEmail(input: {
       <strong style="color:#ffffff;">03</strong> Paste the key above and select <strong style="color:#ffffff;">Activate</strong>.<br />
       <strong style="color:#ffffff;">04</strong> ${escapeHtml(finalStep)}
     </div>
-    <div style="margin:17px 0;padding:14px 16px;border-radius:12px;border:1px solid rgba(232,181,205,0.22);background:linear-gradient(120deg,rgba(124,92,255,0.10),rgba(232,142,170,0.08));font-size:11px;line-height:1.6;color:#c9bece;">
+    <div style="margin:17px 0;padding:14px 16px;border-radius:6px;border:1px solid #3a3035;background-color:#171518;font-size:11px;line-height:1.6;color:#c9bece;">
       <strong style="color:#f0c7d9;">Your PDF is attached.</strong> It includes the purchase receipt, your license key, and this device-specific activation guide.
     </div>
     ${downloadCta ? `<div style="margin-top:20px;">${downloadCta} ${manageCta ? `&nbsp;&nbsp;${manageCta}` : ""}</div>` : manageCta ? `<div style="margin-top:20px;">${manageCta}</div>` : ""}
     <p style="margin:18px 0 0;font-size:10px;line-height:1.6;color:#8e8597;">For device transfers, use Manage Devices and request a secure link to the purchase email. The current desktop activation uses your license key and enforces the device count on your plan.</p>
   `;
+
+  const polishedBodyHtml = bodyHtml.replace(
+    '    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">',
+    desktopProductGraphicHtml() + '\n    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">',
+  );
 
   return {
     subject,
@@ -246,7 +276,7 @@ export function renderPeachLicenseEmail(input: {
     html: wrapAtmosEmailShell({
       eyebrow: "YOUR PURCHASE IS COMPLETE",
       heading: "Your Atmos Peach is ready.",
-      bodyHtml,
+      bodyHtml: polishedBodyHtml,
       replyToEmail: input.replyToEmail,
       siteUrl,
     }),
@@ -301,7 +331,7 @@ export function renderManageLinkEmail(input: {
   const bodyHtml = `
     <p style="margin:0 0 14px;">Use this private link within <strong style="color:#ffffff;">30 minutes</strong> to review the Windows devices using your Atmos Peach license.</p>
     <div style="margin:20px 0 18px;">
-      <a href="${safeUrl}" style="display:inline-block;padding:13px 20px;border-radius:12px;background:linear-gradient(110deg,#8065ff,#bd84d8);color:#ffffff;font-size:12px;font-weight:750;letter-spacing:0.04em;text-decoration:none;">OPEN DEVICE MANAGER</a>
+      <a href="${safeUrl}" style="display:inline-block;padding:13px 20px;border-radius:12px;background-color:#e6a9b9;color:#ffffff;font-size:12px;font-weight:750;letter-spacing:0.04em;text-decoration:none;">OPEN DEVICE MANAGER</a>
     </div>
     <p style="margin:0;font-size:11px;line-height:1.6;color:#9a91a4;word-break:break-all;">Or open this link directly:<br /><a href="${safeUrl}" style="color:#e1b9d2;">${safeUrl}</a></p>
   `;
