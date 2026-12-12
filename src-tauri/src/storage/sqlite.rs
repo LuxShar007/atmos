@@ -120,11 +120,11 @@ fn default_edge_light() -> String {
 }
 
 fn default_wallpaper_accent_color() -> String {
-    "#8B5CF6".into()
+    #E88EAA".into()
 }
 
 fn default_lyrics_accent_color() -> String {
-    "#B8A9FF".into()
+    #F5C1CB".into()
 }
 
 fn default_motion_direction() -> String {
