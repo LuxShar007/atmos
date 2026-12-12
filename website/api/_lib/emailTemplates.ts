@@ -1,5 +1,8 @@
 import { PEACH_TIERS, type PeachTierId } from "./peachBackend.js";
 
+const EMAIL_FONT_STACK =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif';
+
 function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, "&amp;")
@@ -28,7 +31,7 @@ function formatPaddleTotal(amountMinor?: string | null, currency?: string | null
     const fractionDigits = new Intl.NumberFormat("en", {
       style: "currency",
       currency: code,
-    }).resolvedOptions().maximumFractionDigits;
+    }).resolvedOptions().maximumFractionDigits ?? 2;
     return new Intl.NumberFormat("en", {
       style: "currency",
       currency: code,
