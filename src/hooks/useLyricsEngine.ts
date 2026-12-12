@@ -154,6 +154,9 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
   const [record, setRecord] = useState<TrackLyricsRecord | null>(null);
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const fetchSequenceRef = useRef(0);
+  const currentTrackKeyRef = useRef(trackKey);
+  currentTrackKeyRef.current = trackKey;
 
   const anchorRef = useRef<LyricsClockAnchor>({
     baseMs: 0,
@@ -194,11 +197,20 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
 
   const fetchTrack = useCallback(
     async (forceOnline: boolean) => {
+      const requestId = ++fetchSequenceRef.current;
+      const requestTrackKey = trackKey;
+      const isCurrentRequest = () =>
+        requestId === fetchSequenceRef.current && currentTrackKeyRef.current === requestTrackKey;
+
       if (!title.trim()) {
-        setRecord(null);
-        setStatusMessage("No active track");
+        if (isCurrentRequest()) {
+          setRecord(null);
+          setLoading(false);
+          setStatusMessage("No active track");
+        }
         return;
       }
+
       setLoading(true);
       setStatusMessage(null);
       try {
@@ -209,32 +221,43 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
           durationSecs,
           forceOnline,
         });
+        if (!isCurrentRequest()) return;
         setRecord(res.record);
         setStatusMessage(res.message);
       } catch (err) {
+        if (!isCurrentRequest()) return;
         setStatusMessage(err instanceof Error ? err.message : String(err));
       } finally {
-        setLoading(false);
+        if (isCurrentRequest()) {
+          setLoading(false);
+        }
       }
     },
-    [title, artist, album, durationSecs],
+    [title, artist, album, durationSecs, trackKey],
   );
+
+  // Clear the previous track's lyrics immediately; never show them while the
+  // newly selected track is being resolved.
+  useEffect(() => {
+    setRecord(null);
+    setLoading(Boolean(title.trim()));
+    setStatusMessage(title.trim() ? "Loading lyrics…" : "No active track");
+  }, [trackKey, title]);
 
   useEffect(() => {
     let active = true;
     const id = window.setTimeout(() => {
-      if (!active) return;
-      void fetchTrack(false);
+      if (active) void fetchTrack(false);
     }, 0);
     const unsubUpdates = subscribeLyricsUpdated(() => {
-      if (active) {
-        void fetchTrack(false);
-      }
+      if (active) void fetchTrack(false);
     });
     return () => {
       active = false;
       window.clearTimeout(id);
       unsubUpdates();
+      // Invalidate in-flight IPC responses when the track/subscription changes.
+      fetchSequenceRef.current += 1;
     };
   }, [fetchTrack]);
 
@@ -256,36 +279,43 @@ export function useLyricsEngine(media: MediaState): UseLyricsEngineResult {
       if (!title.trim()) {
         throw new Error("Play or select a track before saving lyrics.");
       }
+      const saveTrackKey = trackKey;
       const saved = await bridge.saveTrackLyrics({
         title,
         artist,
         rawLrc,
         offsetMs: offsetMs ?? record?.offsetMs ?? 0,
       });
-      setRecord(saved);
-      setStatusMessage(null);
+      if (currentTrackKeyRef.current === saveTrackKey) {
+        setRecord(saved);
+        setStatusMessage(null);
+      }
     },
-    [title, artist, record?.offsetMs],
+    [title, artist, record?.offsetMs, trackKey],
   );
 
   const setOffsetMs = useCallback(
     async (nextOffsetMs: number) => {
       if (!record) return;
       const clamped = Math.max(-10_000, Math.min(10_000, Math.round(nextOffsetMs)));
+      const requestTrackKey = trackKey;
       const updated = await bridge.updateLyricsOffset(record.trackKey, clamped);
-      if (updated) {
+      if (updated && currentTrackKeyRef.current === requestTrackKey) {
         setRecord(updated);
       }
     },
-    [record],
+    [record, trackKey],
   );
 
   const deleteCurrentLyrics = useCallback(async () => {
     if (!record) return;
+    const requestTrackKey = trackKey;
     await bridge.deleteTrackLyrics(record.trackKey);
-    setRecord(null);
-    setStatusMessage("Lyrics removed for current track.");
-  }, [record]);
+    if (currentTrackKeyRef.current === requestTrackKey) {
+      setRecord(null);
+      setStatusMessage("Lyrics removed for current track.");
+    }
+  }, [record, trackKey]);
 
   return {
     record,
