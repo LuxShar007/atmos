@@ -310,25 +310,19 @@ vec3 renderCurrentMode(vec2 texUv, vec2 px, vec2 activeDirection) {
     vec3 warpedCol = texture(u_tex, warpedUv).rgb;
     float warpedLuma = luma(warpedCol);
 
-    // Organic contour iso-lines & iridescent reflective chrome/violet/crimson highlights
+    // Organic contour iso-lines & reflective highlights, derived from the
+    // current album artwork rather than a fixed violet/red brand gradient.
     float contourPhase = warpedLuma * (14.0 * clamp(u_retroContour, 0.2, 2.0)) + (n2 - 0.5) * 3.2;
     float contourWave = abs(sin(contourPhase));
     float contourLine = pow(1.0 - contourWave, 4.5);
     float rimSpark = smoothstep(0.18, 0.65, edgeMag) * 0.55 + contourLine * 0.72;
 
-    // Iridescent palette: Atmos Violet + Silver + Muted Red + Artwork-derived accents
-    vec3 violetIr = vec3(0.647, 0.420, 1.0);
-    vec3 silverIr = vec3(0.86, 0.89, 0.95);
-    vec3 mutedRedIr = vec3(0.76, 0.27, 0.36);
+    // The analyzer selects album-derived primary/secondary colours. For
+    // monochrome covers these resolve to porcelain white + graphite gray.
     float irShift = fract(warpedLuma * 1.7 + n1 * 0.65 + t * 0.04);
-    vec3 spectral = irShift < 0.38
-      ? mix(violetIr, silverIr, irShift / 0.38)
-      : irShift < 0.72
-        ? mix(silverIr, mutedRedIr, (irShift - 0.38) / 0.34)
-        : mix(mutedRedIr, violetIr, (irShift - 0.72) / 0.28);
-
+    vec3 spectral = mix(u_retroPrimary, u_retroSecondary, smoothstep(0.12, 0.88, irShift));
     vec3 artAccent = mix(u_retroPrimary, u_retroSecondary, n2);
-    vec3 irColor = mix(spectral, artAccent, 0.42) * clamp(u_retroColor, 0.0, 1.5);
+    vec3 irColor = mix(spectral, artAccent, 0.45) * clamp(u_retroColor, 0.0, 1.5);
 
     // Deep obsidian/charcoal grounding that keeps subject recognizable and lyrics legible
     vec3 charcoalBase = vec3(0.026, 0.025, 0.038);
@@ -373,7 +367,7 @@ void main() {
 
 function hexToRgbNorm(hex: string): [number, number, number] {
   const clean = hex.replace("#", "").trim();
-  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [0.545, 0.361, 0.965];
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [0.91, 0.56, 0.67];
   const value = Number.parseInt(clean, 16);
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
@@ -409,7 +403,7 @@ export function CoverArtWallpaperEffect({
   qualityProfile = "auto",
   depthEnabled = false,
   motionDirection = "auto",
-  accentColor = "#8B5CF6",
+  accentColor = "#E88EAA",
   aliveSourceMode = "auto",
   aliveIntensity = 0.75,
   aliveSpeed = 0.85,
