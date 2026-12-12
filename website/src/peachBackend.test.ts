@@ -126,7 +126,7 @@ describe("Atmos Peach purchase PDF", () => {
     expect(pdf).toContain("ATMOS-PDF-TEST-KEY");
     expect(pdf).toContain("peach_order_test_123");
     expect(pdf).toContain("Atmos Peach - 3 Devices");
-    expect(pdf).toContain("Repeat these steps on each additional PC");
+    expect(pdf).toContain("On each additional PC, repeat the same steps");
     expect(pdf).toContain("5 DEVICES");
   });
 });
@@ -1056,7 +1056,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
           customArgs?: Record<string, string>;
         };
         expect(mailArg.to).toBe("qa@example.com");
-        expect(mailArg.subject).toBe("[TEST] Your Atmos Peach — 1 Device License Key");
+        expect(mailArg.subject).toBe("[TEST] Atmos Peach is ready - your receipt and activation guide");
         expect(mailArg.text).toContain("ATMOS-TEST-NOT-A-REAL-LICENSE");
         expect(mailArg.text).toContain("TEST EMAIL");
         expect(mailArg.html).toContain("ATMOS-TEST-NOT-A-REAL-LICENSE");
