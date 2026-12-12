@@ -36,7 +36,7 @@ export function VolumeHud({
           transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
           className="pointer-events-none fixed bottom-8 left-1/2 z-50 flex w-[256px] -translate-x-1/2 items-center gap-3 rounded-2xl border border-white/14 bg-[#0D0D13]/92 px-3.5 py-2.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)]"
         >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#A56BFF]/16 text-[#B8A9FF]">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F1A4B7]/16 text-[#F5C1CB]">
             <Icon className="h-4 w-4" />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
