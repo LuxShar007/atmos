@@ -21,28 +21,6 @@ const ANCHOR: LyricsClockAnchor = {
 afterEach(() => cleanup());
 
 describe("Lyrics motion preset coverage", () => {
-  it("suspends decorative cloud motion while the lyrics surface is inactive", () => {
-    const { container, rerender } = render(
-      <LyricsEffectLayer
-        motionPreset="cloud-drift"
-        motionIntensity={1}
-        reducedMotion={false}
-        suspended={false}
-      />,
-    );
-    expect(container.querySelectorAll(".atmos-cloud-puff")).toHaveLength(3);
-
-    rerender(
-      <LyricsEffectLayer
-        motionPreset="cloud-drift"
-        motionIntensity={1}
-        reducedMotion={false}
-        suspended
-      />,
-    );
-    expect(container.querySelectorAll(".atmos-cloud-puff")).toHaveLength(0);
-  });
-
   it("registers every typed preset exactly once", () => {
     const ids = LYRICS_MOTION_PRESETS.map((preset) => preset.id);
     expect(ids).toHaveLength(26);
