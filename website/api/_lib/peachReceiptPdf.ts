@@ -242,8 +242,6 @@ function buildInvoicePage(input: PeachReceiptPdfInput): string {
 }
 
 function buildGuidePage(input: PeachReceiptPdfInput): string {
-  const site = (input.siteUrl || "").replace(/\/+$/, "");
-  const manage = site ? site + "/manage" : "your Atmos website / Manage Devices";
   let c = drawPageHeader("ACTIVATION GUIDE  /  02");
   c += drawText("Set up Atmos Peach.", 42, 699, 28, "F2", WHITE, -0.65);
   c += drawText("One purchase. Your desktop, ready to come alive.", 44, 674, 10, "F1", MUTED);
