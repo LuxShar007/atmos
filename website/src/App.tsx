@@ -121,6 +121,10 @@ export function App() {
 
         <header className="site-header sticky top-0 z-30 pt-3 sm:pt-4">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="site-meta-strip">
+              <span>ATMOS / A PERSONAL LAYER FOR WINDOWS</span>
+              <span>{release.tag} <i /> {release.installerAvailable ? "STABLE INSTALLER AVAILABLE" : "CHECK RELEASE AVAILABILITY"}</span>
+            </div>
             <div className="site-nav-shell flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-[#0C0C11]/85 px-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
               <span className="nav-glass-glint" aria-hidden="true" />
               <button
@@ -130,7 +134,7 @@ export function App() {
                 className="site-nav-brand flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
               >
                 <AtmosMark className="h-6 w-6 shrink-0" />
-                <span className="text-sm font-semibold tracking-[0.16em] text-white">ATMOS</span>
+                <span className="site-nav-wordmark"><b>ATMOS</b><small>DESKTOP, REIMAGINED</small></span>
               </button>
 
               <nav className="site-nav-links hidden items-center gap-1 md:flex" aria-label="Primary">
@@ -248,35 +252,49 @@ export function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="site-footer border-t border-white/8 py-8">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-white/55 sm:flex-row sm:px-6">
-            <span className="inline-flex items-center gap-2">
-              <AtmosMark className="h-4 w-4 shrink-0" />
-              <span>Atmos · {STUDIO_NAME}</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-5">
-              <button type="button" onClick={() => navigate("download")} className="hover:text-white">
-                Releases &amp; Checksums
-              </button>
-              <button type="button" onClick={() => navigate("peach")} className="hover:text-white">
-                Atmos Peach
-              </button>
-              <button type="button" onClick={() => navigate("manage")} className="hover:text-white">
-                Manage License
-              </button>
-              <button type="button" onClick={() => navigate("terms")} className="hover:text-white">
-                Terms
-              </button>
-              <button type="button" onClick={() => navigate("privacy")} className="hover:text-white">
-                Privacy
-              </button>
-              <button type="button" onClick={() => navigate("refunds")} className="hover:text-white">
-                Refunds
-              </button>
-              <button type="button" onClick={() => navigate("contact")} className="hover:text-white">
-                Contact
-              </button>
+        <footer className="site-footer site-footer-v2">
+          <div className="site-footer-cta">
+            <div>
+              <span>MAKE SPACE FOR SOMETHING DIFFERENT</span>
+              <h2>Your desktop.<br /><em>Your atmosphere.</em></h2>
             </div>
+            <button type="button" onClick={() => navigate("download")}>
+              Get Atmos <span>↗</span>
+            </button>
+          </div>
+          <div className="site-footer-grid">
+            <div className="site-footer-brand">
+              <span className="site-footer-mark"><AtmosMark className="h-6 w-6" /></span>
+              <strong>ATMOS</strong>
+              <p>A personal layer for Windows. Environments, sound and the details that make a desktop yours.</p>
+              <span className="site-footer-studio">{STUDIO_NAME} · 2026</span>
+            </div>
+            <div className="site-footer-column">
+              <span>EXPLORE</span>
+              <button type="button" onClick={() => navigate("features")}>Features</button>
+              <button type="button" onClick={() => navigate("gallery")}>Visual archive</button>
+              <button type="button" onClick={() => navigate("changelog")}>What's new</button>
+              <button type="button" onClick={() => navigate("docs")}>Documentation</button>
+            </div>
+            <div className="site-footer-column">
+              <span>THE PRODUCT</span>
+              <button type="button" onClick={() => navigate("download")}>Download Atmos</button>
+              <button type="button" onClick={() => navigate("peach")}>Atmos Peach</button>
+              <button type="button" onClick={() => navigate("manage")}>Manage devices</button>
+              <a href={release.releaseUrl} target="_blank" rel="noreferrer">Latest release ↗</a>
+            </div>
+            <div className="site-footer-column">
+              <span>SUPPORT &amp; LEGAL</span>
+              <button type="button" onClick={() => navigate("contact")}>Contact &amp; support</button>
+              <button type="button" onClick={() => navigate("privacy")}>Privacy</button>
+              <button type="button" onClick={() => navigate("terms")}>Terms of license</button>
+              <button type="button" onClick={() => navigate("refunds")}>Refund policy</button>
+            </div>
+          </div>
+          <div className="site-footer-bottom">
+            <span>DESIGNED FOR THE EVERYDAY. BUILT FOR WINDOWS.</span>
+            <span>ATMOS / A5MOS STUDIO</span>
+            <span>MADE WITH INTENTION ✳</span>
           </div>
         </footer>
       </div>
