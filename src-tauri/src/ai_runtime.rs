@@ -121,6 +121,10 @@ impl AiRuntime {
         command
             .arg("serve")
             .env("OLLAMA_HOST", OLLAMA_HOST)
+            // Windows Tauri v2 uses http://tauri.localhost as its WebView origin.
+            // Ollama does not include this HTTP origin in its default allowlist,
+            // so permit only the Atmos app origin (never a wildcard).
+            .env("OLLAMA_ORIGINS", "http://tauri.localhost")
             .env("OLLAMA_MODELS", models_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
