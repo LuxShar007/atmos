@@ -45,14 +45,17 @@ describe("Lyrics motion preset coverage", () => {
           reducedMotion
           suspended
           fullscreen
+          desktopOneByOne
         />,
       );
 
-      expect(screen.getByText("Atmos reliability lyric")).toBeInTheDocument();
       if (presetId === "kinetic-typography") {
         expect(container.querySelector('[data-lyrics-experience="kinetic-typography"]')).not.toBeNull();
       } else if (presetId === "reference-b-experience") {
         expect(container.querySelector('[data-lyrics-experience="apple-style"]')).not.toBeNull();
+      } else {
+        expect(container.querySelector('[data-lyrics-stage="true"]')).not.toBeNull();
+        expect(container.querySelector('[data-lyrics-drag-surface="true"]')?.textContent).toContain("Atmos reliability lyric");
       }
     },
   );
