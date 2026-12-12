@@ -200,7 +200,7 @@ export function WallpaperView() {
   const coverVisualMode =
     appleMotionArtworkEnabled && session?.playbackStatus === "playing"
       ? "apple-motion"
-      : settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video"
+      : settings.wallpaperCoverStyle === "motion-video" || settings.wallpaperShowcaseMode === "video"
         ? "motion-video"
         : settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none"
           ? settings.wallpaperCoverStyle
