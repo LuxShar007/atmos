@@ -12,7 +12,6 @@ import type { MediaSessionInfo, QualityProfile } from "@/types/contracts";
 
 interface ArtistSpotlightProps {
   session: MediaSessionInfo | null;
-  artworkDataUrl: string | null;
   extractedPalette?: string[] | null;
   fallbackAccent?: string;
   enabled?: boolean;
@@ -34,7 +33,6 @@ type SpotlightPhase = "idle" | "artist" | "now-playing";
  */
 export function ArtistSpotlight({
   session,
-  artworkDataUrl,
   extractedPalette,
   fallbackAccent = "#A56BFF",
   enabled = true,
@@ -132,7 +130,7 @@ export function ArtistSpotlight({
   );
 
   const isMinimalMotion = reducedMotion || qualityProfile === "power-saver";
-  const portrait = artistInfo?.portraitUrl || artworkDataUrl;
+  const portrait = artistInfo?.portraitUrl ?? null;
   const sessionFallbackInfo = session
     ? [
         session.album ? `From ${session.album}` : `Track: ${session.title}`,
@@ -204,13 +202,7 @@ export function ArtistSpotlight({
             </div>
           ) : (
             <div className={`flex flex-col gap-2 ${isRight ? "items-end" : "items-start"}`}>
-              {artworkDataUrl && (
-                <img
-                  src={artworkDataUrl}
-                  alt={session.title}
-                  className="h-12 w-12 rounded-2xl object-cover shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
-                />
-              )}
+
               <div
                 style={{ color: typography.accentColor }}
                 className="text-[11px] font-medium tracking-[0.26em] uppercase opacity-90"
