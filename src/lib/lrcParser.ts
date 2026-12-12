@@ -100,36 +100,6 @@ function parseEnhancedWords(rawBody: string): { cleanText: string; words: LyricW
   };
 }
 
-function segmentLyricWords(text: string): string[] {
-  // Intl.Segmenter handles scripts without whitespace word boundaries (for
-  // example Japanese, Chinese and Thai) instead of treating an entire line
-  // as one enormous "word".
-  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
-    const segments = new Intl.Segmenter(undefined, { granularity: "word" }).segment(text);
-    const tokens: string[] = [];
-
-    for (const part of segments) {
-      if (part.isWordLike) {
-        tokens.push(part.segment);
-      } else if (/^\s+$/u.test(part.segment)) {
-        if (tokens.length > 0) {
-          tokens[tokens.length - 1] += part.segment;
-        }
-      } else if (tokens.length > 0) {
-        // Attach punctuation to the preceding spoken token.
-        tokens[tokens.length - 1] += part.segment;
-      } else {
-        tokens.push(part.segment);
-      }
-    }
-
-    return tokens.filter((token) => token.trim().length > 0);
-  }
-
-  // Older WebView fallback: preserve whitespace-separated words.
-  return text.split(/(\s+)/).filter((token) => token.length > 0);
-}
-
 function buildEstimatedWords(text: string, startMs: number, endMs: number): LyricWord[] {
   const cleanText = text.trim();
   if (!cleanText) return [];
