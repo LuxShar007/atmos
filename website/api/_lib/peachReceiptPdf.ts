@@ -294,7 +294,7 @@ function buildGuidePage(input: PeachReceiptPdfInput): string {
 
   c += drawText("DEVICE TRANSFERS", 42, 122, 7.2, "F2", PEACH, 0.8);
   c += drawWrapped(
-    "To replace a PC, visit " + manage + " and request a secure management link using the purchase email. The link is valid for 30 minutes.",
+    "To move the license, open Manage Devices and request a secure link with your purchase email. It expires in 30 minutes.",
     42, 103, 106, 7.7, 11, "F1", MUTED,
   );
   c += drawText("Support  /  " + input.supportEmail, 42, 53, 7.5, "F2", SOFT);
