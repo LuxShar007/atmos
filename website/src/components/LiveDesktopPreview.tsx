@@ -57,7 +57,7 @@ export function LiveDesktopPreview() {
 
   const firstTextOpacity = useTransform(progress, [0, 0.18, 0.3, 0.4], [1, 1, 0, 0]);
   const secondTextOpacity = useTransform(progress, [0.27, 0.39, 0.61, 0.73], [0, 1, 1, 0]);
-  const thirdTextOpacity = useTransform(progress, [0.6, 0.72, 1, 1], [0, 1, 1, 1]);
+  const thirdTextOpacity = useTransform(progress, [0.6, 0.72, 0.92, 1], [0, 1, 1, 1]);
   const firstTextY = useTransform(progress, [0, 0.3], [0, -24]);
   const secondTextY = useTransform(progress, [0.3, 0.42, 0.7], [24, 0, -20]);
   const thirdTextY = useTransform(progress, [0.65, 0.78, 1], [24, 0, -4]);
@@ -69,7 +69,7 @@ export function LiveDesktopPreview() {
       : [...current, id]);
   };
 
-  const motionStyle = (style: object) => reduceMotion ? {} : style;
+  const motionStyle = <T extends object>(style: T): T | undefined => reduceMotion ? undefined : style;
 
   return (
     <section ref={sectionRef} className="live-studio" aria-label="Atmos cinematic product story">
@@ -97,10 +97,15 @@ export function LiveDesktopPreview() {
                 <img src={CARDS[2].image} alt={CARDS[2].alt} />
                 <figcaption>{CARDS[2].label}</figcaption>
               </motion.figure>
+              <motion.div className="live-studio-live-widgets" style={motionStyle({ x: cardOneX, y: cardOneY, rotateY: cardOneRotateY, rotateZ: cardOneRotateZ, scale: cardOneScale, opacity: cardOneOpacity })} aria-hidden="true">
+                {widgets.includes("clock") && <span className="live-studio-widget-chip live-clock-chip">09:41 <small>MON</small></span>}
+                {widgets.includes("music") && <span className="live-studio-widget-chip live-music-chip"><i /> MUSIC / IN MOTION</span>}
+                {widgets.includes("focus") && <span className="live-studio-widget-chip live-focus-chip">FOCUS <b>25:00</b></span>}
+              </motion.div>
               <div className="live-studio-card-glow" style={{ background: `radial-gradient(ellipse, ${accent.value}38, transparent 70%)` }} />
             </div>
 
-            <div className="live-studio-story-copy" aria-live="polite">
+            <div className="live-studio-story-copy">
               <motion.div className="live-story-line" style={motionStyle({ opacity: firstTextOpacity, y: firstTextY })}>
                 <span>01 / ENVIRONMENT</span><strong>Set the<br /><em>atmosphere.</em></strong><p>Find the world you want to return to.</p>
               </motion.div>
