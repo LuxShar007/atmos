@@ -225,8 +225,8 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
   };
 
   return (
-    <div className="space-y-10">
-      <div className="max-w-3xl">
+    <div className="peach-v2 space-y-10">
+      <div className="peach-v2-hero max-w-3xl">
         <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
           Editions
         </div>
@@ -239,7 +239,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-4">
+      <div className="peach-v2-tiers grid grid-cols-1 gap-5 lg:grid-cols-4">
         <div className="atmos-stage flex flex-col justify-between rounded-3xl p-6">
           <div>
             <div className="text-base font-semibold text-white">Atmos Free</div>
@@ -321,7 +321,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
         })}
       </div>
 
-      <div className="atmos-stage rounded-3xl p-6 sm:p-7">
+      <div className="peach-v2-checkout atmos-stage rounded-3xl p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold text-white">{activeTier.name}</div>
@@ -396,7 +396,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
       </div>
 
       {/* Atmos Peach FAQ */}
-      <div className="atmos-stage rounded-3xl p-6 sm:p-7">
+      <div className="peach-v2-faq atmos-stage rounded-3xl p-6 sm:p-7">
         <h2 className="text-lg font-semibold text-white">Atmos Peach FAQ</h2>
         <div className="mt-4 grid grid-cols-1 gap-4 text-xs leading-relaxed text-white/70 md:grid-cols-2">
           <div>
