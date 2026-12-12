@@ -442,7 +442,7 @@ export function WidgetsPage({
                 }}
                 className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                   settings.wallpaperEditMode
-                    ? "border-[#9D7BFF]/65 bg-[#9D7BFF]/25 text-white"
+                    ? "border-[#E88EAA]/65 bg-[#E88EAA]/25 text-white"
                     : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
                 }`}
               >
@@ -467,14 +467,14 @@ export function WidgetsPage({
               <div
                 aria-hidden="true"
                 style={{ left: `${activeGuides.x}px` }}
-                className="pointer-events-none absolute inset-y-0 z-30 w-px bg-[#9D7BFF]/75"
+                className="pointer-events-none absolute inset-y-0 z-30 w-px bg-[#E88EAA]/75"
               />
             )}
             {activeGuides.y !== null && (
               <div
                 aria-hidden="true"
                 style={{ top: `${activeGuides.y}px` }}
-                className="pointer-events-none absolute inset-x-0 z-30 h-px bg-[#9D7BFF]/75"
+                className="pointer-events-none absolute inset-x-0 z-30 h-px bg-[#E88EAA]/75"
               />
             )}
             {widgets.every((w) => !w.visible) && (
