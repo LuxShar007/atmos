@@ -1127,12 +1127,12 @@ export function WidgetsPage({
                 <div className="flex items-center gap-1.5">
                   {[
                     { id: "spectrum", label: "RGB", bg: "linear-gradient(135deg,#a855f7,#06b6d4,#ec4899)" },
-                    { id: "#A855F7", label: "Violet", bg: "#A855F7" },
+                    { id: "#E88EAA", label: "Rose", bg: "#E88EAA" },
                     { id: "#06B6D4", label: "Cyan", bg: "#06B6D4" },
                     { id: "#FF9F7A", label: "Peach", bg: "#FF9F7A" },
                     { id: "#34D399", label: "Emerald", bg: "#34D399" },
                   ].map((swatch) => {
-                    const active = (settings.edgeLightRgbColor ?? "#A855F7") === swatch.id;
+                    const active = (settings.edgeLightRgbColor ?? "#E88EAA") === swatch.id;
                     return (
                       <button
                         key={swatch.id}
@@ -1514,9 +1514,9 @@ export function WidgetsPage({
                 <input
                   type="color"
                   aria-label="Wallpaper RGB tint"
-                  value={settings.wallpaperAccentColor ?? "#8B5CF6"}
+                  value={settings.wallpaperAccentColor ?? "#E88EAA"}
                   onChange={(event) => void onUpdateSettings({ wallpaperAccentColor: event.target.value.toUpperCase() })}
-                  className="h-8 w-8 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_18px_rgba(139,92,246,0.22)]"
+                  className="h-8 w-8 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_18px_rgba(232,142,170,0.22)]"
                 />
               </label>
             </div>
