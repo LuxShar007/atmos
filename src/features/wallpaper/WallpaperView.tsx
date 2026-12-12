@@ -392,7 +392,6 @@ export function WallpaperView() {
                   const origX = widget.x;
                   const origY = widget.y;
                   const el = e.currentTarget;
-                  const el = e.currentTarget;
                   const clampPosition = (clientX: number, clientY: number) =>
                     clampWidgetPosition(
                       origX + clientX - startX,
