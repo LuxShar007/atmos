@@ -40,14 +40,14 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, ease }}
             >
-              THE DESKTOP, RE-ENGINEERED
+              A NEW FEELING FOR YOUR DESKTOP
             </motion.p>
             <motion.h1
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.72, ease }}
             >
-              Make room<br />for <em>Atmos.</em>
+              Your desktop.<br /><em>More alive.</em>
             </motion.h1>
             <motion.p
               className="home-hero-description"
@@ -55,7 +55,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.75, delay: 0.18, ease }}
             >
-              Your desktop becomes a living canvas. Visuals respond to music, lyrics find their rhythm, and the details around you finally feel like yours.
+              A world that moves with your music, gives every detail a place, and makes the space you return to feel unmistakably yours.
             </motion.p>
             <motion.div
               className="home-hero-actions"
@@ -92,8 +92,8 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               </div>
               <img src="/screenshots/home.png" alt="Atmos desktop application interface" fetchPriority="high" />
               <div className="home-screen-caption">
-                <span>THE CONTROL ROOM</span>
-                <span>01 — LIVE PREVIEW</span>
+                <span>A NEW WAY TO SEE YOUR DESKTOP</span>
+                <span>ATMOS / WINDOWS</span>
               </div>
             </div>
 
@@ -102,7 +102,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </div>
 
         <div className="home-hero-bottomline">
-          <span>NOT ANOTHER WALLPAPER APP.</span>
+          <span>A DIFFERENT KIND OF DESKTOP EXPERIENCE.</span>
           <span>SCROLL TO ENTER <b>↓</b></span>
           <span>BUILT BY {STUDIO_NAME.toUpperCase()}</span>
         </div>
