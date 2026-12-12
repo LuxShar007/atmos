@@ -381,7 +381,7 @@ export function WidgetsPage({
                 }
                 className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                   previewMode === "compact"
-                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#B8A9FF]"
+                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#F5C1CB]"
                     : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
                 }`}
               >
@@ -396,7 +396,7 @@ export function WidgetsPage({
                 }}
                 className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
                   gridSnap
-                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#B8A9FF]"
+                    ? "border-[rgba(var(--atmos-accent-rgb),0.45)] bg-[rgba(var(--atmos-accent-rgb),0.15)] text-[#F5C1CB]"
                     : "border-white/12 bg-white/[0.04] text-[var(--atmos-text-secondary)] hover:text-white"
                 }`}
               >
@@ -886,7 +886,7 @@ export function WidgetsPage({
                     ))}
                   </div>
                 )}
-                {layoutStatus && <div className="text-[10px] text-[#B8A9FF]">{layoutStatus}</div>}
+                {layoutStatus && <div className="text-[10px] text-[#F5C1CB]">{layoutStatus}</div>}
               </div>
 
               {(selected.kind === "personal-quote" || selected.kind === "focus-timer" || selected.kind === "weather") && (
@@ -1152,7 +1152,7 @@ export function WidgetsPage({
                     value={
                       settings.edgeLightRgbColor && settings.edgeLightRgbColor.startsWith("#")
                         ? settings.edgeLightRgbColor
-                        : "#A855F7"
+                        : #E88EAA
                     }
                     onChange={(e) => void onUpdateSettings({ edgeLightRgbColor: e.target.value })}
                     className="h-5 w-6 cursor-pointer rounded border border-white/20 bg-transparent p-0"
