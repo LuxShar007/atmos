@@ -45,13 +45,31 @@ const INBOX_STORAGE_KEY = "atmos:inbox:read:v1";
 
 // Add a new unique ID here when shipping a new release announcement.
 // Read state is local to this installation; no account or telemetry is involved.
-function getInboxMessages(channel: DistributionChannel): InboxMessage[] {
+const RELEASE_ANNOUNCEMENTS: Record<string, { title: string; body: string }> = {
+  "1.1.0": {
+    title: "Atmos 1.1.0 is here",
+    body: "This release refines the Peach motion language, smooths transitions, and adds a built-in Help & Guide with a quick tour. Open the guide any time from the header.",
+  },
+};
+
+function getInboxMessages(channel: DistributionChannel, appVersion: string): InboxMessage[] {
+  const release = RELEASE_ANNOUNCEMENTS[appVersion] ?? {
+    title: `Atmos ${appVersion} is ready`,
+    body: "You're running the latest installed Atmos version. Release announcements are bundled with app updates. Open Help & Guide for feature instructions.",
+  };
+
   return [
     {
       id: "welcome-v1",
       category: "WELCOME",
       title: "Welcome to Atmos",
       body: "Your desktop experience starts here. Explore Atmosphere, Pulse, Lyrics, Widgets and Studio. Open Help & Guide for a quick walkthrough.",
+    },
+    {
+      id: `release-${appVersion}`,
+      category: "WHAT'S NEW",
+      title: release.title,
+      body: release.body,
     },
     {
       id: channel === "msix" ? "updates-store-v1" : "updates-direct-v1",
@@ -240,7 +258,7 @@ export function AtmosCommunicationCenter({
   const [activeArticleId, setActiveArticleId] = useState("getting-started");
   const [tourIndex, setTourIndex] = useState(0);
 
-  const messages = useMemo(() => getInboxMessages(distributionChannel), [distributionChannel]);
+  const messages = useMemo(() => getInboxMessages(distributionChannel, appVersion), [distributionChannel, appVersion]);
   const unreadCount = messages.filter((message) => !readIds.includes(message.id)).length;
   const activeArticle = GUIDE_ARTICLES.find((article) => article.id === activeArticleId) ?? GUIDE_ARTICLES[0];
   const tourStep = TOUR_STEPS[tourIndex];
