@@ -1,4 +1,3 @@
-import { normalizePeachLicenseKey } from "@/lib/peachLicenseKey";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Check, KeyRound, Layers3, Palette, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
@@ -6,6 +5,7 @@ import { AtmosMark } from "@/components/AtmosMark";
 import { PEACH_EXPLORE_URL } from "@/lib/entitlements";
 import { activatePeachLicense, openExternalUrl } from "@/services/tauriBridge";
 import type { LicenseState } from "@/types/contracts";
+import { normalizePeachLicenseKey } from "@/lib/peachLicenseKey";
 
 interface PeachUpgradeModalProps {
   open: boolean;
