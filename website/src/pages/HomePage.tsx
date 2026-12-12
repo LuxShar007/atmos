@@ -1,7 +1,8 @@
-import { ArrowDownRight, ArrowRight, AudioLines, Download, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowRight, Download, Sparkles } from "lucide-react";
 import { useRef } from "react";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
+import { LiveDesktopPreview } from "@/components/LiveDesktopPreview";
 import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
 
 export type WebsiteRoute =
@@ -96,25 +97,6 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               </div>
             </div>
 
-            <motion.div
-              className="home-float-card home-float-a"
-              animate={{ y: [0, -9, 0], rotate: [-2, -1, -2] }}
-              transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
-            >
-              <span className="home-card-overline"><AudioLines size={12} /> AUDIO REACTIVE</span>
-              <strong>Feel the<br /><em>frequency.</em></strong>
-              <span className="home-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></span>
-            </motion.div>
-
-            <motion.div
-              className="home-float-card home-float-b"
-              animate={{ y: [0, 8, 0] }}
-              transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 0.8 }}
-            >
-              <img src="/screenshots/lyrics.png" alt="" loading="lazy" />
-              <span><b>LYRICS IN MOTION</b><small>Every line, in time.</small></span>
-              <ArrowDownRight size={15} />
-            </motion.div>
             <div className="home-visual-index">ATMOSPHERE ENGINE <span>↗</span></div>
           </motion.div>
         </div>
@@ -146,6 +128,8 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </div>
         <div className="home-manifesto-rule"><span>ATMOS / 2026</span><span>DESIGN YOUR EVERYDAY</span></div>
       </section>
+
+      <LiveDesktopPreview />
 
       <section className="home-experiences">
         <div className="home-section-label"><span>02 / THE EXPERIENCE</span><span>FOUR WAYS TO MAKE IT YOURS</span></div>
