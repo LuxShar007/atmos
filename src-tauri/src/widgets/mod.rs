@@ -209,7 +209,6 @@ pub fn default_widgets() -> Vec<WidgetConfig> {
     ]
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
