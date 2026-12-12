@@ -14,27 +14,27 @@ interface PeachUpgradeModalProps {
 const PEACH_BENEFITS = [
   {
     icon: Layers,
-    title: "Spatial Glass Widgets",
+    title: "Atmos Peach Visual Suite",
     description:
-      "Unlock Weather, Calendar, System Monitor, Battery, Audio Spectrum, Synced Lyrics, and Scene Switcher.",
+      "Unlock Notorious, Star Nodes, Fisheye Lens, premium Dreamscapes, and the complete motion collection.",
   },
   {
     icon: Sparkles,
-    title: "Beat Orbit Edge Light",
+    title: "Album-Aware Motion Art",
     description:
-      "Audio-reactive perimeter light that orbits and pulses around your display in real time.",
+      "Match cover-art colour, run smooth Oil Paint and Retro transitions, and personalise the palette with RGB.",
   },
   {
     icon: Palette,
-    title: "Theme Studio & Presets",
+    title: "Spatial Glass & Dreamscapes",
     description:
-      "Import, customize, and export declarative Atmos themes with custom glass opacity and typography.",
+      "Explore frosted widgets, layered atmospheres, and cinematic desktop effects.",
   },
   {
     icon: KeyRound,
-    title: "5-Device Peach License",
+    title: "Lifetime Multi-Device License",
     description:
-      "One license activates up to 5 Windows devices with offline grace and automatic key validation.",
+      "Choose 1, 3, or 5 Windows devices, with device management and offline grace.",
   },
 ] as const;
 
@@ -94,12 +94,16 @@ export function PeachUpgradeModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/58 p-4 backdrop-blur-2xl"
     >
-      <div className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/[0.14] bg-[linear-gradient(155deg,rgba(18,19,28,0.94),rgba(8,9,13,0.97))] p-6 text-[#F5F5F7] shadow-[0_32px_90px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.16)]">
+      <div className="relative w-full max-w-xl overflow-hidden rounded-[30px] border border-[#F4C1CB]/20 bg-[linear-gradient(145deg,rgba(43,31,39,0.72),rgba(13,10,14,0.78))] p-6 text-[#F8F3F4] shadow-[0_34px_110px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-3xl">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 h-48 w-96 -translate-x-1/2 rounded-full bg-[#E88EAA]/20 blur-[80px]"
+          className="pointer-events-none absolute -top-28 left-1/2 h-64 w-[30rem] -translate-x-1/2 rounded-full bg-[#E88EAA]/24 blur-[88px]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-36 -left-24 h-64 w-72 rounded-full bg-[#E9A58F]/12 blur-[90px]"
         />
 
         <button
@@ -132,7 +136,7 @@ export function PeachUpgradeModal({
             return (
               <div
                 key={item.title}
-                className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5"
+                className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl"
               >
                 <div className="flex items-center gap-2 text-[12px] font-semibold text-white">
                   <Icon className="h-3.5 w-3.5 text-[#F5C1CB]" />
