@@ -22,6 +22,7 @@ import {
   type CompanionScreenBounds,
 } from "@/services/tauriBridge";
 import { readWidgetOverrides } from "@/lib/widgetLayouts";
+import { resolveCoverVisualMode } from "@/lib/coverVisualMode";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
@@ -198,18 +199,12 @@ export function WallpaperView() {
       : settings.wallpaperAccentColor;
   const artworkTrackKey = session ? `${session.title}::${session.artist}` : "no-track";
   const selectedCoverStyle = settings.wallpaperCoverStyle ?? "none";
-  // Off is authoritative: Apple Motion must never silently override the user's
-  // explicit Off / Oil Paint / Retro selection.
-  const coverVisualMode =
-    selectedCoverStyle === "none"
-      ? settings.wallpaperShowcaseMode === "video" ? "motion-video" : "none"
-      : appleMotionArtworkEnabled &&
-          selectedCoverStyle === "animated-cover" &&
-          session?.playbackStatus === "playing"
-        ? "apple-motion"
-        : selectedCoverStyle === "motion-video" || settings.wallpaperShowcaseMode === "video"
-          ? "motion-video"
-          : selectedCoverStyle;
+  const coverVisualMode = resolveCoverVisualMode({
+    selectedStyle: selectedCoverStyle,
+    showcaseMode: settings.wallpaperShowcaseMode ?? "none",
+    appleMotionArtworkEnabled,
+    isPlaying: session?.playbackStatus === "playing",
+  });
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
   const coverArtActive =
     Boolean(settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none") &&
