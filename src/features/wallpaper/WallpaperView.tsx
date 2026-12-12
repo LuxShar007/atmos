@@ -192,6 +192,19 @@ export function WallpaperView() {
   const { settings, scene, pulse, widgets, themes } = snapshot;
   const activeTheme =
     themes.find((t) => t.theme.id === settings.activeThemeId)?.theme ?? themes[0]?.theme;
+  const matchedArtworkAccent =
+    scene.albumArtTint && scene.extractedPalette?.[0]
+      ? scene.extractedPalette[0]
+      : settings.wallpaperAccentColor;
+  const artworkTrackKey = session ? `${session.title}::${session.artist}` : "no-track";
+  const coverVisualMode =
+    appleMotionArtworkEnabled && session?.playbackStatus === "playing"
+      ? "apple-motion"
+      : settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video"
+        ? "motion-video"
+        : settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none"
+          ? settings.wallpaperCoverStyle
+          : "none";
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
   const coverArtActive =
     Boolean(settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none") &&
@@ -255,78 +268,98 @@ export function WallpaperView() {
             />
           </div>
 
-          {/* Full-bleed cover-art & integrated Motion Video background modes */}
-          {appleMotionArtworkEnabled && session?.playbackStatus === "playing" ? (
-            <CoverArtWallpaperEffect
-              artworkDataUrl={snapshot.media.artworkDataUrl}
-              styleMode="animated-cover"
-              reducedMotion={settings.reducedMotion}
-              suspended={suspended}
-              motionBlurEnabled={settings.motionBlurEnabled}
-              motionBlurIntensity={settings.motionBlurIntensity}
-              qualityProfile={settings.qualityProfile}
-              depthEnabled={settings.wallpaperDepthEnabled}
-              motionDirection={settings.wallpaperMotionDirection}
-              accentColor={settings.wallpaperAccentColor}
-              aliveSourceMode="auto"
-              aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
-              aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
-              nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
-            />
-          ) : settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
-            <MotionVideoBackground
-              media={snapshot.media}
-              customVideoUrl={settings.aliveCustomVideoUrl}
-              legacyVideoUrl={settings.wallpaperYoutubeVideoUrl}
-              layoutMode={settings.motionVideoLayoutMode}
-              blurPx={settings.motionVideoBlur}
-              foregroundScale={settings.motionVideoForegroundScale}
-              brightness={settings.motionVideoBrightness}
-              saturation={settings.motionVideoSaturation}
-              colorMatch={settings.motionVideoColorMatch}
-              accentColor={settings.wallpaperAccentColor}
-              qualityProfile={settings.qualityProfile}
-              reducedMotion={settings.reducedMotion}
-              suspended={suspended}
-            />
-          ) : settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none" ? (
-            <CoverArtWallpaperEffect
-              artworkDataUrl={snapshot.media.artworkDataUrl}
-              styleMode={settings.wallpaperCoverStyle}
-              reducedMotion={settings.reducedMotion}
-              suspended={suspended}
-              motionBlurEnabled={settings.motionBlurEnabled}
-              motionBlurIntensity={settings.motionBlurIntensity}
-              qualityProfile={settings.qualityProfile}
-              depthEnabled={settings.wallpaperDepthEnabled}
-              motionDirection={settings.wallpaperMotionDirection}
-              accentColor={settings.wallpaperAccentColor}
-              aliveSourceMode={settings.aliveMotionSource ?? "auto"}
-              aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
-              aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
-              aliveCustomVideoUrl={settings.aliveCustomVideoUrl ?? ""}
-              nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
-              oilPaintIntensity={settings.oilPaintIntensity ?? 0.78}
-              oilPaintScale={settings.oilPaintScale ?? 1.0}
-              retroDistortionIntensity={settings.retroDistortionIntensity}
-              retroContourDensity={settings.retroContourDensity}
-              retroLiquidSpeed={settings.retroLiquidSpeed}
-              retroHighlightIntensity={settings.retroHighlightIntensity}
-              retroColorIntensity={settings.retroColorIntensity}
-              retroBackgroundDarkness={settings.retroBackgroundDarkness}
-              retroGrainIntensity={settings.retroGrainIntensity}
-              retroMotionIntensity={settings.retroMotionIntensity}
-            />
-          ) : (
-            snapshot.media.artworkDataUrl &&
-            scene.albumArtTint && (
-              <img
+          {/* Album-aware artwork effects transition as a single keyed layer. The
+              first enable and every Off / Oil Paint / Retro switch now enter
+              through the same blur-to-clear crossfade. */}
+          <AnimatePresence mode="sync">
+            {coverVisualMode !== "none" ? (
+              <motion.div
+                key={`${coverVisualMode}::${artworkTrackKey}`}
+                initial={settings.reducedMotion ? false : { opacity: 0, filter: "blur(18px)", scale: 1.025 }}
+                animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }}
+                exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0, filter: "blur(14px)", scale: 0.985 }}
+                transition={{
+                  duration: settings.reducedMotion ? 0 : 0.48,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="pointer-events-none absolute inset-0 z-[1] will-change-transform"
+              >
+                {coverVisualMode === "apple-motion" ? (
+                  <CoverArtWallpaperEffect
+                    artworkDataUrl={snapshot.media.artworkDataUrl}
+                    styleMode="animated-cover"
+                    reducedMotion={settings.reducedMotion}
+                    suspended={suspended}
+                    motionBlurEnabled={settings.motionBlurEnabled}
+                    motionBlurIntensity={settings.motionBlurIntensity}
+                    qualityProfile={settings.qualityProfile}
+                    depthEnabled={settings.wallpaperDepthEnabled}
+                    motionDirection={settings.wallpaperMotionDirection}
+                    accentColor={matchedArtworkAccent}
+                    aliveSourceMode="auto"
+                    aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
+                    aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
+                    nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
+                  />
+                ) : coverVisualMode === "motion-video" ? (
+                  <MotionVideoBackground
+                    media={snapshot.media}
+                    customVideoUrl={settings.aliveCustomVideoUrl}
+                    legacyVideoUrl={settings.wallpaperYoutubeVideoUrl}
+                    layoutMode={settings.motionVideoLayoutMode}
+                    blurPx={settings.motionVideoBlur}
+                    foregroundScale={settings.motionVideoForegroundScale}
+                    brightness={settings.motionVideoBrightness}
+                    saturation={settings.motionVideoSaturation}
+                    colorMatch={settings.motionVideoColorMatch}
+                    accentColor={matchedArtworkAccent}
+                    qualityProfile={settings.qualityProfile}
+                    reducedMotion={settings.reducedMotion}
+                    suspended={suspended}
+                  />
+                ) : (
+                  <CoverArtWallpaperEffect
+                    artworkDataUrl={snapshot.media.artworkDataUrl}
+                    styleMode={settings.wallpaperCoverStyle}
+                    reducedMotion={settings.reducedMotion}
+                    suspended={suspended}
+                    motionBlurEnabled={settings.motionBlurEnabled}
+                    motionBlurIntensity={settings.motionBlurIntensity}
+                    qualityProfile={settings.qualityProfile}
+                    depthEnabled={settings.wallpaperDepthEnabled}
+                    motionDirection={settings.wallpaperMotionDirection}
+                    accentColor={matchedArtworkAccent}
+                    aliveSourceMode={settings.aliveMotionSource ?? "auto"}
+                    aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
+                    aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
+                    aliveCustomVideoUrl={settings.aliveCustomVideoUrl ?? ""}
+                    nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
+                    oilPaintIntensity={settings.oilPaintIntensity ?? 0.78}
+                    oilPaintScale={settings.oilPaintScale ?? 1.0}
+                    retroDistortionIntensity={settings.retroDistortionIntensity}
+                    retroContourDensity={settings.retroContourDensity}
+                    retroLiquidSpeed={settings.retroLiquidSpeed}
+                    retroHighlightIntensity={settings.retroHighlightIntensity}
+                    retroColorIntensity={settings.retroColorIntensity}
+                    retroBackgroundDarkness={settings.retroBackgroundDarkness}
+                    retroGrainIntensity={settings.retroGrainIntensity}
+                    retroMotionIntensity={settings.retroMotionIntensity}
+                  />
+                )}
+              </motion.div>
+            ) : snapshot.media.artworkDataUrl && scene.albumArtTint ? (
+              <motion.img
+                key={`ambient-artwork::${artworkTrackKey}`}
                 src={snapshot.media.artworkDataUrl}
                 alt=""
-                className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-15 blur-3xl transition-opacity duration-1000"
+                initial={settings.reducedMotion ? false : { opacity: 0, filter: "blur(48px)" }}
+                animate={{ opacity: 0.15, filter: "blur(40px)" }}
+                exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0, filter: "blur(52px)" }}
+                transition={{ duration: settings.reducedMotion ? 0 : 0.48, ease: [0.22, 1, 0.36, 1] }}
+                className="pointer-events-none absolute inset-0 z-[1] h-full w-full scale-110 object-cover"
               />
-            )
-          )}
+            ) : null}
+          </AnimatePresence>
 
           <AtmosWallpaperEffects
             enabled={settings.wallpaperAuraEnabled || settings.wallpaperCinematicEnabled || settings.wallpaperParticlesEnabled}
