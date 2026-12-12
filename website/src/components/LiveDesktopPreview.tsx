@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { motion, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 
 const ACCENTS = [
   { id: "violet", name: "Violet", value: "#a994e8" },
@@ -9,6 +9,28 @@ const ACCENTS = [
 
 type AccentId = (typeof ACCENTS)[number]["id"];
 type WidgetId = "clock" | "music" | "focus";
+
+
+interface ScrollRevealTextProps {
+  text: string;
+  progress: MotionValue<number>;
+  start: number;
+  reduceMotion: boolean | null;
+}
+
+function RevealCharacter({ character, progress, start }: { character: string; progress: MotionValue<number>; start: number }) {
+  const opacity = useTransform(progress, [start, start + 0.085], [0, 1]);
+  const y = useTransform(progress, [start, start + 0.085], [18, 0]);
+  const scaleY = useTransform(progress, [start, start + 0.085], [1.24, 1]);
+  return <motion.span className="live-story-letter" style={{ opacity, y, scaleY }}>{character === " " ? "\u00a0" : character}</motion.span>;
+}
+
+function ScrollRevealText({ text, progress, start, reduceMotion }: ScrollRevealTextProps) {
+  const characters = Array.from(text);
+  return <>{characters.map((character, index) => reduceMotion
+    ? <span key={index}>{character === " " ? "\u00a0" : character}</span>
+    : <RevealCharacter key={index} character={character} progress={progress} start={start + (index / Math.max(1, characters.length - 1)) * 0.14} />)}</>;
+}
 
 const CARDS = [
   { id: "atmosphere", label: "01 / ENVIRONMENT", title: "Set the atmosphere.", image: "/screenshots/atmosphere.png", alt: "Atmos environment controls" },
@@ -107,13 +129,13 @@ export function LiveDesktopPreview() {
 
             <div className="live-studio-story-copy">
               <motion.div className="live-story-line" style={motionStyle({ opacity: firstTextOpacity, y: firstTextY })}>
-                <span>01 / ENVIRONMENT</span><strong>Set the<br /><em>atmosphere.</em></strong><p>Find the world you want to return to.</p>
+                <span>01 / ENVIRONMENT</span><strong><ScrollRevealText text="Set the" progress={progress} start={0.03} reduceMotion={reduceMotion} /><br /><em><ScrollRevealText text="atmosphere." progress={progress} start={0.08} reduceMotion={reduceMotion} /></em></strong><p>Find the world you want to return to.</p>
               </motion.div>
               <motion.div className="live-story-line" style={motionStyle({ opacity: secondTextOpacity, y: secondTextY })}>
-                <span>02 / SOUND</span><strong>See what<br /><em>you hear.</em></strong><p>Let music find a visual language.</p>
+                <span>02 / SOUND</span><strong><ScrollRevealText text="See what" progress={progress} start={0.37} reduceMotion={reduceMotion} /><br /><em><ScrollRevealText text="you hear." progress={progress} start={0.42} reduceMotion={reduceMotion} /></em></strong><p>Let music find a visual language.</p>
               </motion.div>
               <motion.div className="live-story-line" style={motionStyle({ opacity: thirdTextOpacity, y: thirdTextY })}>
-                <span>03 / PRESENCE</span><strong>Keep what<br /><em>matters close.</em></strong><p>Small details. A space that feels like yours.</p>
+                <span>03 / PRESENCE</span><strong><ScrollRevealText text="Keep what" progress={progress} start={0.70} reduceMotion={reduceMotion} /><br /><em><ScrollRevealText text="matters close." progress={progress} start={0.75} reduceMotion={reduceMotion} /></em></strong><p>Small details. A space that feels like yours.</p>
               </motion.div>
             </div>
           </div>
