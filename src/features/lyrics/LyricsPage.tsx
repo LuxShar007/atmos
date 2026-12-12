@@ -310,9 +310,9 @@ export function LyricsPage({
               <input
                 type="color"
                 aria-label="Lyrics RGB accent"
-                value={settings.lyricsAccentColor ?? "#B8A9FF"}
+                value={settings.lyricsAccentColor ?? "#F5C1CB"}
                 onChange={(event) => void onUpdateSettings({ lyricsAccentColor: event.target.value.toUpperCase() })}
-                className="h-7 w-7 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_16px_rgba(184,169,255,0.2)]"
+                className="h-7 w-7 cursor-pointer rounded-full border-2 border-white/25 bg-transparent p-0 shadow-[0_0_16px_rgba(245,193,203,0.2)]"
               />
             </label>
           </div>
@@ -330,7 +330,7 @@ export function LyricsPage({
                 <span className="text-[12px] font-semibold text-white">
                   Experience A · Kinetic Typography
                 </span>
-                <span className="rounded-full border border-[#B8A9FF]/35 bg-[#B8A9FF]/15 px-2 py-0.5 text-[9px] font-semibold text-[#D6CCFF]">
+                <span className="rounded-full border border-[#F5C1CB]/35 bg-[#F5C1CB]/15 px-2 py-0.5 text-[9px] font-semibold text-[#FFE4E8]">
                   Ready
                 </span>
               </div>
