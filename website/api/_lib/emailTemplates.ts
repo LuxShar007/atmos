@@ -21,8 +21,9 @@ function safeAbsoluteUrl(raw?: string | null): string | null {
 
 function formatPaddleTotal(amountMinor?: string | null, currency?: string | null): string | null {
   const code = currency?.trim().toUpperCase();
+  if (!code || amountMinor == null || amountMinor.trim() === "") return null;
   const amount = Number(amountMinor);
-  if (!code || !Number.isFinite(amount)) return null;
+  if (!Number.isFinite(amount)) return null;
   try {
     const fractionDigits = new Intl.NumberFormat("en", {
       style: "currency",
