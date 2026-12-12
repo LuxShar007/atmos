@@ -426,14 +426,13 @@ export function MainApp() {
         <Suspense fallback={null}>
         <motion.div
           key={activeTab}
-          initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.985, filter: "blur(5px)" }}
-          animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+          initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.995 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={
             reducedMotion
               ? { duration: 0 }
-              : { type: "spring", stiffness: 390, damping: 32, mass: 0.82 }
+              : { type: "spring", stiffness: 480, damping: 38, mass: 0.62 }
           }
-          className={snapshot.settings.motionBlurEnabled && !reducedMotion ? "atmos-motion-blur-ui-entry" : undefined}
         >
             {activeTab === "home" && (
               <HomePage
