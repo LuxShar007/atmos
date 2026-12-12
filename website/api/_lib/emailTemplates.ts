@@ -193,13 +193,13 @@ export function renderPeachLicenseEmail(input: {
     ? `<a href="${escapeHtml(downloadUrl)}" style="display:inline-block;padding:13px 19px;border-radius:12px;background:linear-gradient(110deg,#8065ff,#b27fda);color:#ffffff;font-size:12px;font-weight:750;letter-spacing:0.04em;text-decoration:none;">DOWNLOAD ATMOS</a>`
     : "";
   const manageCta = manageUrl
-    ? `<a href="${escapeHtml(manageUrl)}" style="display:inline-block;padding:12px 18px;border-radius:12px;border:1px solid rgba(232,181,205,0.42);background-color:rgba(232,181,205,0.08);color:#f0c7d9;font-size:12px;font-weight:700;text-decoration:none;">MANAGE DEVICES</a>`
+    ? `<a href="${escapeHtml(manageUrl)}" style="display:inline-block;padding:12px 18px;border-radius:12px;border:1px solid rgba(232,181,205,0.42);background-color:rgba(232,181,205,0.08);color:#e6a9b9;font-size:12px;font-weight:700;text-decoration:none;">MANAGE DEVICES</a>`
     : "";
   const bodyHtml = `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
       <tr>
         <td valign="middle">
-          <div style="font-size:10px;font-weight:700;letter-spacing:0.16em;color:#a99bc0;">PURCHASE CONFIRMED</div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.16em;color:#92929b;">PURCHASE CONFIRMED</div>
           <div style="margin-top:5px;font-size:19px;line-height:1.3;font-weight:680;color:#ffffff;">Your Peach license is ready.</div>
           <div style="margin-top:5px;font-size:12px;color:#aaa1b4;">Lifetime access for ${escapeHtml(deviceLabel)}.</div>
         </td>
@@ -212,9 +212,9 @@ export function renderPeachLicenseEmail(input: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;border:1px solid rgba(255,255,255,0.13);border-radius:17px;background-color:#171321;">
       <tr>
         <td style="padding:18px 20px 13px;">
-          <div style="font-size:9px;font-weight:700;letter-spacing:0.17em;color:#c3a8df;">YOUR LICENSE KEY</div>
+          <div style="font-size:9px;font-weight:700;letter-spacing:0.17em;color:#e6a9b9;">YOUR LICENSE KEY</div>
           <div style="margin-top:10px;padding:15px 13px;border-radius:6px;background-color:#0d0d10;border:1px solid #3a3a42;font-family:Consolas,Menlo,monospace;font-size:15px;font-weight:750;line-height:1.55;letter-spacing:0.035em;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;">${key}</div>
-          <div style="margin-top:9px;font-size:10px;color:#9d93a8;">Select the code to copy it. Keep it private and store the attached PDF somewhere safe.</div>
+          <div style="margin-top:9px;font-size:10px;color:#8e8e97;">Select the code to copy it. Keep it private and store the attached PDF somewhere safe.</div>
         </td>
       </tr>
       <tr>
@@ -222,11 +222,11 @@ export function renderPeachLicenseEmail(input: {
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
             <tr>
               <td style="padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
-                <div style="font-size:9px;letter-spacing:0.12em;color:#91879c;">PLAN</div>
+                <div style="font-size:9px;letter-spacing:0.12em;color:#909098;">PLAN</div>
                 <div style="margin-top:3px;font-size:12px;font-weight:650;color:#f4edf7;">${tier}</div>
               </td>
               <td style="padding:10px 0 0 14px;border-top:1px solid rgba(255,255,255,0.08);">
-                <div style="font-size:9px;letter-spacing:0.12em;color:#91879c;">AMOUNT PAID</div>
+                <div style="font-size:9px;letter-spacing:0.12em;color:#909098;">AMOUNT PAID</div>
                 <div style="margin-top:3px;font-size:12px;font-weight:650;color:#f4edf7;">${paid}</div>
               </td>
             </tr>
@@ -242,27 +242,27 @@ export function renderPeachLicenseEmail(input: {
       <tr>
         <td style="padding:12px 14px;border-radius:8px;background-color:#141417;border:1px solid #34343a;">
           <div style="font-size:10px;color:#90879b;">ORDER REFERENCE</div>
-          <div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#e6deed;overflow-wrap:anywhere;">${order}</div>
-          ${input.invoiceNumber ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">INVOICE NUMBER</div><div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#e6deed;">${escapeHtml(input.invoiceNumber)}</div>` : ""}
+          <div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#d9d9df;overflow-wrap:anywhere;">${order}</div>
+          ${input.invoiceNumber ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">INVOICE NUMBER</div><div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#d9d9df;">${escapeHtml(input.invoiceNumber)}</div>` : ""}
           <div style="margin-top:10px;font-size:10px;color:#90879b;">PAYMENT REFERENCE</div>
-          <div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#e6deed;overflow-wrap:anywhere;">${paymentRef}</div>
-          ${customer ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">PURCHASE EMAIL</div><div style="margin-top:3px;font-size:11px;color:#e6deed;">${customer}</div>` : ""}
+          <div style="margin-top:3px;font-size:11px;font-family:Consolas,Menlo,monospace;color:#d9d9df;overflow-wrap:anywhere;">${paymentRef}</div>
+          ${customer ? `<div style="margin-top:10px;font-size:10px;color:#90879b;">PURCHASE EMAIL</div><div style="margin-top:3px;font-size:11px;color:#d9d9df;">${customer}</div>` : ""}
         </td>
       </tr>
     </table>
 
     <div style="margin:0 0 8px;font-size:14px;font-weight:700;color:#ffffff;">Activate your ${input.maxDevices} ${input.maxDevices === 1 ? "device" : "devices"}</div>
-    <div style="margin-bottom:15px;font-size:11px;line-height:1.7;color:#b7adbf;">
+    <div style="margin-bottom:15px;font-size:11px;line-height:1.7;color:#b0b0b8;">
       <strong style="color:#ffffff;">01</strong> Install Atmos for Windows.<br />
       <strong style="color:#ffffff;">02</strong> Open <strong style="color:#ffffff;">Settings -&gt; License</strong>.<br />
       <strong style="color:#ffffff;">03</strong> Paste the key above and select <strong style="color:#ffffff;">Activate</strong>.<br />
       <strong style="color:#ffffff;">04</strong> ${escapeHtml(finalStep)}
     </div>
-    <div style="margin:17px 0;padding:14px 16px;border-radius:6px;border:1px solid #3a3035;background-color:#171518;font-size:11px;line-height:1.6;color:#c9bece;">
-      <strong style="color:#f0c7d9;">Your PDF is attached.</strong> It includes the purchase receipt, your license key, and this device-specific activation guide.
+    <div style="margin:17px 0;padding:14px 16px;border-radius:6px;border:1px solid #3a3035;background-color:#171518;font-size:11px;line-height:1.6;color:#c6c6cc;">
+      <strong style="color:#e6a9b9;">Your PDF is attached.</strong> It includes the purchase receipt, your license key, and this device-specific activation guide.
     </div>
     ${downloadCta ? `<div style="margin-top:20px;">${downloadCta} ${manageCta ? `&nbsp;&nbsp;${manageCta}` : ""}</div>` : manageCta ? `<div style="margin-top:20px;">${manageCta}</div>` : ""}
-    <p style="margin:18px 0 0;font-size:10px;line-height:1.6;color:#8e8597;">For device transfers, use Manage Devices and request a secure link to the purchase email. The current desktop activation uses your license key and enforces the device count on your plan.</p>
+    <p style="margin:18px 0 0;font-size:10px;line-height:1.6;color:#85858e;">For device transfers, use Manage Devices and request a secure link to the purchase email. The current desktop activation uses your license key and enforces the device count on your plan.</p>
   `;
 
   const polishedBodyHtml = bodyHtml.replace(
