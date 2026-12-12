@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
-import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
+
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
@@ -23,6 +23,12 @@ import {
   type CompanionScreenBounds,
 } from "@/services/tauriBridge";
 import { readWidgetOverrides } from "@/lib/widgetLayouts";
+import { resolveCoverVisualMode } from "@/lib/coverVisualMode";
+import { resolveWallpaperShowcaseMode } from "@/lib/wallpaperShowcaseMode";
+import {
+  isAppleOriginalMotionArtworkEnabled,
+  subscribeAppleOriginalMotionArtworkSetting,
+} from "@/services/appleMotionArtworkPreference";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
@@ -40,6 +46,9 @@ export function WallpaperView() {
   const { snapshot, setScene, controlMedia, saveWidget, updateSettings, toggleLockscreen } =
     useAtmosApp();
   const [systemMuted, setSystemMuted] = useState(false);
+  const [appleMotionArtworkEnabled, setAppleMotionArtworkEnabled] = useState(
+    () => isAppleOriginalMotionArtworkEnabled(),
+  );
   const windowSuspended = useWindowSuspended();
   const media = snapshot?.media;
   const session = media?.activeSession;
@@ -226,13 +235,26 @@ export function WallpaperView() {
       ? scene.extractedPalette?.[1] ?? activeScenePalette[2]
       : activeScenePalette[2],
   } as CSSProperties;
+  const selectedCoverStyle = settings.wallpaperCoverStyle ?? "none";
+  const coverVisualMode = resolveCoverVisualMode({
+    selectedStyle: selectedCoverStyle,
+    showcaseMode: settings.wallpaperShowcaseMode ?? "none",
+    appleMotionArtworkEnabled,
+    isPlaying: session?.playbackStatus === "playing",
+  });
+  const artworkTrackKey = session ? `${session.title}::${session.artist}` : "no-track";
+  const matchedArtworkAccent =
+    scene.albumArtTint && scene.extractedPalette?.[0]
+      ? scene.extractedPalette[0]
+      : settings.wallpaperAccentColor;
+  const coverArtActive =
+    selectedCoverStyle !== "none" && Boolean(snapshot.media.artworkDataUrl);
   const suspended = windowSuspended || !settings.desktopWallpaperEnabled;
-  const effectiveShowcase =
-    settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
-      ? settings.wallpaperShowcaseMode
-      : settings.wallpaperShowLyrics
-        ? "lyrics"
-        : "none";
+  // Old saved "cover-art" and "vinyl" showcase preferences must not override Off.
+  const effectiveShowcase = resolveWallpaperShowcaseMode(
+    settings.wallpaperShowcaseMode,
+    settings.wallpaperShowLyrics,
+  );
   const showLyricsStage = effectiveShowcase === "lyrics" && parsed !== null;
   const visibleWidgets = widgets.filter(
     (w) => w.visible && !(showLyricsStage && w.kind === "lyrics-sync"),
@@ -339,65 +361,91 @@ export function WallpaperView() {
               highlightHex={activeScenePalette[2]}
               paletteOverride={scene.albumArtTint ? scene.extractedPalette : null}
               pulseActive={pulse.status === "active"}
-              suspended={suspended}
+              suspended={suspended || coverArtActive}
             />
           </div>
 
-          {/* GPU cover-art treatment. This is intentionally driven by the same
-              saved setting used by the companion orb and Studio controls. */}
-          {settings.wallpaperCoverStyle !== "none" &&
-            settings.wallpaperCoverStyle !== "motion-video" &&
-            effectiveShowcase !== "video" &&
-            snapshot.media.artworkDataUrl && (
-              <CoverArtWallpaperEffect
-                artworkDataUrl={snapshot.media.artworkDataUrl}
-                styleMode={settings.wallpaperCoverStyle}
-                reducedMotion={settings.reducedMotion}
-                suspended={suspended}
-                motionBlurEnabled={settings.motionBlurEnabled}
-                motionBlurIntensity={settings.motionBlurIntensity}
-                qualityProfile={settings.qualityProfile}
-                targetFps={settings.targetFps}
-                depthEnabled={settings.wallpaperDepthEnabled}
-                motionDirection={settings.wallpaperMotionDirection}
-                accentColor={settings.wallpaperAccentColor}
-                aliveSourceMode={settings.aliveMotionSource}
-                aliveIntensity={settings.aliveMotionIntensity}
-                aliveSpeed={settings.aliveMotionSpeed}
-                aliveCustomVideoUrl={settings.aliveCustomVideoUrl}
-                nativeMotionUrl={snapshot.media.motionArtworkUrl}
-                oilPaintIntensity={settings.oilPaintIntensity}
-                oilPaintScale={settings.oilPaintScale}
-                retroDistortionIntensity={settings.retroDistortionIntensity}
-                retroContourDensity={settings.retroContourDensity}
-                retroLiquidSpeed={settings.retroLiquidSpeed}
-                retroHighlightIntensity={settings.retroHighlightIntensity}
-                retroColorIntensity={settings.retroColorIntensity}
-                retroBackgroundDarkness={settings.retroBackgroundDarkness}
-                retroGrainIntensity={settings.retroGrainIntensity}
-                retroMotionIntensity={settings.retroMotionIntensity}
-              />
-            )}
-
-          {/* Full-bleed cover-art & integrated Motion Video background modes */}
-          {settings.wallpaperCoverStyle === "motion-video" || effectiveShowcase === "video" ? (
-            <MotionVideoBackground
-              media={snapshot.media}
-              customVideoUrl={settings.aliveCustomVideoUrl}
-              legacyVideoUrl={settings.wallpaperYoutubeVideoUrl}
-              layoutMode={settings.motionVideoLayoutMode}
-              blurPx={settings.motionVideoBlur}
-              foregroundScale={settings.motionVideoForegroundScale}
-              brightness={settings.motionVideoBrightness}
-              saturation={settings.motionVideoSaturation}
-              colorMatch={settings.motionVideoColorMatch}
-              accentColor={settings.wallpaperAccentColor}
-              qualityProfile={settings.qualityProfile}
-              reducedMotion={settings.reducedMotion}
-              suspended={suspended}
-              showStatus={settings.wallpaperEditMode}
-            />
-          ) : null}
+          <AnimatePresence mode="sync">
+            {coverVisualMode !== "none" ? (
+              <motion.div
+                key={`${coverVisualMode}::${artworkTrackKey}`}
+                initial={settings.reducedMotion ? false : { opacity: 0, filter: "blur(18px)", scale: 1.025 }}
+                animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }}
+                exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0, filter: "blur(14px)", scale: 0.985 }}
+                transition={{
+                  duration: settings.reducedMotion ? 0 : 0.48,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="pointer-events-none absolute inset-0 z-[1] will-change-transform"
+              >
+                {coverVisualMode === "apple-motion" ? (
+                  <CoverArtWallpaperEffect
+                    artworkDataUrl={snapshot.media.artworkDataUrl}
+                    styleMode="animated-cover"
+                    reducedMotion={settings.reducedMotion}
+                    suspended={suspended}
+                    motionBlurEnabled={settings.motionBlurEnabled}
+                    motionBlurIntensity={settings.motionBlurIntensity}
+                    qualityProfile={settings.qualityProfile}
+                    targetFps={settings.targetFps}
+                    depthEnabled={settings.wallpaperDepthEnabled}
+                    motionDirection={settings.wallpaperMotionDirection}
+                    accentColor={matchedArtworkAccent}
+                    aliveSourceMode="auto"
+                    aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
+                    aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
+                    nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
+                  />
+                ) : coverVisualMode === "motion-video" ? (
+                  <MotionVideoBackground
+                    media={snapshot.media}
+                    customVideoUrl={settings.aliveCustomVideoUrl}
+                    legacyVideoUrl={settings.wallpaperYoutubeVideoUrl}
+                    layoutMode={settings.motionVideoLayoutMode}
+                    blurPx={settings.motionVideoBlur}
+                    foregroundScale={settings.motionVideoForegroundScale}
+                    brightness={settings.motionVideoBrightness}
+                    saturation={settings.motionVideoSaturation}
+                    colorMatch={settings.motionVideoColorMatch}
+                    accentColor={matchedArtworkAccent}
+                    qualityProfile={settings.qualityProfile}
+                    reducedMotion={settings.reducedMotion}
+                    suspended={suspended}
+                    showStatus={settings.wallpaperEditMode}
+                  />
+                ) : (
+                  <CoverArtWallpaperEffect
+                    artworkDataUrl={snapshot.media.artworkDataUrl}
+                    styleMode={selectedCoverStyle}
+                    reducedMotion={settings.reducedMotion}
+                    suspended={suspended}
+                    motionBlurEnabled={settings.motionBlurEnabled}
+                    motionBlurIntensity={settings.motionBlurIntensity}
+                    qualityProfile={settings.qualityProfile}
+                    targetFps={settings.targetFps}
+                    depthEnabled={settings.wallpaperDepthEnabled}
+                    motionDirection={settings.wallpaperMotionDirection}
+                    accentColor={matchedArtworkAccent}
+                    aliveSourceMode={settings.aliveMotionSource}
+                    aliveIntensity={settings.aliveMotionIntensity}
+                    aliveSpeed={settings.aliveMotionSpeed}
+                    aliveCustomVideoUrl={settings.aliveCustomVideoUrl}
+                    nativeMotionUrl={snapshot.media.motionArtworkUrl}
+                    oilPaintIntensity={settings.oilPaintIntensity}
+                    oilPaintScale={settings.oilPaintScale}
+                    retroDistortionIntensity={settings.retroDistortionIntensity}
+                    retroContourDensity={settings.retroContourDensity}
+                    retroLiquidSpeed={settings.retroLiquidSpeed}
+                    retroHighlightIntensity={settings.retroHighlightIntensity}
+                    retroColorIntensity={settings.retroColorIntensity}
+                    retroBackgroundDarkness={settings.retroBackgroundDarkness}
+                    retroGrainIntensity={settings.retroGrainIntensity}
+                    retroMotionIntensity={settings.retroMotionIntensity}
+                  />
+                )}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
           <AtmosWallpaperEffects
             enabled={settings.wallpaperAuraEnabled || settings.wallpaperCinematicEnabled || settings.wallpaperParticlesEnabled}
@@ -588,16 +636,6 @@ export function WallpaperView() {
             motionBlurEnabled={settings.motionBlurEnabled}
           />
         </motion.div>
-      )}
-
-      {/* Cover Art or Spinning Vinyl Desktop Showcase */}
-      {(effectiveShowcase === "cover-art" || effectiveShowcase === "vinyl") && (
-        <DesktopShowcaseView
-          mode={effectiveShowcase}
-          media={snapshot.media}
-          reducedMotion={settings.reducedMotion}
-          suspended={suspended}
-        />
       )}
 
       {/* Perimeter Fluid / Beat-Orbit Screen Edge Light with Orb Semicircle Bypass */}
