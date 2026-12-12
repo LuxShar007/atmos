@@ -14,7 +14,6 @@ use serde::Serialize;
 use std::sync::{Mutex, OnceLock};
 use sysinfo::System;
 use tauri::{
-    window::{Effect, EffectState, EffectsBuilder},
     AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder,
 };
 
