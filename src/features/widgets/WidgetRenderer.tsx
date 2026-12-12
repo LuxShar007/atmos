@@ -539,7 +539,7 @@ function AmbientClockContent({
           {/* Liquid caustic shimmer */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-1 rounded-full bg-[conic-gradient(from_0deg,rgba(56,189,248,0.16),transparent_32%,rgba(184,169,255,0.22)_58%,transparent_88%,rgba(56,189,248,0.16))] blur-[5px] ${
+            className={`pointer-events-none absolute inset-1 rounded-full bg-[conic-gradient(from_0deg,rgba(56,189,248,0.16),transparent_32%,rgba(245,193,203,0.22)_58%,transparent_88%,rgba(56,189,248,0.16))] blur-[5px] ${
               animateRipples ? "atmos-water-caustic-spin" : ""
             }`}
           />
@@ -880,7 +880,7 @@ function SystemHudContent({
           </div>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#6C8CFF] to-[#B8A9FF] transition-[width] duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#E88EAA] to-[#F5C1CB] transition-[width] duration-500"
               style={{ width: `${Math.min(100, Math.max(0, memory))}%` }}
             />
           </div>
@@ -1231,8 +1231,8 @@ function SceneSwitcherContent({
     >
       {SCENE_CATALOG.map((scene) => {
         const active = scene.id === activeSceneId;
-        const c1 = scene.palette[1] ?? "#7C5CFF";
-        const c2 = scene.palette[2] ?? "#B8A9FF";
+        const c1 = scene.palette[1] ?? "#E88EAA";
+        const c2 = scene.palette[2] ?? "#F5C1CB";
         return (
           <button
             key={scene.id}
