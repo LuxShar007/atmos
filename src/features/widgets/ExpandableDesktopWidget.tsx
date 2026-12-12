@@ -122,7 +122,7 @@ function CompactWidgetModule({
           className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/15"
         />
       ) : (
-        <Disc3 className="h-3.5 w-3.5 text-[#B8A9FF]" />
+        <Disc3 className="h-3.5 w-3.5 text-[#F5C1CB]" />
       );
       primaryText = session?.title ?? "Standby";
       secondaryText = session?.artist || (isPlaying ? "Playing" : "Idle");
@@ -134,7 +134,7 @@ function CompactWidgetModule({
             e.stopPropagation();
             if (!editMode) onControlMedia(isPlaying ? "pause" : "play");
           }}
-          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white/90 transition-colors hover:border-[#9D7BFF]/50 hover:bg-[#9D7BFF]/20"
+          className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white/90 transition-colors hover:border-[#E88EAA]/50 hover:bg-[#E88EAA]/20"
         >
           {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3 translate-x-[0.5px]" />}
         </button>
@@ -149,7 +149,7 @@ function CompactWidgetModule({
           className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/15"
         />
       ) : (
-        <Disc3 className="h-3.5 w-3.5 text-[#B8A9FF]" />
+        <Disc3 className="h-3.5 w-3.5 text-[#F5C1CB]" />
       );
       primaryText = session?.album || session?.title || "Artwork";
       secondaryText = session?.artist ?? "Cover";
@@ -194,7 +194,7 @@ function CompactWidgetModule({
             y1="14"
             x2="14"
             y2="5.5"
-            stroke="#B8A9FF"
+            stroke="#F5C1CB"
             strokeWidth="1.2"
             strokeLinecap="round"
             transform={`rotate(${mins * 6} 14 14)`}
@@ -207,13 +207,13 @@ function CompactWidgetModule({
       break;
     }
     case "weather": {
-      icon = <CloudSun className="h-3.5 w-3.5 text-[#B8A9FF]" />;
+      icon = <CloudSun className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       primaryText = weather ? `${Math.round(weather.temperature)}°C` : "Weather";
       secondaryText = weather?.label ?? (widget.customText || "Local");
       break;
     }
     case "calendar-agenda": {
-      icon = <Calendar className="h-3.5 w-3.5 text-[#B8A9FF]" />;
+      icon = <Calendar className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       primaryText = now.toLocaleDateString([], { month: "short", day: "numeric" });
       secondaryText = now.toLocaleDateString([], { weekday: "short" });
       break;
@@ -221,16 +221,16 @@ function CompactWidgetModule({
     case "focus-timer": {
       const mins = Math.floor(focusSnap.remainingSecs / 60);
       const secs = focusSnap.remainingSecs % 60;
-      icon = <Timer className="h-3.5 w-3.5 text-[#B8A9FF]" />;
+      icon = <Timer className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       primaryText = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
       secondaryText = focusSnap.running ? "Focusing" : "Focus";
       if (focusSnap.running) {
-        trailing = <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#A56BFF]" />;
+        trailing = <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F1A4B7]" />;
       }
       break;
     }
     case "system-hud": {
-      icon = <Cpu className="h-3.5 w-3.5 text-[#B8A9FF]" />;
+      icon = <Cpu className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       const cpu = metrics ? `${Math.round(metrics.cpuUsagePercent)}%` : "—";
       const ram =
         metrics && metrics.totalMemoryBytes > 0
@@ -242,9 +242,9 @@ function CompactWidgetModule({
     }
     case "battery": {
       icon = metrics?.charging ? (
-        <BatteryCharging className="h-3.5 w-3.5 text-[#B8A9FF]" />
+        <BatteryCharging className="h-3.5 w-3.5 text-[#F5C1CB]" />
       ) : (
-        <Battery className="h-3.5 w-3.5 text-[#B8A9FF]" />
+        <Battery className="h-3.5 w-3.5 text-[#F5C1CB]" />
       );
       primaryText =
         metrics?.batteryPercent !== null && metrics?.batteryPercent !== undefined
@@ -255,7 +255,7 @@ function CompactWidgetModule({
     }
     case "audio-waveform": {
       const isLive = pulse.status === "active" && !suspended;
-      icon = <Activity className="h-3.5 w-3.5 text-[#B8A9FF]" />;
+      icon = <Activity className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       primaryText = "Spectrum";
       secondaryText = isLive ? "Active" : "Standby";
       trailing = (
@@ -267,8 +267,8 @@ function CompactWidgetModule({
               className={`w-[2px] rounded-full transition-[height] duration-300 ${
                 isLive
                   ? reducedMotion
-                    ? "bg-[#A56BFF]"
-                    : "animate-pulse bg-[#A56BFF]"
+                    ? "bg-[#F1A4B7]"
+                    : "animate-pulse bg-[#F1A4B7]"
                   : "bg-white/25"
               }`}
             />
@@ -278,26 +278,26 @@ function CompactWidgetModule({
       break;
     }
     case "lyrics-sync": {
-      icon = <Music2 className="h-3.5 w-3.5 text-[#B8A9FF]" />;
+      icon = <Music2 className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       primaryText = "Lyrics";
       secondaryText = session ? session.title : "Synced";
       break;
     }
     case "scene-switcher": {
       const activeScene = SCENE_CATALOG.find((s) => s.id === activeSceneId);
-      icon = <Sparkles className="h-3.5 w-3.5 text-[#B8A9FF]" />;
+      icon = <Sparkles className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       primaryText = activeScene?.name ?? "Scene";
       secondaryText = "Atmosphere";
       break;
     }
     case "countdown": {
-      icon = <Hourglass className="h-3.5 w-3.5 text-[#B8A9FF]" />;
+      icon = <Hourglass className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       primaryText = widget.customText || "Countdown";
       secondaryText = "Event";
       break;
     }
     default: {
-      icon = <Quote className="h-3.5 w-3.5 text-[#B8A9FF]" />;
+      icon = <Quote className="h-3.5 w-3.5 text-[#F5C1CB]" />;
       primaryText = widget.title || "Note";
       secondaryText = widget.customText ? widget.customText.slice(0, 22) : null;
       break;
@@ -323,7 +323,7 @@ function CompactWidgetModule({
           onToggleExpand();
         }
       }}
-      className={`group relative flex cursor-pointer items-center gap-2.5 overflow-hidden border border-white/[0.18] text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] transition-[border-color,background-color] duration-150 hover:border-[#9D7BFF]/55 hover:bg-white/[0.14] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] ${
+      className={`group relative flex cursor-pointer items-center gap-2.5 overflow-hidden border border-white/[0.18] text-left shadow-[0_12px_32px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] transition-[border-color,background-color] duration-150 hover:border-[#E88EAA]/55 hover:bg-white/[0.14] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5C1CB] ${
         isEco ? "bg-[#0B0C11]/75" : "bg-white/[0.08] backdrop-blur-xl"
       } ${
         isApplePill
@@ -486,7 +486,7 @@ export const ExpandableDesktopWidget = memo(function ExpandableDesktopWidget({
                 e.stopPropagation();
                 onCollapse();
               }}
-              className="absolute top-2.5 right-2.5 z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-[#0B0C11]/75 text-white/60 transition-colors hover:border-[#9D7BFF]/45 hover:text-white focus-visible:outline-2 focus-visible:outline-[#B8A9FF]"
+              className="absolute top-2.5 right-2.5 z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-[#0B0C11]/75 text-white/60 transition-colors hover:border-[#E88EAA]/45 hover:text-white focus-visible:outline-2 focus-visible:outline-[#F5C1CB]"
             >
               <Minimize2 className="h-3 w-3" />
             </button>
