@@ -209,8 +209,13 @@ export function WallpaperView() {
   const coverArtActive =
     Boolean(settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none") &&
     Boolean(snapshot.media.artworkDataUrl);
+  // Retire the legacy standalone cover-art showcase. Cover artwork is only
+  // rendered through an explicitly selected effect (Oil Paint / Retro / Motion),
+  // never as an automatic full-screen layer when music changes.
   const effectiveShowcase =
-    settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
+    settings.wallpaperShowcaseMode &&
+    settings.wallpaperShowcaseMode !== "none" &&
+    settings.wallpaperShowcaseMode !== "cover-art"
       ? settings.wallpaperShowcaseMode
       : settings.wallpaperShowLyrics
         ? "lyrics"
