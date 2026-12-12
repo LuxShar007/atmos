@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
-import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
@@ -23,6 +22,7 @@ import {
 } from "@/services/tauriBridge";
 import { readWidgetOverrides } from "@/lib/widgetLayouts";
 import { resolveCoverVisualMode } from "@/lib/coverVisualMode";
+import { resolveWallpaperShowcaseMode } from "@/lib/wallpaperShowcaseMode";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
@@ -209,14 +209,12 @@ export function WallpaperView() {
   const coverArtActive =
     Boolean(settings.wallpaperCoverStyle && settings.wallpaperCoverStyle !== "none") &&
     Boolean(snapshot.media.artworkDataUrl);
-  // Keep lyrics and vinyl as explicit showcase modes; album artwork is not
-  // substituted as a default visual when a track changes.
-  const effectiveShowcase =
-    settings.wallpaperShowcaseMode && settings.wallpaperShowcaseMode !== "none"
-      ? settings.wallpaperShowcaseMode
-      : settings.wallpaperShowLyrics
-        ? "lyrics"
-        : "none";
+  // Legacy saved Cover Art / Vinyl showcase settings are normalized away.
+  // Only Lyrics and an explicitly selected Video background remain available.
+  const effectiveShowcase = resolveWallpaperShowcaseMode(
+    settings.wallpaperShowcaseMode,
+    settings.wallpaperShowLyrics,
+  );
   const showLyricsStage = effectiveShowcase === "lyrics" && parsed !== null;
   const visibleWidgets = widgets.filter(
     (w) => w.visible && !(showLyricsStage && w.kind === "lyrics-sync"),
@@ -529,16 +527,6 @@ export function WallpaperView() {
             motionBlurEnabled={settings.motionBlurEnabled}
           />
         </motion.div>
-      )}
-
-      {/* Cover Art or Spinning Vinyl Desktop Showcase */}
-      {(effectiveShowcase === "cover-art" || effectiveShowcase === "vinyl") && (
-        <DesktopShowcaseView
-          mode={effectiveShowcase}
-          media={snapshot.media}
-          reducedMotion={settings.reducedMotion}
-          suspended={suspended}
-        />
       )}
 
       {/* Perimeter Fluid / Beat-Orbit Screen Edge Light with Orb Semicircle Bypass */}
