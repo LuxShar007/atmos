@@ -1,3 +1,4 @@
+import { normalizePeachLicenseKey } from "@/lib/peachLicenseKey";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -69,7 +70,7 @@ export function LicenseSection({
 
   const handleActivate = async (event: React.FormEvent) => {
     event.preventDefault();
-    const trimmed = licenseKey.trim();
+    const trimmed = normalizePeachLicenseKey(licenseKey);
     if (!trimmed) {
       setFeedback({ ok: false, message: "Enter the license key from your Atmos Peach purchase email." });
       return;
