@@ -319,7 +319,7 @@ fn default_edge_light_direction() -> String {
 }
 
 fn default_edge_light_rgb_color() -> String {
-    "#A855F7".into()
+    "#E88EAA".into()
 }
 
 fn default_artist_spotlight_duration() -> f64 {
