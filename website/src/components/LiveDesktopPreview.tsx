@@ -1,32 +1,5 @@
-import { useState, type CSSProperties } from "react";
-import { AnimatePresence, motion } from "motion/react";
-
-const SCENES = [
-  {
-    id: "atmosphere",
-    name: "Atmosphere",
-    index: "01",
-    description: "Set the mood before the day begins.",
-    image: "/screenshots/atmosphere.png",
-    alt: "Atmos atmosphere interface",
-  },
-  {
-    id: "pulse",
-    name: "Pulse",
-    index: "02",
-    description: "Let sound shape the space around you.",
-    image: "/screenshots/pulse.png",
-    alt: "Atmos Pulse audio visualiser",
-  },
-  {
-    id: "companion",
-    name: "Companion",
-    index: "03",
-    description: "Keep the little things close at hand.",
-    image: "/screenshots/companion.png",
-    alt: "Atmos translucent companion orb",
-  },
-] as const;
+import { useRef, useState } from "react";
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 
 const ACCENTS = [
   { id: "violet", name: "Violet", value: "#a994e8" },
@@ -34,16 +7,61 @@ const ACCENTS = [
   { id: "ice", name: "Ice", value: "#a8c8db" },
 ] as const;
 
-type SceneId = (typeof SCENES)[number]["id"];
 type AccentId = (typeof ACCENTS)[number]["id"];
-type WidgetId = "clock" | "now-playing" | "focus";
+type WidgetId = "clock" | "music" | "focus";
+
+const CARDS = [
+  { id: "atmosphere", label: "01 / ENVIRONMENT", title: "Set the atmosphere.", image: "/screenshots/atmosphere.png", alt: "Atmos environment controls" },
+  { id: "pulse", label: "02 / SOUND", title: "See what you hear.", image: "/screenshots/pulse.png", alt: "Atmos audio visualiser" },
+  { id: "companion", label: "03 / PRESENCE", title: "Keep what matters close.", image: "/screenshots/companion.png", alt: "Atmos companion orb" },
+] as const;
 
 export function LiveDesktopPreview() {
-  const [sceneId, setSceneId] = useState<SceneId>("atmosphere");
+  const sectionRef = useRef<HTMLElement>(null);
+  const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end end"],
+  });
+  const progress = useSpring(scrollYProgress, {
+    stiffness: 90,
+    damping: 28,
+    mass: 0.35,
+    restDelta: 0.001,
+  });
+
   const [accentId, setAccentId] = useState<AccentId>("violet");
-  const [widgets, setWidgets] = useState<WidgetId[]>(["clock", "now-playing"]);
-  const scene = SCENES.find((item) => item.id === sceneId) ?? SCENES[0];
+  const [widgets, setWidgets] = useState<WidgetId[]>(["clock", "music"]);
   const accent = ACCENTS.find((item) => item.id === accentId) ?? ACCENTS[0];
+
+  const cardOneX = useTransform(progress, [0, 0.5, 1], [210, -8, -330]);
+  const cardOneY = useTransform(progress, [0, 0.5, 1], [30, 0, -28]);
+  const cardOneRotateY = useTransform(progress, [0, 0.5, 1], [-34, 0, 34]);
+  const cardOneRotateZ = useTransform(progress, [0, 0.5, 1], [8, 0, -10]);
+  const cardOneScale = useTransform(progress, [0, 0.5, 1], [0.77, 1, 0.78]);
+  const cardOneOpacity = useTransform(progress, [0, 0.22, 0.72, 1], [0.45, 1, 1, 0.38]);
+
+  const cardTwoX = useTransform(progress, [0, 0.5, 1], [500, 230, 0]);
+  const cardTwoY = useTransform(progress, [0, 0.5, 1], [10, 16, 0]);
+  const cardTwoRotateY = useTransform(progress, [0, 0.5, 1], [-45, -24, 0]);
+  const cardTwoRotateZ = useTransform(progress, [0, 0.5, 1], [12, 8, 0]);
+  const cardTwoScale = useTransform(progress, [0, 0.5, 1], [0.65, 0.84, 1]);
+  const cardTwoOpacity = useTransform(progress, [0, 0.28, 0.65, 1], [0.2, 0.54, 0.9, 1]);
+
+  const cardThreeX = useTransform(progress, [0, 0.5, 1], [-500, -240, 260]);
+  const cardThreeY = useTransform(progress, [0, 0.5, 1], [36, 26, -14]);
+  const cardThreeRotateY = useTransform(progress, [0, 0.5, 1], [46, 28, -30]);
+  const cardThreeRotateZ = useTransform(progress, [0, 0.5, 1], [-13, -8, 10]);
+  const cardThreeScale = useTransform(progress, [0, 0.5, 1], [0.64, 0.82, 0.84]);
+  const cardThreeOpacity = useTransform(progress, [0, 0.2, 0.68, 1], [0.2, 0.48, 0.72, 0.9]);
+
+  const firstTextOpacity = useTransform(progress, [0, 0.18, 0.3, 0.4], [1, 1, 0, 0]);
+  const secondTextOpacity = useTransform(progress, [0.27, 0.39, 0.61, 0.73], [0, 1, 1, 0]);
+  const thirdTextOpacity = useTransform(progress, [0.6, 0.72, 1, 1], [0, 1, 1, 1]);
+  const firstTextY = useTransform(progress, [0, 0.3], [0, -24]);
+  const secondTextY = useTransform(progress, [0.3, 0.42, 0.7], [24, 0, -20]);
+  const thirdTextY = useTransform(progress, [0.65, 0.78, 1], [24, 0, -4]);
+  const rulerScale = useTransform(progress, [0, 1], [0, 1]);
 
   const toggleWidget = (id: WidgetId) => {
     setWidgets((current) => current.includes(id)
@@ -51,133 +69,84 @@ export function LiveDesktopPreview() {
       : [...current, id]);
   };
 
+  const motionStyle = (style: object) => reduceMotion ? {} : style;
+
   return (
-    <section className="live-studio" aria-labelledby="live-studio-title">
-      <div className="live-studio-inner">
-        <header className="live-studio-heading">
-          <div>
-            <p className="live-studio-eyebrow">A LITTLE ROOM TO EXPERIMENT</p>
-            <h2 id="live-studio-title">Change the feeling.<br /><em>Keep what matters.</em></h2>
+    <section ref={sectionRef} className="live-studio" aria-label="Atmos cinematic product story">
+      <div className="live-studio-pin">
+        <div className="live-studio-inner">
+          <div className="live-studio-heading">
+            <div>
+              <p className="live-studio-eyebrow">A DESKTOP THAT MOVES WITH YOU</p>
+              <h2>One space.<br /><em>Many atmospheres.</em></h2>
+            </div>
+            <p className="live-studio-intro">Keep scrolling. Watch the environment shift from the world around you, to the music within it, to the details you keep close.</p>
           </div>
-          <p className="live-studio-intro">
-            Every desktop says something about the person behind it. Shape this small preview
-            until it feels a little more like yours.
-          </p>
-        </header>
 
-        <div className="live-studio-display" style={{ "--studio-accent": accent.value } as CSSProperties}>
-          <div className="live-studio-display-top">
-            <span><i /> ATMOS / PERSONAL ENVIRONMENT</span>
-            <span>LIVE CONCEPT PREVIEW</span>
-          </div>
-          <div className="live-studio-screen">
-            <AnimatePresence mode="wait">
-              <motion.img
-                key={scene.id}
-                src={scene.image}
-                alt={scene.alt}
-                initial={{ opacity: 0, scale: 1.025 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 1.01 }}
-                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </AnimatePresence>
-            <div className="live-studio-screen-wash" aria-hidden="true" />
-            <div className="live-studio-screen-title">
-              <span>YOUR DESKTOP / 0{SCENES.findIndex((item) => item.id === scene.id) + 1}</span>
-              <strong>{scene.name}</strong>
-              <p>{scene.description}</p>
+          <div className="live-studio-stage">
+            <div className="live-studio-card-deck" style={{ perspective: 1450 }}>
+              <motion.figure className="live-studio-scene-card live-card-atmosphere" style={motionStyle({ x: cardOneX, y: cardOneY, rotateY: cardOneRotateY, rotateZ: cardOneRotateZ, scale: cardOneScale, opacity: cardOneOpacity })}>
+                <img src={CARDS[0].image} alt={CARDS[0].alt} />
+                <figcaption>{CARDS[0].label}</figcaption>
+              </motion.figure>
+              <motion.figure className="live-studio-scene-card live-card-pulse" style={motionStyle({ x: cardTwoX, y: cardTwoY, rotateY: cardTwoRotateY, rotateZ: cardTwoRotateZ, scale: cardTwoScale, opacity: cardTwoOpacity })}>
+                <img src={CARDS[1].image} alt={CARDS[1].alt} />
+                <figcaption>{CARDS[1].label}</figcaption>
+              </motion.figure>
+              <motion.figure className="live-studio-scene-card live-card-companion" style={motionStyle({ x: cardThreeX, y: cardThreeY, rotateY: cardThreeRotateY, rotateZ: cardThreeRotateZ, scale: cardThreeScale, opacity: cardThreeOpacity })}>
+                <img src={CARDS[2].image} alt={CARDS[2].alt} />
+                <figcaption>{CARDS[2].label}</figcaption>
+              </motion.figure>
+              <div className="live-studio-card-glow" style={{ background: `radial-gradient(ellipse, ${accent.value}38, transparent 70%)` }} />
             </div>
 
-            {widgets.includes("clock") && (
-              <motion.div className="live-studio-float live-studio-clock" layout>
-                <small>LOCAL TIME</small><strong>09:41</strong><span>MONDAY · NOVEMBER 24</span>
+            <div className="live-studio-story-copy" aria-live="polite">
+              <motion.div className="live-story-line" style={motionStyle({ opacity: firstTextOpacity, y: firstTextY })}>
+                <span>01 / ENVIRONMENT</span><strong>Set the<br /><em>atmosphere.</em></strong><p>Find the world you want to return to.</p>
               </motion.div>
-            )}
-            {widgets.includes("now-playing") && (
-              <motion.div className="live-studio-float live-studio-playing" layout>
-                <span className="live-playing-art" />
-                <span><small>NOW PLAYING</small><strong>In your own world</strong></span>
-                <i aria-hidden="true"><b /><b /><b /><b /></i>
+              <motion.div className="live-story-line" style={motionStyle({ opacity: secondTextOpacity, y: secondTextY })}>
+                <span>02 / SOUND</span><strong>See what<br /><em>you hear.</em></strong><p>Let music find a visual language.</p>
               </motion.div>
-            )}
-            {widgets.includes("focus") && (
-              <motion.div className="live-studio-float live-studio-focus" layout>
-                <small>FOCUS</small><strong>25:00</strong><span>ONE THING AT A TIME</span>
+              <motion.div className="live-story-line" style={motionStyle({ opacity: thirdTextOpacity, y: thirdTextY })}>
+                <span>03 / PRESENCE</span><strong>Keep what<br /><em>matters close.</em></strong><p>Small details. A space that feels like yours.</p>
               </motion.div>
-            )}
-          </div>
-          <div className="live-studio-display-foot">
-            <span>{scene.description}</span>
-            <span>ATMOS FOR WINDOWS <b>↗</b></span>
-          </div>
-        </div>
-
-        <div className="live-studio-controls">
-          <div className="live-studio-control-block live-scene-block">
-            <div className="live-control-label"><span>01</span> FIND YOUR SCENE</div>
-            <div className="live-scene-options" role="group" aria-label="Choose a desktop scene">
-              {SCENES.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={sceneId === item.id ? "live-scene-option is-selected" : "live-scene-option"}
-                  onClick={() => setSceneId(item.id)}
-                  aria-pressed={sceneId === item.id}
-                >
-                  <span className="live-scene-option-index">{item.index}</span>
-                  <span>{item.name}</span>
-                  <i aria-hidden="true" />
-                </button>
-              ))}
             </div>
           </div>
 
-          <div className="live-studio-control-block">
-            <div className="live-control-label"><span>02</span> CHOOSE AN ACCENT</div>
-            <div className="live-accent-options" role="group" aria-label="Choose an accent colour">
-              {ACCENTS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={accentId === item.id ? "live-accent-option is-selected" : "live-accent-option"}
-                  onClick={() => setAccentId(item.id)}
-                  aria-label={item.name}
-                  aria-pressed={accentId === item.id}
-                  title={item.name}
-                >
-                  <span style={{ backgroundColor: item.value }} />
-                </button>
-              ))}
+          <div className="live-studio-bottom">
+            <div className="live-studio-story-progress" aria-hidden="true">
+              <motion.span style={motionStyle({ scaleX: rulerScale })} />
             </div>
-          </div>
-
-          <div className="live-studio-control-block live-widget-block">
-            <div className="live-control-label"><span>03</span> KEEP CLOSE</div>
-            <div className="live-widget-options">
-              {([
-                ["clock", "Clock"],
-                ["now-playing", "Music"],
-                ["focus", "Focus"],
-              ] as Array<[WidgetId, string]>).map(([id, label]) => {
-                const selected = widgets.includes(id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={selected ? "live-widget-option is-selected" : "live-widget-option"}
-                    onClick={() => toggleWidget(id)}
-                    aria-pressed={selected}
-                  >
-                    <span aria-hidden="true">{selected ? "−" : "+"}</span>{label}
-                  </button>
-                );
-              })}
+            <div className="live-studio-personalise">
+              <div className="live-personalise-group">
+                <span>ACCENT</span>
+                <div className="live-accent-options" role="group" aria-label="Preview accent colour">
+                  {ACCENTS.map((item) => (
+                    <button key={item.id} type="button" className={accentId === item.id ? "live-accent-option is-selected" : "live-accent-option"} onClick={() => setAccentId(item.id)} aria-label={item.name} aria-pressed={accentId === item.id}>
+                      <i style={{ backgroundColor: item.value }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="live-personalise-group">
+                <span>WIDGETS</span>
+                <div className="live-widget-options">
+                  {([
+                    ["clock", "Clock"],
+                    ["music", "Music"],
+                    ["focus", "Focus"],
+                  ] as Array<[WidgetId, string]>).map(([id, label]) => {
+                    const selected = widgets.includes(id);
+                    return <button key={id} type="button" className={selected ? "live-widget-option is-selected" : "live-widget-option"} onClick={() => toggleWidget(id)} aria-pressed={selected}>{selected ? "−" : "+"} {label}</button>;
+                  })}
+                </div>
+              </div>
+              <span className="live-studio-hint">SCROLL TO EXPLORE</span>
             </div>
           </div>
         </div>
-        <p className="live-studio-note">A playful preview of the Atmos experience. These controls do not change your Windows settings.</p>
       </div>
+      <span className="sr-only">Three Atmos scenes move through a scroll-controlled perspective sequence.</span>
     </section>
   );
 }
