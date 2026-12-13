@@ -225,7 +225,7 @@ export async function resolveAppleOriginalMotionArtwork(
     if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
       throw new Error("Apple Music returned an invalid catalogue response.");
     }
-    return payload as AppleCatalogApiResponse;
+    return payload;
   };
 
   const search = await requestJson(searchUrl);
@@ -250,7 +250,7 @@ export async function resolveAppleOriginalMotionArtwork(
       const albumResponse = await requestJson(
         `https://amp-api.music.apple.com/v1/catalog/${storefront}/albums/${albumId}?extend=editorialVideo`,
       );
-      album = (albumResponse.data?.[0] ?? null) as AppleCatalogAlbum | null;
+      album = albumResponse.data?.[0] ?? null;
     }
 
     const source = album ?? {
