@@ -83,7 +83,7 @@ function DepthField({
       } as CSSProperties}
     >
       <div className="atmos-depth-vignette" aria-hidden="true" />
-      <div className="atmos-depth-orbit" aria-hidden="true">
+      <div className="atmos-depth-orbit">
         {Array.from({ length: planeCount }, (_, index) => {
           // Golden-angle placement avoids a spiral while keeping the cloud naturally distributed.
           const angle = index * 137.508;
@@ -92,7 +92,7 @@ function DepthField({
           const x = Math.cos(radians) * 340 * ring;
           const y = Math.sin(radians) * 205 * ring;
           // Spatial arrival order is deliberately independent from image assignment.
-          const sourceIndex = (index * 5 + Math.floor(index / items.length)) % items.length;
+          const sourceIndex = (index + Math.floor(index / items.length) * 3) % items.length;
           const item = items[sourceIndex]!;
           const isInteractive = index < items.length;
           const commonStyle: DepthPlaneStyle = {
