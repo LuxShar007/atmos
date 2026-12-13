@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App } from "./App";
 import {
   clearReleaseMetadataCache,
@@ -136,7 +136,8 @@ describe("Atmos Website & Release Service", () => {
       expect(screen.getByText("Installer unavailable")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Features" }));
+    const primaryNavigation = screen.getByRole("navigation", { name: "Primary" });
+    fireEvent.click(within(primaryNavigation).getByRole("button", { name: "Features" }));
     expect(await screen.findByRole("heading", { name: /Not just a/i })).toBeInTheDocument();
   });
 
