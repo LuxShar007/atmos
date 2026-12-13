@@ -82,7 +82,7 @@ export function AsciiCoverArtEffect({
 
       // Monospace glyphs are taller than they are wide. The 0.52 correction
       // keeps the original cover proportions from becoming vertically stretched.
-      columns = Math.max(72, Math.min(184, Math.round(width / 11)));
+      columns = Math.max(72, Math.min(132, Math.round(width / 11)));
       rows = Math.max(28, Math.round(columns * (height / Math.max(1, width)) * 0.52));
       cellWidth = width / columns;
       cellHeight = height / rows;
@@ -91,12 +91,17 @@ export function AsciiCoverArtEffect({
       sampleCanvas.width = columns;
       sampleCanvas.height = rows;
       sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
-      if (ready) draw(performance.now(), true);
+      if (ready) {
+        cancelAnimationFrame(rafId);
+        draw(performance.now(), true);
+      }
     };
 
     const draw = (nowMs: number, force = false) => {
       if (disposed || !ready || !sampleCanvas || !sampleContext) return;
-      const minFrameMs = 1000 / limits.targetFps;
+      // Character rasterization is CPU-bound; cap this one Canvas2D effect at
+      // 60 Hz so it cannot starve the rest of the 120/144 Hz desktop UI.
+      const minFrameMs = 1000 / Math.min(60, limits.targetFps);
       if (!force && lastFrameMs > 0 && nowMs - lastFrameMs < minFrameMs) {
         if (!reducedMotion && !suspended) rafId = requestAnimationFrame(draw);
         return;
