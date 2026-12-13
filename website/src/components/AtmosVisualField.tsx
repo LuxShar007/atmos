@@ -172,7 +172,7 @@ function FanGallery({
   items,
   label,
   onSelect,
-  count = 8,
+  count = 5,
   entrance = "stack",
   stackFrom = "left",
   speed = 0.7,
@@ -191,9 +191,28 @@ function FanGallery({
   const hasEntered = useInView(fieldRef, { once: true, amount: 0.22 });
   const reduceMotion = useReducedMotion();
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+  const [fieldWidth, setFieldWidth] = useState(720);
   const fanItems = items.slice(0, Math.max(1, Math.min(15, count)));
   const center = (fanItems.length - 1) / 2;
-  const imageHeight = cardWidth / aspectRatio;
+
+  useEffect(() => {
+    const node = fieldRef.current;
+    if (!node) return;
+    const measure = () => setFieldWidth(node.getBoundingClientRect().width || 720);
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(measure);
+      observer.observe(node);
+      return () => observer.disconnect();
+    }
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  const requestedSpan = cardWidth + Math.max(0, fanItems.length - 1) * cardWidth * spacing;
+  const fitScale = Math.min(1, Math.max(0.56, (fieldWidth - 16) / requestedSpan));
+  const fittedCardWidth = cardWidth * fitScale;
+  const imageHeight = fittedCardWidth / aspectRatio;
   const safeSpeed = Math.max(0.3, speed);
   const stiffness = 190 / safeSpeed;
   const damping = Math.max(12, 23 - bounce * 9);
@@ -211,13 +230,13 @@ function FanGallery({
       <div className="atmos-fan-ambient" aria-hidden="true" />
       {fanItems.map((item, index) => {
         const normalized = fanItems.length === 1 ? 0 : (index - center) / Math.max(0.5, center);
-        const baseX = normalized * cardWidth * spacing;
+        const baseX = normalized * fittedCardWidth * spacing;
         const baseY = Math.abs(normalized) ** 2 * imageHeight * curve;
         const baseRotate = normalized * tilt;
         const isFocused = focusedIndex === index;
         const gapDirection = focusedIndex === null || index === focusedIndex ? 0 : index < focusedIndex ? -1 : 1;
         const distance = focusedIndex === null ? 0 : Math.abs(index - focusedIndex);
-        const focusGap = gapDirection * cardWidth * (spread + Math.max(0, distance - 1) * 0.025);
+        const focusGap = gapDirection * fittedCardWidth * (spread + Math.max(0, distance - 1) * 0.025);
         const target = {
           x: baseX + focusGap,
           y: baseY - (isFocused ? lift : 0),
@@ -228,8 +247,8 @@ function FanGallery({
         const initial = getFanEntrancePose(entrance, index, center, stackFrom);
         const zIndex = isFocused ? 80 : stackFrom === "left" ? index + 1 : fanItems.length - index;
         const cardStyle: CSSProperties = {
-          width: cardWidth,
-          marginLeft: -cardWidth / 2,
+          width: fittedCardWidth,
+          marginLeft: -fittedCardWidth / 2,
           marginTop: -(imageHeight + 42) / 2,
           borderRadius: radius,
           zIndex,
@@ -324,7 +343,7 @@ export function AtmosVisualField({
         items={visibleItems}
         label={label}
         onSelect={onSelect}
-        count={count === 36 ? 8 : count}
+        count={count === 36 ? 5 : count}
         speed={speed ?? 0.7}
         entrance={entrance}
         stackFrom={stackFrom}
