@@ -3181,3 +3181,169 @@ body:has(.launch-screen){overflow-x:hidden}
 .atmos-depth-plane{will-change:transform}
 @keyframes atmos-depth-orbit{from{transform:rotateZ(0deg)}to{transform:rotateZ(-360deg)}}
 @keyframes atmos-depth-counter{from{transform:rotateZ(0deg)}to{transform:rotateZ(360deg)}}
+
+
+/* Atmos Fan Gallery — spring-arranged screenshot cards with a focus gap. */
+.gallery-fan-field{min-height:340px;overflow:visible}
+.atmos-visual-field--fan{min-height:340px;overflow:visible}
+.atmos-fan-gallery{
+  position:relative;
+  width:100%;
+  min-height:340px;
+  overflow:visible;
+  perspective:1100px;
+  perspective-origin:50% 55%;
+  isolation:isolate;
+  transform-style:preserve-3d;
+}
+.atmos-fan-ambient{
+  position:absolute;
+  left:50%;
+  top:56%;
+  width:74%;
+  height:62%;
+  border-radius:50%;
+  background:radial-gradient(ellipse,rgba(156,127,205,.18),rgba(106,125,159,.055) 48%,transparent 72%);
+  filter:blur(32px);
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+}
+.atmos-fan-card{
+  position:absolute;
+  left:50%;
+  top:50%;
+  display:flex;
+  flex-direction:column;
+  padding:5px;
+  border:1px solid rgba(255,255,255,.22);
+  color:#fff;
+  text-align:left;
+  background:linear-gradient(145deg,rgba(255,255,255,.19),rgba(255,255,255,.045) 48%,rgba(151,126,191,.13));
+  box-shadow:0 28px 65px -39px rgba(0,0,0,.96),inset 0 1px 0 rgba(255,255,255,.3);
+  backdrop-filter:blur(15px) saturate(155%);
+  -webkit-backdrop-filter:blur(15px) saturate(155%);
+  transform-origin:50% 86%;
+  transform-style:preserve-3d;
+  will-change:transform;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:border-color .3s ease,box-shadow .35s ease,filter .35s ease;
+}
+.atmos-fan-card:before{
+  content:"";
+  position:absolute;
+  z-index:3;
+  inset:1px;
+  border:1px solid rgba(255,255,255,.055);
+  border-radius:inherit;
+  background:linear-gradient(120deg,rgba(255,255,255,.17),transparent 30%,transparent 70%,rgba(202,174,239,.13));
+  pointer-events:none;
+}
+.atmos-fan-card-media{
+  position:relative;
+  display:block;
+  width:100%;
+  overflow:hidden;
+  background:#15131c;
+}
+.atmos-fan-card-media img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:top;
+  opacity:.94;
+  filter:saturate(.9) contrast(1.03);
+  transition:transform .75s cubic-bezier(.2,.8,.2,1),filter .45s ease,opacity .3s ease;
+}
+.atmos-fan-card-refraction{
+  position:absolute;
+  z-index:1;
+  inset:0;
+  background:
+    linear-gradient(118deg,rgba(255,255,255,.2),transparent 24%,transparent 70%,rgba(182,157,226,.12)),
+    linear-gradient(0deg,rgba(8,7,12,.14),transparent 40%);
+  mix-blend-mode:screen;
+  pointer-events:none;
+}
+.atmos-fan-card-open{
+  position:absolute;
+  z-index:2;
+  top:9px;
+  right:9px;
+  display:grid;
+  width:25px;
+  height:25px;
+  place-items:center;
+  border:1px solid rgba(255,255,255,.3);
+  border-radius:50%;
+  color:#fff;
+  background:rgba(7,6,11,.55);
+  backdrop-filter:blur(10px);
+  opacity:0;
+  transform:translateY(4px);
+  transition:opacity .25s ease,transform .25s ease;
+}
+.atmos-fan-card-caption{
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:4px;
+  padding:8px 6px 6px;
+}
+.atmos-fan-card-caption>span{
+  color:rgba(224,209,242,.48);
+  font-size:6px;
+  font-weight:760;
+  letter-spacing:.16em;
+}
+.atmos-fan-card-caption strong{
+  overflow:hidden;
+  color:#f8f5fa;
+  font-size:8px;
+  font-weight:650;
+  letter-spacing:-.01em;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.atmos-fan-card:hover,.atmos-fan-card:focus-visible,.atmos-fan-card.is-focused{
+  border-color:rgba(232,214,255,.68);
+  box-shadow:0 40px 86px -42px rgba(158,128,208,.68),inset 0 1px 0 rgba(255,255,255,.44);
+  filter:brightness(1.1);
+}
+.atmos-fan-card:hover img,.atmos-fan-card:focus-visible img,.atmos-fan-card.is-focused img{
+  filter:saturate(1.12) contrast(1.04);
+  opacity:1;
+}
+.atmos-fan-card:hover .atmos-fan-card-open,.atmos-fan-card:focus-visible .atmos-fan-card-open,.atmos-fan-card.is-focused .atmos-fan-card-open{
+  opacity:1;
+  transform:translateY(0);
+}
+.atmos-fan-card:focus-visible{outline:2px solid #e0cff6;outline-offset:5px}
+.atmos-fan-floor-glow{
+  position:absolute;
+  left:50%;
+  bottom:2%;
+  width:72%;
+  height:1px;
+  background:linear-gradient(90deg,transparent,rgba(210,192,235,.22),transparent);
+  box-shadow:0 0 26px rgba(164,135,216,.11);
+  transform:translateX(-50%);
+  pointer-events:none;
+}
+@media(max-width:760px){
+  .gallery-fan-showcase{
+    grid-template-columns:1fr;
+    gap:0;
+    min-height:0;
+    padding:25px 6px 10px;
+  }
+  .gallery-fan-copy{max-width:100%;padding:0 8px}
+  .gallery-fan-copy h2{font-size:clamp(2.5rem,9vw,3.6rem)}
+  .gallery-fan-field,.atmos-visual-field--fan,.atmos-fan-gallery{min-height:290px}
+  .gallery-fan-field{margin-top:-6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .atmos-fan-card{will-change:auto;transition:none}
+  .atmos-fan-card-media img{transition:none}
+}
