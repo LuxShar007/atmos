@@ -292,8 +292,16 @@ export function WallpaperView() {
     >
       <MotionBlurFilters intensity={settings.motionBlurIntensity} />
       {/* 4K Desktop Wallpaper Layer (Outside of Wall Mode / Custom 4K Gallery) */}
-      {isDesktopMode && settings.desktopWallpaperImageUrl && (
-        <>
+      <AnimatePresence mode="sync" initial={false}>
+        {isDesktopMode && settings.desktopWallpaperImageUrl && (
+          <motion.div
+            key="4k-desktop-wallpaper-layer"
+            initial={settings.reducedMotion ? false : { opacity: 0, scale: 1.012, filter: "blur(10px)" }}
+            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.008, filter: "blur(10px)" }}
+            transition={{ duration: settings.reducedMotion ? 0 : 0.58, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute inset-0 z-0"
+          >
           {desktopWallpaperLoadError && (
             <div
               aria-hidden="true"
@@ -359,8 +367,9 @@ export function WallpaperView() {
               />
             </>
           )}
-        </>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
       {!isDesktopMode && (
         <>
           {/* Full-Monitor GPU Shader & Particle Wallpaper (Wall Mode) */}
