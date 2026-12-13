@@ -908,22 +908,23 @@ function LegacyLyricsStage({
         }}
       >
         {parsed.lines.map((line, index) => {
+          // Plain-text lyrics receive estimated line/word timestamps from the parser.
+          // Use that timeline exactly like an LRC timeline so every legacy motion preset
+          // gets a real active line and its word spans instead of a static text fallback.
           const distance = activeIndex >= 0 ? Math.abs(index - activeIndex) : 0;
-          const isActive = parsed.synced ? index === activeIndex : false;
-          const isPast = parsed.synced ? activeIndex >= 0 && index < activeIndex : false;
+          const isActive = index === activeIndex;
+          const isPast = activeIndex >= 0 && index < activeIndex;
 
           const blurPx =
-            !parsed.synced || !blurDepth || isActive || reducedMotion
+            !blurDepth || isActive || reducedMotion
               ? 0
               : Math.min(4.2, distance * 1.15);
 
-          const opacity = !parsed.synced
-            ? 0.88
-            : isActive
-              ? 1
-              : isPast
-                ? Math.max(0.16, 0.36 - distance * 0.05)
-                : Math.max(0.22, 0.56 - distance * 0.08);
+          const opacity = isActive
+            ? 1
+            : isPast
+              ? Math.max(0.16, 0.36 - distance * 0.05)
+              : Math.max(0.22, 0.56 - distance * 0.08);
 
           const transformStyle = getLineTransform(
             motionPreset,
@@ -955,7 +956,7 @@ function LegacyLyricsStage({
                   (motionPreset === "lens-fisheye" ? "atmos-motion-blur-y" : "atmos-motion-blur-lyric-x"),
               )}
             >
-              {isActive && parsed.synced ? (
+              {isActive && line.words.length > 0 ? (
                 <div className="relative">
                   {motionPreset === "lens-fisheye" && (
                     <div
