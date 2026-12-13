@@ -8,6 +8,15 @@ import {
   parseReleasesList,
 } from "./services/releaseService";
 
+function clickPrimaryGetAtmosButton() {
+  const primaryButton = screen
+    .getAllByRole("button", { name: "Get Atmos" })
+    .find((button) => button.classList.contains("home-button-primary"));
+
+  expect(primaryButton).toBeDefined();
+  fireEvent.click(primaryButton!);
+}
+
 describe("Atmos Website & Release Service", () => {
   beforeEach(() => {
     clearReleaseMetadataCache();
@@ -120,7 +129,7 @@ describe("Atmos Website & Release Service", () => {
     render(<App />);
     expect(screen.getByText(/A NEW FEELING FOR YOUR DESKTOP/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Get Atmos" }));
+    clickPrimaryGetAtmosButton();
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Download Atmos for Windows/i })).toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent(/Live release metadata unavailable/i);
@@ -177,7 +186,7 @@ describe("Atmos Website & Release Service", () => {
     );
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Get Atmos" }));
+    clickPrimaryGetAtmosButton();
 
     await waitFor(() => {
       expect(screen.getByText(/Latest Published Stable Release · v0\.1\.0/i)).toBeInTheDocument();
