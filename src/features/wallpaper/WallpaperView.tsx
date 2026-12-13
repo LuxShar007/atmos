@@ -333,17 +333,23 @@ export function WallpaperView() {
           ) : (
             <>
               <div className="pointer-events-none absolute inset-[-2.5%] overflow-hidden">
-                <img
-                  key={`${desktopWallpaperUrl}:${desktopWallpaperRetryNonce}`}
-                  src={desktopWallpaperSource}
-                  alt="Atmos 4K Desktop Wallpaper"
-                  decoding="async"
-                  loading="eager"
-                  fetchPriority="high"
-                  onLoad={() => setFailedDesktopWallpaperUrl(null)}
-                  onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
-                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${!settings.reducedMotion && !suspended ? "atmos-4k-wallpaper-motion" : ""}`}
-                />
+                <AnimatePresence mode="sync" initial={false}>
+                  <motion.img
+                    key={`${desktopWallpaperUrl}:${desktopWallpaperRetryNonce}`}
+                    src={desktopWallpaperSource}
+                    alt="Atmos 4K Desktop Wallpaper"
+                    decoding="async"
+                    loading="eager"
+                    fetchPriority="high"
+                    initial={settings.reducedMotion ? false : { opacity: 0, scale: 1.025, filter: "blur(12px)" }}
+                    animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                    exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, filter: "blur(8px)" }}
+                    transition={{ duration: settings.reducedMotion ? 0 : 0.72, ease: [0.22, 1, 0.36, 1] }}
+                    onLoad={() => setFailedDesktopWallpaperUrl(null)}
+                    onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
+                    className={`absolute inset-0 h-full w-full object-cover will-change-transform ${!settings.reducedMotion && !suspended ? "atmos-4k-wallpaper-motion" : ""}`}
+                  />
+                </AnimatePresence>
               </div>
               <div
                 aria-hidden="true"
