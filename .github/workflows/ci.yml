@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, feat/atmos-dreamscapes, feat/atmos-ai-engine, feat/peach-pink-atmosphere-experience, fix/atmos-performance-wallpaper-peach, feat/atmos-peach-motion-language, fix/atmos-regression-integration]
   pull_request:
-    branches: [main, master, feat/atmos-visual-engine-2, feat/atmos-ai-engine, feat/peach-pink-atmosphere-experience, feat/atmos-peach-motion-language]
+    branches: [main, master, feat/atmos-visual-engine-2, feat/atmos-ai-engine, feat/peach-pink-atmosphere-experience, feat/atmos-peach-motion-language, fix/atmos-regression-integration]
   workflow_dispatch:
 
 concurrency:
