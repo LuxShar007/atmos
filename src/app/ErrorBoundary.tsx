@@ -36,7 +36,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-4 cursor-pointer rounded-xl bg-[#7C5CFF] px-4 py-2 text-[12px] font-medium text-white"
+              className="mt-4 cursor-pointer rounded-xl bg-[#E88EAA] px-4 py-2 text-[12px] font-medium text-white"
             >
               Reload Interface
             </button>

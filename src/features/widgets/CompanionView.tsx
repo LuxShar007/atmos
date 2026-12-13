@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AppWindow,
   Disc3,
@@ -17,6 +17,7 @@ import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
 import { AtmosOrbCanvas } from "@/features/widgets/AtmosOrbCanvas";
 import { SCENE_CATALOG } from "@/features/scenes/sceneCatalog";
+import { isSceneUnlocked } from "@/lib/entitlements";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import {
@@ -30,14 +31,12 @@ import { isDesktopRuntime, reportCompanionBounds, showMainWindow } from "@/servi
 import { useUpdaterState } from "@/services/updaterService";
 import { formatDurationSeconds } from "@/lib/formatters";
 import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
+import {
+  readCompanionLayoutSettings,
+  subscribeCompanionLayoutSettings,
+  type CompanionSectionId,
+} from "@/lib/companionLayout";
 import type { ScreenEdgeLightMode, WallpaperCoverStyle, WallpaperShowcaseMode } from "@/types/contracts";
-
-function hexToRgbChannels(hex: string): string {
-  const normalized = hex.trim().replace(/^#/, "");
-  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return "124, 92, 255";
-  const value = Number.parseInt(normalized, 16);
-  return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
-}
 
 export function CompanionView() {
   const {
@@ -52,14 +51,10 @@ export function CompanionView() {
   const [expanded, setExpanded] = useState(false);
   const [orbHovered, setOrbHovered] = useState(false);
   const [panelMounted, setPanelMounted] = useState(false);
+  const [companionLayout, setCompanionLayout] = useState(() => readCompanionLayoutSettings());
   const companionExpanded = expanded && snapshot?.settings.companionVisible !== false;
   const updater = useUpdaterState();
   const [sleepState, setSleepState] = useState<SleepTimerState>(() => getSleepTimerState());
-  const [coverDrag, setCoverDrag] = useState<{
-    x: number;
-    y: number;
-    armed: boolean;
-  } | null>(null);
   const dragStartPos = useRef<{ x: number; y: number } | null>(null);
   const didDragRef = useRef(false);
   const prevWindowWidthRef = useRef<number | null>(null);
@@ -68,7 +63,13 @@ export function CompanionView() {
   useEffect(() => {
     document.body.classList.remove("atmos-main-body");
     document.body.classList.add("atmos-companion-body");
-    return subscribeSleepTimer(setSleepState);
+    const unsubscribeSleepTimer = subscribeSleepTimer(setSleepState);
+    const unsubscribeLayout = subscribeCompanionLayoutSettings(setCompanionLayout);
+    return () => {
+      unsubscribeSleepTimer();
+      unsubscribeLayout();
+      document.body.classList.remove("atmos-companion-body");
+    };
   }, []);
 
   // Serialize native window resize/reposition to prevent WebView2 DWM line glitches
@@ -79,8 +80,8 @@ export function CompanionView() {
     if (!isDesktopRuntime()) return;
     const seq = ++resizeSeqRef.current;
     const companionWindow = getCurrentWindow();
-    const width = companionExpanded ? 416 : compactWindowSize;
-    const height = companionExpanded ? 548 : compactWindowSize;
+    const width = companionExpanded ? companionLayout.panelWidth + 30 : compactWindowSize;
+    const height = companionExpanded ? 640 : compactWindowSize;
     let closeTimer: number | null = null;
     let unmountTimer: number | null = null;
 
@@ -152,7 +153,7 @@ export function CompanionView() {
       if (unmountTimer !== null) window.clearTimeout(unmountTimer);
       if (closeTimer !== null) window.clearTimeout(closeTimer);
     };
-  }, [companionExpanded, compactWindowSize]);
+  }, [companionExpanded, compactWindowSize, companionLayout.panelWidth]);
 
   const companionVisible = snapshot?.settings.companionVisible !== false;
   useEffect(() => {
@@ -214,20 +215,6 @@ export function CompanionView() {
     snapshot.themes.find((t) => t.theme.id === snapshot.settings.activeThemeId)?.theme ??
     snapshot.themes[0]?.theme;
   const glassAlpha = Math.max(0.38, Math.min(0.88, snapshot.settings.companionTransparency));
-  const companionAccent =
-    snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.[0]
-      ? snapshot.scene.extractedPalette[0]
-      : activeTheme?.colors.accent ?? "#7C5CFF";
-  const companionHighlight =
-    snapshot.scene.albumArtTint && snapshot.scene.extractedPalette?.[1]
-      ? snapshot.scene.extractedPalette[1]
-      : activeTheme?.colors.highlight ?? "#B8A9FF";
-  const companionAccentStyle = {
-    "--atmos-accent": companionAccent,
-    "--atmos-highlight": companionHighlight,
-    "--atmos-accent-rgb": hexToRgbChannels(companionAccent),
-    "--atmos-highlight-rgb": hexToRgbChannels(companionHighlight),
-  } as CSSProperties;
 
   const handleOrbMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
@@ -261,42 +248,6 @@ export function CompanionView() {
     setExpanded((prev) => !prev);
   };
 
-  const handleOrbDoubleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (clickThrough || didDragRef.current) return;
-    setExpanded(true);
-  };
-
-  const handleCoverPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (clickThrough) return;
-    e.stopPropagation();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    setCoverDrag({ x: startX, y: startY, armed: false });
-
-    const onMove = (ev: PointerEvent) => {
-      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      setCoverDrag({ x: ev.clientX, y: ev.clientY, armed: dist > 36 });
-    };
-
-    const onUp = (ev: PointerEvent) => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      setCoverDrag(null);
-      if (dist > 36) {
-        void updateSettings({ wallpaperShowLyrics: true, wallpaperShowcaseMode: "lyrics" });
-        if (!snapshot.settings.desktopWallpaperEnabled) {
-          void toggleWallpaper(true);
-        }
-      }
-    };
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  };
-
   const nextEdgeLightMode = (): ScreenEdgeLightMode => {
     const cur = snapshot.settings.screenEdgeLight ?? "off";
     if (cur === "off") return "steady";
@@ -305,14 +256,13 @@ export function CompanionView() {
   };
 
   const cycleShowcaseMode = () => {
+    // The Orb cycles Lyrics and Stage only. Legacy Vinyl / Cover Art selections
+    // are normalized to Stage so playback cannot unexpectedly expose an album.
+    const stored = snapshot.settings.wallpaperShowcaseMode;
     const cur: WallpaperShowcaseMode =
-      snapshot.settings.wallpaperShowcaseMode && snapshot.settings.wallpaperShowcaseMode !== "none"
-        ? snapshot.settings.wallpaperShowcaseMode
-        : snapshot.settings.wallpaperShowLyrics
-          ? "lyrics"
-          : "none";
-    const order: WallpaperShowcaseMode[] = ["lyrics", "cover-art", "vinyl", "none"];
-    const next = order[(order.indexOf(cur) + 1) % order.length]!;
+      stored === "lyrics" || snapshot.settings.wallpaperShowLyrics ? "lyrics" : "none";
+    const order: WallpaperShowcaseMode[] = ["lyrics", "none"];
+    const next = order[(Math.max(0, order.indexOf(cur)) + 1) % order.length]!;
     void updateSettings({
       wallpaperShowcaseMode: next,
       wallpaperShowLyrics: next === "lyrics",
@@ -327,14 +277,16 @@ export function CompanionView() {
   const dur = snapshot.media.durationSecs ?? 0;
   const playbackProgress = dur > 0 ? Math.max(0, Math.min(1, pos / dur)) : 0;
   const ringCircumference = 2 * Math.PI * 34;
+  const companionSectionOrder = (id: CompanionSectionId) =>
+    companionLayout.sectionOrder.indexOf(id);
 
   return (
-    <div style={companionAccentStyle} className="flex h-screen w-screen flex-col items-center bg-transparent pt-3 select-none">
+    <div className="flex h-screen w-screen flex-col items-center bg-transparent pt-3 select-none">
       {/* Crystal-Clear GPU-Animated Atmos Droplet / Orb (Minimized idle -> Medium on hover -> Full panel on click) */}
       <motion.button
         type="button"
         aria-label="Toggle Atmos orb controls"
-        title="Hover to preview · Click for controls · Double-click to expand · Drag to move"
+        title="Hover to preview · Click for controls · Drag to move"
         onMouseEnter={() => setOrbHovered(true)}
         onMouseDown={handleOrbMouseDown}
         onMouseUp={handleOrbMouseUp}
@@ -344,7 +296,6 @@ export function CompanionView() {
         }}
         onMouseMove={handleOrbMouseMove}
         onClick={handleOrbClick}
-        onDoubleClick={handleOrbDoubleClick}
         animate={{
           width: isMiniDot ? 24 : companionExpanded || orbHovered ? 72 : 36,
           height: isMiniDot ? 24 : companionExpanded || orbHovered ? 72 : 36,
@@ -352,7 +303,7 @@ export function CompanionView() {
         whileHover={reducedMotion ? undefined : { scale: isMiniDot ? 1.18 : 1.06 }}
         whileTap={reducedMotion ? undefined : { scale: 0.94 }}
         transition={{ type: "spring", stiffness: 420, damping: 26 }}
-        className="group/orb relative isolate flex cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/40 bg-transparent shadow-[0_2px_8px_rgba(0,0,0,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.75),inset_0_-6px_14px_rgba(0,0,0,0.18)] before:pointer-events-none before:absolute before:inset-[3px] before:rounded-full before:border before:border-white/18 before:content-[''] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:content-[''] after:bg-[radial-gradient(ellipse_at_30%_12%,rgba(255,255,255,0.68),transparent_36%),radial-gradient(ellipse_at_76%_88%,rgba(145,120,255,0.20),transparent_48%)] after:opacity-80"
+        className="group/orb relative isolate flex cursor-pointer items-center justify-center overflow-hidden rounded-full border border-white/40 bg-transparent shadow-[0_2px_8px_rgba(0,0,0,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.75),inset_0_-6px_14px_rgba(0,0,0,0.18)] before:pointer-events-none before:absolute before:inset-[3px] before:rounded-full before:border before:border-white/18 before:content-[''] after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:content-[''] after:bg-[radial-gradient(ellipse_at_30%_12%,rgba(255,255,255,0.68),transparent_36%),radial-gradient(ellipse_at_76%_88%,rgba(241,164,183,0.20),transparent_48%)] after:opacity-80"
       >
         <span aria-hidden="true" className="pointer-events-none absolute left-[18%] top-[10%] z-20 h-[22%] w-[46%] -rotate-[28deg] rounded-full bg-gradient-to-r from-white/70 via-white/25 to-transparent blur-[1px] opacity-80" />
         <span aria-hidden="true" className="pointer-events-none absolute inset-[9%] z-[5] rounded-full bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.14),transparent_62%)] shadow-[inset_0_0_22px_rgba(255,255,255,0.12)]" />
@@ -429,30 +380,19 @@ export function CompanionView() {
                 : { duration: 0.14, ease: [0.22, 1, 0.36, 1] }
             }
             style={{
+              width: companionLayout.panelWidth,
+              maxWidth: "calc(100vw - 24px)",
               background: `linear-gradient(150deg, rgba(255, 255, 255, ${(glassAlpha * 0.16).toFixed(2)}) 0%, rgba(14, 16, 24, ${(glassAlpha * 0.56).toFixed(2)}) 100%)`,
             }}
-            className="mt-2.5 w-[386px] space-y-2.5 rounded-2xl border border-white/25 p-3.5 shadow-[0_14px_36px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.36)] backdrop-blur-2xl"
+            className={`mt-2.5 flex max-h-[min(80vh,610px)] max-w-[calc(100vw-24px)] flex-col overflow-y-auto rounded-2xl border border-white/25 p-3.5 shadow-[0_14px_36px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.36)] backdrop-blur-2xl ${companionLayout.density === "compact" ? "gap-1.5" : "gap-2.5"}`}
           >
-            {/* Now Playing + Media Controls (drag cover art to screen to enable desktop lyrics) */}
+            {companionLayout.visibleSections.player && (
+            <section style={{ order: companionSectionOrder("player") }}>
+            {/* Now Playing + Media Controls */}
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div
-                  onPointerDown={handleCoverPointerDown}
-                  title="Drag cover art onto screen for Apple Music desktop lyrics"
-                  className="shrink-0 cursor-grab active:cursor-grabbing"
-                >
-                  {snapshot.media.artworkDataUrl ? (
-                    <img
-                      src={snapshot.media.artworkDataUrl}
-                      alt={session?.title ?? "Album art"}
-                      draggable={false}
-                      className="h-10 w-10 rounded-xl object-cover ring-1 ring-white/20 transition-transform hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.07] text-[var(--atmos-highlight)] ring-1 ring-white/15">
-                      <Disc3 className="h-4 w-4" />
-                    </div>
-                  )}
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-[var(--atmos-highlight)] ring-1 ring-white/15">
+                  <Disc3 className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
                   <div className="truncate text-[12px] font-semibold text-white">
@@ -515,17 +455,27 @@ export function CompanionView() {
                 </button>
               </div>
             </div>
+            </section>
+            )}
 
+            {companionLayout.visibleSections.scenes && (
+            <section style={{ order: companionSectionOrder("scenes") }}>
             {/* Scene Quick Switcher */}
             <div className="grid grid-cols-5 gap-1">
               {SCENE_CATALOG.map((sc) => {
                 const active = snapshot.scene.activeSceneId === sc.id;
+                const unlocked = isSceneUnlocked(snapshot, sc.id);
                 return (
                   <button
                     key={sc.id}
                     type="button"
-                    onClick={() => void setScene(sc.id)}
-                    className={`cursor-pointer rounded-lg border py-1.5 text-[10px] font-medium transition-colors ${
+                    disabled={!unlocked}
+                    title={unlocked ? sc.name : "Atmos Peach required"}
+                    aria-label={unlocked ? sc.name : `${sc.name}, Atmos Peach required`}
+                    onClick={() => {
+                      if (unlocked) void setScene(sc.id);
+                    }}
+                    className={`cursor-pointer rounded-lg border py-1.5 text-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                       active
                         ? "border-white/30 bg-white/[0.14] text-white"
                         : "border-white/[0.07] bg-white/[0.03] text-[var(--atmos-text-secondary)] hover:text-white"
@@ -536,8 +486,12 @@ export function CompanionView() {
                 );
               })}
             </div>
+            </section>
+            )}
 
-            {/* Desktop Cover Art Shader Mode Quick Switcher (Oil Paint & Retro) */}
+            {companionLayout.visibleSections.cover && (
+            <section style={{ order: companionSectionOrder("cover") }}>
+            {/* Desktop Cover Background Quick Switcher (Oil Paint & Retro) */}
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-medium text-white/65">
                 <span>Cover Background</span>
@@ -561,12 +515,7 @@ export function CompanionView() {
                     key={c.id}
                     type="button"
                     onClick={() => {
-                      void updateSettings({
-                        wallpaperCoverStyle: c.id,
-                        ...(c.id !== "none" && snapshot.settings.desktopExperienceMode === "desktop"
-                          ? { desktopExperienceMode: "cinema" }
-                          : {}),
-                      });
+                      void updateSettings({ wallpaperCoverStyle: c.id });
                       if (c.id !== "none" && !snapshot.settings.desktopWallpaperEnabled) {
                         void toggleWallpaper(true);
                       }
@@ -582,7 +531,11 @@ export function CompanionView() {
                 ))}
               </div>
             </div>
+            </section>
+            )}
 
+            {companionLayout.visibleSections.lyrics && (
+            <section style={{ order: companionSectionOrder("lyrics") }}>
             {/* Quick Lyrics Size / Alignment / Effect + Desktop Widgets inside Orb */}
             <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[10px]">
               <button
@@ -638,7 +591,11 @@ export function CompanionView() {
                 {LYRICS_MOTION_PRESETS.find((p) => p.id === snapshot.settings.lyricsMotionPreset)?.label ?? "Effect"}
               </button>
             </div>
+            </section>
+            )}
 
+            {companionLayout.visibleSections.actions && (
+            <section style={{ order: companionSectionOrder("actions") }}>
             {/* Wallpaper, Edge Light, Showcase, Lock Screen, Sleep & Open Atmos */}
             <div className="grid grid-cols-3 gap-1.5">
               <button
@@ -672,7 +629,7 @@ export function CompanionView() {
               <button
                 type="button"
                 onClick={cycleShowcaseMode}
-                title="Cycle Showcase (Lyrics / Cover Art / Vinyl / Off)"
+                title="Cycle Orb mode (Lyrics / Stage)"
                 className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                   snapshot.settings.wallpaperShowcaseMode !== "none" ||
                   snapshot.settings.wallpaperShowLyrics
@@ -681,14 +638,7 @@ export function CompanionView() {
                 }`}
               >
                 <Disc3 className="h-3 w-3" />
-                {snapshot.settings.wallpaperShowcaseMode === "vinyl"
-                  ? "Vinyl"
-                  : snapshot.settings.wallpaperShowcaseMode === "cover-art"
-                    ? "Cover"
-                    : snapshot.settings.wallpaperShowcaseMode === "lyrics" ||
-                        snapshot.settings.wallpaperShowLyrics
-                      ? "Lyrics"
-                      : "Stage"}
+                {snapshot.settings.wallpaperShowcaseMode === "lyrics" || snapshot.settings.wallpaperShowLyrics ? "Lyrics" : "Stage"}
               </button>
               <button
                 type="button"
@@ -714,34 +664,13 @@ export function CompanionView() {
                   : "Open"}
               </button>
             </div>
+            </section>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Floating Drag Ghost when pulling cover art onto screen for desktop lyrics */}
-      {coverDrag && (
-        <div
-          style={{
-            left: `${coverDrag.x - 22}px`,
-            top: `${coverDrag.y - 22}px`,
-          }}
-          className={`pointer-events-none fixed z-50 flex h-11 w-11 items-center justify-center rounded-xl border shadow-2xl transition-transform ${
-            coverDrag.armed
-              ? "scale-110 border-emerald-400 bg-emerald-400/20"
-              : "border-white/30 bg-white/10"
-          }`}
-        >
-          {snapshot.media.artworkDataUrl ? (
-            <img
-              src={snapshot.media.artworkDataUrl}
-              alt=""
-              className="h-9 w-9 rounded-lg object-cover"
-            />
-          ) : (
-            <Disc3 className="h-5 w-5 text-white" />
-          )}
-        </div>
-      )}
+
     </div>
   );
 }

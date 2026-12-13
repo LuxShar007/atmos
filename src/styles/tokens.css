@@ -7,14 +7,19 @@
   --atmos-bg: #09090b;
   --atmos-surface: #121216;
   --atmos-surface-elevated: #18181d;
-  --atmos-surface-glass: rgba(18, 18, 22, 0.72);
-  --atmos-surface-glass-strong: rgba(24, 24, 29, 0.84);
+  --atmos-surface-glass: rgba(22, 17, 21, 0.72);
+  --atmos-surface-glass-strong: rgba(27, 20, 25, 0.86);
 
   /* Accents */
-  --atmos-accent: #7c5cff;
-  --atmos-accent-rgb: 124, 92, 255;
-  --atmos-highlight: #b8a9ff;
-  --atmos-highlight-rgb: 184, 169, 255;
+  --atmos-accent: #e88eaa;
+  --atmos-accent-rgb: 232, 142, 170;
+  --atmos-highlight: #f5c1cb;
+  --atmos-highlight-rgb: 245, 193, 203;
+
+  /* Atmos Peach accents — used by glass, focus and motion states */
+  --atmos-peach: #f1a4b7;
+  --atmos-rose: #e878a8;
+  --atmos-warm: #f2bbaa;
 
   /* Typography */
   --atmos-text-primary: #f5f5f7;
@@ -38,7 +43,7 @@
   /* Shadows */
   --atmos-shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.45);
   --atmos-shadow-panel: 0 18px 48px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --atmos-shadow-glow: 0 0 28px rgba(124, 92, 255, 0.22);
+  --atmos-shadow-glow: 0 0 30px rgba(232, 142, 170, 0.20);
 
   /* Glass & Motion */
   --atmos-glass-opacity: 0.72;

@@ -19,6 +19,7 @@ import {
   revalidatePeachLicense,
 } from "@/services/tauriBridge";
 import type { LicenseState, PeachTier } from "@/types/contracts";
+import { normalizePeachLicenseKey } from "@/lib/peachLicenseKey";
 
 function formatTierLabel(tier: PeachTier | null | undefined, maxDevices?: number): string {
   switch (tier) {
@@ -69,7 +70,7 @@ export function LicenseSection({
 
   const handleActivate = async (event: React.FormEvent) => {
     event.preventDefault();
-    const trimmed = licenseKey.trim();
+    const trimmed = normalizePeachLicenseKey(licenseKey);
     if (!trimmed) {
       setFeedback({ ok: false, message: "Enter the license key from your Atmos Peach purchase email." });
       return;

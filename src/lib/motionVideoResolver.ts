@@ -44,7 +44,7 @@ export function isDirectVideoUrl(url: string): boolean {
  * 1. User-selected local/direct video URL
  * 2. Authorized provider motion/preview asset (`media.motionArtworkUrl`)
  * 3. YouTube muted embed URL (`wallpaperYoutubeVideoUrl`)
- * 4. Honest unavailable state (never scrapes Spotify Canvas or rips protected streams)
+ * 4. Honest unavailable fallback (never scrapes Spotify Canvas or rips protected streams)
  */
 export function resolveMotionVideoAsset(options: {
   media: MediaState;
@@ -106,15 +106,15 @@ export function resolveMotionVideoAsset(options: {
       src: null,
       providerLabel: "Spotify",
       unavailableReason:
-        "No authorized Spotify Canvas video stream is available. Choose a local MP4/WebM or supported YouTube source; Atmos will keep its ambient scene visible.",
+        "Spotify does not expose Canvas video streams via public APIs. No motion video is available for this track.",
     };
   }
 
   return {
     kind: "unavailable",
     src: null,
-    providerLabel: "No video selected",
-    unavailableReason: "Choose a local MP4/WebM or supported YouTube video. Atmos will keep its ambient scene visible until then.",
+    providerLabel: "Cover Fallback",
+    unavailableReason: "No authorized motion video selected. The Atmos scene remains visible.",
   };
 }
 

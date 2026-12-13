@@ -181,7 +181,7 @@ mod tests {
         let json = include_str!("../../../themes/atmos-obsidian.atmos.json");
         let parsed = validate_atmos_theme_json(json).expect("built-in theme should validate");
         assert_eq!(parsed.id, "atmos-obsidian");
-        assert_eq!(parsed.colors.accent, "#7C5CFF");
+        assert_eq!(parsed.colors.accent, "#E88EAA");
     }
 
     #[test]
@@ -197,8 +197,8 @@ mod tests {
             "background": "#09090B",
             "surface": "#121216",
             "surfaceElevated": "#18181D",
-            "accent": "#7C5CFF",
-            "highlight": "#B8A9FF",
+            "accent": "#E88EAA",
+            "highlight": "#F5C1CB",
             "textPrimary": "#F5F5F7",
             "textSecondary": "#9A9AA6",
             "border": "#26262E"
@@ -243,7 +243,7 @@ mod tests {
             Err(ThemeValidationError::InvalidField("id", _))
         ));
 
-        let bad_hex = base.replace("#7C5CFF", "#GGGGGG");
+        let bad_hex = base.replace("#E88EAA", "#GGGGGG");
         assert!(matches!(
             validate_atmos_theme_json(&bad_hex),
             Err(ThemeValidationError::InvalidField("colors.accent", _))

@@ -48,7 +48,12 @@ describe("CoverArtWallpaperEffect Alive integration", () => {
     }
     await waitFor(() => {
       expect(container.querySelector("video")).toBeNull();
-      expect(container.querySelector("[data-alive-backend='atmos-motion'], [data-alive-backend='static-fallback']")).not.toBeNull();
+      expect(
+        container.querySelector(
+          "[data-alive-backend='atmos-motion'], [data-alive-backend='neutral-fallback']",
+        ),
+      ).not.toBeNull();
+      expect(container.querySelector("img")).toBeNull();
     });
   });
 

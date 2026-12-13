@@ -46,6 +46,19 @@ describe("retroAnalyzer across artwork archetypes", () => {
     expect(darkRes.adaptiveHighlightBoost).toBeGreaterThan(1.1);
   });
 
+  it("uses white primary and graphite secondary for monochrome cover artwork", () => {
+    const monochrome = makeBuffer(24, 24, (x, y) => {
+      const value = x < 12 ? 248 - (y % 4) * 2 : 44 + (y % 5) * 2;
+      return [value, value, value];
+    });
+    const res = analyzeRgbaBufferForRetro(monochrome, 24, 24);
+
+    expect(res.primaryRgb[0]).toBeGreaterThan(0.94);
+    expect(res.primaryRgb[1]).toBeGreaterThan(0.93);
+    expect(res.secondaryRgb[0]).toBeLessThan(0.4);
+    expect(res.secondaryRgb[1]).toBeLessThan(0.4);
+  });
+
   it("allows richer liquid flow on smooth abstract artwork", () => {
     const abstractBuf = makeBuffer(32, 32, (x, y) => [
       Math.round((x / 31) * 180 + 30),

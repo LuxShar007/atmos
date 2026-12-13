@@ -5,6 +5,7 @@ import { AtmosMark } from "@/components/AtmosMark";
 import { PEACH_EXPLORE_URL } from "@/lib/entitlements";
 import { activatePeachLicense, openExternalUrl } from "@/services/tauriBridge";
 import type { LicenseState } from "@/types/contracts";
+import { normalizePeachLicenseKey } from "@/lib/peachLicenseKey";
 
 interface PeachUpgradeModalProps {
   open: boolean;
@@ -58,7 +59,7 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
 
   const handleActivate = async (event: React.FormEvent) => {
     event.preventDefault();
-    const trimmed = licenseKey.trim();
+    const trimmed = normalizePeachLicenseKey(licenseKey);
     if (!trimmed) {
       setErrorMsg("Enter the license key from your Atmos Peach purchase email.");
       return;

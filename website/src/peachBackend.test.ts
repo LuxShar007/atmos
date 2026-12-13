@@ -29,6 +29,7 @@ import {
   parsePaddleApiError,
   SendGridEmailGateway,
 } from "../api/_lib/vercelAdapters";
+import { createPeachReceiptPdfBase64 } from "../api/_lib/peachReceiptPdf";
 import { checkRateLimit, readStrictRawBody } from "../api/_lib/vercelTypes";
 
 class InMemoryPeachStore implements PeachStore {
@@ -98,6 +99,37 @@ async function signPaddleWebhook(secret: string, ts: number, rawBody: string): P
   const h1 = await hmacSha256Hex(secret, `${ts}:${rawBody}`);
   return `ts=${ts};h1=${h1}`;
 }
+
+describe("Atmos Peach purchase PDF", () => {
+  it("generates a two-page branded receipt with the purchased tier, order and device-specific guide", () => {
+    const encoded = createPeachReceiptPdfBase64({
+      customerEmail: "buyer@example.com",
+      tierLabel: "Atmos Peach - 3 Devices",
+      maxDevices: 3,
+      licenseKey: "ATMOS-PDF-TEST-KEY",
+      purchaseId: "peach_order_test_123",
+      transactionId: "txn_test_123",
+      amountMinor: "1999",
+      currency: "USD",
+      issuedAt: "2026-12-12T10:00:00.000Z",
+      siteUrl: "https://a5mos.example",
+      supportEmail: "support@a5mos.example",
+    });
+    const pdf = atob(encoded);
+
+    expect(pdf.startsWith("%PDF-1.4")).toBe(true);
+    expect(pdf).toContain("/Count 2");
+    expect(pdf).toContain("/BaseFont /Helvetica");
+    expect(pdf).toContain("/BaseFont /Helvetica-Bold");
+    expect(pdf).not.toContain("/BaseFont /Courier");
+    expect(pdf).not.toContain("0.95 Tc");
+    expect(pdf).toContain("ATMOS-PDF-TEST-KEY");
+    expect(pdf).toContain("peach_order_test_123");
+    expect(pdf).toContain("Atmos Peach - 3 Devices");
+    expect(pdf).toContain("On each additional PC, repeat the same steps");
+    expect(pdf).toContain("5 DEVICES");
+  });
+});
 
 describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
   const env: PeachEnv = {
@@ -633,6 +665,22 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       expect(String(firstCall.text)).toContain("PEACH-SDK-TEST-KEY");
       expect(String(firstCall.html)).toContain("A5mos Studio");
       expect(String(firstCall.html)).toContain("PEACH-SDK-TEST-KEY");
+      expect(String(firstCall.html)).toContain("SF Pro Display");
+      expect(String(firstCall.html)).toContain("Made for your desktop.");
+      expect(String(firstCall.html)).not.toContain("monospace");
+      expect(String(firstCall.html)).not.toContain("Consolas");
+      expect(String(firstCall.html)).not.toContain("Menlo");
+      expect(String(firstCall.html)).not.toContain("linear-gradient(120deg");
+      expect(String(firstCall.html)).not.toContain("rgba(124,92,255");
+      const attachments = firstCall.attachments as Array<{
+        content: string;
+        filename: string;
+        type: string;
+      }>;
+      expect(attachments).toHaveLength(1);
+      expect(attachments[0]?.filename).toContain("Invoice-and-Activation-Guide.pdf");
+      expect(attachments[0]?.type).toBe("application/pdf");
+      expect(atob(attachments[0]!.content).startsWith("%PDF-1.4")).toBe(true);
 
       // SendGrid API rejection must fail safely without leaking API key or license key
       sendSpy.mockResolvedValueOnce([
@@ -1008,7 +1056,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
           customArgs?: Record<string, string>;
         };
         expect(mailArg.to).toBe("qa@example.com");
-        expect(mailArg.subject).toBe("[TEST] Your Atmos Peach — 1 Device License Key");
+        expect(mailArg.subject).toBe("[TEST] Atmos Peach is ready - your receipt and activation guide");
         expect(mailArg.text).toContain("ATMOS-TEST-NOT-A-REAL-LICENSE");
         expect(mailArg.text).toContain("TEST EMAIL");
         expect(mailArg.html).toContain("ATMOS-TEST-NOT-A-REAL-LICENSE");

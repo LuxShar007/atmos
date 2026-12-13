@@ -130,7 +130,7 @@ export function ArtistSpotlight({
   );
 
   const isMinimalMotion = reducedMotion || qualityProfile === "power-saver";
-  const portrait = artistInfo?.portraitUrl;
+  const portrait = artistInfo?.portraitUrl ?? null;
   const sessionFallbackInfo = session
     ? [
         session.album ? `From ${session.album}` : `Track: ${session.title}`,
@@ -202,6 +202,7 @@ export function ArtistSpotlight({
             </div>
           ) : (
             <div className={`flex flex-col gap-2 ${isRight ? "items-end" : "items-start"}`}>
+
               <div
                 style={{ color: typography.accentColor }}
                 className="text-[11px] font-medium tracking-[0.26em] uppercase opacity-90"

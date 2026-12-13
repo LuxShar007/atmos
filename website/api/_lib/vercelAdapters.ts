@@ -1,4 +1,5 @@
 import sgMail from "@sendgrid/mail";
+import { createPeachReceiptPdfBase64 } from "./peachReceiptPdf.js";
 import {
   renderFulfillmentFailureEmail,
   renderManageLinkEmail,
@@ -601,6 +602,9 @@ export function resolveSendGridConfig(env: PeachEnv): {
   fromEmail: string;
   fromName: string;
   replyToEmail: string;
+  siteUrl: string | null;
+  paddleApiKey: string | null;
+  paddleEnvironment: PaddleEnvironment | null;
 } | null {
   const apiKey = env.SENDGRID_API_KEY?.trim() ?? "";
   const rawFrom = (env.EMAIL_FROM ?? env.SENDGRID_FROM_EMAIL)?.trim() ?? "";
@@ -618,23 +622,43 @@ export function resolveSendGridConfig(env: PeachEnv): {
     fromEmail: parsed.email,
     fromName,
     replyToEmail: replyToEmail || parsed.email,
+    siteUrl: env.PUBLIC_SITE_URL?.trim() || null,
+    paddleApiKey: env.PADDLE_API_KEY?.trim() || null,
+    paddleEnvironment:
+      env.PADDLE_ENVIRONMENT?.trim() === "production"
+        ? "production"
+        : env.PADDLE_ENVIRONMENT?.trim() === "sandbox"
+          ? "sandbox"
+          : null,
   };
 }
 
 export function createSendGridGatewayFromEnv(env: PeachEnv): SendGridEmailGateway | null {
   const cfg = resolveSendGridConfig(env);
   if (!cfg) return null;
-  return new SendGridEmailGateway(cfg.apiKey, cfg.fromEmail, cfg.fromName, cfg.replyToEmail);
+  return new SendGridEmailGateway(
+    cfg.apiKey,
+    cfg.fromEmail,
+    cfg.fromName,
+    cfg.replyToEmail,
+    cfg.siteUrl,
+    cfg.paddleApiKey,
+    cfg.paddleEnvironment,
+  );
 }
 
 export class SendGridEmailGateway implements EmailGateway {
   public readonly replyToEmail: string;
+  public readonly siteUrl: string | null;
 
   constructor(
     private apiKey: string,
     private fromEmail: string,
     private fromName = "A5mos Studio",
     replyToEmail?: string,
+    siteUrl?: string | null,
+    private paddleApiKey?: string | null,
+    private paddleEnvironment?: PaddleEnvironment | null,
   ) {
     if (!apiKey.trim()) {
       throw new Error("SENDGRID_API_KEY is required.");
@@ -643,6 +667,68 @@ export class SendGridEmailGateway implements EmailGateway {
       throw new Error("EMAIL_FROM is required.");
     }
     this.replyToEmail = replyToEmail?.trim() || fromEmail.trim();
+    this.siteUrl = siteUrl?.trim() || null;
+  }
+
+  private async fetchPaddleInvoiceAttachment(
+    transactionId: string,
+    invoiceNumber?: string | null,
+  ): Promise<{ content: string; filename: string; type: string; disposition: "attachment" } | null> {
+    if (!this.paddleApiKey || !this.paddleEnvironment || !transactionId) return null;
+    const baseUrl =
+      this.paddleEnvironment === "production"
+        ? "https://api.paddle.com"
+        : "https://sandbox-api.paddle.com";
+    try {
+      const response = await fetch(
+        `${baseUrl}/transactions/${encodeURIComponent(transactionId)}/invoice?disposition=attachment`,
+        {
+          headers: {
+            Authorization: `Bearer ${this.paddleApiKey}`,
+            Accept: "application/json",
+          },
+        },
+      );
+      if (!response.ok) {
+        // The branded receipt still ships if the Paddle key does not have transaction.read.
+        console.warn(
+          `[paddle] official invoice PDF unavailable transactionId=${transactionId} status=${response.status}`,
+        );
+        return null;
+      }
+      const payload = (await response.json()) as { data?: { url?: string } };
+      const url = payload.data?.url;
+      if (!url) return null;
+
+      const pdfResponse = await fetch(url);
+      if (!pdfResponse.ok) return null;
+      const bytes = new Uint8Array(await pdfResponse.arrayBuffer());
+      if (
+        bytes.length < 5 ||
+        bytes[0] !== 0x25 ||
+        bytes[1] !== 0x50 ||
+        bytes[2] !== 0x44 ||
+        bytes[3] !== 0x46 ||
+        bytes[4] !== 0x2d
+      ) {
+        return null;
+      }
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      const safeInvoice = invoiceNumber?.replace(/[^A-Za-z0-9_-]/g, "") || transactionId.slice(-12);
+      return {
+        content: btoa(binary),
+        filename: `Paddle-Invoice-${safeInvoice}.pdf`,
+        type: "application/pdf",
+        disposition: "attachment",
+      };
+    } catch (error) {
+      console.warn(
+        `[paddle] official invoice PDF fetch failed transactionId=${transactionId}:`,
+        error instanceof Error ? error.message : "unknown error",
+      );
+      return null;
+    }
   }
 
   private async sendMessage(msg: {
@@ -651,6 +737,12 @@ export class SendGridEmailGateway implements EmailGateway {
     text: string;
     html: string;
     customArgs?: Record<string, string>;
+    attachments?: Array<{
+      content: string;
+      filename: string;
+      type: string;
+      disposition?: "attachment" | "inline";
+    }>;
   }): Promise<{ statusCode: number; messageId: string | null }> {
     sgMail.setApiKey(this.apiKey);
     const [response] = await sgMail.send({
@@ -664,6 +756,7 @@ export class SendGridEmailGateway implements EmailGateway {
       text: msg.text,
       html: msg.html,
       ...(msg.customArgs ? { customArgs: msg.customArgs } : {}),
+      ...(msg.attachments ? { attachments: msg.attachments } : {}),
     });
     const status = response?.statusCode ?? 0;
     if (status < 200 || status >= 300) {
@@ -680,20 +773,67 @@ export class SendGridEmailGateway implements EmailGateway {
     maxDevices: number;
     licenseKey: string;
     purchaseId: string;
+    invoiceNumber?: string | null;
+    customerEmail?: string;
+    transactionId?: string | null;
+    amountMinor?: string | null;
+    currency?: string | null;
+    issuedAt?: string | null;
+    siteUrl?: string | null;
   }): Promise<void> {
+    const siteUrl = input.siteUrl ?? this.siteUrl;
     const rendered = renderPeachLicenseEmail({
       tier: input.tier,
       maxDevices: input.maxDevices,
       licenseKey: input.licenseKey,
       purchaseId: input.purchaseId,
+      invoiceNumber: input.invoiceNumber,
       replyToEmail: this.replyToEmail,
+      customerEmail: input.customerEmail ?? input.to,
+      transactionId: input.transactionId,
+      amountMinor: input.amountMinor,
+      currency: input.currency,
+      issuedAt: input.issuedAt,
+      siteUrl,
     });
+    const pdf = createPeachReceiptPdfBase64({
+      customerEmail: input.customerEmail ?? input.to,
+      tierLabel: PEACH_TIERS[input.tier].label,
+      maxDevices: input.maxDevices,
+      licenseKey: input.licenseKey,
+      purchaseId: input.purchaseId,
+      invoiceNumber: input.invoiceNumber,
+      transactionId: input.transactionId,
+      amountMinor: input.amountMinor,
+      currency: input.currency,
+      issuedAt: input.issuedAt,
+      siteUrl,
+      supportEmail: this.replyToEmail,
+    });
+    const attachments: Array<{
+      content: string;
+      filename: string;
+      type: string;
+      disposition: "attachment";
+    }> = [{
+      content: pdf,
+      filename: `Atmos-Peach-${input.maxDevices}-Device-Invoice-and-Activation-Guide.pdf`,
+      type: "application/pdf",
+      disposition: "attachment",
+    }];
+    const officialInvoice = await this.fetchPaddleInvoiceAttachment(
+      input.transactionId ?? "",
+      input.invoiceNumber,
+    );
+    if (officialInvoice) attachments.push(officialInvoice);
+
     const result = await this.sendMessage({
       to: input.to,
       subject: rendered.subject,
       text: rendered.text,
       html: rendered.html,
       customArgs: { purchaseId: input.purchaseId, tier: input.tier },
+      attachments,
     });
     console.info(
       `[sendgrid] accepted license email purchaseId=${input.purchaseId} messageId=${result.messageId ?? "none"}`,
@@ -752,6 +892,16 @@ export class SendGridEmailGateway implements EmailGateway {
       testId: input.testId,
       replyToEmail: this.replyToEmail,
     });
+    const testPdf = createPeachReceiptPdfBase64({
+      customerEmail: input.to,
+      tierLabel: PEACH_TIERS[input.tier].label,
+      maxDevices: input.maxDevices,
+      licenseKey: "ATMOS-TEST-NOT-A-REAL-LICENSE",
+      purchaseId: input.testId,
+      siteUrl: this.siteUrl,
+      supportEmail: this.replyToEmail,
+      isSample: true,
+    });
     const result = await this.sendMessage({
       to: input.to,
       subject: rendered.subject,
@@ -763,6 +913,12 @@ export class SendGridEmailGateway implements EmailGateway {
         testMode: "true",
         tier: input.tier,
       },
+      attachments: [{
+        content: testPdf,
+        filename: `Atmos-Peach-TEST-${input.maxDevices}-Device-Preview.pdf`,
+        type: "application/pdf",
+        disposition: "attachment",
+      }],
     });
     console.info(
       `[sendgrid:test] accepted testId=${input.testId} status=${result.statusCode} messageId=${result.messageId ?? "none"}`,
