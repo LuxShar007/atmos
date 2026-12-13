@@ -168,7 +168,7 @@ export function App() {
                   type="button"
                   onClick={() => navigate("download")}
                   aria-current={route === "download" ? "page" : undefined}
-                  className="hidden rounded-xl bg-[#7C5CFF] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_6px_20px_-4px_rgba(124,92,255,0.6)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] sm:inline-flex"
+                  className="atmos-chromatic-action hidden rounded-xl bg-[#7C5CFF] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_6px_20px_-4px_rgba(124,92,255,0.6)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] sm:inline-flex"
                 >
                   Download
                 </button>
@@ -217,9 +217,17 @@ export function App() {
 
         <main id="main-content" className="site-main mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
           <AnimatePresence mode="wait">
-            <motion.div
-              className="site-page"
-              key={route}
+            <div className={`site-page-frame site-page-frame-${route}`}>
+              <div className="site-atmosphere-field" aria-hidden="true">
+                <span className="site-atmosphere-orbit site-atmosphere-orbit-one" />
+                <span className="site-atmosphere-orbit site-atmosphere-orbit-two" />
+                <span className="site-atmosphere-glow site-atmosphere-glow-one" />
+                <span className="site-atmosphere-glow site-atmosphere-glow-two" />
+                <span className="site-atmosphere-grain" />
+              </div>
+              <motion.div
+                className={`site-page site-page-${route}`}
+                key={route}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
@@ -248,7 +256,8 @@ export function App() {
               {route === "terms" && <TermsPage />}
               {route === "refunds" && <RefundsPage />}
               {route === "contact" && <ContactPage onNavigate={navigate} />}
-            </motion.div>
+              </motion.div>
+            </div>
           </AnimatePresence>
         </main>
 
@@ -258,7 +267,7 @@ export function App() {
               <span>MAKE SPACE FOR SOMETHING DIFFERENT</span>
               <h2>Your desktop.<br /><em>Your atmosphere.</em></h2>
             </div>
-            <button type="button" onClick={() => navigate("download")}>
+            <button type="button" className="atmos-chromatic-action" onClick={() => navigate("download")}>
               Get Atmos <span>↗</span>
             </button>
           </div>
