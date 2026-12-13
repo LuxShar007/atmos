@@ -503,7 +503,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
             </button>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Atmos Peach FAQ */}
       <div className="atmos-stage rounded-3xl p-6 sm:p-7">
@@ -526,7 +526,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
             <div>Full 14-day refund if Atmos Peach fails to activate or run on a supported Windows 10/11 PC.</div>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }
