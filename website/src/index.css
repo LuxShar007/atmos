@@ -3141,3 +3141,38 @@ body:has(.launch-screen){overflow-x:hidden}
   .atmos-depth-cloud .atmos-depth-plane{visibility:visible}
   .atmos-depth-cloud .atmos-depth-card{animation:none!important}
 }
+
+
+/* Keep the positioned planes in one preserved 3D context; animate opacity on their inner cards. */
+.atmos-depth-plane{
+  z-index:auto;
+  opacity:1;
+  animation-name:atmos-depth-travel-3d;
+}
+.atmos-depth-counter{
+  opacity:0;
+  animation:atmos-depth-counter var(--depth-rotation,60s) linear infinite,
+    atmos-depth-opacity var(--depth-cycle,30s) linear var(--depth-delay,0s) infinite;
+}
+.atmos-depth-card{animation-name:atmos-depth-entry-scale}
+@keyframes atmos-depth-travel-3d{
+  0%{transform:translate3d(calc(-50% + var(--depth-x)),calc(-50% + var(--depth-y)),-1280px);visibility:hidden}
+  10%{visibility:visible}
+  88%{visibility:visible}
+  100%{transform:translate3d(calc(-50% + var(--depth-x)),calc(-50% + var(--depth-y)),330px);visibility:hidden}
+}
+@keyframes atmos-depth-opacity{
+  0%{opacity:0}
+  12%{opacity:.2}
+  35%{opacity:.48}
+  61%{opacity:.82}
+  84%{opacity:.55}
+  100%{opacity:0}
+}
+@keyframes atmos-depth-entry-scale{
+  0%{transform:scale(.16)}
+  42%{transform:scale(1.075)}
+  68%{transform:scale(.985)}
+  100%{transform:scale(1)}
+}
+.atmos-depth-cloud.is-reduced-motion .atmos-depth-counter{opacity:.5}
