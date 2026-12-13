@@ -160,14 +160,14 @@ impl AppState {
             .scene
             .lock()
             .map_err(|_| "Scene lock failed".to_string())?;
+        let previous = guard.clone();
         guard.active_scene_id = scene_id;
         push_recent_scene(&mut guard.recent_scene_ids, scene_id);
         let cloned = guard.clone();
-        drop(guard);
-
-        self.store
-            .save_scene_config(&cloned)
-            .map_err(|e| format!("Failed to persist scene config: {e}"))?;
+        if let Err(error) = self.store.save_scene_config(&cloned) {
+            *guard = previous;
+            return Err(format!("Failed to persist scene config: {error}"));
+        }
         Ok(cloned)
     }
 
@@ -176,6 +176,7 @@ impl AppState {
             .scene
             .lock()
             .map_err(|_| "Scene lock failed".to_string())?;
+        let previous = guard.clone();
         if let Some(intensity) = patch.intensity {
             guard.intensity = intensity.clamp(0.1, 1.5);
         }
@@ -189,11 +190,10 @@ impl AppState {
             guard.extracted_palette = palette_opt;
         }
         let cloned = guard.clone();
-        drop(guard);
-
-        self.store
-            .save_scene_config(&cloned)
-            .map_err(|e| format!("Failed to persist scene config: {e}"))?;
+        if let Err(error) = self.store.save_scene_config(&cloned) {
+            *guard = previous;
+            return Err(format!("Failed to persist scene config: {error}"));
+        }
         Ok(cloned)
     }
 
@@ -202,6 +202,7 @@ impl AppState {
             .settings
             .lock()
             .map_err(|_| "Settings lock failed".to_string())?;
+        let previous = guard.clone();
         if let Some(profile) = patch.quality_profile {
             guard.quality_profile = profile;
             if patch.target_fps.is_none() {
@@ -605,11 +606,10 @@ impl AppState {
         }
 
         let cloned = guard.clone();
-        drop(guard);
-
-        self.store
-            .save_settings(&cloned)
-            .map_err(|e| format!("Failed to persist settings: {e}"))?;
+        if let Err(error) = self.store.save_settings(&cloned) {
+            *guard = previous;
+            return Err(format!("Failed to persist settings: {error}"));
+        }
         Ok(cloned)
     }
 
@@ -639,6 +639,55 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn concurrent_setting_patches_are_serialized_and_persisted_without_lost_updates() {
+        let store = SqliteStore::open_in_memory().expect("sqlite");
+        let lic_path = std::env::temp_dir().join("atmos-concurrent-settings-test.lic.dat");
+        let _ = std::fs::remove_file(&lic_path);
+        let state = Arc::new(AppState::new(
+            store,
+            lic_path,
+            Arc::new(|_| {}),
+            Arc::new(|_| {}),
+            Arc::new(|_| {}),
+        ));
+
+        let wallpaper_state = Arc::clone(&state);
+        let wallpaper_thread = std::thread::spawn(move || {
+            for _ in 0..80 {
+                wallpaper_state
+                    .update_settings(AppSettingsPatch {
+                        desktop_wallpaper_enabled: Some(true),
+                        ..Default::default()
+                    })
+                    .expect("persist wallpaper setting");
+            }
+        });
+
+        let dock_state = Arc::clone(&state);
+        let dock_thread = std::thread::spawn(move || {
+            for _ in 0..80 {
+                dock_state
+                    .update_settings(AppSettingsPatch {
+                        dock_enabled: Some(false),
+                        ..Default::default()
+                    })
+                    .expect("persist dock setting");
+            }
+        });
+
+        wallpaper_thread.join().expect("wallpaper updates");
+        dock_thread.join().expect("dock updates");
+
+        let snapshot = state.snapshot();
+        assert!(snapshot.settings.desktop_wallpaper_enabled);
+        assert!(!snapshot.settings.dock_enabled);
+
+        let persisted = state.store.load_settings();
+        assert!(persisted.desktop_wallpaper_enabled);
+        assert!(!persisted.dock_enabled);
+    }
 
     #[test]
     fn app_state_switches_scenes_and_modes_with_pulse_disabled_by_default() {

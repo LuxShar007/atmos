@@ -124,18 +124,18 @@ export function LyricsEffectLayer({
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
           className={`absolute -left-16 top-1/4 h-56 w-80 rounded-full bg-white/[0.06] blur-3xl ${
-            reducedMotion ? "" : "atmos-cloud-puff"
+            reducedMotion || suspended ? "" : "atmos-cloud-puff"
           }`}
         />
         <div
           className={`absolute right-4 top-1/3 h-64 w-96 rounded-full bg-[rgba(var(--atmos-accent-rgb),0.14)] blur-3xl ${
-            reducedMotion ? "" : "atmos-cloud-puff"
+            reducedMotion || suspended ? "" : "atmos-cloud-puff"
           }`}
           style={{ animationDelay: "-3.2s" }}
         />
         <div
           className={`absolute bottom-16 left-1/3 h-48 w-72 rounded-full bg-white/[0.05] blur-3xl ${
-            reducedMotion ? "" : "atmos-cloud-puff"
+            reducedMotion || suspended ? "" : "atmos-cloud-puff"
           }`}
           style={{ animationDelay: "-5.6s" }}
         />

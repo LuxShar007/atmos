@@ -5,6 +5,7 @@ import {
   resolveAliveMotionSource,
 } from "@/lib/aliveMotion";
 import { getCoverUvScale, getRenderSurfaceSize } from "@/lib/coverArtSizing";
+import { shouldContinueWallpaperRenderLoop } from "@/lib/wallpaperRenderLifecycle";
 import {
   getOrAnalyzeImageForRetro,
   RETRO_DEFAULTS,
@@ -711,6 +712,10 @@ export function CoverArtWallpaperEffect({
         activeImgElement.onerror = null;
       }
       const img = new Image();
+      // WebGL texture upload requires a CORS-clean image. Set this before src;
+      // otherwise remote 4K wallpapers can display in <img> but fail in texImage2D.
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
       activeImgElement = img;
       img.onload = () => {
         if (disposed || loadId !== activeLoadId) return;
@@ -813,21 +818,24 @@ export function CoverArtWallpaperEffect({
       const limits = getAliveRenderLimits(cfg.qualityProfile);
       const minFrameMs = 1000 / limits.targetFps;
 
-      if (crossfade < 1.0 && !cfg.reducedMotion) {
+      if (cfg.suspended || cfg.reducedMotion || cfg.staticOverride) {
+        // A hidden/static wallpaper does not need to finish a transition in the
+        // background. Snap it so a stale crossfade cannot keep RAF alive.
+        crossfade = 1.0;
+      } else if (imageReady && crossfade < 1.0) {
         crossfade = Math.min(1.0, (now - crossfadeStartMs) / 650);
       }
 
-      const needsContinuous =
-        !imageReady ||
-        crossfade < 1.0 ||
-        (!cfg.reducedMotion &&
-          !cfg.suspended &&
-          !cfg.staticOverride &&
-          (cfg.styleMode === "moving-cover" ||
-            cfg.styleMode === "animated-cover" ||
-            (cfg.styleMode === "retro" &&
-              cfg.retroMotionIntensity > 0.01 &&
-              cfg.retroLiquidSpeed > 0.01)));
+      const needsContinuous = shouldContinueWallpaperRenderLoop({
+        imageReady,
+        crossfade,
+        suspended: cfg.suspended,
+        reducedMotion: cfg.reducedMotion,
+        staticOverride: cfg.staticOverride,
+        styleMode: cfg.styleMode,
+        retroMotionIntensity: cfg.retroMotionIntensity,
+        retroLiquidSpeed: cfg.retroLiquidSpeed,
+      });
 
       if (imageReady && lastDrawMs !== 0 && needsContinuous && now - lastDrawMs < minFrameMs) {
         rafId = requestAnimationFrame(render);
@@ -932,6 +940,12 @@ export function CoverArtWallpaperEffect({
     const onContextLost = (event: Event) => {
       event.preventDefault();
       if (!disposed) {
+        // The static fallback is enough while the GPU context is unavailable;
+        // stop scheduling frames against a lost context immediately.
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
         setFallbackMode(true);
       }
     };

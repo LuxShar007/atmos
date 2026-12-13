@@ -153,6 +153,35 @@ export function clampExpandedPanelPosition(
   };
 }
 
+/**
+ * Keep a floating widget fully visible on the selected monitor while allowing
+ * placement anywhere in that monitor's usable viewport.
+ */
+export function clampWidgetPosition(
+  x: number,
+  y: number,
+  widgetWidth: number,
+  widgetHeight: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  margin = 12,
+): { x: number; y: number } {
+  const safeMargin = Math.max(0, Number.isFinite(margin) ? margin : 0);
+  const safeWidth = Math.max(0, Number.isFinite(widgetWidth) ? widgetWidth : 0);
+  const safeHeight = Math.max(0, Number.isFinite(widgetHeight) ? widgetHeight : 0);
+  const safeViewportWidth = Math.max(0, Number.isFinite(viewportWidth) ? viewportWidth : 0);
+  const safeViewportHeight = Math.max(0, Number.isFinite(viewportHeight) ? viewportHeight : 0);
+  const maxX = Math.max(safeMargin, safeViewportWidth - safeWidth - safeMargin);
+  const maxY = Math.max(safeMargin, safeViewportHeight - safeHeight - safeMargin);
+  const candidateX = Number.isFinite(x) ? x : safeMargin;
+  const candidateY = Number.isFinite(y) ? y : safeMargin;
+
+  return {
+    x: Math.round(Math.min(maxX, Math.max(safeMargin, candidateX))),
+    y: Math.round(Math.min(maxY, Math.max(safeMargin, candidateY))),
+  };
+}
+
 export function readGridSnapEnabled(): boolean {
   if (typeof window === "undefined") return true;
   try {

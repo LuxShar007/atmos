@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
+import { DesktopWallpaperBackground } from "@/features/wallpaper/DesktopWallpaperBackground";
 import { DesktopShowcaseView } from "@/features/wallpaper/DesktopShowcaseView";
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
@@ -21,7 +22,7 @@ import {
   setWallpaperInteractiveRects,
   type CompanionScreenBounds,
 } from "@/services/tauriBridge";
-import { readWidgetOverrides } from "@/lib/widgetLayouts";
+import { clampWidgetPosition, readWidgetOverrides } from "@/lib/widgetLayouts";
 import { useAtmosApp } from "@/hooks/useAtmosApp";
 import { useWindowSuspended } from "@/hooks/useHardwareCapabilities";
 import { useLyricsEngine } from "@/hooks/useLyricsEngine";
@@ -217,10 +218,10 @@ export function WallpaperView() {
       <MotionBlurFilters intensity={settings.motionBlurIntensity} />
       {/* 4K Desktop Wallpaper Layer (Outside of Wall Mode / Custom 4K Gallery) */}
       {isDesktopMode && settings.desktopWallpaperImageUrl && (
-        <img
-          src={settings.desktopWallpaperImageUrl}
-          alt="Atmos 4K Desktop Wallpaper"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
+        <DesktopWallpaperBackground
+          imageUrl={settings.desktopWallpaperImageUrl}
+          settings={settings}
+          suspended={suspended}
         />
       )}
       {!isDesktopMode && (
@@ -391,25 +392,44 @@ export function WallpaperView() {
                   const origX = widget.x;
                   const origY = widget.y;
                   const el = e.currentTarget;
+                  const clampPosition = (clientX: number, clientY: number) =>
+                    clampWidgetPosition(
+                      origX + clientX - startX,
+                      origY + clientY - startY,
+                      widget.width,
+                      widget.height,
+                      window.innerWidth,
+                      window.innerHeight,
+                      12,
+                    );
                   const onMove = (mv: PointerEvent) => {
-                    const dx = mv.clientX - startX;
-                    const dy = mv.clientY - startY;
-                    el.style.left = `${Math.max(12, Math.min(window.innerWidth - 80, origX + dx))}px`;
-                    el.style.top = `${Math.max(12, Math.min(window.innerHeight - 56, origY + dy))}px`;
+                    const nextPosition = clampPosition(mv.clientX, mv.clientY);
+                    el.style.left = `${nextPosition.x}px`;
+                    el.style.top = `${nextPosition.y}px`;
                   };
-                  const onUp = (up: PointerEvent) => {
+                  const cleanupDrag = () => {
                     window.removeEventListener("pointermove", onMove);
                     window.removeEventListener("pointerup", onUp);
-                    const dx = up.clientX - startX;
-                    const dy = up.clientY - startY;
-                    void saveWidget({
-                      ...widget,
-                      x: Math.round(Math.max(12, Math.min(window.innerWidth - 80, origX + dx))),
-                      y: Math.round(Math.max(12, Math.min(window.innerHeight - 56, origY + dy))),
-                    });
+                    window.removeEventListener("pointercancel", onCancel);
+                  };
+                  const onUp = (up: PointerEvent) => {
+                    cleanupDrag();
+                    const nextPosition = clampPosition(up.clientX, up.clientY);
+                    void saveWidget({ ...widget, ...nextPosition });
+                  };
+                  const onCancel = () => {
+                    cleanupDrag();
+                    el.style.left = `${origX}px`;
+                    el.style.top = `${origY}px`;
                   };
                   window.addEventListener("pointermove", onMove);
                   window.addEventListener("pointerup", onUp);
+                  window.addEventListener("pointercancel", onCancel);
+                  try {
+                    el.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Window-level pointer listeners remain as a fallback.
+                  }
                 }}
               />
             ))}
