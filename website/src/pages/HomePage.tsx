@@ -66,7 +66,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.28, ease }}
             >
-              <button className="home-button-primary" onClick={() => onNavigate("download")}>
+              <button className="home-button-primary atmos-chromatic-action" onClick={() => onNavigate("download")}>
                 <Download size={15} /> Get Atmos <ArrowDownRight size={15} />
               </button>
               <button className="home-button-quiet" onClick={() => onNavigate("gallery")}>
@@ -203,7 +203,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <p>YOUR WINDOWS. YOUR WORLD.</p>
         <h2>Find your<br /><em>atmosphere.</em></h2>
         <div className="home-final-actions">
-          <button className="home-button-primary" onClick={() => onNavigate("download")}><Download size={15} /> Download Atmos <ArrowDownRight size={15} /></button>
+          <button className="home-button-primary atmos-chromatic-action" onClick={() => onNavigate("download")}><Download size={15} /> Download Atmos <ArrowDownRight size={15} /></button>
           <button className="home-button-quiet" onClick={() => onNavigate("features")}>Explore all features <ArrowRight size={15} /></button>
         </div>
         <div className="home-final-foot"><span>DESIGNED FOR WINDOWS</span><span>{STUDIO_NAME}</span><span>© 2026</span></div>
