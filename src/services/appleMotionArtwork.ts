@@ -47,6 +47,15 @@ interface AppleCatalogAlbum {
   };
 }
 
+interface AppleCatalogApiResponse {
+  data?: Array<AppleCatalogSong | AppleCatalogAlbum>;
+  results?: {
+    songs?: {
+      data?: AppleCatalogSong[];
+    };
+  };
+}
+
 const TOKEN_CACHE_MS = 20 * 60 * 1000;
 const RESULT_CACHE_MS = 24 * 60 * 60 * 1000;
 const tokenCache: { value: string | null; expiresAt: number } = {
@@ -200,7 +209,7 @@ export async function resolveAppleOriginalMotionArtwork(
   const headers = { Authorization: `Bearer ${token}` };
   const searchUrl = `https://amp-api.music.apple.com/v1/catalog/${storefront}/search?types=songs&limit=10&term=${term}&extend=editorialVideo`;
 
-  const requestJson = async (url: string): Promise<any> => {
+  const requestJson = async (url: string): Promise<AppleCatalogApiResponse> => {
     let response = await fetch(url, { headers, credentials: "omit", cache: "no-store" });
     if (response.status === 401 || response.status === 403) {
       token = await getAppleWebToken(true);
@@ -211,11 +220,16 @@ export async function resolveAppleOriginalMotionArtwork(
       });
     }
     if (!response.ok) throw new Error(`Apple Music catalogue lookup failed (${response.status}).`);
-    return response.json();
+
+    const payload: unknown = await response.json();
+    if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+      throw new Error("Apple Music returned an invalid catalogue response.");
+    }
+    return payload as AppleCatalogApiResponse;
   };
 
   const search = await requestJson(searchUrl);
-  const songs = (search?.results?.songs?.data ?? []) as AppleCatalogSong[];
+  const songs = search.results?.songs?.data ?? [];
   const ranked = songs
     .map((song) => ({ song, score: scoreMatch(track, song) }))
     .filter((item) => item.score >= 0)
@@ -227,7 +241,7 @@ export async function resolveAppleOriginalMotionArtwork(
     const songDetailResponse = await requestJson(
       `https://amp-api.music.apple.com/v1/catalog/${storefront}/songs/${song.id}?include=albums&extend=editorialVideo`,
     );
-    const detailedSong = (songDetailResponse?.data?.[0] ?? song) as AppleCatalogSong;
+    const detailedSong = (songDetailResponse.data?.[0] ?? song) as AppleCatalogSong;
     const directEditorial = detailedSong.attributes?.editorialVideo;
     const albumId = detailedSong.relationships?.albums?.data?.[0]?.id ?? song.relationships?.albums?.data?.[0]?.id;
     let album: AppleCatalogAlbum | null = null;
@@ -236,7 +250,7 @@ export async function resolveAppleOriginalMotionArtwork(
       const albumResponse = await requestJson(
         `https://amp-api.music.apple.com/v1/catalog/${storefront}/albums/${albumId}?extend=editorialVideo`,
       );
-      album = (albumResponse?.data?.[0] ?? null) as AppleCatalogAlbum | null;
+      album = (albumResponse.data?.[0] ?? null) as AppleCatalogAlbum | null;
     }
 
     const source = album ?? {
