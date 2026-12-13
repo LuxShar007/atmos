@@ -30,7 +30,25 @@ describe("AtmosVisualField", () => {
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "screen-4" }));
   });
 
-  it("keeps the fan gallery limited to five interactive cards", () => {
+  it("builds a spring-driven fan with all eight product views", () => {
+    render(
+      <AtmosVisualField
+        items={items}
+        mode="fan"
+        label="Featured Atmos screenshots"
+        onSelect={vi.fn()}
+        entrance="stack"
+      />,
+    );
+
+    const fan = screen.getByTestId("atmos-fan-gallery");
+    expect(fan).toHaveAttribute("data-entrance", "stack");
+    expect(fan).toHaveAttribute("data-count", "8");
+    expect(screen.getAllByRole("button")).toHaveLength(8);
+    expect(screen.getByRole("img", { name: "Atmos Screen 1" })).toBeInTheDocument();
+  });
+
+  it("lifts the focused card and opens the selected screenshot", () => {
     const onSelect = vi.fn();
     render(
       <AtmosVisualField
@@ -41,12 +59,29 @@ describe("AtmosVisualField", () => {
       />,
     );
 
-    expect(screen.getByRole("group", { name: "Featured Atmos screenshots" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button")).toHaveLength(5);
-    expect(screen.getByRole("img", { name: "Atmos Screen 1" })).toBeInTheDocument();
+    const card = screen.getByRole("button", { name: "Open Atmos Screen 4 in the visual archive" });
+    fireEvent.focus(card);
+    expect(card).toHaveClass("is-focused");
 
-    fireEvent.click(screen.getByRole("button", { name: "Open Atmos Screen 1 in the visual archive" }));
+    fireEvent.click(card);
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "screen-1" }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "screen-4" }));
+  });
+
+  it("supports the alternative entrance presets and clamps fan count to available content", () => {
+    render(
+      <AtmosVisualField
+        items={items}
+        mode="fan"
+        count={12}
+        entrance="circular"
+        stackFrom="right"
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("atmos-fan-gallery")).toHaveAttribute("data-entrance", "circular");
+    expect(screen.getByTestId("atmos-fan-gallery")).toHaveAttribute("data-count", "8");
+    expect(screen.getAllByRole("button")).toHaveLength(8);
   });
 });
