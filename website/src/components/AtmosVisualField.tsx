@@ -34,7 +34,7 @@ interface DepthPlaneStyle extends CSSProperties {
 function DepthField({
   items,
   count = 36,
-  speed = 1,
+  speed = 5,
   rotationSpeed = 11,
   label,
   onSelect,
@@ -42,8 +42,8 @@ function DepthField({
   const fieldRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
   const planeCount = Math.min(48, Math.max(items.length, count));
-  const travelDuration = Math.max(12, 30 / Math.max(0.5, speed));
-  const orbitDuration = Math.max(24, 3960 / Math.max(1, rotationSpeed));
+  const travelDuration = Math.max(12, 96 / Math.max(0.5, speed));
+  const orbitDuration = Math.max(24, 360 / Math.max(1, rotationSpeed));
 
   useEffect(() => {
     const field = fieldRef.current;
