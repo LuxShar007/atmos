@@ -119,8 +119,8 @@ export function ManageLicensePage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
-      <div>
+    <div className="manage-v4 mx-auto max-w-2xl space-y-8">
+      <div className="manage-v4-heading">
         <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
           Atmos Peach
         </div>
@@ -134,7 +134,7 @@ export function ManageLicensePage() {
       </div>
 
       {!session ? (
-        <form onSubmit={(e) => void handleRequestLink(e)} className="atmos-stage space-y-4 rounded-3xl p-6">
+        <form onSubmit={(e) => void handleRequestLink(e)} className="atmos-stage manage-v4-panel space-y-4 rounded-3xl p-6">
           <label className="block text-sm font-medium text-white">
             Purchase Email Address
           </label>
@@ -150,7 +150,7 @@ export function ManageLicensePage() {
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              className="atmos-chromatic-action inline-flex items-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               <Mail className="h-4 w-4" />
               {busy ? "Sending..." : "Send Access Link"}
@@ -170,7 +170,7 @@ export function ManageLicensePage() {
           </div>
         </form>
       ) : (
-        <div className="atmos-stage space-y-5 rounded-3xl p-6">
+        <div className="atmos-stage manage-v4-panel space-y-5 rounded-3xl p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-sm font-semibold text-white">{session.email}</div>
@@ -186,7 +186,7 @@ export function ManageLicensePage() {
                 type="button"
                 disabled={busy}
                 onClick={() => void handleOpenPortal()}
-                className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50"
+                className="manage-v4-action rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50"
               >
                 Billing & Invoices
               </button>
@@ -202,7 +202,7 @@ export function ManageLicensePage() {
               {session.license.devices.map((dev) => (
                 <div
                   key={dev.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4"
+                  className="manage-v4-device flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-4"
                 >
                   <div className="flex items-center gap-3">
                     <Laptop className="h-4 w-4 text-[#B8A9FF]" />
@@ -217,7 +217,7 @@ export function ManageLicensePage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void handleDeactivate(dev.id)}
-                    className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50"
+                    className="manage-v4-action rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50"
                   >
                     Deactivate
                   </button>

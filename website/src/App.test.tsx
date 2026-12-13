@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App } from "./App";
 import {
   clearReleaseMetadataCache,
@@ -7,6 +7,15 @@ import {
   parseGitHubReleasePayload,
   parseReleasesList,
 } from "./services/releaseService";
+
+function clickPrimaryGetAtmosButton() {
+  const primaryButton = screen
+    .getAllByRole("button", { name: "Get Atmos" })
+    .find((button) => button.classList.contains("home-button-primary"));
+
+  expect(primaryButton).toBeDefined();
+  fireEvent.click(primaryButton!);
+}
 
 describe("Atmos Website & Release Service", () => {
   beforeEach(() => {
@@ -118,16 +127,17 @@ describe("Atmos Website & Release Service", () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline"));
 
     render(<App />);
-    expect(screen.getByText(/THE DESKTOP, RE-ENGINEERED/i)).toBeInTheDocument();
+    expect(screen.getByText(/A NEW FEELING FOR YOUR DESKTOP/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    clickPrimaryGetAtmosButton();
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Download Atmos for Windows/i })).toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent(/Live release metadata unavailable/i);
       expect(screen.getByText("Installer unavailable")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Features" }));
+    const primaryNavigation = screen.getByRole("navigation", { name: "Primary" });
+    fireEvent.click(within(primaryNavigation).getByRole("button", { name: "Features" }));
     expect(await screen.findByRole("heading", { name: /Not just a/i })).toBeInTheDocument();
   });
 
@@ -177,7 +187,7 @@ describe("Atmos Website & Release Service", () => {
     );
 
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    clickPrimaryGetAtmosButton();
 
     await waitFor(() => {
       expect(screen.getByText(/Latest Published Stable Release · v0\.1\.0/i)).toBeInTheDocument();

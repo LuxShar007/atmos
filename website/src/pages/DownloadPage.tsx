@@ -23,8 +23,8 @@ export function DownloadPage({
   onRefreshMetadata,
 }: DownloadPageProps) {
   return (
-    <div className="space-y-8">
-      <div className="atmos-stage flex flex-col justify-between gap-6 rounded-3xl p-7 sm:flex-row sm:items-center">
+    <div className="download-v4 space-y-8">
+      <div className="atmos-stage download-v4-hero flex flex-col justify-between gap-6 rounded-3xl p-7 sm:flex-row sm:items-center">
         <div>
           <p className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
             Latest Published Stable Release · {release.tag}
@@ -43,7 +43,7 @@ export function DownloadPage({
             <a
               href={release.installerUrl}
               download={INSTALLER_FILENAME}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110"
+              className="atmos-chromatic-action download-v4-primary-link inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C5CFF] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110"
             >
               <Download className="h-4 w-4" />
               Download {INSTALLER_FILENAME}
@@ -96,7 +96,7 @@ export function DownloadPage({
       )}
 
       {prerelease && (
-        <div className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-500/10 via-[#0E0E13] to-[#0E0E13] p-6 sm:p-7">
+        <div className="download-v4-prerelease rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-500/10 via-[#0E0E13] to-[#0E0E13] p-6 sm:p-7">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -126,7 +126,7 @@ export function DownloadPage({
                 <a
                   href={prerelease.installerUrl}
                   download={INSTALLER_FILENAME}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-5 py-2.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/25"
+                  className="atmos-chromatic-action atmos-chromatic-action-warm inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/15 px-5 py-2.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/25"
                 >
                   <Download className="h-4 w-4" />
                   Download Test Build ({prerelease.tag})
@@ -162,7 +162,7 @@ export function DownloadPage({
         </div>
       )}
 
-      <div className="rounded-2xl border border-amber-400/20 bg-amber-500/8 p-5">
+      <div className="download-v4-smartscreen rounded-2xl border border-amber-400/20 bg-amber-500/8 p-5">
         <div className="flex items-start gap-3">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
           <div className="space-y-1 text-sm text-amber-100/85">
@@ -177,7 +177,7 @@ export function DownloadPage({
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="atmos-stage rounded-3xl p-6">
+        <div className="atmos-stage download-v4-panel rounded-3xl p-6">
           <h2 className="text-base font-semibold text-white">System Requirements</h2>
           <ul className="mt-3 space-y-2 text-sm text-white/65">
             {release.requirements.map((req) => (
@@ -189,7 +189,7 @@ export function DownloadPage({
           </ul>
         </div>
 
-        <div className="atmos-stage rounded-3xl p-6">
+        <div className="atmos-stage download-v4-panel rounded-3xl p-6">
           <h2 className="text-base font-semibold text-white">
             Release Notes ({release.tag})
           </h2>
@@ -204,7 +204,7 @@ export function DownloadPage({
         </div>
       </div>
 
-      <div className="atmos-stage rounded-3xl p-6">
+      <div className="atmos-stage download-v4-panel rounded-3xl p-6">
         <div className="flex items-center gap-2 text-base font-semibold text-white">
           <ShieldCheck className="h-5 w-5 text-[#B8A9FF]" />
           SHA-256 Verification

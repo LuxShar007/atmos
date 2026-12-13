@@ -8,7 +8,7 @@ interface ChangelogPageProps {
 
 export function ChangelogPage({ stableEntries, betaEntries }: ChangelogPageProps) {
   return (
-    <div className="space-y-8">
+    <div className="secondary-v4 secondary-v4-changelog space-y-8">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold tracking-tight text-white">Changelog</h1>
         <a
@@ -80,7 +80,7 @@ export function ChangelogPage({ stableEntries, betaEntries }: ChangelogPageProps
 
 export function DocumentationPage() {
   return (
-    <div className="space-y-8">
+    <div className="secondary-v4 secondary-v4-docs space-y-8">
       <h1 className="text-3xl font-semibold tracking-tight text-white">Documentation</h1>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -118,7 +118,7 @@ export function DocumentationPage() {
 
 export function PrivacyPage() {
   return (
-    <div className="space-y-6">
+    <div className="secondary-v4 secondary-v4-privacy space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight text-white">Privacy</h1>
 
       <div className="space-y-4 rounded-2xl border border-white/8 bg-[#111115] p-6 text-sm leading-relaxed text-white/70">
@@ -143,7 +143,7 @@ export function PrivacyPage() {
 
 export function ContactPage({ onNavigate }: { onNavigate?: (route: "manage" | "refunds" | "terms") => void }) {
   return (
-    <div className="space-y-6">
+    <div className="secondary-v4 secondary-v4-contact space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight text-white">Contact &amp; Support</h1>
       <div className="space-y-4 rounded-2xl border border-white/8 bg-[#111115] p-6 text-sm leading-relaxed text-white/70">
         <p>
@@ -198,7 +198,7 @@ export function ContactPage({ onNavigate }: { onNavigate?: (route: "manage" | "r
 
 export function TermsPage() {
   return (
-    <div className="space-y-6">
+    <div className="secondary-v4 secondary-v4-terms space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight text-white">Terms of License</h1>
       <div className="space-y-4 rounded-2xl border border-white/8 bg-[#111115] p-6 text-sm leading-relaxed text-white/70">
         <p>
@@ -218,7 +218,7 @@ export function TermsPage() {
 
 export function RefundsPage() {
   return (
-    <div className="space-y-6">
+    <div className="secondary-v4 secondary-v4-refunds space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight text-white">Refund Policy</h1>
       <div className="space-y-4 rounded-2xl border border-white/8 bg-[#111115] p-6 text-sm leading-relaxed text-white/70">
         <p>
@@ -237,7 +237,7 @@ export function RefundsPage() {
 
 export function WelcomePage({ onNavigate }: { onNavigate?: (route: "download" | "manage") => void }) {
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="secondary-v4 secondary-v4-welcome mx-auto max-w-2xl space-y-6">
       <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
         Atmos Peach
       </div>

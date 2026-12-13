@@ -121,6 +121,10 @@ export function App() {
 
         <header className="site-header sticky top-0 z-30 pt-3 sm:pt-4">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="site-meta-strip">
+              <span>ATMOS / A PERSONAL LAYER FOR WINDOWS</span>
+              <span>{release.tag} <i /> {release.installerAvailable ? "STABLE INSTALLER AVAILABLE" : "CHECK RELEASE AVAILABILITY"}</span>
+            </div>
             <div className="site-nav-shell flex h-14 items-center justify-between rounded-2xl border border-white/10 bg-[#0C0C11]/85 px-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
               <span className="nav-glass-glint" aria-hidden="true" />
               <button
@@ -130,7 +134,7 @@ export function App() {
                 className="site-nav-brand flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF]"
               >
                 <AtmosMark className="h-6 w-6 shrink-0" />
-                <span className="text-sm font-semibold tracking-[0.16em] text-white">ATMOS</span>
+                <span className="site-nav-wordmark"><b>ATMOS</b><small>DESKTOP, REIMAGINED</small></span>
               </button>
 
               <nav className="site-nav-links hidden items-center gap-1 md:flex" aria-label="Primary">
@@ -164,7 +168,7 @@ export function App() {
                   type="button"
                   onClick={() => navigate("download")}
                   aria-current={route === "download" ? "page" : undefined}
-                  className="hidden rounded-xl bg-[#7C5CFF] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_6px_20px_-4px_rgba(124,92,255,0.6)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] sm:inline-flex"
+                  className="atmos-chromatic-action hidden rounded-xl bg-[#7C5CFF] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_6px_20px_-4px_rgba(124,92,255,0.6)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8A9FF] sm:inline-flex"
                 >
                   Download
                 </button>
@@ -214,69 +218,92 @@ export function App() {
         <main id="main-content" className="site-main mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
           <AnimatePresence mode="wait">
             <motion.div
-              className="site-page"
+              className={`site-page-frame site-page-frame-${route}`}
               key={route}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             >
-              {route === "home" && <HomePage release={release} onNavigate={navigate} />}
-              {route === "features" && <FeaturesPage />}
-              {route === "peach" && <PeachPage onNavigate={navigate} />}
-              {route === "manage" && <ManageLicensePage />}
-              {route === "welcome" && <WelcomePage onNavigate={navigate} />}
-              {route === "gallery" && <GalleryPage />}
-              {route === "download" && (
-                <DownloadPage
-                  release={release}
-                  prerelease={prerelease}
-                  metadataStatus={metadataStatus}
-                  metadataError={metadataError}
-                  onRefreshMetadata={() => void loadMetadata(true)}
-                />
-              )}
-              {route === "changelog" && (
-                <ChangelogPage stableEntries={stableChangelog} betaEntries={betaChangelog} />
-              )}
-              {route === "docs" && <DocumentationPage />}
-              {route === "privacy" && <PrivacyPage />}
-              {route === "terms" && <TermsPage />}
-              {route === "refunds" && <RefundsPage />}
-              {route === "contact" && <ContactPage onNavigate={navigate} />}
+              <div className="site-atmosphere-field" aria-hidden="true">
+                <span className="site-atmosphere-orbit site-atmosphere-orbit-one" />
+                <span className="site-atmosphere-orbit site-atmosphere-orbit-two" />
+                <span className="site-atmosphere-glow site-atmosphere-glow-one" />
+                <span className="site-atmosphere-glow site-atmosphere-glow-two" />
+                <span className="site-atmosphere-grain" />
+              </div>
+              <div className={`site-page site-page-${route}`}>
+                {route === "home" && <HomePage release={release} onNavigate={navigate} />}
+                {route === "features" && <FeaturesPage />}
+                {route === "peach" && <PeachPage onNavigate={navigate} />}
+                {route === "manage" && <ManageLicensePage />}
+                {route === "welcome" && <WelcomePage onNavigate={navigate} />}
+                {route === "gallery" && <GalleryPage />}
+                {route === "download" && (
+                  <DownloadPage
+                    release={release}
+                    prerelease={prerelease}
+                    metadataStatus={metadataStatus}
+                    metadataError={metadataError}
+                    onRefreshMetadata={() => void loadMetadata(true)}
+                  />
+                )}
+                {route === "changelog" && (
+                  <ChangelogPage stableEntries={stableChangelog} betaEntries={betaChangelog} />
+                )}
+                {route === "docs" && <DocumentationPage />}
+                {route === "privacy" && <PrivacyPage />}
+                {route === "terms" && <TermsPage />}
+                {route === "refunds" && <RefundsPage />}
+                {route === "contact" && <ContactPage onNavigate={navigate} />}
+              </div>
             </motion.div>
           </AnimatePresence>
         </main>
 
-        <footer className="site-footer border-t border-white/8 py-8">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-white/55 sm:flex-row sm:px-6">
-            <span className="inline-flex items-center gap-2">
-              <AtmosMark className="h-4 w-4 shrink-0" />
-              <span>Atmos · {STUDIO_NAME}</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-5">
-              <button type="button" onClick={() => navigate("download")} className="hover:text-white">
-                Releases &amp; Checksums
-              </button>
-              <button type="button" onClick={() => navigate("peach")} className="hover:text-white">
-                Atmos Peach
-              </button>
-              <button type="button" onClick={() => navigate("manage")} className="hover:text-white">
-                Manage License
-              </button>
-              <button type="button" onClick={() => navigate("terms")} className="hover:text-white">
-                Terms
-              </button>
-              <button type="button" onClick={() => navigate("privacy")} className="hover:text-white">
-                Privacy
-              </button>
-              <button type="button" onClick={() => navigate("refunds")} className="hover:text-white">
-                Refunds
-              </button>
-              <button type="button" onClick={() => navigate("contact")} className="hover:text-white">
-                Contact
-              </button>
+        <footer className="site-footer site-footer-v2">
+          <div className="site-footer-cta">
+            <div>
+              <span>MAKE SPACE FOR SOMETHING DIFFERENT</span>
+              <h2>Your desktop.<br /><em>Your atmosphere.</em></h2>
             </div>
+            <button type="button" className="atmos-chromatic-action" onClick={() => navigate("download")}>
+              Get Atmos <span>↗</span>
+            </button>
+          </div>
+          <div className="site-footer-grid">
+            <div className="site-footer-brand">
+              <span className="site-footer-mark"><AtmosMark className="h-6 w-6" /></span>
+              <strong>ATMOS</strong>
+              <p>A personal layer for Windows. Environments, sound and the details that make a desktop yours.</p>
+              <span className="site-footer-studio">{STUDIO_NAME} · 2026</span>
+            </div>
+            <div className="site-footer-column">
+              <span>EXPLORE</span>
+              <button type="button" onClick={() => navigate("features")}>Features</button>
+              <button type="button" onClick={() => navigate("gallery")}>Visual archive</button>
+              <button type="button" onClick={() => navigate("changelog")}>What's new</button>
+              <button type="button" onClick={() => navigate("docs")}>Documentation</button>
+            </div>
+            <div className="site-footer-column">
+              <span>THE PRODUCT</span>
+              <button type="button" onClick={() => navigate("download")}>Download Atmos</button>
+              <button type="button" onClick={() => navigate("peach")}>Atmos Peach</button>
+              <button type="button" onClick={() => navigate("manage")}>Manage devices</button>
+              <a href={release.releaseUrl} target="_blank" rel="noreferrer">Latest release ↗</a>
+            </div>
+            <div className="site-footer-column">
+              <span>SUPPORT &amp; LEGAL</span>
+              <button type="button" onClick={() => navigate("contact")}>Contact &amp; support</button>
+              <button type="button" onClick={() => navigate("privacy")}>Privacy</button>
+              <button type="button" onClick={() => navigate("terms")}>Terms of license</button>
+              <button type="button" onClick={() => navigate("refunds")}>Refund policy</button>
+            </div>
+          </div>
+          <div className="site-footer-bottom">
+            <span>DESIGNED FOR THE EVERYDAY. BUILT FOR WINDOWS.</span>
+            <span>ATMOS / A5MOS STUDIO</span>
+            <span>MADE WITH INTENTION ✳</span>
           </div>
         </footer>
       </div>

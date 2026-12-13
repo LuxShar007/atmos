@@ -1,8 +1,12 @@
-import { ArrowDownRight, ArrowRight, AudioLines, Download, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowRight, Download, Sparkles } from "lucide-react";
 import { useRef } from "react";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { AtmosMark } from "@/components/AtmosMark";
-import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
+import { LiveDesktopPreview } from "@/components/LiveDesktopPreview";
+import { ScrollToOpen } from "@/components/ScrollToOpen";
+import { HomeHowItWorks, HomeProductReadiness } from "@/components/HomeProductSections";
+import { GENUINE_SCREENSHOTS, STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
+import { AtmosVisualField } from "@/components/AtmosVisualField";
 
 export type WebsiteRoute =
   | "home" | "features" | "gallery" | "peach" | "manage" | "welcome"
@@ -39,14 +43,14 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.65, ease }}
             >
-              THE DESKTOP, RE-ENGINEERED
+              A NEW FEELING FOR YOUR DESKTOP
             </motion.p>
             <motion.h1
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.72, ease }}
             >
-              Make room<br />for <em>Atmos.</em>
+              Your desktop.<br /><em>More alive.</em>
             </motion.h1>
             <motion.p
               className="home-hero-description"
@@ -54,7 +58,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.75, delay: 0.18, ease }}
             >
-              Your desktop becomes a living canvas. Visuals respond to music, lyrics find their rhythm, and the details around you finally feel like yours.
+              A world that moves with your music, gives every detail a place, and makes the space you return to feel unmistakably yours.
             </motion.p>
             <motion.div
               className="home-hero-actions"
@@ -62,7 +66,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, delay: 0.28, ease }}
             >
-              <button className="home-button-primary" onClick={() => onNavigate("download")}>
+              <button className="home-button-primary atmos-chromatic-action" onClick={() => onNavigate("download")}>
                 <Download size={15} /> Get Atmos <ArrowDownRight size={15} />
               </button>
               <button className="home-button-quiet" onClick={() => onNavigate("gallery")}>
@@ -91,36 +95,24 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               </div>
               <img src="/screenshots/home.png" alt="Atmos desktop application interface" fetchPriority="high" />
               <div className="home-screen-caption">
-                <span>THE CONTROL ROOM</span>
-                <span>01 — LIVE PREVIEW</span>
+                <span>A NEW WAY TO SEE YOUR DESKTOP</span>
+                <span>ATMOS / WINDOWS</span>
               </div>
             </div>
 
-            <motion.div
-              className="home-float-card home-float-a"
-              animate={{ y: [0, -9, 0], rotate: [-2, -1, -2] }}
-              transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
-            >
-              <span className="home-card-overline"><AudioLines size={12} /> AUDIO REACTIVE</span>
-              <strong>Feel the<br /><em>frequency.</em></strong>
-              <span className="home-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></span>
-            </motion.div>
-
-            <motion.div
-              className="home-float-card home-float-b"
-              animate={{ y: [0, 8, 0] }}
-              transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 0.8 }}
-            >
-              <img src="/screenshots/lyrics.png" alt="" loading="lazy" />
-              <span><b>LYRICS IN MOTION</b><small>Every line, in time.</small></span>
-              <ArrowDownRight size={15} />
-            </motion.div>
+            <AtmosVisualField
+              className="home-depth-field"
+              mode="depth"
+              items={GENUINE_SCREENSHOTS.filter((shot) => shot.id !== "home").slice(0, 8)}
+              onSelect={() => onNavigate("gallery")}
+              label="Explore Atmos scenes, sound and desktop features"
+            />
             <div className="home-visual-index">ATMOSPHERE ENGINE <span>↗</span></div>
           </motion.div>
         </div>
 
         <div className="home-hero-bottomline">
-          <span>NOT ANOTHER WALLPAPER APP.</span>
+          <span>A DIFFERENT KIND OF DESKTOP EXPERIENCE.</span>
           <span>SCROLL TO ENTER <b>↓</b></span>
           <span>BUILT BY {STUDIO_NAME.toUpperCase()}</span>
         </div>
@@ -146,6 +138,10 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         </div>
         <div className="home-manifesto-rule"><span>ATMOS / 2026</span><span>DESIGN YOUR EVERYDAY</span></div>
       </section>
+
+      <HomeHowItWorks onNavigate={onNavigate} />
+
+      <LiveDesktopPreview />
 
       <section className="home-experiences">
         <div className="home-section-label"><span>02 / THE EXPERIENCE</span><span>FOUR WAYS TO MAKE IT YOURS</span></div>
@@ -198,12 +194,16 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
         <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </section>
 
+      <HomeProductReadiness release={release} onNavigate={onNavigate} />
+
+      <ScrollToOpen onOpen={() => onNavigate("download")} />
+
       <motion.section className="home-final-cta" initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.22 }} transition={{ duration: 0.8, ease }}>
         <div className="home-final-mark"><AtmosMark /></div>
         <p>YOUR WINDOWS. YOUR WORLD.</p>
         <h2>Find your<br /><em>atmosphere.</em></h2>
         <div className="home-final-actions">
-          <button className="home-button-primary" onClick={() => onNavigate("download")}><Download size={15} /> Download Atmos <ArrowDownRight size={15} /></button>
+          <button className="home-button-primary atmos-chromatic-action" onClick={() => onNavigate("download")}><Download size={15} /> Download Atmos <ArrowDownRight size={15} /></button>
           <button className="home-button-quiet" onClick={() => onNavigate("features")}>Explore all features <ArrowRight size={15} /></button>
         </div>
         <div className="home-final-foot"><span>DESIGNED FOR WINDOWS</span><span>{STUDIO_NAME}</span><span>© 2026</span></div>
