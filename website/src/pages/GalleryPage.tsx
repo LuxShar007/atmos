@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
 import { GENUINE_SCREENSHOTS, type ScreenshotItem } from "@/config/release";
+import { AtmosVisualField } from "@/components/AtmosVisualField";
 
 const FILTERS = ["All", "Scenes", "Sound", "Desktop", "Studio"] as const;
 type GalleryFilter = (typeof FILTERS)[number];
@@ -62,6 +63,21 @@ export function GalleryPage() {
           <span><b>{String(GENUINE_SCREENSHOTS.length).padStart(2, "0")}</b> PRODUCT VIEWS</span>
         </div>
       </motion.header>
+
+      <section className="gallery-fan-showcase" aria-label="Featured Atmos screens">
+        <div className="gallery-fan-copy">
+          <span>THE VISUAL LANGUAGE / 01—05</span>
+          <h2>Every layer.<br /><em>One atmosphere.</em></h2>
+          <p>Select a frame to open the full view. The archive below stays filterable by feature.</p>
+        </div>
+        <AtmosVisualField
+          className="gallery-fan-field"
+          mode="fan"
+          items={items}
+          onSelect={(item) => setSelected(GENUINE_SCREENSHOTS.find((shot) => shot.id === item.id) ?? null)}
+          label="Fanned screenshot gallery. Select a screenshot to inspect it."
+        />
+      </section>
 
       <div className="gallery-v4-toolbar">
         <div className="gallery-v4-filters" role="group" aria-label="Filter product screenshots">
