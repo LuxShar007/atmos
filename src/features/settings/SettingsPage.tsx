@@ -14,6 +14,10 @@ import {
   submitUserFeedback,
 } from "@/lib/analyticsStore";
 import { updaterService, useUpdaterState } from "@/services/updaterService";
+import {
+  isAppleOriginalMotionArtworkEnabled,
+  setAppleOriginalMotionArtworkEnabled,
+} from "@/services/appleMotionArtworkPreference";
 import type {
   AppFontStyle,
   AppSettings,
@@ -42,6 +46,7 @@ export function SettingsPage({
   const { settings, runtime, themes } = snapshot;
   const updater = useUpdaterState();
   const [analyticsEnabled, setAnalyticsEnabled] = useState(() => isAnalyticsOptedIn());
+  const [appleMotionArtworkEnabled, setAppleMotionArtworkEnabledState] = useState(() => isAppleOriginalMotionArtworkEnabled());
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [feedbackStatus, setFeedbackStatus] = useState<string | null>(null);
   const usageSummary = getLocalUsageSummary();
@@ -140,7 +145,22 @@ export function SettingsPage({
           </div>
 
           <div className="space-y-3 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] p-3">
-            <div className="text-[12px] font-semibold text-[var(--atmos-text-primary)]">Ambient Desktop Engine</div>
+            <div className="space-y-2 rounded-xl border border-[var(--atmos-border-subtle)] bg-white/[0.025] p-3">
+            <div className="text-[12px] font-semibold text-[var(--atmos-text-primary)]">Original Motion Artwork</div>
+            <ToggleSwitch
+              label="Apple Music Original Motion Art"
+              checked={appleMotionArtworkEnabled}
+              onChange={(enabled) => {
+                setAppleMotionArtworkEnabledState(enabled);
+                setAppleOriginalMotionArtworkEnabled(enabled);
+              }}
+            />
+            <p className="text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">
+              Looks up the currently playing Spotify, Apple Music, or Windows media-session track in Apple's catalogue and uses its original animated cover when available. Optional experimental integration; availability depends on Apple's catalogue and web endpoints. No generated replacement is used.
+            </p>
+          </div>
+
+          <div className="text-[12px] font-semibold text-[var(--atmos-text-primary)]">Ambient Desktop Engine</div>
             <ToggleSwitch label="Depth Parallax" checked={settings.wallpaperDepthEnabled} onChange={(wallpaperDepthEnabled) => void onUpdateSettings({ wallpaperDepthEnabled })} />
             <SliderControl label="Parallax Intensity" value={settings.wallpaperParallaxIntensity} min={0} max={1} step={0.05}
               valueLabel={`${Math.round(settings.wallpaperParallaxIntensity * 100)}%`}
