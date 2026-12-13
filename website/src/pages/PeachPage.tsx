@@ -225,7 +225,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
   };
 
   return (
-    <div className="peach-page mx-auto w-full max-w-[1280px] space-y-12 xl:space-y-16">
+    <div className="peach-page mx-auto w-full max-w-[1440px] space-y-12 xl:space-y-16">
       <div className="peach-hero relative max-w-5xl">
         <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
           Editions
