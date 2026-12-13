@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
-import { Check, KeyRound } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowRight, Check, KeyRound, LoaderCircle, ShieldCheck } from "lucide-react";
 import type { WebsiteRoute } from "@/pages/HomePage";
 
 export type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
@@ -56,6 +57,24 @@ interface PeachConfigResponse {
   tiers: PeachTierConfig[];
 }
 
+const PEACH_TIER_IDS: readonly PeachTierId[] = [
+  "PEACH_1_DEVICE",
+  "PEACH_3_DEVICES",
+  "PEACH_5_DEVICES",
+];
+
+export function getInitialPeachTier(search: string): PeachTierId {
+  const requested = new URLSearchParams(search).get("tier");
+  return PEACH_TIER_IDS.find((tier) => tier === requested) ?? "PEACH_3_DEVICES";
+}
+
+export function isPeachCheckoutAvailable(
+  config: Pick<PeachConfigResponse, "checkoutEnabled"> | null,
+  tier: Pick<PeachTierConfig, "configured"> | null | undefined,
+): boolean {
+  return config?.checkoutEnabled === true && tier?.configured === true;
+}
+
 interface PeachPageProps {
   onNavigate: (route: WebsiteRoute) => void;
 }
@@ -64,7 +83,9 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
   const [config, setConfig] = useState<PeachConfigResponse | null>(null);
   const [paddle, setPaddle] = useState<Paddle | null>(null);
   const [formattedPrices, setFormattedPrices] = useState<Record<string, string>>({});
-  const [selectedTier, setSelectedTier] = useState<PeachTierId>("PEACH_3_DEVICES");
+  const [selectedTier, setSelectedTier] = useState<PeachTierId>(() =>
+    typeof window !== "undefined" ? getInitialPeachTier(window.location.search) : "PEACH_3_DEVICES",
+  );
   const [email, setEmail] = useState("");
   const [checkoutState, setCheckoutState] = useState<
     | { kind: "idle" }
@@ -167,7 +188,13 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
   const activeTier = tiers.find((t) => t.tier === selectedTier) ?? tiers[0]!;
   const deliveryBlocked =
     config?.environment === "production" && config.deliveryConfigured === false;
-  const canCheckout = activeTier.configured && !deliveryBlocked;
+  const canCheckout = isPeachCheckoutAvailable(config, activeTier) && !deliveryBlocked;
+  const configurationPaused = Boolean(config && !config.checkoutEnabled && !deliveryBlocked);
+
+  const handleSelectTier = (tier: PeachTierId) => {
+    setSelectedTier(tier);
+    if (checkoutState.kind === "failed") setCheckoutState({ kind: "idle" });
+  };
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -272,22 +299,42 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           const isSelected = t.tier === activeTier.tier;
           const isRecommended = t.tier === "PEACH_3_DEVICES";
           return (
-            <div
+            <motion.div
               key={t.tier}
+              layout
+              transition={{ type: "spring", stiffness: 330, damping: 30 }}
               className={`peach-tier relative flex flex-col justify-between rounded-3xl border p-6 sm:p-7 transition ${
                 isSelected
-                  ? "border-[#7C5CFF]/60 bg-gradient-to-b from-[#7C5CFF]/14 to-[#0E0E13] shadow-[0_24px_60px_-24px_rgba(124,92,255,0.45)]"
+                  ? "border-[#B8A9FF]/65 bg-gradient-to-b from-[#7C5CFF]/16 to-[#0E0E13] shadow-[0_24px_60px_-24px_rgba(124,92,255,0.45)]"
                   : "border-white/10 bg-[#0E0E13]/85 hover:-translate-y-0.5 hover:border-white/20"
               }`}
             >
+              {isSelected && (
+                <motion.div
+                  layoutId="peach-plan-selected-surface"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-3xl border border-[#B8A9FF]/35 bg-gradient-to-b from-[#7C5CFF]/[0.055] to-transparent"
+                  transition={{ type: "spring", stiffness: 330, damping: 30 }}
+                />
+              )}
               {isRecommended && (
-                <span className="absolute -top-2.5 right-5 rounded-full border border-[#B8A9FF]/40 bg-[#7C5CFF] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
+                <span className="absolute -top-2.5 right-5 z-10 rounded-full border border-[#B8A9FF]/40 bg-[#7C5CFF] px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
                   Most Popular
                 </span>
               )}
-              <div>
-                <div className="text-base font-semibold text-white">{t.name}</div>
-                <div className="mt-1 text-xs text-[#B8A9FF]">
+              <div className="relative z-10">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-base font-semibold text-white">{t.name}</div>
+                  {isSelected && (
+                    <motion.span
+                      layoutId="peach-plan-selected-check"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#B8A9FF]/15 text-[#D4C9FF]"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </motion.span>
+                  )}
+                </div>
+                <div className="mt-1 text-xs text-[#C6B8FF]">
                   {t.formattedTotal
                     ? `${t.formattedTotal} · One-time lifetime`
                     : t.configured
@@ -305,31 +352,55 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedTier(t.tier)}
-                className={`mt-6 w-full rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
+                aria-pressed={isSelected}
+                onClick={() => handleSelectTier(t.tier)}
+                className={`relative z-10 mt-6 w-full rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
                   isSelected
-                    ? "bg-[#7C5CFF] text-white"
+                    ? "bg-[#7C5CFF] text-white shadow-[0_8px_24px_-10px_rgba(124,92,255,.75)]"
                     : "border border-white/15 bg-white/5 text-white hover:bg-white/10"
                 }`}
               >
                 {isSelected
-                  ? `Selected (${t.maxDevices} Device${t.maxDevices > 1 ? "s" : ""})`
-                  : `Select ${t.maxDevices} Device${t.maxDevices > 1 ? "s" : ""}`}
+                  ? `Selected · ${t.maxDevices} device${t.maxDevices > 1 ? "s" : ""}`
+                  : `Choose ${t.maxDevices} device${t.maxDevices > 1 ? "s" : ""}`}
               </button>
-            </div>
+            </motion.div>
           );
         })}
       </div>
 
-      <div className="peach-checkout atmos-stage rounded-3xl p-6 sm:p-8">
+      <motion.div layout className="peach-checkout atmos-stage rounded-3xl p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-sm font-semibold text-white">{activeTier.name}</div>
-            <div className="mt-0.5 text-xs text-white/60">{activeTier.description}</div>
-          </div>
-          <div className="text-sm font-semibold text-[#B8A9FF]">
-            {activeTier.formattedTotal ?? (activeTier.configured ? "Paddle Checkout" : "Price pending")}
-          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTier.tier}
+              initial={{ opacity: 0, y: 8, filter: "blur(5px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -5, filter: "blur(4px)" }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="text-sm font-semibold text-white">{activeTier.name}</div>
+              <div className="mt-0.5 text-xs text-white/60">{activeTier.description}</div>
+            </motion.div>
+          </AnimatePresence>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTier.formattedTotal ?? activeTier.tier}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -5 }}
+              transition={{ duration: 0.2 }}
+              className="text-sm font-semibold tabular-nums text-[#C6B8FF]"
+            >
+              {activeTier.formattedTotal ?? (activeTier.configured ? "Paddle Checkout" : "Price pending")}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-[10px] text-white/45">
+          <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-[#B8A9FF]" /> Secure Paddle checkout</span>
+          <span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-[#B8A9FF]" /> One-time lifetime license</span>
+          <span className="inline-flex items-center gap-1.5"><KeyRound className="h-3.5 w-3.5 text-[#B8A9FF]" /> Key delivered after payment confirmation</span>
         </div>
 
         <form onSubmit={(e) => void handleCheckout(e)} className="mt-5 flex flex-wrap gap-3">
@@ -342,35 +413,74 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
             aria-label="Email for Atmos Peach license delivery"
             placeholder="Email address for license key delivery"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (checkoutState.kind === "failed") setCheckoutState({ kind: "idle" });
+            }}
             className="min-w-[240px] flex-1 rounded-xl border border-white/14 bg-black/40 px-4 py-2.5 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#7C5CFF]"
           />
-          <button
+          <motion.button
             type="submit"
+            whileHover={canCheckout && checkoutState.kind !== "loading" ? { y: -1, scale: 1.01 } : undefined}
+            whileTap={canCheckout && checkoutState.kind !== "loading" ? { scale: 0.985 } : undefined}
             disabled={!canCheckout || checkoutState.kind === "loading"}
-            className="w-full rounded-xl bg-[#7C5CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#7C5CFF] to-[#9A7CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
           >
-            {checkoutState.kind === "loading"
-              ? "Opening Checkout..."
-              : canCheckout
-                ? `Buy ${activeTier.name}`
-                : deliveryBlocked
-                  ? "Checkout paused (delivery setup pending)"
-                  : "Checkout unavailable"}
-          </button>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={checkoutState.kind === "loading" ? "loading" : canCheckout ? "ready" : "blocked"}
+                initial={{ opacity: 0, y: 5, filter: "blur(3px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -4, filter: "blur(3px)" }}
+                transition={{ duration: 0.16 }}
+                className="inline-flex items-center gap-2"
+              >
+                {checkoutState.kind === "loading" ? (
+                  <>
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                    Preparing secure checkout…
+                  </>
+                ) : canCheckout ? (
+                  <>
+                    Continue with Paddle <ArrowRight className="h-4 w-4" />
+                  </>
+                ) : deliveryBlocked ? (
+                  "Checkout paused · Email delivery setup"
+                ) : (
+                  "Checkout unavailable"
+                )}
+              </motion.span>
+            </AnimatePresence>
+          </motion.button>
         </form>
 
         {deliveryBlocked && (
-          <div className="mt-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-100">
+          <div role="status" className="mt-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-100">
             Live purchases are temporarily disabled until verified email license delivery is active in Production.
           </div>
         )}
 
-        {checkoutState.kind === "failed" && (
-          <div className="mt-4 rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-200">
-            {checkoutState.message}
+        {configurationPaused && (
+          <div role="status" className="mt-4 rounded-2xl border border-white/10 bg-white/[0.035] p-4 text-xs text-white/60">
+            Peach checkout is being configured. Purchasing will become available when all device plans and payment delivery settings are ready.
           </div>
         )}
+
+        <AnimatePresence>
+          {checkoutState.kind === "failed" && (
+            <motion.div
+              key="peach-checkout-error"
+              role="alert"
+              initial={{ opacity: 0, y: 8, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: "auto" }}
+              exit={{ opacity: 0, y: -5, height: 0 }}
+              transition={{ duration: 0.2 }}
+              className="mt-4 overflow-hidden rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-200"
+            >
+              {checkoutState.message}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs text-white/55">
           <button
@@ -416,7 +526,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
             <div>Full 14-day refund if Atmos Peach fails to activate or run on a supported Windows 10/11 PC.</div>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

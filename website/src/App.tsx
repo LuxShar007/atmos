@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Analytics } from "@vercel/analytics/react";
@@ -95,7 +95,7 @@ export function App() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  const navigate = (next: WebsiteRoute) => {
+  const navigate = useCallback((next: WebsiteRoute) => {
     setRoute(next);
     setMobileMenuOpen(false);
     const target = ALL_ROUTES.find((i) => i.id === next)?.path ?? "/";
@@ -103,7 +103,7 @@ export function App() {
       window.history.pushState({}, "", target);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }, []);
 
   return (
     <>
@@ -211,7 +211,7 @@ export function App() {
           </div>
         </header>
 
-        <main id="main-content" className="site-main mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+        <main id="main-content" className={`site-main mx-auto w-full flex-1 px-4 py-10 sm:px-6 ${route === "peach" ? "max-w-[1440px]" : "max-w-6xl"}`}>
           <AnimatePresence mode="wait">
             <motion.div
               className="site-page"

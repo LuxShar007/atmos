@@ -10,7 +10,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { GlassSurface } from "@/components/GlassSurface";
 import { PEACH_EXPLORE_URL } from "@/lib/entitlements";
 import {
@@ -250,8 +250,19 @@ export function LicenseSection({
               disabled={busy}
               className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#F1A3C4]/25 bg-[#EFA0BF]/[0.12] px-5 text-[10px] font-semibold text-[#F7C3D8] transition hover:border-[#F1A3C4]/45 hover:bg-[#EFA0BF]/[0.19] disabled:cursor-wait disabled:opacity-50"
             >
-              <Check className="h-3.5 w-3.5" />
-              {busy ? "Verifying…" : "Activate Peach"}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={busy ? "verifying" : "activate"}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.14 }}
+                  className="inline-flex items-center gap-2"
+                >
+                  {busy ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                  {busy ? "Verifying…" : "Activate Peach"}
+                </motion.span>
+              </AnimatePresence>
             </button>
           </form>
           <p className="mt-3 px-1 text-[9px] text-white/30">Atmos Free remains available forever. Peach is a one-time purchase, not a subscription.</p>
@@ -366,19 +377,26 @@ export function LicenseSection({
         </div>
       )}
 
-      {feedback && (
-        <div
-          role={feedback.ok ? "status" : "alert"}
-          className={`mx-4 mb-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[10px] leading-relaxed sm:mx-6 ${
-            feedback.ok
-              ? "border-[#F0A0C0]/20 bg-[#F0A0C0]/[0.06] text-[#F6BED3]"
-              : "border-rose-400/20 bg-rose-400/[0.06] text-rose-200"
-          }`}
-        >
-          {feedback.ok ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
-          {feedback.message}
-        </div>
-      )}
+      <AnimatePresence>
+        {feedback && (
+          <motion.div
+            key={feedback.message}
+            role={feedback.ok ? "status" : "alert"}
+            initial={{ opacity: 0, y: 7, height: 0 }}
+            animate={{ opacity: 1, y: 0, height: "auto" }}
+            exit={{ opacity: 0, y: -5, height: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className={`mx-4 mb-4 flex items-start gap-2 overflow-hidden rounded-xl border px-3.5 py-2.5 text-[10px] leading-relaxed sm:mx-6 ${
+              feedback.ok
+                ? "border-[#F0A0C0]/20 bg-[#F0A0C0]/[0.06] text-[#F6BED3]"
+                : "border-rose-400/20 bg-rose-400/[0.06] text-rose-200"
+            }`}
+          >
+            {feedback.ok ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
+            {feedback.message}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </GlassSurface>
   );
 }

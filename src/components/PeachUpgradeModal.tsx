@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Check, KeyRound, Layers3, Palette, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
+import { ArrowUpRight, Check, KeyRound, Layers3, Palette, RefreshCw, ShieldCheck, Sparkles, Waves, X } from "lucide-react";
 import { AtmosMark } from "@/components/AtmosMark";
 import { PEACH_EXPLORE_URL } from "@/lib/entitlements";
 import { activatePeachLicense, openExternalUrl } from "@/services/tauriBridge";
@@ -13,6 +13,14 @@ interface PeachUpgradeModalProps {
   onClose: () => void;
   onActivated?: (license: LicenseState) => void;
 }
+
+type PeachPurchaseTier = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
+
+const PEACH_DEVICE_PLANS: ReadonlyArray<{ tier: PeachPurchaseTier; count: 1 | 3 | 5 }> = [
+  { tier: "PEACH_1_DEVICE", count: 1 },
+  { tier: "PEACH_3_DEVICES", count: 3 },
+  { tier: "PEACH_5_DEVICES", count: 5 },
+];
 
 const PEACH_BENEFITS = [
   {
@@ -36,6 +44,14 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
   const [licenseKey, setLicenseKey] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<PeachPurchaseTier>("PEACH_3_DEVICES");
+  const selectedDevicePlan = PEACH_DEVICE_PLANS.find((plan) => plan.tier === selectedPlan) ?? PEACH_DEVICE_PLANS[1]!;
+
+  const exploreSelectedPlan = () => {
+    const url = new URL(PEACH_EXPLORE_URL);
+    url.searchParams.set("tier", selectedPlan);
+    void openExternalUrl(url.toString());
+  };
 
   const closeDialog = () => {
     if (submitting) return;
@@ -212,12 +228,48 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
                   <p className="text-[22px] font-semibold tracking-[-0.06em] text-white">Atmos Peach</p>
                   <p className="mt-1 text-[10px] leading-relaxed text-white/48">The complete Atmos experience, across your devices.</p>
                 </div>
-                <div className="relative flex items-center gap-1.5 border-t border-white/[0.09] pt-3">
-                  <span className="text-[9px] text-white/40">Plans for</span>
-                  {["1", "3", "5"].map((count) => (
-                    <span key={count} className="rounded-full border border-[#F2A1C6]/20 bg-[#F2A1C6]/[0.07] px-2.5 py-1 text-[9px] font-semibold text-[#F6BDD4]">{count}</span>
-                  ))}
-                  <span className="text-[9px] text-white/40">Windows devices</span>
+                <div className="relative mt-1 border-t border-white/[0.09] pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[9px] font-medium text-white/45">Choose device limit</span>
+                    <span className="text-[9px] text-white/35">Windows PCs</span>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2" role="group" aria-label="Choose Peach device plan">
+                    {PEACH_DEVICE_PLANS.map((plan) => {
+                      const selected = selectedPlan === plan.tier;
+                      return (
+                        <motion.button
+                          key={plan.tier}
+                          type="button"
+                          aria-label={`Choose ${plan.count} device plan`}
+                          aria-pressed={selected}
+                          onClick={() => setSelectedPlan(plan.tier)}
+                          whileTap={{ scale: 0.94 }}
+                          className={`relative min-w-[42px] overflow-hidden rounded-full border px-3 py-1.5 text-[9px] font-semibold transition ${
+                            selected
+                              ? "border-[#F5B5D0]/55 text-[#351522]"
+                              : "border-[#F2A1C6]/20 bg-[#F2A1C6]/[0.055] text-[#F6BDD4]/75 hover:border-[#F2A1C6]/45"
+                          }`}
+                        >
+                          {selected && (
+                            <motion.span
+                              layoutId="peach-modal-plan-pill"
+                              className="absolute inset-0 rounded-full bg-gradient-to-r from-[#F6C2D7] to-[#E995B8]"
+                              transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                            />
+                          )}
+                          <span className="relative">{plan.count}</span>
+                        </motion.button>
+                      );
+                    })}
+                    <motion.span
+                      key={selectedDevicePlan.count}
+                      initial={{ opacity: 0, x: 4 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      className="ml-auto text-[9px] tabular-nums text-[#F6BDD4]/70"
+                    >
+                      {selectedDevicePlan.count} device{selectedDevicePlan.count > 1 ? "s" : ""}
+                    </motion.span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -249,8 +301,19 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
                   disabled={submitting}
                   className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F5B5D0] via-[#EE9BBE] to-[#E07FA8] px-5 text-[10px] font-bold text-[#321521] shadow-[0_8px_24px_rgba(226,115,159,.20)] transition hover:brightness-110 hover:shadow-[0_10px_30px_rgba(226,115,159,.28)] disabled:cursor-wait disabled:opacity-55"
                 >
-                  <Check className="h-3.5 w-3.5" />
-                  {submitting ? "Verifying…" : "Activate Peach"}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={submitting ? "verifying" : "activate"}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.14 }}
+                      className="inline-flex items-center gap-2"
+                    >
+                      {submitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                      {submitting ? "Verifying…" : "Activate Peach"}
+                    </motion.span>
+                  </AnimatePresence>
                 </button>
               </div>
               {errorMsg && <p role="alert" className="mt-2.5 text-[10px] leading-relaxed text-rose-300">{errorMsg}</p>}
@@ -260,10 +323,10 @@ export function PeachUpgradeModal({ open, feature, onClose, onActivated }: Peach
               <p className="text-[9px] text-white/35">Lifetime license · 1, 3 or 5 devices</p>
               <button
                 type="button"
-                onClick={() => void openExternalUrl(PEACH_EXPLORE_URL)}
+                onClick={exploreSelectedPlan}
                 className="inline-flex cursor-pointer items-center gap-1.5 text-[10px] font-semibold text-[#F4A7C8] transition hover:text-white"
               >
-                Explore Peach plans <ArrowUpRight className="h-3.5 w-3.5" />
+                Explore {selectedDevicePlan.count}-device plan <ArrowUpRight className="h-3.5 w-3.5" />
               </button>
             </footer>
           </motion.section>
