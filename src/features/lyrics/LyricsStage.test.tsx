@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LyricsStage } from "@/features/lyrics/LyricsStage";
 import { LYRICS_MOTION_PRESETS } from "@/features/lyrics/lyricsMotions";
@@ -39,6 +39,21 @@ describe("LyricsStage plain-text motion timeline", () => {
   it("uses the parser's estimated timeline for imported plain-text lyrics", () => {
     expect(parsedPlainText.synced).toBe(false);
     expect(parsedPlainText.lines[0]?.words.length).toBeGreaterThan(1);
+  });
+
+  it("applies a live word transform to an estimated plain-text word", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+
+    const { container, unmount } = render(
+      <LyricsStage {...sharedProps} motionPreset="spring-wave" />,
+    );
+    const firstWord = container.querySelector("p span") as HTMLSpanElement | null;
+
+    await waitFor(() => {
+      expect(firstWord?.style.transform).toContain("translate3d");
+    });
+
+    unmount();
   });
 
   for (const preset of LYRICS_MOTION_PRESETS.filter(
