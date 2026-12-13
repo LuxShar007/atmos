@@ -145,7 +145,8 @@ export function getAliveRenderLimits(
       return {
         maxWidth: requested > 90 ? 1920 : 2560,
         maxHeight: requested > 90 ? 1080 : 1440,
-        targetFps: Math.min(requested, 90),
+        // Auto keeps the high-refresh path at 1080p and follows displays up to 144 Hz.
+        targetFps: Math.min(requested, 144),
       };
   }
 }
