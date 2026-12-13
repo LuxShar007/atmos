@@ -8,6 +8,7 @@ import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
+import { AsciiCoverArtEffect } from "@/features/wallpaper/AsciiCoverArtEffect";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { AtmosWallpaperEffects } from "@/features/wallpaper/AtmosWallpaperEffects";
@@ -408,6 +409,15 @@ export function WallpaperView() {
                     aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
                     aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
                     nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
+                  />
+                ) : coverVisualMode === "ascii" ? (
+                  <AsciiCoverArtEffect
+                    artworkDataUrl={snapshot.media.artworkDataUrl}
+                    reducedMotion={settings.reducedMotion}
+                    suspended={suspended}
+                    qualityProfile={settings.qualityProfile}
+                    targetFps={settings.targetFps}
+                    accentColor={matchedArtworkAccent}
                   />
                 ) : coverVisualMode === "motion-video" ? (
                   <MotionVideoBackground
