@@ -32,10 +32,39 @@ jobs:
           components: rustfmt, clippy
 
       - name: Verify Store feature formatting, compilation & tests
+        shell: pwsh
         run: |
           cargo fmt --manifest-path src-tauri/Cargo.toml --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo clippy --manifest-path src-tauri/Cargo.toml --no-default-features --features msix-store --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --features msix-store
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify Peach license activation configuration
+        shell: pwsh
+        env:
+          ATMOS_KEYGEN_ACCOUNT_ID: ${{ vars.ATMOS_KEYGEN_ACCOUNT_ID || secrets.ATMOS_KEYGEN_ACCOUNT_ID || '0a5d47cc-7fc9-4d94-b8cd-9c2d626fbf5c' }}
+          ATMOS_KEYGEN_PUBLIC_KEY: ${{ vars.ATMOS_KEYGEN_PUBLIC_KEY || secrets.ATMOS_KEYGEN_PUBLIC_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:ATMOS_KEYGEN_ACCOUNT_ID)) {
+            throw 'ATMOS_KEYGEN_ACCOUNT_ID is required to build Peach license activation.'
+          }
+          $publicKey = $env:ATMOS_KEYGEN_PUBLIC_KEY
+          $validPublicKey = $false
+          if ($publicKey -match '^[0-9a-fA-F]{64}$') {
+            $validPublicKey = $true
+          } else {
+            try {
+              $validPublicKey = [Convert]::FromBase64String($publicKey).Length -eq 32
+            } catch {
+              $validPublicKey = $false
+            }
+          }
+          if (-not $validPublicKey) {
+            throw 'ATMOS_KEYGEN_PUBLIC_KEY must be a 32-byte Ed25519 hex or Base64 public key.'
+          }
+          Write-Output 'Keygen account and Ed25519 verification key are configured for this Store build.'
 
       - name: Build Store MSIX package
         shell: pwsh
@@ -50,3 +79,49 @@ jobs:
           name: atmos-desktop-setup-msix-x64
           path: msix/Atmos-DesktopSetup_*_x64.msix
           if-no-files-found: error
+
+      # The first Store submission must be completed in Partner Center.
+      # Enable the repository variable only after the product is published.
+      # Automatic publishing is restricted to store-v* tags.
+      - name: Configure Microsoft Store Developer CLI
+        if: ${{ startsWith(github.ref, 'refs/tags/store-v') && vars.ATMOS_STORE_AUTOPUBLISH == 'true' }}
+        uses: microsoft/microsoft-store-apppublisher@v1.4
+
+      - name: Authenticate Microsoft Store publisher
+        if: ${{ startsWith(github.ref, 'refs/tags/store-v') && vars.ATMOS_STORE_AUTOPUBLISH == 'true' }}
+        shell: pwsh
+        env:
+          AZURE_AD_TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+          SELLER_ID: ${{ secrets.SELLER_ID }}
+          AZURE_AD_APPLICATION_CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          AZURE_AD_APPLICATION_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+        run: |
+          $required = @(
+            'AZURE_AD_TENANT_ID',
+            'SELLER_ID',
+            'AZURE_AD_APPLICATION_CLIENT_ID',
+            'AZURE_AD_APPLICATION_SECRET'
+          )
+          foreach ($name in $required) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Missing GitHub Actions secret: $name"
+            }
+          }
+          msstore reconfigure --tenantId $env:AZURE_AD_TENANT_ID --sellerId $env:SELLER_ID --clientId $env:AZURE_AD_APPLICATION_CLIENT_ID --clientSecret $env:AZURE_AD_APPLICATION_SECRET
+
+      - name: Submit and publish Atmos MSIX update
+        if: ${{ startsWith(github.ref, 'refs/tags/store-v') && vars.ATMOS_STORE_AUTOPUBLISH == 'true' }}
+        shell: pwsh
+        env:
+          ATMOS_STORE_PRODUCT_ID: ${{ vars.ATMOS_STORE_PRODUCT_ID || '9P3LQK298PQ9' }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:ATMOS_STORE_PRODUCT_ID)) {
+            throw 'Set ATMOS_STORE_PRODUCT_ID before enabling Store auto-publishing.'
+          }
+          $package = Get-ChildItem -Path 'msix' -Filter 'Atmos-DesktopSetup_*_x64.msix' |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if (-not $package) {
+            throw 'No Atmos Desktop Setup MSIX package was produced.'
+          }
+          msstore publish $package.FullName -id $env:ATMOS_STORE_PRODUCT_ID

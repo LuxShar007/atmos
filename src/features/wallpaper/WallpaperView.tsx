@@ -8,6 +8,7 @@ import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 
 import { MotionVideoBackground } from "@/features/wallpaper/MotionVideoBackground";
 import { CoverArtWallpaperEffect } from "@/features/wallpaper/CoverArtWallpaperEffect";
+import { AsciiCoverArtEffect } from "@/features/wallpaper/AsciiCoverArtEffect";
 import { ScreenEdgeLight } from "@/features/wallpaper/ScreenEdgeLight";
 import { MotionBlurFilters } from "@/components/MotionBlurFilters";
 import { AtmosWallpaperEffects } from "@/features/wallpaper/AtmosWallpaperEffects";
@@ -291,8 +292,16 @@ export function WallpaperView() {
     >
       <MotionBlurFilters intensity={settings.motionBlurIntensity} />
       {/* 4K Desktop Wallpaper Layer (Outside of Wall Mode / Custom 4K Gallery) */}
-      {isDesktopMode && settings.desktopWallpaperImageUrl && (
-        <>
+      <AnimatePresence mode="sync" initial={false}>
+        {isDesktopMode && settings.desktopWallpaperImageUrl && (
+          <motion.div
+            key="4k-desktop-wallpaper-layer"
+            initial={settings.reducedMotion ? false : { opacity: 0, scale: 1.012, filter: "blur(10px)" }}
+            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.008, filter: "blur(10px)" }}
+            transition={{ duration: settings.reducedMotion ? 0 : 0.58, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute inset-0 z-0"
+          >
           {desktopWallpaperLoadError && (
             <div
               aria-hidden="true"
@@ -333,17 +342,23 @@ export function WallpaperView() {
           ) : (
             <>
               <div className="pointer-events-none absolute inset-[-2.5%] overflow-hidden">
-                <img
-                  key={`${desktopWallpaperUrl}:${desktopWallpaperRetryNonce}`}
-                  src={desktopWallpaperSource}
-                  alt="Atmos 4K Desktop Wallpaper"
-                  decoding="async"
-                  loading="eager"
-                  fetchPriority="high"
-                  onLoad={() => setFailedDesktopWallpaperUrl(null)}
-                  onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
-                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${!settings.reducedMotion && !suspended ? "atmos-4k-wallpaper-motion" : ""}`}
-                />
+                <AnimatePresence mode="sync" initial={false}>
+                  <motion.img
+                    key={`${desktopWallpaperUrl}:${desktopWallpaperRetryNonce}`}
+                    src={desktopWallpaperSource}
+                    alt="Atmos 4K Desktop Wallpaper"
+                    decoding="async"
+                    loading="eager"
+                    fetchPriority="high"
+                    initial={settings.reducedMotion ? false : { opacity: 0, scale: 1.025, filter: "blur(12px)" }}
+                    animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                    exit={settings.reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, filter: "blur(8px)" }}
+                    transition={{ duration: settings.reducedMotion ? 0 : 0.72, ease: [0.22, 1, 0.36, 1] }}
+                    onLoad={() => setFailedDesktopWallpaperUrl(null)}
+                    onError={() => setFailedDesktopWallpaperUrl(desktopWallpaperUrl)}
+                    className={`absolute inset-0 h-full w-full object-cover will-change-transform ${!settings.reducedMotion && !suspended ? "atmos-4k-wallpaper-motion" : ""}`}
+                  />
+                </AnimatePresence>
               </div>
               <div
                 aria-hidden="true"
@@ -352,8 +367,9 @@ export function WallpaperView() {
               />
             </>
           )}
-        </>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
       {!isDesktopMode && (
         <>
           {/* Full-Monitor GPU Shader & Particle Wallpaper (Wall Mode) */}
@@ -402,6 +418,15 @@ export function WallpaperView() {
                     aliveIntensity={settings.aliveMotionIntensity ?? 0.75}
                     aliveSpeed={settings.aliveMotionSpeed ?? 0.85}
                     nativeMotionUrl={snapshot.media.motionArtworkUrl ?? null}
+                  />
+                ) : coverVisualMode === "ascii" ? (
+                  <AsciiCoverArtEffect
+                    artworkDataUrl={snapshot.media.artworkDataUrl}
+                    reducedMotion={settings.reducedMotion}
+                    suspended={suspended}
+                    qualityProfile={settings.qualityProfile}
+                    targetFps={settings.targetFps}
+                    accentColor={matchedArtworkAccent}
                   />
                 ) : coverVisualMode === "motion-video" ? (
                   <MotionVideoBackground

@@ -88,7 +88,7 @@ describe("aliveMotion resolver and quality limits", () => {
     expect(getAliveRenderLimits("auto", 240)).toEqual({
       maxWidth: 1920,
       maxHeight: 1080,
-      targetFps: 90,
+      targetFps: 144,
     });
     expect(getAliveRenderLimits("high-performance", 240)).toEqual({
       maxWidth: 1920,

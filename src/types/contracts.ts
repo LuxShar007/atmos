@@ -239,6 +239,7 @@ export type WallpaperCoverStyle =
   | "animated-cover"
   | "retro"
   | "oil-paint"
+  | "ascii"
   | "motion-video"
   | "crumpled-paper";
 

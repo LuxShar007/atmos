@@ -853,7 +853,7 @@ function createBrowserPreviewSnapshot(): AppSnapshot {
   const themes = defaultThemes();
 
   const defaultSettings: AppSettings = {
-    targetFps: 60,
+    targetFps: 144,
     qualityProfile: "auto",
     reducedMotion: false,
     motionBlurEnabled: true,

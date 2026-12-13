@@ -225,8 +225,8 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
   };
 
   return (
-    <div className="space-y-10">
-      <div className="max-w-3xl">
+    <div className="peach-page mx-auto w-full max-w-[1440px] space-y-12 xl:space-y-16">
+      <div className="peach-hero relative max-w-5xl">
         <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
           Editions
         </div>
@@ -240,7 +240,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-4">
-        <div className="atmos-stage flex flex-col justify-between rounded-3xl p-6">
+        <div className="peach-tier peach-free-card atmos-stage flex flex-col justify-between rounded-3xl p-6 sm:p-7">
           <div>
             <div className="text-base font-semibold text-white">Atmos Free</div>
             <div className="mt-1 text-xs text-white/60">Free forever · No account</div>
@@ -274,7 +274,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           return (
             <div
               key={t.tier}
-              className={`relative flex flex-col justify-between rounded-3xl border p-6 transition ${
+              className={`peach-tier relative flex flex-col justify-between rounded-3xl border p-6 sm:p-7 transition ${
                 isSelected
                   ? "border-[#7C5CFF]/60 bg-gradient-to-b from-[#7C5CFF]/14 to-[#0E0E13] shadow-[0_24px_60px_-24px_rgba(124,92,255,0.45)]"
                   : "border-white/10 bg-[#0E0E13]/85 hover:-translate-y-0.5 hover:border-white/20"
@@ -321,7 +321,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
         })}
       </div>
 
-      <div className="atmos-stage rounded-3xl p-6 sm:p-7">
+      <div className="peach-checkout atmos-stage rounded-3xl p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold text-white">{activeTier.name}</div>

@@ -37,6 +37,15 @@ describe("resolveCoverVisualMode", () => {
     })).toBe("animated-cover");
   });
 
+  it("keeps ASCII as an explicit selectable cover-art renderer", () => {
+    expect(resolveCoverVisualMode({
+      selectedStyle: "ascii",
+      showcaseMode: "none",
+      appleMotionArtworkEnabled: true,
+      isPlaying: true,
+    })).toBe("ascii");
+  });
+
   it("keeps the separate video showcase mode independent", () => {
     expect(resolveCoverVisualMode({
       selectedStyle: "none",

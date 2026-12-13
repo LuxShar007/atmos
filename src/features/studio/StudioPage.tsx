@@ -15,6 +15,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { SliderControl } from "@/components/SliderControl";
 import { ToggleSwitch } from "@/components/ToggleSwitch";
 import { SceneCanvas } from "@/features/scenes/SceneCanvas";
+import { CURATED_4K_WALLPAPERS, getWallpaperThumbnailUrl } from "@/lib/wallpaperCatalog";
 import { getSceneDescriptor } from "@/features/scenes/sceneCatalog";
 import { hasEntitlement } from "@/lib/entitlements";
 import { applyThemeCssVariables, validateAtmosThemeJson } from "@/lib/themeValidator";
@@ -365,9 +366,55 @@ export function StudioPage({
                 }}
                 className="w-full rounded-lg border border-[var(--atmos-border-subtle)] bg-black/40 px-2.5 py-2 text-[11px] text-white"
               >
-                <option value="none">Off</option><option value="oil-paint">Oil Paint</option><option value="retro">Retro</option>
+                <option value="none">Off</option><option value="oil-paint">Oil Paint</option><option value="retro">Retro</option><option value="ascii">ASCII</option>
               </select>
             </label>
+          </div>
+          <div className="space-y-3 rounded-xl border border-white/10 bg-black/15 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[12px] font-semibold text-[var(--atmos-text-primary)]">4K Wallpaper Library</div>
+                <div className="text-[10px] text-[var(--atmos-text-secondary)]">Choose a full-resolution desktop background. Your selection is applied immediately.</div>
+              </div>
+              {snapshot.settings.desktopWallpaperImageUrl && (
+                <button
+                  type="button"
+                  onClick={() => void onUpdateSettings({ desktopWallpaperImageUrl: "" })}
+                  className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] text-white/65 transition hover:border-white/25 hover:text-white"
+                >
+                  Clear wallpaper
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              {CURATED_4K_WALLPAPERS.map((wallpaper) => {
+                const selected = snapshot.settings.desktopWallpaperImageUrl === wallpaper.url;
+                return (
+                  <button
+                    key={wallpaper.id}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={`Apply ${wallpaper.title} 4K wallpaper`}
+                    onClick={() => void onUpdateSettings({
+                      desktopWallpaperImageUrl: wallpaper.url,
+                      desktopExperienceMode: "desktop",
+                    })}
+                    className={`group relative overflow-hidden rounded-lg border text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_30px_rgba(0,0,0,.3)] ${selected ? "border-[var(--atmos-highlight)] ring-1 ring-[var(--atmos-highlight)]" : "border-white/10 hover:border-white/30"}`}
+                  >
+                    <img
+                      src={getWallpaperThumbnailUrl(wallpaper)}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="aspect-video w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+                    />
+                    <span className="block truncate bg-black/65 px-2 py-1.5 text-[9px] font-medium text-white">{wallpaper.title}</span>
+                    {selected && <span className="absolute right-1.5 top-1.5 rounded-full bg-black/75 px-1.5 py-0.5 text-[8px] font-semibold text-white">Applied</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="text-[9px] leading-relaxed text-[var(--atmos-text-secondary)]">Wallpapers are loaded from the original 4K source. If a source fails to load, use Retry from the desktop layer.</div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
             <div className="text-[10px] text-[var(--atmos-text-secondary)]">Portable scene file · theme, scene and effect settings · no cloud account required</div>
