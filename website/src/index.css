@@ -3176,3 +3176,8 @@ body:has(.launch-screen){overflow-x:hidden}
   100%{transform:scale(1)}
 }
 .atmos-depth-cloud.is-reduced-motion .atmos-depth-counter{opacity:.5}
+
+
+.atmos-depth-plane{will-change:transform}
+@keyframes atmos-depth-orbit{from{transform:rotateZ(0deg)}to{transform:rotateZ(-360deg)}}
+@keyframes atmos-depth-counter{from{transform:rotateZ(0deg)}to{transform:rotateZ(360deg)}}
