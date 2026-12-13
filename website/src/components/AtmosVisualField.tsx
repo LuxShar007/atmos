@@ -1,6 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
-import { useEffect, useRef, type CSSProperties } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { motion, useInView, useReducedMotion } from "motion/react";
 
 export interface AtmosVisualItem {
   id: string;
@@ -9,6 +9,8 @@ export interface AtmosVisualItem {
   caption?: string;
   alt?: string;
 }
+
+type FanEntrance = "stack" | "deal" | "rise" | "flip" | "circular" | "deck";
 
 interface AtmosVisualFieldProps {
   items: readonly AtmosVisualItem[];
@@ -19,6 +21,18 @@ interface AtmosVisualFieldProps {
   count?: number;
   speed?: number;
   rotationSpeed?: number;
+  entrance?: FanEntrance;
+  stackFrom?: "left" | "right";
+  stagger?: number;
+  bounce?: number;
+  spacing?: number;
+  curve?: number;
+  tilt?: number;
+  lift?: number;
+  spread?: number;
+  cardWidth?: number;
+  aspectRatio?: number;
+  radius?: number;
 }
 
 interface DepthPlaneStyle extends CSSProperties {
@@ -85,13 +99,11 @@ function DepthField({
       <div className="atmos-depth-vignette" aria-hidden="true" />
       <div className="atmos-depth-orbit">
         {Array.from({ length: planeCount }, (_, index) => {
-          // Golden-angle placement avoids a spiral while keeping the cloud naturally distributed.
           const angle = index * 137.508;
           const radians = (angle * Math.PI) / 180;
           const ring = 0.5 + ((index * 7) % 5) * 0.14;
           const x = Math.cos(radians) * 340 * ring;
           const y = Math.sin(radians) * 205 * ring;
-          // Spatial arrival order is deliberately independent from image assignment.
           const sourceIndex = (index + Math.floor(index / items.length) * 3) % items.length;
           const item = items[sourceIndex]!;
           const isInteractive = index < items.length;
@@ -114,7 +126,6 @@ function DepthField({
                     className="atmos-depth-card"
                     onClick={() => onSelect(item)}
                     aria-label={`Explore ${item.title} in the Atmos gallery`}
-                    tabIndex={0}
                   >
                     <img src={item.src} alt={item.alt ?? item.title} loading="lazy" draggable={false} />
                     <span className="atmos-depth-card-caption">{item.title}</span>
@@ -135,10 +146,138 @@ function DepthField({
   );
 }
 
+function getFanEntrancePose(entrance: FanEntrance, index: number, center: number, stackFrom: "left" | "right") {
+  const direction = (index - center) * (stackFrom === "left" ? 1 : -1);
+  const side = direction < 0 ? -1 : 1;
+
+  switch (entrance) {
+    case "deal":
+      return { x: side * 380, y: 130, rotateZ: side * 24, rotateY: side * 22, scale: 0.82 };
+    case "rise":
+      return { x: 0, y: 330, rotateZ: 0, rotateY: 0, scale: 0.9 };
+    case "flip":
+      return { x: 0, y: 0, rotateZ: direction * 5, rotateY: -88, scale: 0.94 };
+    case "circular":
+      return { x: side * 320, y: -210, rotateZ: side * -48, rotateY: side * 24, scale: 0.82 };
+    case "deck":
+      return { x: side * 350, y: 34, rotateZ: side * 18, rotateY: 86, scale: 0.82 };
+    case "stack":
+    default:
+      return { x: 0, y: 0, rotateZ: direction * -19, rotateY: -12, scale: 0.78 };
+  }
+}
+
+/** An Atmos interpretation of the spring-driven, focus-aware Fan Gallery. */
+function FanGallery({
+  items,
+  label,
+  onSelect,
+  count = 8,
+  entrance = "stack",
+  stackFrom = "left",
+  speed = 0.7,
+  stagger = 0.085,
+  bounce = 0.35,
+  spacing = 0.58,
+  curve = 0.15,
+  tilt = 14.5,
+  lift = 42,
+  spread = 0.2,
+  cardWidth = 148,
+  aspectRatio = 1.6,
+  radius = 16,
+}: Pick<AtmosVisualFieldProps, "items" | "label" | "onSelect" | "count" | "entrance" | "stackFrom" | "speed" | "stagger" | "bounce" | "spacing" | "curve" | "tilt" | "lift" | "spread" | "cardWidth" | "aspectRatio" | "radius">) {
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const hasEntered = useInView(fieldRef, { once: true, amount: 0.22 });
+  const reduceMotion = useReducedMotion();
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+  const fanItems = items.slice(0, Math.max(1, Math.min(15, count)));
+  const center = (fanItems.length - 1) / 2;
+  const imageHeight = cardWidth / aspectRatio;
+  const safeSpeed = Math.max(0.3, speed);
+  const stiffness = 190 / safeSpeed;
+  const damping = Math.max(12, 23 - bounce * 9);
+
+  return (
+    <div
+      ref={fieldRef}
+      className="atmos-fan-gallery"
+      role="group"
+      aria-label={label}
+      data-testid="atmos-fan-gallery"
+      data-entrance={entrance}
+      data-count={fanItems.length}
+    >
+      <div className="atmos-fan-ambient" aria-hidden="true" />
+      {fanItems.map((item, index) => {
+        const normalized = fanItems.length === 1 ? 0 : (index - center) / Math.max(0.5, center);
+        const baseX = normalized * cardWidth * spacing;
+        const baseY = Math.abs(normalized) ** 2 * imageHeight * curve;
+        const baseRotate = normalized * tilt;
+        const isFocused = focusedIndex === index;
+        const gapDirection = focusedIndex === null || index === focusedIndex ? 0 : index < focusedIndex ? -1 : 1;
+        const distance = focusedIndex === null ? 0 : Math.abs(index - focusedIndex);
+        const focusGap = gapDirection * cardWidth * (spread + Math.max(0, distance - 1) * 0.025);
+        const target = {
+          x: baseX + focusGap,
+          y: baseY - (isFocused ? lift : 0),
+          rotateZ: isFocused ? 0 : baseRotate,
+          rotateY: 0,
+          scale: isFocused ? 1.075 : 1,
+        };
+        const initial = getFanEntrancePose(entrance, index, center, stackFrom);
+        const zIndex = isFocused ? 80 : stackFrom === "left" ? index + 1 : fanItems.length - index;
+        const cardStyle: CSSProperties = {
+          width: cardWidth,
+          marginLeft: -cardWidth / 2,
+          marginTop: -(imageHeight + 42) / 2,
+          borderRadius: radius,
+          zIndex,
+        };
+
+        return (
+          <motion.button
+            key={item.id}
+            type="button"
+            className={`atmos-fan-card${isFocused ? " is-focused" : ""}`}
+            style={cardStyle}
+            initial={reduceMotion ? target : initial}
+            animate={reduceMotion || hasEntered ? target : initial}
+            transition={{
+              type: "spring",
+              stiffness,
+              damping,
+              mass: 0.92,
+              delay: reduceMotion ? 0 : hasEntered ? index * stagger : 0,
+            }}
+            onHoverStart={() => setFocusedIndex(index)}
+            onHoverEnd={() => setFocusedIndex(null)}
+            onFocus={() => setFocusedIndex(index)}
+            onBlur={() => setFocusedIndex(null)}
+            onClick={() => onSelect(item)}
+            aria-label={`Open ${item.title} in the visual archive`}
+            whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+          >
+            <span className="atmos-fan-card-media" style={{ aspectRatio, borderRadius: Math.max(4, radius - 5) }}>
+              <img src={item.src} alt={item.alt ?? item.title} loading="lazy" draggable={false} />
+              <span className="atmos-fan-card-refraction" aria-hidden="true" />
+              <span className="atmos-fan-card-open" aria-hidden="true"><ArrowUpRight size={15} /></span>
+            </span>
+            <span className="atmos-fan-card-caption">
+              <span>{String(index + 1).padStart(2, "0")} / ATMOS</span>
+              <strong>{item.title}</strong>
+            </span>
+          </motion.button>
+        );
+      })}
+      <div className="atmos-fan-floor-glow" aria-hidden="true" />
+    </div>
+  );
+}
+
 /**
- * Atmos's own implementation of the depth-field interaction.
- * The depth mode uses CSS 3D image planes with a perspective travel loop;
- * the fan mode remains the original, interactive screenshot gallery.
+ * Atmos's own implementation of the Depth Field and Fan Gallery interactions.
+ * The depth mode uses CSS 3D image planes; fan mode uses spring-driven cards.
  */
 export function AtmosVisualField({
   items,
@@ -147,8 +286,20 @@ export function AtmosVisualField({
   label = "Explore Atmos product screens",
   onSelect,
   count = 36,
-  speed = 1,
+  speed,
   rotationSpeed = 11,
+  entrance = "stack",
+  stackFrom = "left",
+  stagger,
+  bounce,
+  spacing,
+  curve,
+  tilt,
+  lift,
+  spread,
+  cardWidth,
+  aspectRatio,
+  radius,
 }: AtmosVisualFieldProps) {
   const visibleItems = items.slice(0, 8);
 
@@ -167,44 +318,27 @@ export function AtmosVisualField({
     );
   }
 
-  const fanItems = visibleItems.slice(0, 5);
-
   return (
-    <div
-      className={`atmos-visual-field atmos-visual-field--fan ${className}`.trim()}
-      role="group"
-      aria-label={label}
-    >
-      <div className="atmos-visual-field-rings" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-
-      {fanItems.map((item, index) => (
-        <motion.button
-          key={item.id}
-          type="button"
-          className={`atmos-field-card atmos-field-card-${index + 1}`}
-          onClick={() => onSelect(item)}
-          aria-label={`Open ${item.title} in the visual archive`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.65, delay: index * 0.08, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <span className="atmos-field-card-glass">
-            <img src={item.src} alt={item.alt ?? item.title} loading="lazy" />
-            <span className="atmos-field-card-reflection" aria-hidden="true" />
-          </span>
-          <span className="atmos-field-card-caption">
-            <span>{String(index + 1).padStart(2, "0")} / ATMOS</span>
-            <strong>{item.title}</strong>
-          </span>
-          <span className="atmos-field-card-open" aria-hidden="true">
-            <ArrowUpRight size={15} />
-          </span>
-        </motion.button>
-      ))}
+    <div className={`atmos-visual-field atmos-visual-field--fan ${className}`.trim()}>
+      <FanGallery
+        items={visibleItems}
+        label={label}
+        onSelect={onSelect}
+        count={count === 36 ? 8 : count}
+        speed={speed ?? 0.7}
+        entrance={entrance}
+        stackFrom={stackFrom}
+        stagger={stagger ?? 0.085}
+        bounce={bounce ?? 0.35}
+        spacing={spacing ?? 0.58}
+        curve={curve ?? 0.15}
+        tilt={tilt ?? 14.5}
+        lift={lift ?? 42}
+        spread={spread ?? 0.2}
+        cardWidth={cardWidth ?? 148}
+        aspectRatio={aspectRatio ?? 1.6}
+        radius={radius ?? 16}
+      />
     </div>
   );
 }
