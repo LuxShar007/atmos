@@ -399,7 +399,7 @@ fn default_retro_motion_intensity() -> f64 {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            target_fps: 60,
+            target_fps: 144,
             quality_profile: QualityProfile::Auto,
             reduced_motion: false,
             motion_blur_enabled: default_motion_blur_enabled(),
