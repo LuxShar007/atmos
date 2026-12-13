@@ -113,7 +113,7 @@ jobs:
         if: ${{ startsWith(github.ref, 'refs/tags/store-v') && vars.ATMOS_STORE_AUTOPUBLISH == 'true' }}
         shell: pwsh
         env:
-          ATMOS_STORE_PRODUCT_ID: ${{ vars.ATMOS_STORE_PRODUCT_ID }}
+          ATMOS_STORE_PRODUCT_ID: ${{ vars.ATMOS_STORE_PRODUCT_ID || '9P3LQK298PQ9' }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:ATMOS_STORE_PRODUCT_ID)) {
             throw 'Set ATMOS_STORE_PRODUCT_ID before enabling Store auto-publishing.'
