@@ -5,7 +5,8 @@ import { AtmosMark } from "@/components/AtmosMark";
 import { LiveDesktopPreview } from "@/components/LiveDesktopPreview";
 import { ScrollToOpen } from "@/components/ScrollToOpen";
 import { HomeHowItWorks, HomeProductReadiness } from "@/components/HomeProductSections";
-import { STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
+import { GENUINE_SCREENSHOTS, STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
+import { AtmosVisualField } from "@/components/AtmosVisualField";
 
 export type WebsiteRoute =
   | "home" | "features" | "gallery" | "peach" | "manage" | "welcome"
@@ -99,6 +100,13 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
               </div>
             </div>
 
+            <AtmosVisualField
+              className="home-depth-field"
+              mode="depth"
+              items={GENUINE_SCREENSHOTS.filter((shot) => shot.id !== "home").slice(0, 5)}
+              onSelect={() => onNavigate("gallery")}
+              label="Explore Atmos scenes, sound and desktop features"
+            />
             <div className="home-visual-index">ATMOSPHERE ENGINE <span>↗</span></div>
           </motion.div>
         </div>
