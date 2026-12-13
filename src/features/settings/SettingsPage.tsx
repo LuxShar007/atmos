@@ -21,6 +21,7 @@ import type {
   AppSnapshot,
   MediaCommandAction,
   QualityProfile,
+  TargetFps,
   LicenseState,
 } from "@/types/contracts";
 
@@ -125,6 +126,24 @@ export function SettingsPage({
               onChange={(qualityProfile) => void onUpdateSettings({ qualityProfile })}
             />
           </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[13px] font-medium text-[var(--atmos-text-primary)]">
+              Rendering target
+            </span>
+            <select
+              aria-label="Rendering target refresh rate"
+              value={settings.targetFps >= 144 ? 144 : settings.targetFps}
+              onChange={(event) => void onUpdateSettings({ targetFps: Number(event.target.value) as TargetFps })}
+              className="cursor-pointer rounded-xl border border-[var(--atmos-border-subtle)] bg-black/35 px-3 py-1.5 text-[12px] font-medium text-[var(--atmos-text-primary)] outline-none focus:border-[var(--atmos-accent)]"
+            >
+              <option value={30} className="bg-[#121216] text-white">30 Hz · Eco</option>
+              <option value={60} className="bg-[#121216] text-white">60 Hz · Standard</option>
+              <option value={120} className="bg-[#121216] text-white">120 Hz</option>
+              <option value={144} className="bg-[#121216] text-white">144 Hz · High refresh</option>
+            </select>
+          </div>
+          <p className="-mt-3 text-[10px] leading-relaxed text-[var(--atmos-text-secondary)]">Atmos follows the selected frame budget where the display and GPU support it. 4K shader work is reduced to 1080p on the 144 Hz path to protect frame pacing.</p>
 
           <ToggleSwitch
             label="Reduced Motion"
