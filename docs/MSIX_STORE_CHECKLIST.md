@@ -38,3 +38,16 @@
 - [ ] Tour and guide respect the Reduced Motion setting and can be dismissed with Escape or the close control.
 - [ ] Notifications are local in-app messages bundled with the release; no remote notification service, account, or background polling is required.
 - [ ] Confirm the same inbox adapts correctly in a direct-download build, where update guidance points to the signed in-app updater.
+
+## Automated Subsequent Store Updates
+
+The repository workflow `.github/workflows/msix-store.yml` builds and validates the MSIX package on manual dispatch. A release tag matching `store-vX.Y.Z` also starts that same packaging pipeline.
+
+After Atmos has completed its **first publication through Partner Center**, subsequent MSIX updates can be submitted by the Microsoft Store Developer CLI from GitHub Actions. The automation is deliberately opt-in:
+
+- Set the repository Actions variable `ATMOS_STORE_AUTOPUBLISH=true` to enable publishing. Leave it unset or false to keep the workflow artifact-only.
+- The registered Store product ID is `9P3LQK298PQ9`; `ATMOS_STORE_PRODUCT_ID` may override the default if the listing changes.
+- Configure these GitHub Actions secrets: `AZURE_AD_TENANT_ID`, `SELLER_ID`, `AZURE_AD_APPLICATION_CLIENT_ID`, and `AZURE_AD_APPLICATION_SECRET`.
+- Create a release tag such as `store-v1.2.0` only after the Windows CI checks and manual packaged-app smoke tests pass. The workflow builds the MSIX, uploads a recovery artifact, then calls `msstore publish` only when the opt-in variable is enabled.
+
+The first submission, including Partner Center app setup and certification information, remains a manual Partner Center task. The current Microsoft Store Developer CLI update automation supports free Store products; keep the Atmos Store listing free for this workflow. Store-distributed builds continue to rely on Microsoft Store for app delivery and updates, rather than the direct-install Tauri self-updater.
