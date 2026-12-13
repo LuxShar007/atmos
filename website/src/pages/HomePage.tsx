@@ -103,7 +103,7 @@ export function HomePage({ release, onNavigate }: HomePageProps) {
             <AtmosVisualField
               className="home-depth-field"
               mode="depth"
-              items={GENUINE_SCREENSHOTS.filter((shot) => shot.id !== "home").slice(0, 5)}
+              items={GENUINE_SCREENSHOTS.filter((shot) => shot.id !== "home").slice(0, 8)}
               onSelect={() => onNavigate("gallery")}
               label="Explore Atmos scenes, sound and desktop features"
             />
