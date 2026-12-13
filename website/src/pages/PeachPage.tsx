@@ -225,7 +225,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
   };
 
   return (
-    <div className="peach-v2 space-y-10">
+    <div className="peach-v2 peach-v3 space-y-10">
       <div className="peach-v2-hero max-w-3xl">
         <div className="text-xs font-medium tracking-wider text-[#B8A9FF] uppercase">
           Editions
@@ -240,7 +240,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
       </div>
 
       <div className="peach-v2-tiers grid grid-cols-1 gap-5 lg:grid-cols-4">
-        <div className="atmos-stage flex flex-col justify-between rounded-3xl p-6">
+        <div className="atmos-stage peach-v3-free-card flex flex-col justify-between rounded-3xl p-6">
           <div>
             <div className="text-base font-semibold text-white">Atmos Free</div>
             <div className="mt-1 text-xs text-white/60">Free forever · No account</div>
@@ -274,7 +274,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           return (
             <div
               key={t.tier}
-              className={`relative flex flex-col justify-between rounded-3xl border p-6 transition ${
+              className={`peach-v3-tier relative flex flex-col justify-between rounded-3xl border p-6 transition ${
                 isSelected
                   ? "border-[#7C5CFF]/60 bg-gradient-to-b from-[#7C5CFF]/14 to-[#0E0E13] shadow-[0_24px_60px_-24px_rgba(124,92,255,0.45)]"
                   : "border-white/10 bg-[#0E0E13]/85 hover:-translate-y-0.5 hover:border-white/20"
@@ -305,8 +305,9 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
               </div>
               <button
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => setSelectedTier(t.tier)}
-                className={`mt-6 w-full rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
+                className={`peach-v3-tier-select mt-6 w-full rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
                   isSelected
                     ? "bg-[#7C5CFF] text-white"
                     : "border border-white/15 bg-white/5 text-white hover:bg-white/10"
@@ -321,7 +322,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
         })}
       </div>
 
-      <div className="peach-v2-checkout atmos-stage rounded-3xl p-6 sm:p-7">
+      <div className="peach-v2-checkout peach-v3-checkout atmos-stage rounded-3xl p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold text-white">{activeTier.name}</div>
@@ -348,7 +349,7 @@ export function PeachPage({ onNavigate }: PeachPageProps) {
           <button
             type="submit"
             disabled={!canCheckout || checkoutState.kind === "loading"}
-            className="w-full rounded-xl bg-[#7C5CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="atmos-chromatic-action peach-v3-checkout-button w-full rounded-xl bg-[#7C5CFF] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,92,255,0.7)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {checkoutState.kind === "loading"
               ? "Opening Checkout..."
