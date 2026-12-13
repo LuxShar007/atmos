@@ -176,22 +176,10 @@ function LegacyLyricsStage({
         stageEl.style.setProperty("--beat-bass", bass.toFixed(3));
         stageEl.style.setProperty("--beat-mid", mid.toFixed(3));
         stageEl.style.setProperty("--line-progress", evalState.lineProgress.toFixed(3));
-        if (desktopOneByOne && !reducedMotion && motionPreset !== "lens-fisheye") {
-          const t = nowMs / 1000;
-          const mult =
-            motionPreset === "orbit-drift" ||
-            motionPreset === "spiral-vortex" ||
-            motionPreset === "scatter-magnet" ||
-            motionPreset === "gravity-bounce"
-              ? 1.0
-              : 0.45;
-          const sx = (Math.sin(t * 0.48) * 58 * mult * motionIntensity).toFixed(1);
-          const sy = (Math.cos(t * 0.37) * 34 * mult * motionIntensity).toFixed(1);
-          const srot = (Math.sin(t * 0.31) * 1.4 * mult).toFixed(2);
-          stageEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) rotate(${srot}deg)`;
-        } else if (stageEl.style.transform && motionPreset === "lens-fisheye") {
-          stageEl.style.transform = "";
-        }
+        // Each preset owns its own word/line choreography below. A shared
+        // sinusoidal transform on the whole stage made otherwise distinct
+        // presets all appear to repeat the same floating motion.
+        if (stageEl.style.transform) stageEl.style.transform = "";
       }
 
       if (interludeRef.current && evalState.inInterlude) {
