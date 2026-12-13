@@ -108,30 +108,19 @@ export function AsciiCoverArtEffect({
       const bass = audio?.bass ?? 0;
       const driftX = Math.sin(time * 0.31) * 0.004 + bass * 0.003;
       const driftY = Math.cos(time * 0.24) * 0.003;
-      const sourceAspect = source.naturalWidth / Math.max(1, source.naturalHeight);
-      const targetAspect = columns / Math.max(1, rows / 0.52);
-      let drawWidth = columns;
-      let drawHeight = rows;
-      let offsetX = 0;
-      let offsetY = 0;
-      if (sourceAspect > targetAspect) {
-        drawWidth = rows * targetAspect;
-        offsetX = (columns - drawWidth) * 0.5;
-      } else {
-        drawHeight = columns / targetAspect;
-        offsetY = (rows - drawHeight) * 0.5;
-      }
+      // The glyph grid is intentionally shorter than a pixel grid. Monospace
+      // glyphs are roughly half as wide as they are tall, so sampling directly
+      // into this grid compensates for that character-cell aspect ratio.
+      const zoom = 1.012 + bass * 0.012;
+      const drawWidth = columns * zoom;
+      const drawHeight = rows * zoom;
 
       sampleContext.fillStyle = "#08070d";
       sampleContext.fillRect(0, 0, columns, rows);
       sampleContext.drawImage(
         source,
-        0,
-        0,
-        source.naturalWidth,
-        source.naturalHeight,
-        offsetX - driftX * columns,
-        offsetY - driftY * rows,
+        (columns - drawWidth) * 0.5 - driftX * columns,
+        (rows - drawHeight) * 0.5 - driftY * rows,
         drawWidth,
         drawHeight,
       );
