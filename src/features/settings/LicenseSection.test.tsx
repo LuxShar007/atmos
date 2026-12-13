@@ -73,7 +73,7 @@ describe("LicenseSection", () => {
       expect(screen.getByText("Device limit reached (2 of 2).")).toBeInTheDocument();
     });
 
-    fireEvent.change(input, { target: { value: "PEACH-VALID-0001" } });
+    fireEvent.change(input, { target: { value: "  PEACH-VALID-\\n 0001  " } });
     fireEvent.click(screen.getByRole("button", { name: "Activate Peach" }));
 
     await waitFor(() => {
@@ -81,6 +81,7 @@ describe("LicenseSection", () => {
       expect(screen.getByText("3 devices · Lifetime")).toBeInTheDocument();
       expect(screen.getByText("2 / 3")).toBeInTheDocument();
       expect(screen.getByText(/Laptop-PC/)).toBeInTheDocument();
+      expect(activateSpy).toHaveBeenLastCalledWith("PEACH-VALID-0001");
     });
 
     activateSpy.mockRestore();
