@@ -217,7 +217,14 @@ export function App() {
 
         <main id="main-content" className="site-main mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
           <AnimatePresence mode="wait">
-            <div className={`site-page-frame site-page-frame-${route}`}>
+            <motion.div
+              className={`site-page-frame site-page-frame-${route}`}
+              key={route}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
               <div className="site-atmosphere-field" aria-hidden="true">
                 <span className="site-atmosphere-orbit site-atmosphere-orbit-one" />
                 <span className="site-atmosphere-orbit site-atmosphere-orbit-two" />
@@ -225,39 +232,32 @@ export function App() {
                 <span className="site-atmosphere-glow site-atmosphere-glow-two" />
                 <span className="site-atmosphere-grain" />
               </div>
-              <motion.div
-                className={`site-page site-page-${route}`}
-                key={route}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {route === "home" && <HomePage release={release} onNavigate={navigate} />}
-              {route === "features" && <FeaturesPage />}
-              {route === "peach" && <PeachPage onNavigate={navigate} />}
-              {route === "manage" && <ManageLicensePage />}
-              {route === "welcome" && <WelcomePage onNavigate={navigate} />}
-              {route === "gallery" && <GalleryPage />}
-              {route === "download" && (
-                <DownloadPage
-                  release={release}
-                  prerelease={prerelease}
-                  metadataStatus={metadataStatus}
-                  metadataError={metadataError}
-                  onRefreshMetadata={() => void loadMetadata(true)}
-                />
-              )}
-              {route === "changelog" && (
-                <ChangelogPage stableEntries={stableChangelog} betaEntries={betaChangelog} />
-              )}
-              {route === "docs" && <DocumentationPage />}
-              {route === "privacy" && <PrivacyPage />}
-              {route === "terms" && <TermsPage />}
-              {route === "refunds" && <RefundsPage />}
-              {route === "contact" && <ContactPage onNavigate={navigate} />}
-              </motion.div>
-            </div>
+              <div className={`site-page site-page-${route}`}>
+                {route === "home" && <HomePage release={release} onNavigate={navigate} />}
+                {route === "features" && <FeaturesPage />}
+                {route === "peach" && <PeachPage onNavigate={navigate} />}
+                {route === "manage" && <ManageLicensePage />}
+                {route === "welcome" && <WelcomePage onNavigate={navigate} />}
+                {route === "gallery" && <GalleryPage />}
+                {route === "download" && (
+                  <DownloadPage
+                    release={release}
+                    prerelease={prerelease}
+                    metadataStatus={metadataStatus}
+                    metadataError={metadataError}
+                    onRefreshMetadata={() => void loadMetadata(true)}
+                  />
+                )}
+                {route === "changelog" && (
+                  <ChangelogPage stableEntries={stableChangelog} betaEntries={betaChangelog} />
+                )}
+                {route === "docs" && <DocumentationPage />}
+                {route === "privacy" && <PrivacyPage />}
+                {route === "terms" && <TermsPage />}
+                {route === "refunds" && <RefundsPage />}
+                {route === "contact" && <ContactPage onNavigate={navigate} />}
+              </div>
+            </motion.div>
           </AnimatePresence>
         </main>
 
