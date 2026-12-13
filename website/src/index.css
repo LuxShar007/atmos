@@ -2913,3 +2913,202 @@ body:has(.launch-screen){overflow-x:hidden}
   }
   .atmos-field-card:hover,.atmos-field-card:focus-visible{transform:translate3d(calc(-50% + var(--field-x)),var(--field-y),0) rotate(var(--field-rotation)) scale(var(--field-scale))}
 }
+
+
+/* Atmos Depth Field — a real 3D image cloud, not a static card fan. */
+.atmos-visual-field--depth{min-height:320px;overflow:visible}
+.atmos-depth-cloud{
+  position:relative;
+  width:100%;
+  height:100%;
+  min-height:320px;
+  overflow:visible;
+  perspective:1120px;
+  perspective-origin:50% 50%;
+  transform-style:preserve-3d;
+  isolation:isolate;
+  pointer-events:none;
+}
+.atmos-depth-vignette{
+  position:absolute;
+  inset:0;
+  z-index:0;
+  background:radial-gradient(ellipse at 50% 50%,transparent 18%,rgba(6,5,10,.06) 52%,rgba(6,5,10,.42) 100%);
+  pointer-events:none;
+}
+.atmos-depth-orbit{
+  position:absolute;
+  inset:0;
+  transform-style:preserve-3d;
+  transform-origin:50% 50%;
+  animation:atmos-depth-orbit var(--depth-rotation,60s) linear infinite;
+}
+.atmos-depth-plane{
+  position:absolute;
+  z-index:var(--depth-order,1);
+  left:50%;
+  top:50%;
+  width:clamp(112px,14vw,180px);
+  transform-style:preserve-3d;
+  opacity:0;
+  will-change:transform,opacity;
+  animation:atmos-depth-travel var(--depth-cycle,30s) linear var(--depth-delay,0s) infinite;
+}
+.atmos-depth-counter{
+  position:relative;
+  width:100%;
+  transform-style:preserve-3d;
+  animation:atmos-depth-counter var(--depth-rotation,60s) linear infinite,
+    atmos-depth-fade .8s cubic-bezier(.2,.8,.2,1) var(--depth-entry-delay,0s) both;
+  pointer-events:auto;
+}
+.atmos-depth-card{
+  position:relative;
+  display:block;
+  width:100%;
+  padding:5px;
+  overflow:hidden;
+  border:1px solid rgba(241,229,255,.24);
+  border-radius:11px;
+  color:#fff;
+  text-align:left;
+  background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.035) 54%,rgba(158,126,205,.15));
+  box-shadow:0 26px 64px -38px rgba(0,0,0,.96),inset 0 1px 0 rgba(255,255,255,.25);
+  backdrop-filter:blur(12px) saturate(135%);
+  -webkit-backdrop-filter:blur(12px) saturate(135%);
+  cursor:pointer;
+  pointer-events:auto;
+  transform:translateZ(0);
+  transition:border-color .35s ease,box-shadow .4s ease,filter .35s ease,background .35s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.atmos-depth-card:before{
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:1px;
+  border:1px solid rgba(255,255,255,.055);
+  border-radius:9px;
+  background:linear-gradient(122deg,rgba(255,255,255,.15),transparent 30%,transparent 70%,rgba(202,177,242,.12));
+  pointer-events:none;
+}
+.atmos-depth-card img{
+  display:block;
+  width:100%;
+  aspect-ratio:16/10;
+  object-fit:cover;
+  object-position:top;
+  border-radius:6px;
+  opacity:.9;
+  filter:saturate(.86) contrast(1.04);
+  transition:filter .45s ease,transform .7s cubic-bezier(.2,.8,.2,1),opacity .35s ease;
+}
+.atmos-depth-card-caption{
+  display:block;
+  max-width:100%;
+  padding:7px 5px 4px;
+  overflow:hidden;
+  color:rgba(248,244,253,.86);
+  font-size:8px;
+  font-weight:640;
+  letter-spacing:.015em;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  opacity:.72;
+  transition:opacity .3s ease;
+}
+.atmos-depth-card-open{
+  position:absolute;
+  z-index:3;
+  top:10px;
+  right:10px;
+  display:grid;
+  width:24px;
+  height:24px;
+  place-items:center;
+  border:1px solid rgba(255,255,255,.27);
+  border-radius:50%;
+  color:#fff;
+  background:rgba(9,7,14,.54);
+  opacity:0;
+  transform:translateY(4px);
+  transition:opacity .25s ease,transform .25s ease;
+}
+.atmos-depth-card:hover,.atmos-depth-card:focus-visible{
+  border-color:rgba(231,211,255,.7);
+  background:linear-gradient(145deg,rgba(255,255,255,.23),rgba(255,255,255,.06) 54%,rgba(171,139,223,.21));
+  box-shadow:0 34px 80px -38px rgba(160,127,215,.62),inset 0 1px 0 rgba(255,255,255,.42);
+  filter:brightness(1.12);
+}
+.atmos-depth-card:hover img,.atmos-depth-card:focus-visible img{filter:saturate(1.1) contrast(1.04);transform:scale(1.035);opacity:1}
+.atmos-depth-card:hover .atmos-depth-card-caption,.atmos-depth-card:focus-visible .atmos-depth-card-caption{opacity:1}
+.atmos-depth-card:hover .atmos-depth-card-open,.atmos-depth-card:focus-visible .atmos-depth-card-open{opacity:1;transform:translateY(0)}
+.atmos-depth-card:focus-visible{outline:2px solid #e0cff6;outline-offset:4px}
+.atmos-depth-card--ambient{
+  padding:4px;
+  border-color:rgba(255,255,255,.15);
+  background:rgba(255,255,255,.075);
+  box-shadow:0 22px 58px -40px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.19);
+}
+.atmos-depth-card--ambient img{opacity:.58;filter:saturate(.72) contrast(1.02)}
+.atmos-depth-center-glow{
+  position:absolute;
+  z-index:0;
+  left:50%;
+  top:50%;
+  width:38%;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:radial-gradient(circle,rgba(154,125,207,.13),rgba(115,145,183,.045) 38%,transparent 70%);
+  filter:blur(22px);
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+}
+@keyframes atmos-depth-orbit{from{transform:rotateZ(0deg)}to{transform:rotateZ(360deg)}}
+@keyframes atmos-depth-counter{from{transform:rotateZ(0deg)}to{transform:rotateZ(-360deg)}}
+@keyframes atmos-depth-travel{
+  0%{transform:translate3d(calc(-50% + var(--depth-x)),calc(-50% + var(--depth-y)),-1280px);opacity:0}
+  12%{opacity:.2}
+  35%{opacity:.48}
+  61%{opacity:.82}
+  84%{opacity:.55}
+  100%{transform:translate3d(calc(-50% + var(--depth-x)),calc(-50% + var(--depth-y)),330px);opacity:0}
+}
+@keyframes atmos-depth-fade{from{opacity:0}to{opacity:1}}
+.atmos-depth-cloud[data-scroll-impulse="true"] .atmos-depth-plane{animation-duration:11s}
+.atmos-depth-cloud[data-scroll-impulse="true"] .atmos-depth-orbit{animation-duration:27s}
+.atmos-depth-cloud.is-reduced-motion .atmos-depth-orbit,
+.atmos-depth-cloud.is-reduced-motion .atmos-depth-plane,
+.atmos-depth-cloud.is-reduced-motion .atmos-depth-counter{animation:none}
+.atmos-depth-cloud.is-reduced-motion .atmos-depth-plane{
+  transform:translate3d(calc(-50% + var(--depth-x)),calc(-50% + var(--depth-y)),-120px);
+  opacity:.5;
+}
+
+/* The Home hero keeps the desktop capture in front while the image cloud moves behind it. */
+.home-visual-stage .home-depth-field{
+  z-index:4;
+  overflow:visible;
+}
+.home-visual-stage .home-depth-field .atmos-depth-cloud{
+  min-height:0;
+  height:100%;
+  overflow:visible;
+}
+.home-visual-stage .home-depth-field .atmos-depth-plane{width:clamp(100px,11.8vw,148px)}
+.home-visual-stage .home-depth-field .atmos-depth-card{pointer-events:auto}
+.home-visual-stage .home-depth-field .atmos-depth-card-caption{font-size:7px}
+.home-visual-stage .home-depth-field .atmos-depth-vignette{opacity:.45}
+.home-visual-stage .home-screen-frame{position:relative;z-index:5}
+.home-visual-stage .home-visual-index{z-index:6}
+@media(max-width:760px){
+  .home-visual-stage .home-depth-field{inset:-6px -10px -4px}
+  .home-visual-stage .home-depth-field .atmos-depth-cloud{transform:scale(.78);transform-origin:50% 50%}
+  .home-visual-stage .home-depth-field .atmos-depth-plane{width:clamp(94px,20vw,124px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .atmos-depth-cloud .atmos-depth-orbit,
+  .atmos-depth-cloud .atmos-depth-plane,
+  .atmos-depth-cloud .atmos-depth-counter{animation:none!important}
+  .atmos-depth-cloud .atmos-depth-plane{opacity:.36;transform:translate3d(calc(-50% + var(--depth-x)),calc(-50% + var(--depth-y)),-120px)}
+}
