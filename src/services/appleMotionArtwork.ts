@@ -102,9 +102,12 @@ async function getAppleWebToken(forceRefresh = false): Promise<string> {
   }
 
   const html = await fetchText("https://music.apple.com/");
-  const scriptUrls = Array.from(
+  const scriptPaths = Array.from(
     html.matchAll(/<script[^>]+src=["']([^"']+\.js(?:\?[^"']*)?)["']/gi),
-    (match) => new URL(match[1], "https://music.apple.com").toString(),
+    (match) => match[1],
+  ).filter((scriptPath): scriptPath is string => Boolean(scriptPath));
+  const scriptUrls = scriptPaths.map((scriptPath) =>
+    new URL(scriptPath, "https://music.apple.com").toString(),
   );
 
   // The token is embedded in Apple's public web-player JavaScript. Limit the
