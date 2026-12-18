@@ -12,6 +12,7 @@ import {
 } from "../_lib/vercelAdapters.js";
 import {
   checkRateLimit,
+  enforceAllowedOrigin,
   readJsonBody,
   type VercelRequestLike,
   type VercelResponseLike,
@@ -31,9 +32,17 @@ export default async function handler(
   res: VercelResponseLike,
 ): Promise<void> {
   const env = getEnvFromProcess();
+  if (!enforceAllowedOrigin(req, res)) {
+    return;
+  }
+  if (req.method === "OPTIONS") {
+    res.status(204).json({});
+    return;
+  }
   if (!checkRateLimit(req, res, { bucket: "peach-manage", limit: 12, windowMs: 60_000 })) {
     return;
   }
+  res.setHeader("Cache-Control", "no-store");
   if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) {
     res.status(503).json({ error: "License management database is not configured." });
     return;
@@ -46,7 +55,13 @@ export default async function handler(
       res.status(503).json({ error: "Email delivery is not configured." });
       return;
     }
-    const body = await readJsonBody<{ email?: string }>(req);
+    let body: { email?: string };
+    try {
+      body = await readJsonBody<{ email?: string }>(req);
+    } catch {
+      res.status(400).json({ error: "Invalid request payload." });
+      return;
+    }
     res.status(200).json(await requestManageLink(env, store, mailer, body.email ?? ""));
     return;
   }
@@ -58,7 +73,7 @@ export default async function handler(
   }
 
   if (req.method === "GET") {
-    const parsedUrl = new URL(req.url ?? "/", "https://a5mosstdio.vercel.app");
+    const parsedUrl = new URL(req.url ?? "/", "https://a5mos.studio");
     const token = parsedUrl.searchParams.get("token") ?? "";
     const session = await resolveManageSession(store, keygen, token);
     if (!session) {
@@ -70,12 +85,23 @@ export default async function handler(
   }
 
   if (req.method === "DELETE") {
-    const body = await readJsonBody<{ token?: string; machineId?: string }>(req);
+    let body: { token?: string; machineId?: string };
+    try {
+      body = await readJsonBody<{ token?: string; machineId?: string }>(req);
+    } catch {
+      res.status(400).json({ error: "Invalid request payload." });
+      return;
+    }
+    const machineId = typeof body.machineId === "string" ? body.machineId.trim() : "";
+    if (!/^[a-zA-Z0-9_-]{4,128}$/.test(machineId)) {
+      res.status(400).json({ error: "Invalid device identifier." });
+      return;
+    }
     const result = await deactivateCustomerDevice(
       store,
       keygen,
       body.token ?? "",
-      body.machineId ?? "",
+      machineId,
     );
     if (!result.ok) {
       res.status(401).json({ error: "Invalid or expired management link." });

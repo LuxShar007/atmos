@@ -1,15 +1,22 @@
 import sgMail from "@sendgrid/mail";
 import {
   renderFulfillmentFailureEmail,
+  renderKeyReplacementEmail,
   renderManageLinkEmail,
   renderPeachLicenseEmail,
+  renderSecurityAlertEmail,
   renderTestPeachLicenseEmail,
+  renderVerificationOtpEmail,
 } from "./emailTemplates.js";
 import {
   isValidPeachTier,
   PaddleApiError,
   PEACH_TIERS,
+  type ActivationChallengeRecord,
+  type ChallengePurpose,
+  type CustomerDevice,
   type CustomerLicenseSummary,
+  type DeviceTokenRecord,
   type EmailGateway,
   type KeygenAdminGateway,
   type PaddleEnvironment,
@@ -18,6 +25,7 @@ import {
   type PeachPurchaseRecord,
   type PeachStore,
   type PeachTierId,
+  type RecoveryCredentialRecord,
 } from "./peachBackend.js";
 
 export interface VercelPeachEnv extends PeachEnv {
@@ -51,6 +59,9 @@ export function getEnvFromProcess(): VercelPeachEnv {
     SENDGRID_FROM_NAME: env.SENDGRID_FROM_NAME,
     SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY: env.SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY,
     PUBLIC_SITE_URL: env.PUBLIC_SITE_URL,
+    ATMOS_LICENSE_SIGNING_PRIVATE_KEY: env.ATMOS_LICENSE_SIGNING_PRIVATE_KEY,
+    ATMOS_OTP_PEPPER: env.ATMOS_OTP_PEPPER,
+    PEACH_SALES_ENABLED: env.PEACH_SALES_ENABLED,
   };
 }
 
@@ -102,9 +113,60 @@ function rowToPurchase(row: Record<string, string | null>): PeachPurchaseRecord 
 
 export class TursoPeachStore implements PeachStore {
   private httpUrl: string;
+  private securitySchemaReady = false;
 
   constructor(databaseUrl: string, private authToken: string) {
     this.httpUrl = databaseUrl.replace(/^libsql:\/\//, "https://").replace(/\/+$/, "");
+  }
+
+  private async ensureSecurityTables(): Promise<void> {
+    if (this.securitySchemaReady) return;
+    await this.execute(
+      `CREATE TABLE IF NOT EXISTS activation_challenges (
+        challenge_id TEXT PRIMARY KEY,
+        purpose TEXT NOT NULL,
+        order_id TEXT NOT NULL,
+        keygen_license_id TEXT NOT NULL,
+        email TEXT NOT NULL,
+        device_fingerprint TEXT NOT NULL,
+        otp_hash TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 5,
+        expires_at INTEGER NOT NULL,
+        consumed_at INTEGER,
+        created_at INTEGER NOT NULL
+      )`,
+    );
+    await this.execute(
+      `CREATE TABLE IF NOT EXISTS peach_recovery_credentials (
+        order_id TEXT PRIMARY KEY,
+        keygen_license_id TEXT NOT NULL,
+        recovery_hash TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        rotated_at TEXT
+      )`,
+    );
+    await this.execute(
+      `CREATE TABLE IF NOT EXISTS peach_device_tokens (
+        token_hash TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL,
+        keygen_license_id TEXT NOT NULL,
+        device_fingerprint TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        revoked_at TEXT
+      )`,
+    );
+    await this.execute(
+      `CREATE TABLE IF NOT EXISTS peach_security_events (
+        event_id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        metadata_json TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+    );
+    this.securitySchemaReady = true;
   }
 
   private async execute(sql: string, args: Array<string | number | null | undefined> = []) {
@@ -292,6 +354,197 @@ export class TursoPeachStore implements PeachStore {
     if (!rows[0] || !rows[0].customer_id || !rows[0].email) return null;
     return { customerId: rows[0].customer_id, email: rows[0].email };
   }
+
+  async getPurchaseByLicenseId(licenseId: string): Promise<PeachPurchaseRecord | null> {
+    const rows = await this.query(
+      `SELECT * FROM peach_orders WHERE keygen_license_id = ? LIMIT 1`,
+      [licenseId],
+    );
+    return rows[0] ? rowToPurchase(rows[0]) : null;
+  }
+
+  async consumeManageToken(tokenHash: string): Promise<void> {
+    await this.execute(
+      `UPDATE manage_tokens SET used_at = CAST(strftime('%s', 'now') AS INTEGER) WHERE token_hash = ? AND used_at IS NULL`,
+      [tokenHash],
+    );
+  }
+
+  async saveActivationChallenge(challenge: ActivationChallengeRecord): Promise<void> {
+    await this.ensureSecurityTables();
+    await this.execute(
+      `INSERT INTO activation_challenges (challenge_id, purpose, order_id, keygen_license_id, email, device_fingerprint, otp_hash, attempts, max_attempts, expires_at, consumed_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        challenge.challengeId,
+        challenge.purpose,
+        challenge.orderId,
+        challenge.keygenLicenseId,
+        challenge.email,
+        challenge.deviceFingerprint,
+        challenge.otpHash,
+        challenge.attempts,
+        challenge.maxAttempts,
+        challenge.expiresAt,
+        challenge.consumedAt,
+        challenge.createdAt,
+      ],
+    );
+  }
+
+  async getLatestActivationChallenge(
+    email: string,
+    purpose: ChallengePurpose,
+  ): Promise<ActivationChallengeRecord | null> {
+    await this.ensureSecurityTables();
+    const rows = await this.query(
+      `SELECT * FROM activation_challenges WHERE email = ? AND purpose = ? ORDER BY created_at DESC LIMIT 1`,
+      [email, purpose],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      challengeId: r.challenge_id ?? "",
+      purpose: (r.purpose ?? "activate") as ChallengePurpose,
+      orderId: r.order_id ?? "",
+      keygenLicenseId: r.keygen_license_id ?? "",
+      email: r.email ?? "",
+      deviceFingerprint: r.device_fingerprint ?? "",
+      otpHash: r.otp_hash ?? "",
+      attempts: Number(r.attempts ?? 0),
+      maxAttempts: Number(r.max_attempts ?? 5),
+      expiresAt: Number(r.expires_at ?? 0),
+      consumedAt: r.consumed_at !== null ? Number(r.consumed_at) : null,
+      createdAt: Number(r.created_at ?? 0),
+    };
+  }
+
+  async getActivationChallenge(challengeId: string): Promise<ActivationChallengeRecord | null> {
+    await this.ensureSecurityTables();
+    const rows = await this.query(
+      `SELECT * FROM activation_challenges WHERE challenge_id = ? LIMIT 1`,
+      [challengeId],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      challengeId: r.challenge_id ?? "",
+      purpose: (r.purpose ?? "activate") as ChallengePurpose,
+      orderId: r.order_id ?? "",
+      keygenLicenseId: r.keygen_license_id ?? "",
+      email: r.email ?? "",
+      deviceFingerprint: r.device_fingerprint ?? "",
+      otpHash: r.otp_hash ?? "",
+      attempts: Number(r.attempts ?? 0),
+      maxAttempts: Number(r.max_attempts ?? 5),
+      expiresAt: Number(r.expires_at ?? 0),
+      consumedAt: r.consumed_at !== null ? Number(r.consumed_at) : null,
+      createdAt: Number(r.created_at ?? 0),
+    };
+  }
+
+  async incrementChallengeAttempts(challengeId: string): Promise<number> {
+    await this.ensureSecurityTables();
+    await this.execute(
+      `UPDATE activation_challenges SET attempts = attempts + 1 WHERE challenge_id = ?`,
+      [challengeId],
+    );
+    const rows = await this.query(
+      `SELECT attempts FROM activation_challenges WHERE challenge_id = ? LIMIT 1`,
+      [challengeId],
+    );
+    return Number(rows[0]?.attempts ?? 5);
+  }
+
+  async consumeActivationChallenge(challengeId: string, nowSecs: number): Promise<boolean> {
+    await this.ensureSecurityTables();
+    const res = await this.execute(
+      `UPDATE activation_challenges SET consumed_at = ?
+       WHERE challenge_id = ? AND consumed_at IS NULL AND expires_at >= ? AND attempts < max_attempts`,
+      [nowSecs, challengeId, nowSecs],
+    );
+    return (res.affected_row_count ?? 0) > 0;
+  }
+
+  async getRecoveryCredential(orderId: string): Promise<RecoveryCredentialRecord | null> {
+    await this.ensureSecurityTables();
+    const rows = await this.query(
+      `SELECT * FROM peach_recovery_credentials WHERE order_id = ? LIMIT 1`,
+      [orderId],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      orderId: r.order_id ?? "",
+      keygenLicenseId: r.keygen_license_id ?? "",
+      recoveryHash: r.recovery_hash ?? "",
+      version: Number(r.version ?? 1),
+    };
+  }
+
+  async saveRecoveryCredential(record: RecoveryCredentialRecord): Promise<void> {
+    await this.ensureSecurityTables();
+    await this.execute(
+      `INSERT INTO peach_recovery_credentials (order_id, keygen_license_id, recovery_hash, version)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(order_id) DO UPDATE SET
+         keygen_license_id = excluded.keygen_license_id,
+         recovery_hash = excluded.recovery_hash,
+         version = excluded.version,
+         rotated_at = datetime('now')`,
+      [record.orderId, record.keygenLicenseId, record.recoveryHash, record.version],
+    );
+  }
+
+  async saveDeviceToken(record: DeviceTokenRecord): Promise<void> {
+    await this.ensureSecurityTables();
+    await this.execute(
+      `INSERT INTO peach_device_tokens (token_hash, order_id, keygen_license_id, device_fingerprint, revoked_at)
+       VALUES (?, ?, ?, ?, NULL)
+       ON CONFLICT(token_hash) DO UPDATE SET
+         keygen_license_id = excluded.keygen_license_id,
+         revoked_at = NULL`,
+      [record.tokenHash, record.orderId, record.keygenLicenseId, record.deviceFingerprint],
+    );
+  }
+
+  async getDeviceToken(tokenHash: string): Promise<DeviceTokenRecord | null> {
+    await this.ensureSecurityTables();
+    const rows = await this.query(
+      `SELECT * FROM peach_device_tokens WHERE token_hash = ? LIMIT 1`,
+      [tokenHash],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      tokenHash: r.token_hash ?? "",
+      orderId: r.order_id ?? "",
+      keygenLicenseId: r.keygen_license_id ?? "",
+      deviceFingerprint: r.device_fingerprint ?? "",
+      revokedAt: r.revoked_at ?? null,
+    };
+  }
+
+  async revokeDeviceTokensForOrder(orderId: string): Promise<void> {
+    await this.ensureSecurityTables();
+    await this.execute(
+      `UPDATE peach_device_tokens SET revoked_at = datetime('now') WHERE order_id = ? AND revoked_at IS NULL`,
+      [orderId],
+    );
+  }
+
+  async recordSecurityEvent(input: {
+    eventId: string;
+    orderId: string;
+    eventType: string;
+    metadataJson?: string | null;
+  }): Promise<void> {
+    await this.ensureSecurityTables();
+    await this.execute(
+      `INSERT INTO peach_security_events (event_id, order_id, event_type, metadata_json) VALUES (?, ?, ?, ?)`,
+      [input.eventId, input.orderId, input.eventType, input.metadataJson ?? null],
+    );
+  }
 }
 
 export function parsePaddleApiError(status: number, rawBody: string, fallback: string): PaddleApiError {
@@ -334,17 +587,66 @@ export class LivePaddleGateway implements PaddleGateway {
     private environment: PaddleEnvironment,
   ) {}
 
+  private getBaseUrl(): string {
+    return this.environment === "production"
+      ? "https://api.paddle.com"
+      : "https://sandbox-api.paddle.com";
+  }
+
+  async previewPrices(input: {
+    priceId: string;
+    countryCode: string;
+  }): Promise<{
+    currencyCode: string;
+    total: string | null;
+    formattedTotal: string | null;
+  }> {
+    const res = await fetch(`${this.getBaseUrl()}/pricing-preview`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        items: [{ price_id: input.priceId, quantity: 1 }],
+        address: { country_code: input.countryCode },
+      }),
+    });
+    if (!res.ok) {
+      throw parsePaddleApiError(res.status, await res.text(), "Paddle pricing preview failed");
+    }
+    const json = (await res.json()) as {
+      data?: {
+        currency_code?: string;
+        details?: {
+          line_items?: Array<{
+            totals?: { total?: string };
+            formatted_totals?: { total?: string };
+          }>;
+        };
+      };
+    };
+    const currencyCode = json.data?.currency_code?.trim().toUpperCase();
+    if (!currencyCode) {
+      throw new Error("Paddle pricing preview missing currency_code.");
+    }
+    const firstLine = json.data?.details?.line_items?.[0];
+    return {
+      currencyCode,
+      total: firstLine?.totals?.total ?? null,
+      formattedTotal: firstLine?.formatted_totals?.total ?? null,
+    };
+  }
+
   async createTransaction(input: {
     priceId: string;
     email: string;
     purchaseId: string;
     tier: PeachTierId;
+    currencyCode?: string | null;
+    countryCode?: string | null;
   }): Promise<{ transactionId: string }> {
-    const baseUrl =
-      this.environment === "production"
-        ? "https://api.paddle.com"
-        : "https://sandbox-api.paddle.com";
-    const res = await fetch(`${baseUrl}/transactions`, {
+    const res = await fetch(`${this.getBaseUrl()}/transactions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${this.apiKey}`,
@@ -352,11 +654,13 @@ export class LivePaddleGateway implements PaddleGateway {
       },
       body: JSON.stringify({
         collection_mode: "automatic",
+        ...(input.currencyCode ? { currency_code: input.currencyCode } : {}),
         items: [{ price_id: input.priceId, quantity: 1 }],
         custom_data: {
           purchase_id: input.purchaseId,
           tier: input.tier,
           customer_email: input.email,
+          ...(input.countryCode ? { country_code: input.countryCode } : {}),
         },
       }),
     });
@@ -437,7 +741,7 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
 
   async getLicenseById(
     licenseId: string,
-  ): Promise<{ licenseId: string; licenseKey: string } | null> {
+  ): Promise<{ licenseId: string; licenseKey: string; status?: string } | null> {
     if (!licenseId) return null;
     const res = await fetch(
       `https://api.keygen.sh/v1/accounts/${this.accountId}/licenses/${licenseId}`,
@@ -450,11 +754,141 @@ export class LiveKeygenAdminGateway implements KeygenAdminGateway {
     );
     if (!res.ok) return null;
     const json = (await res.json()) as {
-      data?: { id?: string; attributes?: { key?: string } };
+      data?: { id?: string; attributes?: { key?: string; status?: string } };
     };
     return json.data?.id && json.data.attributes?.key
-      ? { licenseId: json.data.id, licenseKey: json.data.attributes.key }
+      ? {
+          licenseId: json.data.id,
+          licenseKey: json.data.attributes.key,
+          status: json.data.attributes.status,
+        }
       : null;
+  }
+
+  async validateLicenseKey(licenseKey: string): Promise<{
+    valid: boolean;
+    licenseId: string | null;
+    tier: PeachTierId | null;
+    maxDevices: number;
+    status: string | null;
+  }> {
+    const res = await fetch(
+      `https://api.keygen.sh/v1/accounts/${this.accountId}/licenses/actions/validate-key`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.adminToken}`,
+          "Content-Type": "application/vnd.api+json",
+          Accept: "application/vnd.api+json",
+        },
+        body: JSON.stringify({ meta: { key: licenseKey.trim() } }),
+      },
+    );
+    const json = (await res.json()) as {
+      meta?: { valid?: boolean; code?: string };
+      data?: {
+        id?: string;
+        attributes?: {
+          status?: string;
+          maxMachines?: number;
+          metadata?: { tier?: string };
+        };
+      };
+    };
+    const licenseId = json.data?.id ?? null;
+    const rawTier = json.data?.attributes?.metadata?.tier ?? "";
+    const tier = isValidPeachTier(rawTier) ? rawTier : null;
+    const maxDevices = Number(json.data?.attributes?.maxMachines ?? (tier ? PEACH_TIERS[tier].maxDevices : 1));
+    const status = json.data?.attributes?.status ?? null;
+    const valid = Boolean(res.ok && json.meta?.valid && licenseId && (!status || status.toUpperCase() === "ACTIVE"));
+    return { valid, licenseId, tier, maxDevices, status };
+  }
+
+  async activateMachine(input: {
+    licenseId: string;
+    fingerprint: string;
+    name: string;
+    platform: string;
+  }): Promise<
+    | { ok: true; machineId: string; devices: CustomerDevice[] }
+    | { ok: false; code: "device_limit_reached"; maxDevices: number; devices: CustomerDevice[] }
+    | { ok: false; code: "invalid_license" | "error"; message: string }
+  > {
+    const res = await fetch(
+      `https://api.keygen.sh/v1/accounts/${this.accountId}/machines`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.adminToken}`,
+          "Content-Type": "application/vnd.api+json",
+          Accept: "application/vnd.api+json",
+        },
+        body: JSON.stringify({
+          data: {
+            type: "machines",
+            attributes: {
+              fingerprint: input.fingerprint,
+              name: input.name,
+              platform: input.platform,
+            },
+            relationships: {
+              license: { data: { type: "licenses", id: input.licenseId } },
+            },
+          },
+        }),
+      },
+    );
+
+    if (res.ok) {
+      const created = (await res.json()) as { data?: { id?: string } };
+      const summary = await this.listLicenseDevices(input.licenseId);
+      return {
+        ok: true,
+        machineId: created.data?.id ?? "",
+        devices: summary.devices,
+      };
+    }
+
+    const errText = await res.text();
+    if (res.status === 422 && errText.includes("MACHINE_LIMIT_EXCEEDED")) {
+      const summary = await this.listLicenseDevices(input.licenseId);
+      return {
+        ok: false,
+        code: "device_limit_reached",
+        maxDevices: summary.maxDevices,
+        devices: summary.devices,
+      };
+    }
+    if (res.status === 422 && errText.includes("FINGERPRINT_TAKEN")) {
+      const summary = await this.listLicenseDevices(input.licenseId);
+      const existing = summary.devices.find((d) => d.fingerprintShort === input.fingerprint);
+      return {
+        ok: true,
+        machineId: existing?.id ?? "",
+        devices: summary.devices,
+      };
+    }
+    if (res.status === 404 || res.status === 422) {
+      return { ok: false, code: "invalid_license", message: "License key is not active or cannot be activated." };
+    }
+    return { ok: false, code: "error", message: `Activation service failed (${res.status}).` };
+  }
+
+  async suspendLicense(licenseId: string): Promise<void> {
+    if (!licenseId) return;
+    const res = await fetch(
+      `https://api.keygen.sh/v1/accounts/${this.accountId}/licenses/${licenseId}/actions/suspend`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.adminToken}`,
+          Accept: "application/vnd.api+json",
+        },
+      },
+    );
+    if (!res.ok && res.status !== 404) {
+      throw new Error(`Keygen license suspend failed (${res.status}).`);
+    }
   }
 
   async createPerpetualPeachLicense(input: {
@@ -768,5 +1202,73 @@ export class SendGridEmailGateway implements EmailGateway {
       `[sendgrid:test] accepted testId=${input.testId} status=${result.statusCode} messageId=${result.messageId ?? "none"}`,
     );
     return result;
+  }
+
+  async sendVerificationOtpEmail(input: {
+    to: string;
+    otp: string;
+    purpose: ChallengePurpose;
+    deviceName?: string;
+  }): Promise<void> {
+    const rendered = renderVerificationOtpEmail({
+      otp: input.otp,
+      purpose: input.purpose,
+      deviceName: input.deviceName,
+      replyToEmail: this.replyToEmail,
+    });
+    await this.sendMessage({
+      to: input.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      customArgs: { purpose: input.purpose },
+    });
+    console.info(`[sendgrid] accepted otp purpose=${input.purpose}`);
+  }
+
+  async sendKeyReplacementEmail(input: {
+    to: string;
+    tier: PeachTierId;
+    maxDevices: number;
+    replacementKey: string;
+    purchaseId: string;
+  }): Promise<void> {
+    const rendered = renderKeyReplacementEmail({
+      tier: input.tier,
+      maxDevices: input.maxDevices,
+      replacementKey: input.replacementKey,
+      purchaseId: input.purchaseId,
+      replyToEmail: this.replyToEmail,
+    });
+    await this.sendMessage({
+      to: input.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      customArgs: { purchaseId: input.purchaseId, event: "key_replaced" },
+    });
+    console.info(`[sendgrid] accepted key replacement purchaseId=${input.purchaseId}`);
+  }
+
+  async sendSecurityAlertEmail(input: {
+    to: string;
+    title: string;
+    summary: string;
+    purchaseId: string;
+  }): Promise<void> {
+    const rendered = renderSecurityAlertEmail({
+      title: input.title,
+      summary: input.summary,
+      purchaseId: input.purchaseId,
+      replyToEmail: this.replyToEmail,
+    });
+    await this.sendMessage({
+      to: input.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      customArgs: { purchaseId: input.purchaseId, event: "security_alert" },
+    });
+    console.info(`[sendgrid] accepted security alert purchaseId=${input.purchaseId}`);
   }
 }

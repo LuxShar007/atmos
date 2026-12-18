@@ -1,215 +1,706 @@
-import { ArrowDownRight, ArrowRight, Download, Sparkles } from "lucide-react";
-import { useRef } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
-import { AtmosMark } from "@/components/AtmosMark";
-import { LiveDesktopPreview } from "@/components/LiveDesktopPreview";
-import { ScrollToOpen } from "@/components/ScrollToOpen";
-import { HomeHowItWorks, HomeProductReadiness } from "@/components/HomeProductSections";
-import { GENUINE_SCREENSHOTS, STUDIO_NAME, type PublishedReleaseInfo } from "@/config/release";
-import { AtmosVisualField } from "@/components/AtmosVisualField";
+import { Suspense, lazy, memo, useEffect, useRef, useState, type RefObject } from "react";
+import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
+import { ArrowRight, Check, Layers, Music2, Sliders, Sparkles, Type } from "lucide-react";
+import {
+  AtmosBrandGlassMark,
+  AtmosBubbleButton,
+  AtmosChromaticCta,
+  AtmosScreenshotImage,
+  AtmosStatusBadge,
+  AtmosWindowsGlassMark,
+} from "@/components/AtmosUI";
+import { FanGallery } from "@/components/reactdrops/fan-gallery";
+import {
+  ATMOS_SCREENSHOTS,
+  WINDOWS_INSTALL_CONFIG,
+} from "@/config/atmosMedia";
+import type { PublishedReleaseInfo } from "@/config/release";
+import {
+  useInViewport,
+  useReducedMotionPreference,
+  useViewportTier,
+} from "@/hooks/useViewportMotion";
+
+const LazyTopographicFlow = lazy(() =>
+  import("@/components/reactdrops/topographic-flow").then((m) => ({
+    default: m.TopographicFlow,
+  })),
+);
+const LazyFractalGlass = lazy(() =>
+  import("@/components/reactdrops/fractal-glass").then((m) => ({
+    default: m.FractalGlass,
+  })),
+);
+const LazyLiquidGlassOrb = lazy(() =>
+  import("@/components/reactdrops/liquid-glass-orb").then((m) => ({
+    default: m.LiquidGlassOrb,
+  })),
+);
 
 export type WebsiteRoute =
-  | "home" | "features" | "gallery" | "peach" | "manage" | "welcome"
-  | "download" | "changelog" | "docs" | "privacy" | "terms" | "refunds" | "contact";
+  | "home"
+  | "features"
+  | "peach"
+  | "manage"
+  | "welcome"
+  | "gallery"
+  | "download"
+  | "docs"
+  | "privacy"
+  | "cookies"
+  | "terms"
+  | "refunds"
+  | "contact"
+  | "not-found";
 
 interface HomePageProps {
   release: PublishedReleaseInfo;
   onNavigate: (route: WebsiteRoute) => void;
 }
 
-const ease = [0.22, 1, 0.36, 1] as const;
+const EXPERIENCE_PILLARS = [
+  {
+    icon: Layers,
+    title: "Dynamic desktop environments",
+    body: "GPU-rendered atmospheric shaders sit behind your icons and windows without getting in the way.",
+  },
+  {
+    icon: Music2,
+    title: "Music-aware visual experiences",
+    body: "Opt-in Windows WASAPI audio capture and GSMTC media sync drive subtle light and beat motion.",
+  },
+  {
+    icon: Type,
+    title: "Lyrics and motion effects",
+    body: "21 kinetic .lrc typography presets react cleanly to the track currently playing on your PC.",
+  },
+  {
+    icon: Sparkles,
+    title: "Widgets and personalisation",
+    body: "Translucent liquid-glass clocks, media cards, and the compact Crystal Orb companion.",
+  },
+  {
+    icon: Sliders,
+    title: "Desktop setup customisation",
+    body: "Tune refraction, placement, scale, and per-monitor pinning from Theme Studio.",
+  },
+];
 
-export function HomePage({ release, onNavigate }: HomePageProps) {
-  const pageRef = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: pageRef, offset: ["start start", "end end"] });
-  const smoothProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 });
-  const heroVisualY = useTransform(scrollYProgress, [0, 0.22], [0, -54]);
-  const peachVisualY = useTransform(scrollYProgress, [0.42, 0.88], [42, -42]);
+const FAN_GALLERY_ITEMS = ATMOS_SCREENSHOTS.map((s) => ({
+  src: s.src,
+  fallbackSrc: s.fallbackSrc,
+  alt: s.alt,
+}));
+const ORB_STYLE = { width: 168, height: 168 } as const;
+
+function AtmosScrollRuler({ enabled }: { enabled: boolean }) {
+  const { scrollYProgress } = useScroll();
+  const indicatorTop = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
+
+  if (!enabled) return null;
 
   return (
-    <div ref={pageRef} className="atmos-editorial home-v3">
-      <motion.div className="home-scroll-progress" style={{ scaleX: reduceMotion ? 0 : smoothProgress }} aria-hidden="true" />
-      <section className="home-hero">
-        <div className="home-hero-grid" aria-hidden="true" />
-        <div className="home-hero-orb home-hero-orb-a" aria-hidden="true" />
-        <div className="home-hero-orb home-hero-orb-b" aria-hidden="true" />
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed right-3.5 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-end gap-[7px] lg:flex"
+    >
+      <div className="relative flex flex-col items-end gap-[7px] py-1">
+        {Array.from({ length: 25 }).map((_, i) => {
+          const isMajor = i % 4 === 0;
+          return (
+            <span
+              key={i}
+              className={
+                isMajor
+                  ? "h-px w-3.5 bg-[#D5CAFF]/55"
+                  : "h-px w-1.5 bg-white/20"
+              }
+            />
+          );
+        })}
+        <motion.span
+          style={{ top: indicatorTop }}
+          className="absolute -right-1 h-2 w-2 -translate-y-1/2 rounded-full bg-[#8065FF] shadow-[0_0_12px_rgba(128,101,255,0.95)]"
+        />
+      </div>
+    </div>
+  );
+}
 
-        <div className="home-hero-layout">
-          <div className="home-hero-copy">
-            <motion.p
-              className="home-eyebrow"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, ease }}
+const ExperiencePillarTrack = memo(function ExperiencePillarTrack({
+  experienceRef,
+  enableScrollFX,
+}: {
+  experienceRef: RefObject<HTMLElement | null>;
+  enableScrollFX: boolean;
+}) {
+  const [activePillarIndex, setActivePillarIndex] = useState(0);
+  const { scrollYProgress: expScroll } = useScroll({
+    target: experienceRef,
+    offset: ["start start", "end end"],
+  });
+
+  useMotionValueEvent(expScroll, "change", (latest) => {
+    if (!enableScrollFX) return;
+    const idx = Math.min(
+      EXPERIENCE_PILLARS.length - 1,
+      Math.max(0, Math.floor(latest * EXPERIENCE_PILLARS.length)),
+    );
+    setActivePillarIndex((prev) => (prev === idx ? prev : idx));
+  });
+
+  return (
+    <div className="divide-y divide-white/10 border-y border-white/10 lg:py-10">
+      {EXPERIENCE_PILLARS.map((item, idx) => {
+        const Icon = item.icon;
+        const distance = Math.abs(idx - activePillarIndex);
+        const isActive = !enableScrollFX || distance === 0;
+        const pillarOpacity = !enableScrollFX ? 1 : Math.max(0.38, 1 - distance * 0.24);
+        return (
+          <motion.div
+            key={item.title}
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            animate={{ opacity: pillarOpacity, x: isActive && enableScrollFX ? 6 : 0 }}
+            transition={{
+              duration: 0.36,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="flex items-start gap-4 py-8"
+          >
+            <span
+              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${
+                isActive
+                  ? "bg-[#8065FF]/25 text-[#D5CAFF] ring-1 ring-[#8065FF]/45"
+                  : "bg-[#8065FF]/10 text-[#D5CAFF]/60"
+              }`}
             >
-              A NEW FEELING FOR YOUR DESKTOP
-            </motion.p>
-            <motion.h1
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.72, ease }}
-            >
-              Your desktop.<br /><em>More alive.</em>
-            </motion.h1>
-            <motion.p
-              className="home-hero-description"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.18, ease }}
-            >
-              A world that moves with your music, gives every detail a place, and makes the space you return to feel unmistakably yours.
-            </motion.p>
-            <motion.div
-              className="home-hero-actions"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.28, ease }}
-            >
-              <button className="home-button-primary atmos-chromatic-action" onClick={() => onNavigate("download")}>
-                <Download size={15} /> Get Atmos <ArrowDownRight size={15} />
-              </button>
-              <button className="home-button-quiet" onClick={() => onNavigate("gallery")}>
-                Explore the experience <ArrowRight size={15} />
-              </button>
-            </motion.div>
-            <div className="home-hero-specs">
-              <span><b>01</b> LIVE ENVIRONMENTS</span>
-              <span><b>02</b> MUSIC-AWARE MOTION</span>
-              <span><b>03</b> DESKTOP WIDGETS</span>
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                {isActive && enableScrollFX && (
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#8065FF]" aria-hidden="true" />
+                )}
+                <h3 className="text-base font-semibold text-white">{item.title}</h3>
+              </div>
+              <p className="mt-1.5 text-sm leading-relaxed text-white/65">{item.body}</p>
             </div>
-          </div>
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+});
+
+export function HomePage({ onNavigate }: HomePageProps) {
+  const viewportTier = useViewportTier();
+  const reducedMotion = useReducedMotionPreference();
+  const enableScrollFX = !reducedMotion && viewportTier !== "mobile";
+
+  const heroRef = useRef<HTMLElement>(null);
+  const experienceRef = useRef<HTMLElement>(null);
+  const showcaseRef = useRef<HTMLElement>(null);
+  const editionsRef = useRef<HTMLElement>(null);
+  const windowsRef = useRef<HTMLElement>(null);
+  const closingRef = useRef<HTMLElement>(null);
+
+  const experienceInView = useInViewport(experienceRef, "80px 0px");
+  const showcaseInView = useInViewport(showcaseRef, "80px 0px");
+  const [experienceEntered, setExperienceEntered] = useState(false);
+  const [showcaseEntered, setShowcaseEntered] = useState(false);
+
+  useEffect(() => {
+    if (experienceInView) setExperienceEntered(true);
+  }, [experienceInView]);
+
+  useEffect(() => {
+    if (showcaseInView) setShowcaseEntered(true);
+  }, [showcaseInView]);
+
+  useEffect(() => {
+    if (import.meta.env.MODE === "test") return;
+    let cancelled = false;
+    const timers: number[] = [];
+    const warm = () => {
+      if (cancelled) return;
+      timers.push(
+        globalThis.setTimeout(() => {
+          if (cancelled) return;
+          void import("@/components/reactdrops/topographic-flow").catch(() => {});
+          void import("@/components/reactdrops/fractal-glass").catch(() => {});
+        }, 420) as unknown as number,
+      );
+      timers.push(
+        globalThis.setTimeout(() => {
+          if (cancelled) return;
+          void import("@/components/reactdrops/liquid-glass-orb").catch(() => {});
+        }, 900) as unknown as number,
+      );
+    };
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      const id = (window as Window & { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback(warm);
+      return () => {
+        cancelled = true;
+        timers.forEach((t) => globalThis.clearTimeout(t));
+        (window as Window & { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(id);
+      };
+    }
+    const timer = globalThis.setTimeout(warm, 220);
+    return () => {
+      cancelled = true;
+      timers.forEach((t) => globalThis.clearTimeout(t));
+      globalThis.clearTimeout(timer);
+    };
+  }, []);
+
+  const [activeScreenshot, setActiveScreenshot] = useState(ATMOS_SCREENSHOTS[0]);
+  const [peachSummaryPrices, setPeachSummaryPrices] = useState<string | null>(null);
+
+  // Scroll-scrubbed timelines (Premotio-inspired sticky & parallax choreography)
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroTextY = useTransform(heroScroll, [0, 1], [0, enableScrollFX ? -54 : 0]);
+  const heroTextOpacity = useTransform(heroScroll, [0, 0.72, 1], [1, 0.9, enableScrollFX ? 0.16 : 1]);
+
+  const { scrollYProgress: expScroll } = useScroll({
+    target: experienceRef,
+    offset: ["start start", "end end"],
+  });
+  const orbScale = useTransform(expScroll, [0, 0.5, 1], [enableScrollFX ? 0.94 : 1, 1.04, 1]);
+
+  const { scrollYProgress: showcaseScroll } = useScroll({
+    target: showcaseRef,
+    offset: ["start end", "center center"],
+  });
+  const showcaseScale = useTransform(showcaseScroll, [0, 1], [enableScrollFX ? 0.93 : 1, 1]);
+  const showcaseY = useTransform(showcaseScroll, [0, 1], [enableScrollFX ? 36 : 0, 0]);
+  const fanX = useTransform(showcaseScroll, [0, 1], [enableScrollFX ? 28 : 0, 0]);
+
+  const { scrollYProgress: editionsScroll } = useScroll({
+    target: editionsRef,
+    offset: ["start end", "center center"],
+  });
+  const freeCardY = useTransform(editionsScroll, [0, 1], [enableScrollFX ? 36 : 0, 0]);
+  const peachCardY = useTransform(editionsScroll, [0, 1], [enableScrollFX ? 58 : 0, 0]);
+  const editionsScale = useTransform(editionsScroll, [0, 1], [enableScrollFX ? 0.96 : 1, 1]);
+
+  const { scrollYProgress: windowsScroll } = useScroll({
+    target: windowsRef,
+    offset: ["start end", "center center"],
+  });
+  const winLogoX = useTransform(windowsScroll, [0, 1], [enableScrollFX ? -28 : 0, 0]);
+  const winLogoScale = useTransform(windowsScroll, [0, 1], [enableScrollFX ? 0.92 : 1, 1]);
+  const winCopyX = useTransform(windowsScroll, [0, 1], [enableScrollFX ? 28 : 0, 0]);
+
+  const { scrollYProgress: closingScroll } = useScroll({
+    target: closingRef,
+    offset: ["start end", "center center"],
+  });
+  const closingScale = useTransform(closingScroll, [0, 1], [enableScrollFX ? 0.88 : 1, 1]);
+  const closingY = useTransform(closingScroll, [0, 1], [enableScrollFX ? 32 : 0, 0]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/peach/config")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.tiers?.length) return;
+        const count = data.tiers.filter((t: { configured: boolean }) => t.configured).length;
+        if (count > 0) {
+          setPeachSummaryPrices(`${count} lifetime device tiers available`);
+        }
+      })
+      .catch(() => {
+        // Non-blocking summary fetch; PeachPage handles full pricing & Paddle PricePreview.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div className="space-y-24 pb-16 sm:space-y-32">
+      <AtmosScrollRuler enabled={enableScrollFX} />
+
+      {/* SECTION 01 — HERO (Parallax Typography over Global Terrain) */}
+      <section
+        ref={heroRef}
+        aria-label="Atmos Hero"
+        className="relative min-h-[560px] lg:min-h-[92vh]"
+      >
+        <div className="relative flex min-h-[560px] items-center justify-center overflow-hidden py-10 sm:min-h-[640px] lg:sticky lg:top-16 lg:min-h-[calc(100vh-5rem)]">
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(circle at 50% 50%, var(--atmos-hero-scrim) 0%, var(--atmos-hero-scrim-mid) 52%, transparent 80%)",
+            }}
+            aria-hidden="true"
+          />
 
           <motion.div
-            className="home-visual-stage"
-            style={{ y: reduceMotion ? 0 : heroVisualY }}
-            initial={{ opacity: 0, y: 40, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 1.05, delay: 0.12, ease }}
+            style={{ y: heroTextY, opacity: heroTextOpacity }}
+            className="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center px-4 text-center"
           >
-            <div className="home-visual-halo" />
-            <div className="home-screen-frame">
-              <div className="home-screen-chrome">
-                <span className="home-screen-brand"><AtmosMark /> ATMOS / DESKTOP</span>
-                <span className="home-screen-indicator"><i /> SYSTEM ONLINE</span>
+            <AtmosStatusBadge label="Windows 10 & 11 · Coming Soon" finish="silver" />
+
+            <h1 className="mt-7 text-[clamp(2.75rem,6vw,5.25rem)] font-semibold tracking-[-0.045em] leading-[0.95] text-white">
+              Your desktop.
+              <br />
+              More alive.
+            </h1>
+
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg">
+              An environment shaped by music, visuals and the details that make your desktop yours.
+            </p>
+
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+              <AtmosChromaticCta
+                onClick={() => onNavigate(WINDOWS_INSTALL_CONFIG.route)}
+                className="px-7 py-3.5 text-sm"
+              >
+                {WINDOWS_INSTALL_CONFIG.ctaLabel}
+              </AtmosChromaticCta>
+
+              <AtmosBubbleButton
+                type="button"
+                onClick={() => onNavigate("features")}
+                className="px-6 py-3.5 text-sm font-medium text-white"
+              >
+                <span className="inline-flex items-center gap-2">
+                  Explore Atmos
+                  <ArrowRight className="h-4 w-4 text-[#D5CAFF]" />
+                </span>
+              </AtmosBubbleButton>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* SECTION 02 — THE ATMOS EXPERIENCE (Sticky Left Stage + Scroll-Scrubbed Pillar Track) */}
+      <section
+        ref={experienceRef}
+        aria-labelledby="atmos-experience-heading"
+        className="grid items-start gap-12 lg:min-h-[165vh] lg:grid-cols-[0.95fr_1.05fr] lg:gap-16"
+      >
+        <div className="space-y-6 lg:sticky lg:top-24">
+          <p className="atmos-section-kicker">02 · The Atmos Experience</p>
+          <h2 id="atmos-experience-heading" className="atmos-editorial-heading">
+            Built around rhythm, light, and restraint.
+          </h2>
+          <p className="atmos-editorial-sub">
+            Atmos layers real-time atmospheric scenes, synced lyrics, and translucent glass widgets
+            directly onto your Windows desktop — responsive to your music, never loud or
+            distracting.
+          </p>
+
+          <motion.div
+            style={{ scale: orbScale }}
+            className="atmos-dark-stage relative overflow-hidden rounded-3xl border border-white/10 bg-[#0A0912] p-6"
+          >
+            <div className="pointer-events-none absolute inset-0 opacity-70">
+              {(experienceEntered || experienceInView) && (
+                <Suspense fallback={null}>
+                  <LazyTopographicFlow
+                    backgroundColor="#0A0912"
+                    lineColor="#8065FF"
+                    accentColor="#D5CAFF"
+                    density={0.72}
+                    speed={reducedMotion ? 0 : 0.45}
+                    distortion={0.75}
+                    opacity={0.55}
+                    hover={viewportTier === "desktop" && !reducedMotion && experienceInView ? 0.85 : 0}
+                    paused={!experienceInView || reducedMotion}
+                    height="100%"
+                  />
+                </Suspense>
+              )}
+            </div>
+            <div className="relative z-10 flex flex-col items-center py-4 text-center">
+              <div className="flex h-44 w-44 items-center justify-center">
+                {experienceEntered || experienceInView ? (
+                  <Suspense
+                    fallback={
+                      <div className="h-40 w-40 rounded-full bg-[#8065FF]/25 ring-1 ring-[#D5CAFF]/30" />
+                    }
+                  >
+                    <LazyLiquidGlassOrb
+                      state={!reducedMotion ? "speaking" : "idle"}
+                      audioLevel={0.55}
+                      animateEntrance={false}
+                      paused={!experienceInView || reducedMotion}
+                      style={ORB_STYLE}
+                      aria-label="Crystal Orb audio-reactive visual preview"
+                    />
+                  </Suspense>
+                ) : (
+                  <div className="h-40 w-40 rounded-full bg-[#8065FF]/25 ring-1 ring-[#D5CAFF]/30" />
+                )}
               </div>
-              <img src="/screenshots/home.png" alt="Atmos desktop application interface" fetchPriority="high" />
-              <div className="home-screen-caption">
-                <span>A NEW WAY TO SEE YOUR DESKTOP</span>
-                <span>ATMOS / WINDOWS</span>
-              </div>
+              <p className="mt-3 text-xs font-semibold tracking-wider text-[#D5CAFF] uppercase">
+                Crystal Orb Companion
+              </p>
+              <p className="mt-1 max-w-xs text-xs text-white/65">
+                Compact floating media and scene controller with real-time audio reactivity.
+              </p>
+            </div>
+          </motion.div>
+        </div>
+
+        <ExperiencePillarTrack
+          experienceRef={experienceRef}
+          enableScrollFX={enableScrollFX}
+        />
+      </section>
+
+      {/* SECTION 03 — VISUAL SHOWCASE (Scroll-Scrubbed Fractal Glass + Fan Gallery) */}
+      <section
+        ref={showcaseRef}
+        aria-labelledby="atmos-showcase-heading"
+        className="space-y-12"
+      >
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="atmos-section-kicker">03 · Visual Showcase</p>
+            <h2 id="atmos-showcase-heading" className="atmos-editorial-heading mt-3">
+              Every surface, in motion.
+            </h2>
+          </div>
+          <AtmosBubbleButton
+            type="button"
+            onClick={() => onNavigate("gallery")}
+            className="self-start px-5 py-2.5 text-xs font-medium text-white"
+          >
+            <span className="inline-flex items-center gap-2">
+              Open full gallery
+              <ArrowRight className="h-3.5 w-3.5 text-[#D5CAFF]" />
+            </span>
+          </AtmosBubbleButton>
+        </div>
+
+        <motion.div
+          style={{ scale: showcaseScale, y: showcaseY }}
+          className="grid items-center gap-8 lg:grid-cols-[1.45fr_0.55fr]"
+        >
+          <div className="overflow-hidden rounded-3xl border border-white/12 bg-[#0D0C14]">
+            {showcaseEntered || showcaseInView ? (
+              <Suspense fallback={<AtmosScreenshotImage screenshot={activeScreenshot} />}>
+                <LazyFractalGlass
+                  src={activeScreenshot.src}
+                  fallbackSrc={activeScreenshot.fallbackSrc}
+                  alt={activeScreenshot.alt}
+                  style={{ aspectRatio: "16 / 9" }}
+                  borderRadius={24}
+                  distortion={0.45}
+                  refraction={0.7}
+                  blur={0.12}
+                  dispersion={0.4}
+                  hoverEffect
+                  hoverPreset="glass-on-hover"
+                  maxDpr={1}
+                />
+              </Suspense>
+            ) : (
+              <AtmosScreenshotImage screenshot={activeScreenshot} />
+            )}
+          </div>
+
+          <div className="space-y-5">
+            <div>
+              <span className="text-[11px] font-semibold tracking-wider text-[#B8A9FF] uppercase">
+                {activeScreenshot.category}
+              </span>
+              <h3 className="mt-2 text-2xl font-semibold text-white">{activeScreenshot.title}</h3>
+              <p className="mt-3 text-sm leading-relaxed text-white/70">
+                {activeScreenshot.subtitle}
+              </p>
             </div>
 
-            <AtmosVisualField
-              className="home-depth-field"
-              mode="depth"
-              items={GENUINE_SCREENSHOTS.filter((shot) => shot.id !== "home").slice(0, 8)}
-              onSelect={() => onNavigate("gallery")}
-              label="Explore Atmos scenes, sound and desktop features"
-            />
-            <div className="home-visual-index">ATMOSPHERE ENGINE <span>↗</span></div>
+            <div className="flex flex-wrap gap-2">
+              {ATMOS_SCREENSHOTS.map((shot) => (
+                <AtmosBubbleButton
+                  key={shot.id}
+                  type="button"
+                  active={activeScreenshot.id === shot.id}
+                  onClick={() => setActiveScreenshot(shot)}
+                  className="px-3.5 py-2 text-xs font-medium text-white"
+                >
+                  {shot.shortLabel}
+                </AtmosBubbleButton>
+              ))}
+            </div>
+          </div>
+        </motion.div>
+
+        <motion.div style={{ x: fanX }} className="py-4">
+          <FanGallery
+            items={FAN_GALLERY_ITEMS}
+            title="Atmos Desktop Screens"
+            subtitle="Hover or click any screen to inspect the workspace."
+            showTitle
+            entrance="stack"
+            cardWidth={viewportTier === "mobile" ? 200 : 320}
+            aspectRatio={16 / 9}
+            onSelect={(index) => {
+              const chosen = ATMOS_SCREENSHOTS[index];
+              if (chosen) setActiveScreenshot(chosen);
+            }}
+            ariaLabel="Atmos application screenshot fan gallery"
+          />
+        </motion.div>
+      </section>
+
+      {/* SECTION 04 — ATMOS EDITIONS (Scroll-Scrubbed Two-Column Depth Split) */}
+      <section
+        ref={editionsRef}
+        aria-labelledby="atmos-editions-heading"
+        className="space-y-10"
+      >
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="atmos-section-kicker">04 · Atmos Editions</p>
+            <h2 id="atmos-editions-heading" className="atmos-editorial-heading mt-3">
+              Start free. Unlock Atmos Peach once.
+            </h2>
+          </div>
+          {peachSummaryPrices && <AtmosStatusBadge label={peachSummaryPrices} finish="gold" />}
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <motion.div
+            style={{ y: freeCardY, scale: editionsScale }}
+            className="atmos-panel rounded-3xl p-8"
+          >
+            <AtmosStatusBadge label="Atmos Free" finish="silver" />
+            <h3 className="mt-5 text-2xl font-semibold text-white">Core Desktop Experience</h3>
+            <p className="mt-2 text-sm text-white/65">
+              Essential atmospheric scenes, GSMTC media detection, and clean desktop integration.
+            </p>
+            <ul className="mt-6 space-y-2.5 text-sm text-white/80">
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[#D5CAFF]" /> Core atmospheric scenes &amp; shaders
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[#D5CAFF]" /> Windows media session &amp; basic
+                lyrics
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[#D5CAFF]" /> Multi-monitor display support
+              </li>
+            </ul>
+            <div className="mt-7">
+              <AtmosBubbleButton
+                type="button"
+                onClick={() => onNavigate(WINDOWS_INSTALL_CONFIG.route)}
+                className="px-5 py-2.5 text-xs font-semibold text-white"
+              >
+                {WINDOWS_INSTALL_CONFIG.ctaLabel}
+              </AtmosBubbleButton>
+            </div>
+          </motion.div>
+
+          <motion.div
+            style={{ y: peachCardY, scale: editionsScale }}
+            className="atmos-glass-card rounded-3xl border-[#8065FF]/45 p-8"
+          >
+            <AtmosStatusBadge label="Atmos Peach · Lifetime" finish="gold" />
+            <h3 className="mt-5 text-2xl font-semibold text-white">
+              Complete Studio &amp; Peach Visuals
+            </h3>
+            <p className="mt-2 text-sm text-white/70">
+              One-time lifetime license across 1, 3, or 5 Windows PCs with Paddle-verified delivery
+              and self-serve device management.
+            </p>
+            <ul className="mt-6 space-y-2.5 text-sm text-white/85">
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[#F3B6CF]" /> All Peach-exclusive scenes, blur &amp;
+                Notorious effects
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[#F3B6CF]" /> 21 motion lyrics presets &amp; Theme
+                Studio
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 text-[#F3B6CF]" /> Crystal Orb &amp; premium widgets
+              </li>
+            </ul>
+            <div className="mt-7">
+              <AtmosChromaticCta onClick={() => onNavigate("peach")} className="px-6 py-3 text-sm">
+                Explore Atmos Peach
+              </AtmosChromaticCta>
+            </div>
           </motion.div>
         </div>
-
-        <div className="home-hero-bottomline">
-          <span>A DIFFERENT KIND OF DESKTOP EXPERIENCE.</span>
-          <span>SCROLL TO ENTER <b>↓</b></span>
-          <span>BUILT BY {STUDIO_NAME.toUpperCase()}</span>
-        </div>
       </section>
 
-      <section className="home-marquee" aria-label="Atmos capabilities">
-        <div className="home-marquee-track">
-          <span>LIVE WALLPAPERS</span><i>✳</i><span>VISUAL AUDIO</span><i>✳</i><span>LYRICS</span><i>✳</i><span>DESKTOP WIDGETS</span><i>✳</i><span>PERSONAL THEMES</span><i>✳</i>
-          <span>LIVE WALLPAPERS</span><i>✳</i><span>VISUAL AUDIO</span><i>✳</i><span>LYRICS</span><i>✳</i><span>DESKTOP WIDGETS</span><i>✳</i><span>PERSONAL THEMES</span><i>✳</i>
-        </div>
-      </section>
-
-      <section className="home-manifesto">
-        <div className="home-section-label"><span>01 / THE IDEA</span><span>AN OPERATING SYSTEM FOR YOUR AESTHETIC</span></div>
-        <div className="home-manifesto-grid">
-          <motion.h2 initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.72, ease }}>
-            Your screen is<br />more than a <em>surface.</em>
-          </motion.h2>
-          <motion.div className="home-manifesto-copy" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.35 }} transition={{ duration: 0.65, delay: 0.1, ease }}>
-            <p>It is the space you return to, the music you live in, the atmosphere that follows your day. Atmos brings those moments together in one expressive layer for Windows.</p>
-            <button className="home-text-link" onClick={() => onNavigate("features")}>Discover what makes it different <ArrowRight size={16} /></button>
-          </motion.div>
-        </div>
-        <div className="home-manifesto-rule"><span>ATMOS / 2026</span><span>DESIGN YOUR EVERYDAY</span></div>
-      </section>
-
-      <HomeHowItWorks onNavigate={onNavigate} />
-
-      <LiveDesktopPreview />
-
-      <section className="home-experiences">
-        <div className="home-section-label"><span>02 / THE EXPERIENCE</span><span>FOUR WAYS TO MAKE IT YOURS</span></div>
-        <div className="home-experience-grid">
-          <button className="home-experience-card home-experience-large" onClick={() => onNavigate("gallery")}>
-            <img src="/screenshots/atmosphere.png" alt="Atmos living desktop environments" loading="lazy" />
-            <span className="home-image-shade" />
-            <span className="home-experience-number">01 / ENVIRONMENTS</span>
-            <span className="home-experience-title">A world that<br /><em>moves with you.</em></span>
-            <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
-          </button>
-          <button className="home-experience-card" onClick={() => onNavigate("gallery")}>
-            <img src="/screenshots/pulse.png" alt="Atmos audio reactive visualizer" loading="lazy" />
-            <span className="home-image-shade" />
-            <span className="home-experience-number">02 / SOUND</span>
-            <span className="home-experience-title">See what<br /><em>you hear.</em></span>
-            <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
-          </button>
-          <button className="home-experience-card" onClick={() => onNavigate("gallery")}>
-            <img src="/screenshots/widgets.png" alt="Atmos desktop widgets" loading="lazy" />
-            <span className="home-image-shade" />
-            <span className="home-experience-number">03 / WIDGETS</span>
-            <span className="home-experience-title">Details in<br /><em>their place.</em></span>
-            <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
-          </button>
-          <button className="home-experience-card home-experience-wide" onClick={() => onNavigate("gallery")}>
-            <img src="/screenshots/lyrics.png" alt="Atmos synchronized lyrics interface" loading="lazy" />
-            <span className="home-image-shade" />
-            <span className="home-experience-number">04 / LISTENING</span>
-            <span className="home-experience-title">Let every track<br /><em>leave a trace.</em></span>
-            <span className="home-experience-arrow"><ArrowDownRight size={18} /></span>
-          </button>
-        </div>
-      </section>
-
-      <section className="home-peach">
-        <div className="home-peach-orbit home-peach-orbit-one" />
-        <div className="home-peach-orbit home-peach-orbit-two" />
-        <motion.div className="home-peach-copy" initial={{ opacity: 0, x: -24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.75, ease }}>
-          <span className="home-section-tag"><Sparkles size={13} /> THE ELEVATED EDITION</span>
-          <p className="home-peach-kicker">ATMOS / 02</p>
-          <h2>For the ones<br />who want <em>more.</em></h2>
-          <p className="home-peach-description">Atmos Peach takes personalisation further with the full creative toolkit, advanced scenes and room to make every screen your own.</p>
-          <button className="home-button-dark" onClick={() => onNavigate("peach")}>Meet Atmos Peach <ArrowRight size={16} /></button>
+      {/* SECTION 06 — WINDOWS INSTALLATION (Scroll-Scrubbed Glass Slab Logo + Editorial Split) */}
+      <section
+        ref={windowsRef}
+        aria-labelledby="atmos-windows-heading"
+        className="grid items-center gap-10 lg:grid-cols-[0.95fr_1.05fr]"
+      >
+        <motion.div
+          style={{ x: winLogoX, scale: winLogoScale }}
+        >
+          <AtmosWindowsGlassMark height={viewportTier === "mobile" ? 230 : 320} />
         </motion.div>
-        <motion.div className="home-peach-art" style={{ y: reduceMotion ? 0 : peachVisualY }} aria-hidden="true">
-          <div className="home-peach-glass" />
-          <span>PEACH<br />EDITION</span>
+
+        <motion.div style={{ x: winCopyX }}>
+          <AtmosStatusBadge label={WINDOWS_INSTALL_CONFIG.statusLabel} finish="silver" />
+          <h2 id="atmos-windows-heading" className="atmos-editorial-heading mt-5">
+            {WINDOWS_INSTALL_CONFIG.headline}
+          </h2>
+          <p className="mt-2 text-lg font-medium text-[#D5CAFF]">
+            {WINDOWS_INSTALL_CONFIG.statusLabel}
+          </p>
+          <p className="atmos-editorial-sub mt-3 max-w-xl">
+            We are finalizing the official Windows distribution channel for Atmos. Open the Windows
+            installation page for system requirements and release readiness updates.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <AtmosChromaticCta
+              onClick={() => onNavigate(WINDOWS_INSTALL_CONFIG.route)}
+              className="px-7 py-3.5 text-sm"
+            >
+              {WINDOWS_INSTALL_CONFIG.ctaLabel}
+            </AtmosChromaticCta>
+            <span className="text-xs text-white/60">{WINDOWS_INSTALL_CONFIG.platformNote}</span>
+          </div>
         </motion.div>
-        <div className="home-peach-foot"><span>ONE-TIME LICENSE</span><span>1 / 3 / 5 DEVICES</span><span>MADE TO FEEL PERSONAL</span></div>
       </section>
 
-      <HomeProductReadiness release={release} onNavigate={onNavigate} />
+      {/* SECTION 07 — CLOSING STATEMENT (Scroll-Scrubbed Liquid Glass Logo + Editorial Closing) */}
+      <section
+        ref={closingRef}
+        aria-label="Closing Atmos Brand Moment"
+        className="space-y-8 py-6 text-center"
+      >
+        <motion.div style={{ scale: closingScale }}>
+          <AtmosBrandGlassMark height={viewportTier === "mobile" ? 180 : 230} />
+        </motion.div>
 
-      <ScrollToOpen onOpen={() => onNavigate("download")} />
-
-      <motion.section className="home-final-cta" initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.22 }} transition={{ duration: 0.8, ease }}>
-        <div className="home-final-mark"><AtmosMark /></div>
-        <p>YOUR WINDOWS. YOUR WORLD.</p>
-        <h2>Find your<br /><em>atmosphere.</em></h2>
-        <div className="home-final-actions">
-          <button className="home-button-primary atmos-chromatic-action" onClick={() => onNavigate("download")}><Download size={15} /> Download Atmos <ArrowDownRight size={15} /></button>
-          <button className="home-button-quiet" onClick={() => onNavigate("features")}>Explore all features <ArrowRight size={15} /></button>
-        </div>
-        <div className="home-final-foot"><span>DESIGNED FOR WINDOWS</span><span>{STUDIO_NAME}</span><span>© 2026</span></div>
-      </motion.section>
-
-      <p className="sr-only">Current release architecture: {release.architecture}</p>
+        <motion.div
+          style={{ y: closingY }}
+          className="mx-auto max-w-2xl space-y-5 px-4"
+        >
+          <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            Crafted for Windows.
+          </h2>
+          <p className="atmos-editorial-sub">
+            Atmos and Atmos Peach by A5mos Studio. Built to feel calm, tactile, and unmistakably
+            yours.
+          </p>
+          <div className="pt-2">
+            <AtmosChromaticCta onClick={() => onNavigate("peach")} className="px-7 py-3.5 text-sm">
+              Get Atmos Peach
+            </AtmosChromaticCta>
+          </div>
+        </motion.div>
+      </section>
     </div>
   );
 }

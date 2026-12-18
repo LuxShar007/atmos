@@ -25,26 +25,41 @@ function wrapAtmosEmailShell(input: {
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>${heading}</title>
   </head>
-  <body style="margin:0;padding:0;background-color:#07070b;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#07070b;padding:32px 16px;">
+  <body style="margin:0;padding:0;background-color:#07060c;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Arial,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#07060c;background-image:repeating-radial-gradient(circle at 85% 15%,rgba(223,119,238,0.13) 0px,rgba(223,119,238,0.13) 1px,transparent 1px,transparent 22px),repeating-radial-gradient(circle at 12% 88%,rgba(128,101,255,0.12) 0px,rgba(128,101,255,0.12) 1px,transparent 1px,transparent 26px);padding:36px 16px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background-color:#101018;border:1px solid rgba(255,255,255,0.1);border-radius:18px;overflow:hidden;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background-color:#0d0b16;border:1px solid rgba(213,202,255,0.18);border-radius:20px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.75);">
             <tr>
-              <td style="padding:28px 28px 20px;border-bottom:1px solid rgba(255,255,255,0.08);background:linear-gradient(135deg,rgba(168,85,247,0.18),rgba(255,159,122,0.08));">
-                <div style="font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#b8a9ff;">${eyebrow}</div>
-                <h1 style="margin:8px 0 0;font-size:22px;line-height:1.3;font-weight:600;color:#ffffff;">${heading}</h1>
+              <td style="padding:26px 28px 22px;border-bottom:1px solid rgba(255,255,255,0.09);background-color:#120f1f;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,0.045) 0px,rgba(255,255,255,0.045) 1px,transparent 1px,transparent 9px),radial-gradient(circle at 18% 20%,rgba(253,136,153,0.22),transparent 52%),radial-gradient(circle at 84% 30%,rgba(128,101,255,0.26),transparent 58%);">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#d5caff;">${eyebrow}</div>
+                      <div style="margin-top:8px;font-size:30px;line-height:1;font-weight:900;letter-spacing:0.1em;text-transform:uppercase;color:#fd8899;background:linear-gradient(180deg,#fd8899 0%,#d42180 55%,#8e3b91 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">PEACH</div>
+                      <h1 style="margin:10px 0 0;font-size:21px;line-height:1.3;font-weight:600;color:#ffffff;">${heading}</h1>
+                    </td>
+                    <td align="right" style="width:72px;vertical-align:middle;">
+                      <div style="display:inline-block;padding:10px;border-radius:16px;border:1px solid rgba(213,202,255,0.25);background-color:#0b0914;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,0.08) 0px,rgba(255,255,255,0.08) 2px,transparent 2px,transparent 7px);">
+                        <img src="https://a5mos.studio/atmos-icon.png" alt="Atmos" width="42" height="42" style="display:block;border:0;border-radius:8px;" />
+                      </div>
+                    </td>
+                  </tr>
+                </table>
               </td>
             </tr>
             <tr>
               <td style="padding:26px 28px;font-size:14px;line-height:1.65;color:#d4d4dc;">
                 ${input.bodyHtml}
+                <div style="margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,0.08);">
+                  <a href="https://a5mos.studio/peach" style="display:inline-block;padding:10px 18px;border-radius:999px;border:1px solid rgba(213,202,255,0.3);background-color:#6848f5;color:#ffffff;font-size:12px;font-weight:600;text-decoration:none;letter-spacing:0.02em;">Open Interactive Atmos Peach →</a>
+                </div>
               </td>
             </tr>
             <tr>
-              <td style="padding:18px 28px;border-top:1px solid rgba(255,255,255,0.08);background-color:#0c0c12;font-size:12px;line-height:1.5;color:#8e8ea0;">
-                <div>A5mos Studio · Atmos for Windows</div>
-                <div style="margin-top:4px;">Need help? Reply to <a href="mailto:${replyTo}" style="color:#b8a9ff;text-decoration:none;">${replyTo}</a>.</div>
+              <td style="padding:18px 28px;border-top:1px solid rgba(255,255,255,0.08);background-color:#090811;font-size:12px;line-height:1.5;color:#8e8ea0;">
+                <div>A5mos Studio (India) · Atmos for Windows</div>
+                <div style="margin-top:4px;">Need help? Reply to <a href="mailto:${replyTo}" style="color:#b8a9ff;text-decoration:none;">${replyTo}</a> · <a href="mailto:${replyTo}?subject=Unsubscribe%20Atmos%20Emails" style="color:#b8a9ff;text-decoration:none;">Unsubscribe from non-essential emails</a>.</div>
               </td>
             </tr>
           </table>
@@ -212,6 +227,147 @@ export function renderFulfillmentFailureEmail(input: {
     html: wrapAtmosEmailShell({
       eyebrow: "A5mos Studio · Order Notice",
       heading: "We Need to Finalize Your Order",
+      bodyHtml,
+      replyToEmail: input.replyToEmail,
+    }),
+  };
+}
+
+export function renderVerificationOtpEmail(input: {
+  otp: string;
+  purpose: "activate" | "recover_key" | "rotate_recovery" | "manage_session";
+  deviceName?: string;
+  replyToEmail: string;
+}): { subject: string; text: string; html: string } {
+  const purposeTitle =
+    input.purpose === "activate"
+      ? "Device Activation Verification Code"
+      : input.purpose === "recover_key"
+        ? "License Recovery Verification Code"
+        : input.purpose === "rotate_recovery"
+          ? "Recovery Code Rotation Verification"
+          : "License Management Verification Code";
+
+  const actionLine =
+    input.purpose === "activate"
+      ? `Enter this 6-digit verification code in Atmos for Windows${input.deviceName ? ` (${input.deviceName})` : ""} to activate your Atmos Peach license:`
+      : input.purpose === "recover_key"
+        ? "Enter this 6-digit verification code to verify your identity and replace or inspect your compromised Atmos Peach license:"
+        : input.purpose === "rotate_recovery"
+          ? "Enter this 6-digit verification code to generate a new Atmos Peach Recovery Code (your previous Recovery Code will be invalidated):"
+          : "Enter this 6-digit verification code to access Atmos Peach device management:";
+
+  const subject = `${input.otp} — Your Atmos Peach Verification Code`;
+  const text = [
+    purposeTitle,
+    "",
+    actionLine,
+    "",
+    `Verification Code: ${input.otp}`,
+    "",
+    "This code expires in 10 minutes and can only be used once.",
+    `If you did not request this code, do not share it with anyone and contact ${input.replyToEmail}.`,
+  ].join("\n");
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${escapeHtml(actionLine)}</p>
+    <div style="margin:18px 0;padding:18px;border-radius:14px;border:1px solid rgba(128,101,255,0.45);background-color:#131020;text-align:center;">
+      <div style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#b8a9ff;margin-bottom:8px;">6-Digit Verification Code</div>
+      <div style="font-family:Consolas,Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:0.28em;color:#ffffff;">${escapeHtml(input.otp)}</div>
+    </div>
+    <p style="margin:0 0 8px;font-size:12px;color:#b8b8cc;">This code expires in <strong style="color:#ffffff;">10 minutes</strong> and is single-use.</p>
+    <p style="margin:0;font-size:12px;color:#9a9aae;">If you did not initiate this request, ignore this email or contact ${escapeHtml(input.replyToEmail)}.</p>
+  `;
+
+  return {
+    subject,
+    text,
+    html: wrapAtmosEmailShell({
+      eyebrow: "A5mos Studio · Security Verification",
+      heading: purposeTitle,
+      bodyHtml,
+      replyToEmail: input.replyToEmail,
+    }),
+  };
+}
+
+export function renderKeyReplacementEmail(input: {
+  tier: PeachTierId;
+  maxDevices: number;
+  replacementKey: string;
+  purchaseId: string;
+  replyToEmail: string;
+}): { subject: string; text: string; html: string } {
+  const meta = PEACH_TIERS[input.tier];
+  const subject = `Your Replacement ${meta.label} License Key`;
+  const text = [
+    `Your previous ${meta.label} license key has been revoked and replaced.`,
+    "",
+    `Replacement License Key: ${input.replacementKey}`,
+    `Plan: ${meta.label} (${meta.subtitle})`,
+    `Order Reference: ${input.purchaseId}`,
+    "",
+    "Important:",
+    "- Your old license key can no longer register new devices and will be rejected on online revalidation.",
+    "- Existing offline installations will continue working during normal offline grace until their next online check, after which you should activate using your replacement key above.",
+    "",
+    `If you did not request this replacement, contact ${input.replyToEmail} immediately.`,
+  ].join("\n");
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">Your previous <strong style="color:#ffffff;">${escapeHtml(meta.label)}</strong> license key has been revoked and replaced with a new key under your original purchase.</p>
+    <div style="margin:18px 0;padding:18px;border-radius:14px;border:1px solid rgba(128,101,255,0.4);background-color:#131020;">
+      <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#b8a9ff;margin-bottom:8px;">Replacement License Key</div>
+      <div style="font-family:Consolas,Menlo,monospace;font-size:16px;font-weight:700;letter-spacing:0.06em;color:#ffffff;word-break:break-all;">${escapeHtml(input.replacementKey)}</div>
+      <div style="margin-top:10px;font-size:12px;color:#b8b8cc;">Plan: ${escapeHtml(meta.label)} (${escapeHtml(meta.subtitle)})</div>
+      <div style="margin-top:4px;font-size:12px;color:#9a9aae;">Order Ref: ${escapeHtml(input.purchaseId)}</div>
+    </div>
+    <p style="margin:0 0 8px;font-size:12px;color:#d8d8e8;">Any PC you still use should be activated with this replacement key once its next online validation runs.</p>
+    <p style="margin:0;font-size:12px;color:#9a9aae;">If you did not authorize this replacement, reply to ${escapeHtml(input.replyToEmail)} immediately.</p>
+  `;
+
+  return {
+    subject,
+    text,
+    html: wrapAtmosEmailShell({
+      eyebrow: "A5mos Studio · Security Replacement",
+      heading: "License Key Replaced",
+      bodyHtml,
+      replyToEmail: input.replyToEmail,
+    }),
+  };
+}
+
+export function renderSecurityAlertEmail(input: {
+  title: string;
+  summary: string;
+  purchaseId: string;
+  replyToEmail: string;
+}): { subject: string; text: string; html: string } {
+  const subject = `Atmos Peach Security Notice: ${input.title}`;
+  const text = [
+    input.title,
+    "",
+    input.summary,
+    "",
+    `Order Reference: ${input.purchaseId}`,
+    `If this wasn't you, contact ${input.replyToEmail} immediately.`,
+  ].join("\n");
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">${escapeHtml(input.summary)}</p>
+    <div style="margin:14px 0;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background-color:#12101c;font-size:12px;color:#b8b8cc;">
+      Order Reference: <span style="font-family:Consolas,Menlo,monospace;color:#ffffff;">${escapeHtml(input.purchaseId)}</span>
+    </div>
+    <p style="margin:0;font-size:12px;color:#9a9aae;">If you did not perform this action, contact ${escapeHtml(input.replyToEmail)} immediately.</p>
+  `;
+
+  return {
+    subject,
+    text,
+    html: wrapAtmosEmailShell({
+      eyebrow: "A5mos Studio · Security Notice",
+      heading: input.title,
       bodyHtml,
       replyToEmail: input.replyToEmail,
     }),

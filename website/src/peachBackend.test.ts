@@ -9,6 +9,7 @@ import {
   handlePaddleWebhook,
   handleSendGridEventWebhook,
   hmacSha256Hex,
+  normalizeCountryCode,
   PaddleApiError,
   requestManageLink,
   resolveManageSession,
@@ -29,7 +30,15 @@ import {
   parsePaddleApiError,
   SendGridEmailGateway,
 } from "../api/_lib/vercelAdapters";
-import { checkRateLimit, readStrictRawBody } from "../api/_lib/vercelTypes";
+import {
+  checkRateLimit,
+  enforceAllowedOrigin,
+  isValidEmail,
+  readJsonBody,
+  readStrictRawBody,
+} from "../api/_lib/vercelTypes";
+import peachConfigHandler from "../api/peach/config";
+import peachCheckoutHandler from "../api/peach/checkout";
 
 class InMemoryPeachStore implements PeachStore {
   purchases = new Map<string, PeachPurchaseRecord>();
@@ -109,6 +118,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
     PADDLE_PRICE_ID_PEACH_3_DEVICES: "pri_peach_3_dev",
     PADDLE_PRICE_ID_PEACH_5_DEVICES: "pri_peach_5_dev",
     PUBLIC_SITE_URL: "https://a5mos.vercel.app",
+    PEACH_SALES_ENABLED: "true",
   };
 
   it("maps all three Paddle Price IDs to the correct tiers and handles missing price config", async () => {
@@ -153,7 +163,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       },
     };
     await expect(
-      createPeachCheckout({}, store, paddle, {
+      createPeachCheckout({ PEACH_SALES_ENABLED: "true" }, store, paddle, {
         email: "buyer@example.com",
         tier: "PEACH_1_DEVICE",
       }),
@@ -583,6 +593,7 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
       EMAIL_FROM: "studioa5mos@gmail.com",
       EMAIL_FROM_NAME: "A5mos Studio",
       EMAIL_REPLY_TO: "studioa5mos@gmail.com",
+      PEACH_SALES_ENABLED: "true",
     });
     expect(prodWithEmail.deliveryConfigured).toBe(true);
     expect(prodWithEmail.checkoutEnabled).toBe(true);
@@ -1133,5 +1144,617 @@ describe("Atmos Peach Paddle Billing & Keygen fulfilment backend", () => {
         nowMs: now,
       }),
     ).toBe(true);
+  });
+
+  it("enforces email validation, production email readiness, body limits, origin checks, and single-item webhooks", async () => {
+    expect(isValidEmail("buyer@example.com")).toBe(true);
+    expect(isValidEmail("bad\r\nbuyer@example.com")).toBe(false);
+    expect(isValidEmail(`${"a".repeat(250)}@example.com`)).toBe(false);
+
+    const store = new InMemoryPeachStore();
+    const paddle: PaddleGateway = {
+      async createTransaction() {
+        return { transactionId: "txn_unused" };
+      },
+    };
+
+    // Production checkout blocked if SendGrid is not configured
+    await expect(
+      createPeachCheckout(
+        {
+          PEACH_SALES_ENABLED: "true",
+          PADDLE_ENVIRONMENT: "production",
+          PADDLE_CLIENT_TOKEN: "live_tok",
+          PADDLE_PRICE_ID_PEACH_1_DEVICE: "pri_live_1",
+        },
+        store,
+        paddle,
+        { email: "buyer@example.com", tier: "PEACH_1_DEVICE" },
+      ),
+    ).rejects.toThrow(/Email delivery is not configured/);
+
+    // Oversized JSON body rejected
+    await expect(
+      readJsonBody({ headers: {}, body: JSON.stringify({ data: "x".repeat(70_000) }) }),
+    ).rejects.toThrow(/Request body too large/);
+
+    // Cross-site / disallowed Referer rejected even without Origin header
+    let blockedStatus = 0;
+    const mockRes = {
+      status(code: number) {
+        blockedStatus = code;
+        return this;
+      },
+      json() {},
+      setHeader() {},
+    };
+    expect(enforceAllowedOrigin({ headers: { "sec-fetch-site": "cross-site" } }, mockRes)).toBe(false);
+    expect(blockedStatus).toBe(403);
+
+    blockedStatus = 0;
+    expect(
+      enforceAllowedOrigin({ headers: { referer: "https://evil.example/phish" } }, mockRes),
+    ).toBe(false);
+    expect(blockedStatus).toBe(403);
+
+    // Multi-item / quantity > 1 transaction rejected in Paddle webhook
+    const prodEnv: PeachEnv = {
+      ...env,
+      PADDLE_ENVIRONMENT: "sandbox",
+    };
+    const checkout = await createPeachCheckout(prodEnv, store, paddle, {
+      email: "buyer@example.com",
+      tier: "PEACH_1_DEVICE",
+    });
+    const now = 1_700_000_000;
+    const multiQtyBody = JSON.stringify({
+      event_id: "evt_multi_qty",
+      event_type: "transaction.completed",
+      data: {
+        id: "txn_unused",
+        status: "completed",
+        custom_data: { purchase_id: checkout.purchaseId },
+        items: [{ price: { id: "pri_peach_1_dev" }, quantity: 2 }],
+      },
+    });
+    const sig = await signPaddleWebhook(prodEnv.PADDLE_WEBHOOK_SECRET!, now, multiQtyBody);
+    const whRes = await handlePaddleWebhook(
+      prodEnv,
+      store,
+      {
+        async createPerpetualPeachLicense() {
+          throw new Error("should not issue");
+        },
+        async listLicenseDevices() {
+          throw new Error("unused");
+        },
+        async deactivateDevice() {},
+      },
+      null,
+      { rawBody: multiQtyBody, signatureHeader: sig, nowSecs: now },
+    );
+    expect(whRes).toEqual({ status: 422, outcome: "invalid_transaction_items" });
+  });
+
+  it("localizes checkout currency and amount across IN/US/GB/DE and persists matching webhook totals", async () => {
+    const store = new InMemoryPeachStore();
+    const previewByCountry: Record<string, { currencyCode: string; total: string; formattedTotal: string }> = {
+      IN: { currencyCode: "INR", total: "29900", formattedTotal: "₹299.00" },
+      US: { currencyCode: "USD", total: "399", formattedTotal: "$3.99" },
+      GB: { currencyCode: "GBP", total: "319", formattedTotal: "£3.19" },
+      DE: { currencyCode: "EUR", total: "369", formattedTotal: "€3.69" },
+    };
+
+    const createdTxCalls: Array<{
+      priceId: string;
+      currencyCode?: string | null;
+      countryCode?: string | null;
+    }> = [];
+
+    const paddle: PaddleGateway = {
+      async previewPrices({ countryCode }) {
+        const entry = previewByCountry[countryCode];
+        if (!entry) throw new Error(`Unsupported country ${countryCode}`);
+        return entry;
+      },
+      async createTransaction(input) {
+        createdTxCalls.push({
+          priceId: input.priceId,
+          currencyCode: input.currencyCode,
+          countryCode: input.countryCode,
+        });
+        return { transactionId: `txn_${input.countryCode}_${createdTxCalls.length}` };
+      },
+    };
+
+    const keygen: KeygenAdminGateway = {
+      async createPerpetualPeachLicense(input) {
+        return {
+          licenseId: `lic_${input.purchaseId}`,
+          licenseKey: `KEY-${input.maxDevices}D-${input.purchaseId.slice(-4)}`,
+        };
+      },
+      async listLicenseDevices() {
+        throw new Error("unused");
+      },
+      async deactivateDevice() {},
+    };
+
+    expect(normalizeCountryCode(" in ")).toBe("IN");
+    expect(normalizeCountryCode("XX")).toBeNull();
+    expect(normalizeCountryCode("T1")).toBeNull();
+    expect(normalizeCountryCode("USA")).toBeNull();
+    expect(normalizeCountryCode(null)).toBeNull();
+
+    const now = 1_700_000_000;
+    for (const [country, expected] of Object.entries(previewByCountry)) {
+      const checkout = await createPeachCheckout(env, store, paddle, {
+        email: `buyer-${country.toLowerCase()}@example.com`,
+        tier: "PEACH_3_DEVICES",
+        countryCode: country.toLowerCase(),
+      });
+
+      expect(checkout.countryCode).toBe(country);
+      expect(checkout.currencyCode).toBe(expected.currencyCode);
+      expect(checkout.formattedTotal).toBe(expected.formattedTotal);
+
+      const pending = await store.getPurchase(checkout.purchaseId);
+      expect(pending?.currency).toBe(expected.currencyCode);
+      expect(pending?.amount).toBe(expected.total);
+
+      const rawBody = JSON.stringify({
+        event_id: `evt_loc_${country}`,
+        event_type: "transaction.completed",
+        data: {
+          id: checkout.transactionId,
+          status: "completed",
+          currency_code: expected.currencyCode,
+          customer_id: `ctm_${country}`,
+          custom_data: { purchase_id: checkout.purchaseId, tier: "PEACH_3_DEVICES" },
+          details: { totals: { total: expected.total } },
+          items: [{ price: { id: "pri_peach_3_dev" }, quantity: 1 }],
+        },
+      });
+      const sig = await signPaddleWebhook(env.PADDLE_WEBHOOK_SECRET!, now, rawBody);
+      const whRes = await handlePaddleWebhook(env, store, keygen, null, {
+        rawBody,
+        signatureHeader: sig,
+        nowSecs: now,
+      });
+      expect(whRes).toEqual({ status: 200, outcome: "license_issued_email_pending" });
+
+      const fulfilled = await store.getPurchase(checkout.purchaseId);
+      expect(fulfilled?.status).toBe("fulfilled");
+      expect(fulfilled?.currency).toBe(expected.currencyCode);
+      expect(fulfilled?.amount).toBe(expected.total);
+      expect(fulfilled?.maxDevices).toBe(3);
+      expect(fulfilled?.keygenLicenseId).toBe(`lic_${checkout.purchaseId}`);
+    }
+
+    expect(createdTxCalls.map((c) => `${c.countryCode}:${c.currencyCode}`)).toEqual([
+      "IN:INR",
+      "US:USD",
+      "GB:GBP",
+      "DE:EUR",
+    ]);
+  });
+
+  it("allows CORS from the new Vercel production origins alongside existing origins and scopes preview host without wildcards", () => {
+    const allowedOrigins = [
+      "https://a5mos.studio",
+      "https://www.a5mos.studio",
+      "https://atmos-website-mu.vercel.app",
+      "https://atmos-website-atmos-062a.vercel.app",
+      "https://a5mosstdio.vercel.app",
+      "https://a5mos.vercel.app",
+      "http://localhost:5173",
+      "http://localhost:4173",
+    ];
+
+    for (const origin of allowedOrigins) {
+      let statusCode = 0;
+      const headers: Record<string, string> = {};
+      const res = {
+        status(code: number) {
+          statusCode = code;
+          return this;
+        },
+        json() {},
+        setHeader(name: string, value: string) {
+          headers[name] = value;
+        },
+      };
+      expect(enforceAllowedOrigin({ headers: { origin } }, res)).toBe(true);
+      expect(statusCode).toBe(0);
+      expect(headers["Access-Control-Allow-Origin"]).toBe(origin);
+      expect(headers["Vary"]).toBe("Origin");
+    }
+
+    // Same-origin browser GET from primary domain omits Origin and sends Referer + Sec-Fetch-Site
+    for (const referer of [
+      "https://a5mos.studio/peach",
+      "https://www.a5mos.studio/peach",
+    ]) {
+      let statusCode = 0;
+      const res = {
+        status(code: number) {
+          statusCode = code;
+          return this;
+        },
+        json() {},
+        setHeader() {},
+      };
+      expect(
+        enforceAllowedOrigin({ headers: { referer, "sec-fetch-site": "same-origin" } }, res),
+      ).toBe(true);
+      expect(statusCode).toBe(0);
+    }
+
+    const origEnv = process.env.VERCEL_ENV;
+    const origUrl = process.env.VERCEL_URL;
+    try {
+      process.env.VERCEL_ENV = "preview";
+      process.env.VERCEL_URL = "atmos-website-abc123-atmos-062a.vercel.app";
+
+      let statusCode = 0;
+      const headers: Record<string, string> = {};
+      const res = {
+        status(code: number) {
+          statusCode = code;
+          return this;
+        },
+        json() {},
+        setHeader(name: string, value: string) {
+          headers[name] = value;
+        },
+      };
+      expect(
+        enforceAllowedOrigin(
+          { headers: { origin: "https://atmos-website-abc123-atmos-062a.vercel.app" } },
+          res,
+        ),
+      ).toBe(true);
+      expect(statusCode).toBe(0);
+      expect(headers["Access-Control-Allow-Origin"]).toBe(
+        "https://atmos-website-abc123-atmos-062a.vercel.app",
+      );
+
+      // Different Vercel preview deployment or project must still be rejected in preview
+      for (const badPreviewOrigin of [
+        "https://atmos-website-other999-atmos-062a.vercel.app",
+        "https://unrelated-app-atmos-062a.vercel.app",
+        "https://evil.vercel.app",
+      ]) {
+        statusCode = 0;
+        const badRes = {
+          status(code: number) {
+            statusCode = code;
+            return this;
+          },
+          json() {},
+          setHeader() {},
+        };
+        expect(enforceAllowedOrigin({ headers: { origin: badPreviewOrigin } }, badRes)).toBe(false);
+        expect(statusCode).toBe(403);
+      }
+
+      // Same preview host must be rejected when VERCEL_ENV is production
+      process.env.VERCEL_ENV = "production";
+      statusCode = 0;
+      const prodRejectRes = {
+        status(code: number) {
+          statusCode = code;
+          return this;
+        },
+        json() {},
+        setHeader() {},
+      };
+      expect(
+        enforceAllowedOrigin(
+          { headers: { origin: "https://atmos-website-abc123-atmos-062a.vercel.app" } },
+          prodRejectRes,
+        ),
+      ).toBe(false);
+      expect(statusCode).toBe(403);
+    } finally {
+      if (origEnv === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = origEnv;
+      if (origUrl === undefined) delete process.env.VERCEL_URL;
+      else process.env.VERCEL_URL = origUrl;
+    }
+
+    for (const badOrigin of [
+      "https://unapproved.example.com",
+      "https://atmos-website-mu.vercel.app.evil.com",
+      "https://a5mos.studio.evil.com",
+      "https://sub.a5mos.studio",
+    ]) {
+      let statusCode = 0;
+      const headers: Record<string, string> = {};
+      const res = {
+        status(code: number) {
+          statusCode = code;
+          return this;
+        },
+        json() {},
+        setHeader(name: string, value: string) {
+          headers[name] = value;
+        },
+      };
+      expect(enforceAllowedOrigin({ headers: { origin: badOrigin } }, res)).toBe(false);
+      expect(statusCode).toBe(403);
+      expect(headers["Access-Control-Allow-Origin"]).toBeUndefined();
+    }
+  });
+
+  it("serves /api/peach/config with HTTP 200 and configured tiers for https://a5mos.studio browser requests", () => {
+    const keys = [
+      "PADDLE_ENVIRONMENT",
+      "PADDLE_CLIENT_TOKEN",
+      "PADDLE_PRICE_ID_PEACH_1_DEVICE",
+      "PADDLE_PRICE_ID_PEACH_3_DEVICES",
+      "PADDLE_PRICE_ID_PEACH_5_DEVICES",
+      "SENDGRID_API_KEY",
+      "EMAIL_FROM",
+      "PEACH_SALES_ENABLED",
+    ] as const;
+    const savedEnv: Record<string, string | undefined> = {};
+    for (const k of keys) {
+      savedEnv[k] = process.env[k];
+    }
+
+    process.env.PADDLE_ENVIRONMENT = "production";
+    process.env.PADDLE_CLIENT_TOKEN = "live_test_token";
+    process.env.PADDLE_PRICE_ID_PEACH_1_DEVICE = "pri_test_1d";
+    process.env.PADDLE_PRICE_ID_PEACH_3_DEVICES = "pri_test_3d";
+    process.env.PADDLE_PRICE_ID_PEACH_5_DEVICES = "pri_test_5d";
+    process.env.SENDGRID_API_KEY = "SG.test";
+    process.env.EMAIL_FROM = "studio@example.com";
+    process.env.PEACH_SALES_ENABLED = "true";
+
+    try {
+      const invokeConfig = (
+        method: string,
+        headers: Record<string, string>,
+      ) => {
+        let statusCode = 0;
+        let payload: unknown = null;
+        const resHeaders: Record<string, string> = {};
+        peachConfigHandler(
+          { method, url: "/api/peach/config", headers },
+          {
+            status(code: number) {
+              statusCode = code;
+              return this;
+            },
+            json(body: unknown) {
+              payload = body;
+            },
+            setHeader(name: string, value: string) {
+              resHeaders[name] = value;
+            },
+          },
+        );
+        return { statusCode, payload, resHeaders };
+      };
+
+      // Cross-origin / explicit Origin header from https://a5mos.studio
+      const withOrigin = invokeConfig("GET", {
+        origin: "https://a5mos.studio",
+        "x-vercel-ip-country": "IN",
+      });
+      expect(withOrigin.statusCode).toBe(200);
+      expect(withOrigin.resHeaders["Access-Control-Allow-Origin"]).toBe("https://a5mos.studio");
+      expect(withOrigin.resHeaders["Vary"]).toBe("Origin");
+      expect(withOrigin.payload).toMatchObject({
+        environment: "production",
+        checkoutEnabled: true,
+        deliveryConfigured: true,
+        countryCode: "IN",
+      });
+
+      // Same-origin browser GET from https://a5mos.studio/peach (Referer without Origin)
+      const withReferer = invokeConfig("GET", {
+        referer: "https://a5mos.studio/peach",
+        "sec-fetch-site": "same-origin",
+        "x-vercel-ip-country": "US",
+      });
+      expect(withReferer.statusCode).toBe(200);
+      expect(withReferer.payload).toMatchObject({
+        environment: "production",
+        checkoutEnabled: true,
+        countryCode: "US",
+      });
+
+      // Preflight OPTIONS from https://a5mos.studio
+      const preflight = invokeConfig("OPTIONS", { origin: "https://a5mos.studio" });
+      expect(preflight.statusCode).toBe(204);
+      expect(preflight.resHeaders["Access-Control-Allow-Origin"]).toBe("https://a5mos.studio");
+
+      // Unapproved origin remains rejected
+      const blocked = invokeConfig("GET", { origin: "https://evil.example" });
+      expect(blocked.statusCode).toBe(403);
+      expect(blocked.resHeaders["Access-Control-Allow-Origin"]).toBeUndefined();
+    } finally {
+      for (const k of keys) {
+        if (savedEnv[k] === undefined) delete process.env[k];
+        else process.env[k] = savedEnv[k];
+      }
+    }
+  });
+
+  it("enforces PEACH_SALES_ENABLED kill switch in public config and blocks direct checkout POSTs without creating transactions", async () => {
+    const baseProdEnv: PeachEnv = {
+      PADDLE_ENVIRONMENT: "production",
+      PADDLE_API_KEY: "pdl_live_apikey_test",
+      PADDLE_CLIENT_TOKEN: "live_client_token_123",
+      PADDLE_PRICE_ID_PEACH_1_DEVICE: "pri_live_1",
+      PADDLE_PRICE_ID_PEACH_3_DEVICES: "pri_live_3",
+      PADDLE_PRICE_ID_PEACH_5_DEVICES: "pri_live_5",
+      SENDGRID_API_KEY: "SG.live_123",
+      EMAIL_FROM: "studioa5mos@gmail.com",
+    };
+
+    // 1. Missing PEACH_SALES_ENABLED disables checkout while preserving prices and environment
+    const missingFlag = getPublicPeachConfig(baseProdEnv);
+    expect(missingFlag.environment).toBe("production");
+    expect(missingFlag.paddleClientToken).toBe("live_client_token_123");
+    expect(missingFlag.deliveryConfigured).toBe(true);
+    expect(missingFlag.checkoutEnabled).toBe(false);
+    expect(missingFlag.tiers.map((t) => [t.tier, t.priceId, t.configured])).toEqual([
+      ["PEACH_1_DEVICE", "pri_live_1", true],
+      ["PEACH_3_DEVICES", "pri_live_3", true],
+      ["PEACH_5_DEVICES", "pri_live_5", true],
+    ]);
+
+    // 2. "false", empty, or non-exact values disable checkout
+    for (const val of ["false", "", "TRUE", "1", " true "]) {
+      const cfg = getPublicPeachConfig({ ...baseProdEnv, PEACH_SALES_ENABLED: val });
+      expect(cfg.checkoutEnabled).toBe(false);
+      expect(cfg.tiers.every((t) => t.configured && Boolean(t.priceId))).toBe(true);
+    }
+
+    // 3. Exact "true" enables checkout only when all other prerequisites pass
+    expect(getPublicPeachConfig({ ...baseProdEnv, PEACH_SALES_ENABLED: "true" }).checkoutEnabled).toBe(true);
+    expect(
+      getPublicPeachConfig({
+        ...baseProdEnv,
+        PEACH_SALES_ENABLED: "true",
+        PADDLE_PRICE_ID_PEACH_5_DEVICES: "",
+      }).checkoutEnabled,
+    ).toBe(false);
+    expect(
+      getPublicPeachConfig({
+        ...baseProdEnv,
+        PEACH_SALES_ENABLED: "true",
+        SENDGRID_API_KEY: "",
+      }).checkoutEnabled,
+    ).toBe(false);
+
+    // 4. createPeachCheckout rejects when sales are paused and never creates a transaction
+    const store = new InMemoryPeachStore();
+    let txCalls = 0;
+    const paddle: PaddleGateway = {
+      async createTransaction() {
+        txCalls += 1;
+        return { transactionId: "txn_should_never_exist" };
+      },
+    };
+    await expect(
+      createPeachCheckout(baseProdEnv, store, paddle, {
+        email: "buyer@example.com",
+        tier: "PEACH_3_DEVICES",
+      }),
+    ).rejects.toThrow(/Purchases temporarily paused/i);
+    await expect(
+      createPeachCheckout({ ...baseProdEnv, PEACH_SALES_ENABLED: "false" }, store, paddle, {
+        email: "buyer@example.com",
+        tier: "PEACH_3_DEVICES",
+      }),
+    ).rejects.toThrow(/Purchases temporarily paused/i);
+    expect(txCalls).toBe(0);
+    expect(store.purchases.size).toBe(0);
+
+    // 5. Direct POST to /api/peach/checkout handler returns HTTP 503 when disabled
+    const envKeys = [
+      "PEACH_SALES_ENABLED",
+      "TURSO_DATABASE_URL",
+      "TURSO_AUTH_TOKEN",
+      "PADDLE_ENVIRONMENT",
+      "PADDLE_API_KEY",
+      "PADDLE_CLIENT_TOKEN",
+      "PADDLE_PRICE_ID_PEACH_1_DEVICE",
+      "PADDLE_PRICE_ID_PEACH_3_DEVICES",
+      "PADDLE_PRICE_ID_PEACH_5_DEVICES",
+      "SENDGRID_API_KEY",
+      "EMAIL_FROM",
+    ] as const;
+    const savedEnv: Record<string, string | undefined> = {};
+    for (const k of envKeys) {
+      savedEnv[k] = process.env[k];
+    }
+
+    process.env.TURSO_DATABASE_URL = "libsql://example.turso.io";
+    process.env.TURSO_AUTH_TOKEN = "turso_tok";
+    process.env.PADDLE_ENVIRONMENT = "production";
+    process.env.PADDLE_API_KEY = "pdl_live_key";
+    process.env.PADDLE_CLIENT_TOKEN = "live_client_token_123";
+    process.env.PADDLE_PRICE_ID_PEACH_1_DEVICE = "pri_live_1";
+    process.env.PADDLE_PRICE_ID_PEACH_3_DEVICES = "pri_live_3";
+    process.env.PADDLE_PRICE_ID_PEACH_5_DEVICES = "pri_live_5";
+    process.env.SENDGRID_API_KEY = "SG.live_123";
+    process.env.EMAIL_FROM = "studioa5mos@gmail.com";
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      for (const flagValue of [undefined, "false"]) {
+        if (flagValue === undefined) delete process.env.PEACH_SALES_ENABLED;
+        else process.env.PEACH_SALES_ENABLED = flagValue;
+
+        let statusCode = 0;
+        let payload: unknown = null;
+        await peachCheckoutHandler(
+          {
+            method: "POST",
+            url: "/api/peach/checkout",
+            headers: { origin: "https://a5mos.studio" },
+            body: { email: "buyer@example.com", tier: "PEACH_3_DEVICES" },
+          },
+          {
+            status(code: number) {
+              statusCode = code;
+              return this;
+            },
+            json(body: unknown) {
+              payload = body;
+            },
+            setHeader() {},
+          },
+        );
+        expect(statusCode).toBe(503);
+        expect(payload).toEqual({
+          error: "Purchases temporarily paused while we complete launch preparation.",
+        });
+      }
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      for (const k of envKeys) {
+        if (savedEnv[k] === undefined) delete process.env[k];
+        else process.env[k] = savedEnv[k];
+      }
+    }
+  });
+
+  it("uses https://a5mos.studio as default production origin for management links and email templates", async () => {
+    const store = new InMemoryPeachStore();
+    await store.createPurchase({
+      purchaseId: "peach_origin_1",
+      paddleTransactionId: "txn_origin_1",
+      paddlePriceId: "pri_peach_1_dev",
+      amount: "29900",
+      currency: "INR",
+      product: "atmos-peach",
+      tier: "PEACH_1_DEVICE",
+      maxDevices: 1,
+      email: "buyer@example.com",
+      status: "fulfilled",
+      keygenLicenseId: "lic_origin_1",
+      deliveryStatus: "accepted",
+    });
+
+    const sentManageUrls: string[] = [];
+    const mailer: EmailGateway = {
+      async sendPeachLicenseEmail() {},
+      async sendManageLinkEmail(input) {
+        sentManageUrls.push(input.manageUrl);
+      },
+    };
+
+    const res = await requestManageLink({}, store, mailer, "buyer@example.com");
+    expect(res.ok).toBe(true);
+    expect(sentManageUrls).toHaveLength(1);
+    expect(sentManageUrls[0]).toMatch(/^https:\/\/a5mos\.studio\/manage\?token=[0-9a-f]+$/);
+    expect(sentManageUrls[0]).not.toContain("a5mosstdio.vercel.app");
   });
 });

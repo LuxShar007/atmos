@@ -3,13 +3,69 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [
+  "redirects": [
     {
       "source": "/((?!api/).*)",
-      "destination": "/index.html"
+      "has": [
+        {
+          "type": "host",
+          "value": "a5mos.vercel.app"
+        }
+      ],
+      "destination": "https://a5mos.studio/$1",
+      "permanent": true
+    },
+    {
+      "source": "/((?!api/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "atmos-website-mu.vercel.app"
+        }
+      ],
+      "destination": "https://a5mos.studio/$1",
+      "permanent": true
+    },
+    {
+      "source": "/((?!api/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "atmos-website-atmos-062a.vercel.app"
+        }
+      ],
+      "destination": "https://a5mos.studio/$1",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/(features|peach|gallery|download|docs|privacy|cookies|terms|refunds|contact)",
+      "destination": "/$1/index.html"
+    },
+    {
+      "source": "/(features|peach|gallery|download|docs|privacy|cookies|terms|refunds|contact)/",
+      "destination": "/$1/index.html"
+    },
+    {
+      "source": "/(manage|welcome)",
+      "destination": "/_csr.html"
+    },
+    {
+      "source": "/(manage|welcome)/",
+      "destination": "/_csr.html"
     }
   ],
   "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate" },
+        { "key": "Pragma", "value": "no-cache" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [
@@ -20,11 +76,13 @@
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(), geolocation=(), payment=(self \"https://*.paddle.com\"), usb=()"
         },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000" },
+        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" },
+        { "key": "Cross-Origin-Resource-Policy", "value": "same-origin" },
+        { "key": "X-Permitted-Cross-Domain-Policies", "value": "none" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' https://cdn.paddle.com https://sandbox-cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.paddle.com; font-src 'self' data:; frame-src https://*.paddle.com; connect-src 'self' https://api.github.com https://*.paddle.com; upgrade-insecure-requests"
+          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' https://cdn.paddle.com https://sandbox-cdn.paddle.com https://public.profitwell.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com https://sandbox-cdn.paddle.com; img-src 'self' data: blob: https://*.paddle.com; font-src 'self' data:; frame-src https://*.paddle.com; connect-src 'self' https://api.github.com https://*.paddle.com https://*.profitwell.com; upgrade-insecure-requests"
         }
       ]
     }

@@ -7,7 +7,7 @@ import {
 } from "../_lib/vercelAdapters.js";
 import {
   getHeader,
-  readRawBody,
+  readStrictRawBody,
   type VercelRequestLike,
   type VercelResponseLike,
 } from "../_lib/vercelTypes.js";
@@ -46,7 +46,11 @@ export default async function handler(
     return;
   }
 
-  const rawBody = await readRawBody(req);
+  const rawBody = await readStrictRawBody(req);
+  if (!rawBody) {
+    res.status(400).json({ error: "Original raw request body is required." });
+    return;
+  }
   const signatureHeader = getHeader(req.headers, "paddle-signature");
 
   const store = new TursoPeachStore(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN);

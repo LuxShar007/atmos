@@ -43,8 +43,8 @@ describe("AtmosVisualField", () => {
 
     const fan = screen.getByTestId("atmos-fan-gallery");
     expect(fan).toHaveAttribute("data-entrance", "stack");
-    expect(fan).toHaveAttribute("data-count", "8");
-    expect(screen.getAllByRole("button")).toHaveLength(8);
+    expect(fan).toHaveAttribute("data-count", "5");
+    expect(screen.getAllByRole("button")).toHaveLength(5);
     expect(screen.getByRole("img", { name: "Atmos Screen 1" })).toBeInTheDocument();
   });
 

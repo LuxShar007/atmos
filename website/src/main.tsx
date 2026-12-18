@@ -1,12 +1,20 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import { Analytics } from "@vercel/analytics/react";
 import { App } from "./App";
 import "./index.css";
 
-createRoot(document.getElementById("root")!).render(
+const rootEl = document.getElementById("root")!;
+const analyticsEnabled = import.meta.env.VITE_ENABLE_VERCEL_ANALYTICS === "true";
+const appTree = (
   <StrictMode>
     <App />
-    <Analytics />
-  </StrictMode>,
+    {analyticsEnabled && <Analytics />}
+  </StrictMode>
 );
+
+if (rootEl.hasChildNodes()) {
+  hydrateRoot(rootEl, appTree);
+} else {
+  createRoot(rootEl).render(appTree);
+}

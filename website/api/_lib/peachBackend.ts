@@ -1,3 +1,5 @@
+import { isValidEmail } from "./vercelTypes.js";
+
 export type PeachTierId = "PEACH_1_DEVICE" | "PEACH_3_DEVICES" | "PEACH_5_DEVICES";
 export type PaddleEnvironment = "sandbox" | "production";
 
@@ -79,27 +81,94 @@ export interface CustomerLicenseSummary {
   devices: CustomerDevice[];
 }
 
+export type ChallengePurpose =
+  | "activate"
+  | "recover_key"
+  | "rotate_recovery"
+  | "manage_session";
+
+export interface ActivationChallengeRecord {
+  challengeId: string;
+  purpose: ChallengePurpose;
+  orderId: string;
+  keygenLicenseId: string;
+  email: string;
+  deviceFingerprint: string;
+  otpHash: string;
+  attempts: number;
+  maxAttempts: number;
+  expiresAt: number;
+  consumedAt: number | null;
+  createdAt: number;
+}
+
+export interface RecoveryCredentialRecord {
+  orderId: string;
+  keygenLicenseId: string;
+  recoveryHash: string;
+  version: number;
+}
+
+export interface DeviceTokenRecord {
+  tokenHash: string;
+  orderId: string;
+  keygenLicenseId: string;
+  deviceFingerprint: string;
+  revokedAt: string | null;
+}
+
 export interface PeachStore {
   createPurchase(purchase: PeachPurchaseRecord): Promise<void>;
   getPurchase(purchaseId: string): Promise<PeachPurchaseRecord | null>;
   getPurchaseByTransactionId(transactionId: string): Promise<PeachPurchaseRecord | null>;
+  getPurchaseByLicenseId?(licenseId: string): Promise<PeachPurchaseRecord | null>;
   claimPurchaseForFulfillment?(purchaseId: string, transactionId: string): Promise<boolean>;
   updatePurchase(purchaseId: string, patch: Partial<PeachPurchaseRecord>): Promise<void>;
   hasWebhookEvent(eventId: string): Promise<boolean>;
   recordWebhookEvent(eventId: string, eventType: string): Promise<void>;
   saveManageToken(tokenHash: string, email: string, expiresAt: number): Promise<void>;
   getManageToken(tokenHash: string): Promise<{ email: string; expiresAt: number } | null>;
+  consumeManageToken?(tokenHash: string): Promise<void>;
   getFulfilledPurchaseByEmail(email: string): Promise<PeachPurchaseRecord | null>;
   upsertCustomer?(customerId: string, email: string): Promise<void>;
   getCustomerByEmail?(email: string): Promise<{ customerId: string; email: string } | null>;
+  saveActivationChallenge?(challenge: ActivationChallengeRecord): Promise<void>;
+  getLatestActivationChallenge?(
+    email: string,
+    purpose: ChallengePurpose,
+  ): Promise<ActivationChallengeRecord | null>;
+  getActivationChallenge?(challengeId: string): Promise<ActivationChallengeRecord | null>;
+  incrementChallengeAttempts?(challengeId: string): Promise<number>;
+  consumeActivationChallenge?(challengeId: string, nowSecs: number): Promise<boolean>;
+  getRecoveryCredential?(orderId: string): Promise<RecoveryCredentialRecord | null>;
+  saveRecoveryCredential?(record: RecoveryCredentialRecord): Promise<void>;
+  saveDeviceToken?(record: DeviceTokenRecord): Promise<void>;
+  getDeviceToken?(tokenHash: string): Promise<DeviceTokenRecord | null>;
+  revokeDeviceTokensForOrder?(orderId: string): Promise<void>;
+  recordSecurityEvent?(input: {
+    eventId: string;
+    orderId: string;
+    eventType: string;
+    metadataJson?: string | null;
+  }): Promise<void>;
 }
 
 export interface PaddleGateway {
+  previewPrices?(input: {
+    priceId: string;
+    countryCode: string;
+  }): Promise<{
+    currencyCode: string;
+    total: string | null;
+    formattedTotal: string | null;
+  }>;
   createTransaction(input: {
     priceId: string;
     email: string;
     purchaseId: string;
     tier: PeachTierId;
+    currencyCode?: string | null;
+    countryCode?: string | null;
   }): Promise<{ transactionId: string }>;
   createCustomerPortalSession?(customerId: string): Promise<{ url: string }>;
 }
@@ -114,7 +183,27 @@ export interface KeygenAdminGateway {
   }): Promise<{ licenseId: string; licenseKey: string }>;
   listLicenseDevices(licenseId: string): Promise<CustomerLicenseSummary>;
   deactivateDevice(licenseId: string, machineId: string): Promise<void>;
-  getLicenseById?(licenseId: string): Promise<{ licenseId: string; licenseKey: string } | null>;
+  getLicenseById?(
+    licenseId: string,
+  ): Promise<{ licenseId: string; licenseKey: string; status?: string } | null>;
+  validateLicenseKey?(licenseKey: string): Promise<{
+    valid: boolean;
+    licenseId: string | null;
+    tier: PeachTierId | null;
+    maxDevices: number;
+    status: string | null;
+  }>;
+  activateMachine?(input: {
+    licenseId: string;
+    fingerprint: string;
+    name: string;
+    platform: string;
+  }): Promise<
+    | { ok: true; machineId: string; devices: CustomerDevice[] }
+    | { ok: false; code: "device_limit_reached"; maxDevices: number; devices: CustomerDevice[] }
+    | { ok: false; code: "invalid_license" | "error"; message: string }
+  >;
+  suspendLicense?(licenseId: string): Promise<void>;
 }
 
 export interface EmailGateway {
@@ -141,6 +230,25 @@ export interface EmailGateway {
     maxDevices: number;
     testId: string;
   }): Promise<{ statusCode: number; messageId: string | null }>;
+  sendVerificationOtpEmail?(input: {
+    to: string;
+    otp: string;
+    purpose: ChallengePurpose;
+    deviceName?: string;
+  }): Promise<void>;
+  sendKeyReplacementEmail?(input: {
+    to: string;
+    tier: PeachTierId;
+    maxDevices: number;
+    replacementKey: string;
+    purchaseId: string;
+  }): Promise<void>;
+  sendSecurityAlertEmail?(input: {
+    to: string;
+    title: string;
+    summary: string;
+    purchaseId: string;
+  }): Promise<void>;
 }
 
 export interface PeachEnv {
@@ -164,6 +272,13 @@ export interface PeachEnv {
   SENDGRID_FROM_NAME?: string;
   SENDGRID_EVENT_WEBHOOK_PUBLIC_KEY?: string;
   PUBLIC_SITE_URL?: string;
+  ATMOS_LICENSE_SIGNING_PRIVATE_KEY?: string;
+  ATMOS_OTP_PEPPER?: string;
+  PEACH_SALES_ENABLED?: string;
+}
+
+export function isPeachSalesEnabled(env: PeachEnv): boolean {
+  return env.PEACH_SALES_ENABLED === "true";
 }
 
 export function isSendGridConfigured(env: PeachEnv): boolean {
@@ -282,6 +397,7 @@ export function getPublicPeachConfig(env: PeachEnv) {
   const clientToken = env.PADDLE_CLIENT_TOKEN?.trim() || null;
   const deliveryConfigured = isSendGridConfigured(env);
   const deliveryReadyForEnv = environment === "sandbox" || deliveryConfigured;
+  const salesEnabled = isPeachSalesEnabled(env);
   const tiers = (Object.keys(PEACH_TIERS) as PeachTierId[]).map((tierId) => {
     const meta = PEACH_TIERS[tierId];
     const priceId = getPaddlePriceIdForTier(env, tierId);
@@ -299,16 +415,27 @@ export function getPublicPeachConfig(env: PeachEnv) {
     environment,
     paddleClientToken: clientToken,
     deliveryConfigured,
-    checkoutEnabled: Boolean(environment && clientToken && deliveryReadyForEnv && tiers.every((t) => t.configured)),
+    checkoutEnabled: Boolean(
+      salesEnabled && environment && clientToken && deliveryReadyForEnv && tiers.every((t) => t.configured),
+    ),
     tiers,
   };
+}
+
+export function normalizeCountryCode(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const clean = raw.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(clean) || clean === "XX" || clean === "T1") {
+    return null;
+  }
+  return clean;
 }
 
 export async function createPeachCheckout(
   env: PeachEnv,
   store: PeachStore,
   paddle: PaddleGateway,
-  input: { email: string; tier: string },
+  input: { email: string; tier: string; countryCode?: string | null },
 ): Promise<{
   purchaseId: string;
   transactionId: string;
@@ -316,9 +443,15 @@ export async function createPeachCheckout(
   maxDevices: number;
   environment: PaddleEnvironment;
   paddleClientToken: string;
+  countryCode: string | null;
+  currencyCode: string | null;
+  formattedTotal: string | null;
 }> {
   const cleanEmail = input.email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+  if (!isPeachSalesEnabled(env)) {
+    throw new Error("Purchases temporarily paused while we complete launch preparation.");
+  }
+  if (!isValidEmail(cleanEmail)) {
     throw new Error("A valid email address is required for license delivery.");
   }
   if (!isValidPeachTier(input.tier)) {
@@ -328,9 +461,28 @@ export async function createPeachCheckout(
   const meta = PEACH_TIERS[tier];
   const priceId = getPaddlePriceIdForTier(env, tier);
   const clientToken = env.PADDLE_CLIENT_TOKEN?.trim();
+  const countryCode = normalizeCountryCode(input.countryCode);
 
   if (!priceId || !clientToken) {
     throw new Error(`Paddle price configuration for ${meta.label} is not yet set on the server.`);
+  }
+  const paddleEnv = resolvePaddleEnvironment(env);
+  if (paddleEnv === "production" && !isSendGridConfigured(env)) {
+    throw new Error("Email delivery is not configured for production checkout.");
+  }
+
+  let localizedCurrency: string | null = null;
+  let localizedTotal: string | null = null;
+  let localizedFormattedTotal: string | null = null;
+  if (countryCode && paddle.previewPrices) {
+    try {
+      const preview = await paddle.previewPrices({ priceId, countryCode });
+      localizedCurrency = preview.currencyCode?.trim().toUpperCase() || null;
+      localizedTotal = preview.total;
+      localizedFormattedTotal = preview.formattedTotal;
+    } catch {
+      // Fall back to Paddle catalog default currency if preview is unavailable
+    }
   }
 
   const rand = new Uint8Array(6);
@@ -344,8 +496,8 @@ export async function createPeachCheckout(
     purchaseId,
     paddleTransactionId: null,
     paddlePriceId: priceId,
-    amount: null,
-    currency: null,
+    amount: localizedTotal,
+    currency: localizedCurrency,
     product: "atmos-peach",
     tier,
     maxDevices: meta.maxDevices,
@@ -362,6 +514,8 @@ export async function createPeachCheckout(
       email: cleanEmail,
       purchaseId,
       tier,
+      currencyCode: localizedCurrency,
+      countryCode,
     });
   } catch (err) {
     await store.updatePurchase(purchaseId, { status: "failed" });
@@ -379,6 +533,9 @@ export async function createPeachCheckout(
     maxDevices: meta.maxDevices,
     environment: resolvePaddleEnvironment(env),
     paddleClientToken: clientToken,
+    countryCode,
+    currencyCode: localizedCurrency,
+    formattedTotal: localizedFormattedTotal,
   };
 }
 
@@ -484,7 +641,12 @@ export async function handlePaddleWebhook(
     return { status: 200, outcome: "transaction_incomplete" };
   }
 
-  const priceId = tx.items?.[0]?.price?.id ?? "";
+  const items = tx.items ?? [];
+  if (items.length !== 1 || (items[0]?.quantity ?? 1) !== 1) {
+    return { status: 422, outcome: "invalid_transaction_items" };
+  }
+
+  const priceId = items[0]?.price?.id ?? "";
   const authoritativeTier = resolveTierFromPaddlePriceId(env, priceId);
   if (!authoritativeTier) {
     return { status: 422, outcome: "unmapped_paddle_price_id" };
@@ -600,6 +762,9 @@ export async function requestManageLink(
   email: string,
 ): Promise<{ ok: boolean }> {
   const cleanEmail = email.trim().toLowerCase();
+  if (!isValidEmail(cleanEmail)) {
+    return { ok: true };
+  }
   const purchase = await store.getFulfilledPurchaseByEmail(cleanEmail);
   if (!purchase?.keygenLicenseId) {
     return { ok: true };
@@ -613,7 +778,7 @@ export async function requestManageLink(
   const expiresAt = Math.floor(Date.now() / 1000) + 1800;
   await store.saveManageToken(tokenHash, cleanEmail, expiresAt);
 
-  const siteUrl = (env.PUBLIC_SITE_URL || "https://a5mosstdio.vercel.app").replace(/\/+$/, "");
+  const siteUrl = (env.PUBLIC_SITE_URL || "https://a5mos.studio").replace(/\/+$/, "");
   await mailer.sendManageLinkEmail({
     to: cleanEmail,
     manageUrl: `${siteUrl}/manage?token=${token}`,

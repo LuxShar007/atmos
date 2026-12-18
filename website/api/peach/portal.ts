@@ -9,6 +9,7 @@ import {
 } from "../_lib/vercelAdapters.js";
 import {
   checkRateLimit,
+  enforceAllowedOrigin,
   readJsonBody,
   type VercelRequestLike,
   type VercelResponseLike,
@@ -18,6 +19,13 @@ export default async function handler(
   req: VercelRequestLike,
   res: VercelResponseLike,
 ): Promise<void> {
+  if (!enforceAllowedOrigin(req, res)) {
+    return;
+  }
+  if (req.method === "OPTIONS") {
+    res.status(204).json({});
+    return;
+  }
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed." });
     return;
